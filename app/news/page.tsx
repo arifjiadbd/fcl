@@ -159,7 +159,7 @@ function nextBirthday(raw:string){
  let next=new Date(today.getFullYear(),month,day);
  if(next<today)next=new Date(today.getFullYear()+1,month,day);
  const isoDate=`${next.getFullYear()}-${String(next.getMonth()+1).padStart(2,'0')}-${String(next.getDate()).padStart(2,'0')}`;
- return {date:isoDate,days:Math.round((next-today)/86400000),month,day};
+ return {date:isoDate,days:Math.round((next.getTime()-today.getTime())/86400000),month,day};
 }
 function fallbackImage(category:string){
  const c=category.toLocaleLowerCase();
