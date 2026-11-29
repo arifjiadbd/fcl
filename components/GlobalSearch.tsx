@@ -56,10 +56,10 @@ const PLACEHOLDER = "/FCL Cricket Avatar Placeholder.jpg";
 const POPUP_DELAY_MS = 2500;
 
 // শুধু যেসব পেইজে সরাসরি URL দিয়ে আইটেম খোলা যায় না, সেগুলোতেই locate (টেক্সট খুঁজে ক্লিক) ব্যবহার হবে
-const LOCATE_KINDS: Kind[] = ["tour"];
+const LOCATE_KINDS: Kind[] = [];
 
 // এই পেইজগুলো ?item=INDEX প্যারামিটার দেখেই নিজে থেকে মোডাল খুলে দেয় (মোবাইল + পিসি দুটোতেই কাজ করে)
-const DIRECT_OPEN_KINDS: Kind[] = ["thriller", "extra"];
+const DIRECT_OPEN_KINDS: Kind[] = ["thriller", "extra", "tour"];
 
 function needsLocate(e: Entry): boolean {
   return LOCATE_KINDS.includes(e.kind);
@@ -836,6 +836,11 @@ export default function GlobalSearch({
     [router, onNavigate]
   );
 
+  // Navigate to the destination's own search, without opening a second modal.
+  const openPlayerSearch = (entry: Entry, page: "records" | "rankings") => {
+    go({ ...entry, href: `/${page}?player=${encodeURIComponent(entry.title)}` });
+  };
+
   const openOriginal = useCallback(
     (entry: Entry) => {
       if (popupTimer.current) clearTimeout(popupTimer.current);
@@ -1040,10 +1045,11 @@ export default function GlobalSearch({
                   role="option"
                   aria-selected={index === active}
                   onMouseEnter={() => setActive(index)}
-                  className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${
+                  className={`flex w-full flex-col gap-1.5 rounded-xl px-2.5 py-2 text-left transition ${
                     index === active ? t.rowActive : t.row
                   }`}
                 >
+                  <div className="flex w-full items-center gap-3">
                   <div
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-3"
                     onClick={() => go(entry)}
@@ -1110,6 +1116,19 @@ export default function GlobalSearch({
                   >
                     {KIND_LABEL[entry.kind]}
                   </span>
+                  </div>
+                  {isPlayer && (
+                    <div className="flex flex-wrap gap-1.5 pl-0 sm:pl-12">
+                      <button type="button" onClick={() => openPlayerSearch(entry, "records")}
+                        className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${t.cardBtn}`}>
+                        🏆 Records ↗
+                      </button>
+                      <button type="button" onClick={() => openPlayerSearch(entry, "rankings")}
+                        className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${t.cardBtn}`}>
+                        👑 MVP Ranking ↗
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })

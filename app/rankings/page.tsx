@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { Suspense, useState, useEffect, useMemo, useCallback } from "react";
 import type { KeyboardEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import PlayerCardModal from "../../components/PlayerCardModal";
 
 /* =========================================================
@@ -796,6 +797,13 @@ function RankingsSkeleton() {
 ========================================================= */
 
 export default function RankingsPage() {
+  return <Suspense fallback={<RankingsSkeleton />}><RankingsPageContent /></Suspense>;
+}
+
+function RankingsPageContent() {
+  const searchParams = useSearchParams();
+  const incomingQuery = searchParams.get("player") || searchParams.get("q") || "";
+  const incomingStamp = searchParams.get("s") || "";
   const isDark = useIsDark();
 
   const [players, setPlayers] = useState<Player[]>([]);
@@ -817,6 +825,21 @@ export default function RankingsPage() {
 
   const [visibleCount, setVisibleCount] =
     useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setSearch(incomingQuery);
+    setSelectedRole("All");
+    setVisibleCount(PAGE_SIZE);
+    setSelectedPlayer(null);
+  }, [incomingQuery, incomingStamp]);
+
+  useEffect(() => {
+    if (loading || !incomingQuery) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("fcl-ranking-search-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, incomingQuery, incomingStamp]);
 
   /* =======================================================
      FETCH PLAYER DATA
@@ -942,7 +965,7 @@ export default function RankingsPage() {
       })
       .map((item, index) => ({
         ...item,
-        rank: index + 1,
+        rank: query ? item.rank : index + 1,
       }));
   }, [allRankedPlayers, search, selectedRole]);
 
@@ -1077,7 +1100,7 @@ export default function RankingsPage() {
             </div>
 
             <Link
-              href="/records"
+              href={search.trim() ? `/records?player=${encodeURIComponent(search.trim())}` : "/records"}
               className="fcl-hall-button group inline-flex items-center gap-2 rounded-2xl px-4 py-3 text-xs font-black transition-all duration-300 hover:-translate-y-1 sm:px-5 sm:text-sm"
             >
               <span className="text-base">🏆</span>
@@ -1414,7 +1437,7 @@ export default function RankingsPage() {
             LEADERBOARD SECTION HEADER
         ================================================= */}
 
-        <section className="mb-5 sm:mb-7">
+        <section id="fcl-ranking-search-results" className="mb-5 scroll-mt-28 sm:mb-7">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#1877F2] sm:text-xs">

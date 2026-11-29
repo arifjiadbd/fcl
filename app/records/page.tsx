@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Suspense,
   useState,
   useEffect,
   useMemo,
@@ -8,6 +9,7 @@ import {
   memo,
 } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import PlayerCardModal from "../../components/PlayerCardModal";
 
 /* =========================================================
@@ -1377,7 +1379,8 @@ const SORT_OPTIONS = [
 
 function useTourState(
   data: TournamentRecord[],
-  query: string
+  query: string,
+  exactTour = ""
 ) {
   const tours = useMemo(
     () => buildTours(data),
@@ -1415,7 +1418,7 @@ function useTourState(
         (letter === "All" ||
           letterOf(tour.name) ===
             letter) &&
-        (!q || tour.search.includes(q))
+        (exactTour ? nameKey(tour.name) === nameKey(exactTour) : !q || tour.search.includes(q))
     );
 
     switch (sort) {
@@ -1457,7 +1460,7 @@ function useTourState(
     }
 
     return filtered;
-  }, [tours, query, letter, sort]);
+  }, [tours, query, letter, sort, exactTour]);
 
   const grouped = useMemo(() => {
     const groups = new Map<
@@ -2678,6 +2681,7 @@ function TournamentDetails({
 /* ===================== TOURNAMENT HISTORY ===================== */
 
 function TournamentHistoryView({
+  exactTour,
   data,
   players,
   query,
@@ -2688,11 +2692,13 @@ function TournamentHistoryView({
   players: Player[];
   query: string;
   clearQuery: () => void;
+  exactTour: string;
   onSelect: SelectPlayer;
 }) {
   const state = useTourState(
     data,
-    query
+    query,
+    exactTour
   );
 
   const [selectedId, setSelectedId] =
@@ -2746,6 +2752,17 @@ function TournamentHistoryView({
       (tour) =>
         tour.id === selectedId
     ) || state.list[0];
+
+  useEffect(() => {
+    if (!exactTour) return;
+    const match = state.tours.find((tour) => nameKey(tour.name) === nameKey(exactTour));
+    if (match) {
+      setSelectedId(match.id);
+      setMobileOpenId(match.id);
+      setActiveTourPopup(null);
+      setIndexOpen(false);
+    }
+  }, [exactTour, state.tours]);
 
   const grouped = state.grouped;
 
@@ -3202,6 +3219,15 @@ function RecordsSkeleton() {
 /* ===================== MAIN PAGE ===================== */
 
 export default function RecordsPage() {
+  return <Suspense fallback={<RecordsSkeleton />}><RecordsPageContent /></Suspense>;
+}
+
+function RecordsPageContent() {
+  const searchParams = useSearchParams();
+  const incomingTour = searchParams.get("tour") || "";
+  const incomingPlayer = searchParams.get("player") || "";
+  const incomingQuery = incomingTour || incomingPlayer || searchParams.get("q") || "";
+  const incomingStamp = searchParams.get("s") || "";
   const isDark = useIsDark();
 
   const [players, setPlayers] =
@@ -3247,6 +3273,27 @@ export default function RecordsPage() {
     mobileSearchOpen,
     setMobileSearchOpen,
   ] = useState(false);
+
+  // URL-driven search works on first visit and same-page navigation.
+  useEffect(() => {
+    setQuery(incomingQuery);
+    if (incomingQuery) {
+      setMobileSearchOpen(true);
+      setSelectedPlayer(null);
+      if (incomingTour || incomingPlayer) {
+        setTab("tournaments_history");
+        setChip("Top 10");
+      }
+    }
+  }, [incomingQuery, incomingTour, incomingPlayer, incomingStamp]);
+
+  useEffect(() => {
+    if (loading || !incomingQuery) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById("fcl-record-search-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, incomingQuery, incomingStamp]);
 
   /* ===================== API ===================== */
 
@@ -3445,6 +3492,8 @@ export default function RecordsPage() {
     ) {
       return (
         <TournamentHistoryView
+          key={`${incomingTour}|${incomingPlayer}|${incomingStamp}`}
+          exactTour={query === incomingTour ? incomingTour : ""}
           data={
             tournamentsData
           }
@@ -3589,7 +3638,7 @@ export default function RecordsPage() {
 
           <div className="flex items-center gap-2 shrink-0">
             <Link
-              href="/rankings"
+              href={query.trim() ? `/rankings?q=${encodeURIComponent(query.trim())}` : "/rankings"}
               className="fcl-rankings-link rounded-xl px-3 py-2 text-[11px] font-black"
             >
               Rankings ↗
@@ -3703,7 +3752,7 @@ export default function RecordsPage() {
             </div>
 
             <Link
-              href="/rankings"
+              href={query.trim() ? `/rankings?q=${encodeURIComponent(query.trim())}` : "/rankings"}
               className="fcl-rankings-link shrink-0 rounded-2xl px-5 py-3.5 text-xs font-black transition-all hover:-translate-y-1"
             >
               🏆 Complete Leaderboard ↗
@@ -3964,7 +4013,7 @@ export default function RecordsPage() {
             </nav>
           </aside>
 
-          <main className="min-w-0 overflow-hidden">
+          <main id="fcl-record-search-results" className="min-w-0 overflow-hidden scroll-mt-28">
             {query.trim() && (
               <div className="fcl-search-notice mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
                 <p className="min-w-0 break-words text-xs font-semibold">
@@ -4049,7 +4098,7 @@ export default function RecordsPage() {
           </button>
 
           <Link
-            href="/rankings"
+            href={query.trim() ? `/rankings?q=${encodeURIComponent(query.trim())}` : "/rankings"}
             className="fcl-bottom-item flex flex-col items-center gap-1 text-[10px] font-bold"
           >
             <span className="text-lg">
