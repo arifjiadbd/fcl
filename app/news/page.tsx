@@ -26,13 +26,24 @@ function portal(r:Row,i:number,p:string):Story{
  if(p==='extraordinary')return {...base,category:'অসাধারণ পারফরম্যান্স (Extraordinary Performance)',title:read(r,'performanceTitle','Performance Title'),content:read(r,'description','Description'),author:read(r,'playerName','Player Name'),sourceUrl:'/extraordinary',source:'Extraordinary Performances'};
  return {...base,category:CATEGORIES[10],title:read(r,'title','Title'),content:read(r,'content','Content'),sourceUrl:`/memories?story=${encodeURIComponent(read(r,'id','rowIndex')||String(i))}`,source:'Memories & Adda'};
 }
+// Evergreen editorial invitations, independent of player statistics.
+function onlineInvitations():Story[]{
+ const invitations=[
+  ['অনলাইন ক্রিকেটের মজা শুরু হোক FCL-এ!','মোবাইল বা কম্পিউটার থেকে FCL Online পোর্টালে প্রবেশ করো। সেখানে দেওয়া গেমের লিংক থেকে Facebook Cricket League-এর অনলাইন ক্রিকেটে যোগ দাও।'],
+  ['বন্ধুদের সঙ্গে FCL ক্রিকেটে যোগ দাও','ক্রিকেটপ্রেমী বন্ধুদের সঙ্গে অনলাইন ক্রিকেটের আনন্দ ভাগ করে নাও। FCL Online পোর্টাল খুলে গেমে যাওয়ার লিংকটি ব্যবহার করো।'],
+  ['একটি গেম, একটি কমিউনিটি — FCL','ক্রিকেটের প্রতি ভালোবাসা নিয়ে আমাদের ডিজিটাল কমিউনিটিতে যোগ দাও। FCL Online থেকে সরাসরি গেমের লিংকে চলে যাও।'],
+  ['আজই শুরু করো তোমার FCL ক্রিকেট যাত্রা','নতুন বা পুরোনো সদস্য, সবাইকে অনলাইন ক্রিকেট খেলতে আমন্ত্রণ। FCL Online পোর্টালে গিয়ে গেমের লিংক ওপেন করো।'],
+  ['মাঠ নয়, স্ক্রিনেই ক্রিকেটের উত্তেজনা!','FCL-এর অ্যাপভিত্তিক ক্রিকেট উপভোগ করতে প্রস্তুত? নিচের গেম পোর্টাল লিংক থেকে খেলায় প্রবেশ করো এবং বন্ধুদেরও আমন্ত্রণ জানাও।']
+ ];
+ return invitations.map(([title,content],i)=>({id:`online-invite-${i+1}`,category:CATEGORIES[3],title,content,author:'FCL Online Desk',date:'',imageUrl:'',sourceUrl:'/play',source:'FCL Online — Play Now',newsType:'Normal',portal:'fclOnline'}));
+}
 function randomSix(pool:Story[],excluded:Story[],previous:Story[]=[]){
  const forbidden=new Set(excluded.map(x=>x.title.trim().toLowerCase().replace(/\s+/g,' ')));
  const list=unique(ordered(pool)).filter(x=>!forbidden.has(x.title.trim().toLowerCase().replace(/\s+/g,' ')));
  // One latest story per category: match/high-voltage cannot occupy multiple slots.
  const byCategory=new Map<string,Story[]>();
  list.forEach(x=>{const key=x.category||x.portal||'other';const group=byCategory.get(key)||[];group.push(x);byCategory.set(key,group);});
- const latest=[...byCategory.entries()].map(([category,items])=>({category,story:ordered(items)[0]}));
+ const latest=[...byCategory.entries()].map(([category,items])=>({category,story:category===CATEGORIES[3]?items[Math.floor(Math.random()*items.length)]:ordered(items)[0]}));
  const previousCategories=new Set(previous.map(x=>x.category));
  const shuffled=latest.map(x=>({...x,sort:Math.random()})).sort((a,b)=>a.sort-b.sort);
  const fresh=shuffled.filter(x=>!previousCategories.has(x.category));
@@ -74,8 +85,8 @@ function fclPortalStories(data:Row):Story[]{
    id:`fcl-record-${spec.id}`,category:CATEGORIES[5],
    title:`${spec.label}: ${read(holder,'name')}`,
    author:'FCL Records & Performance',date:read(holder,'lastPlayed')||read(holder,'debutYear'),
-   content:`FCL-এর রেকর্ড ডেটা অনুযায়ী ${read(holder,'name')} ${spec.label.toLowerCase()} তালিকায় উল্লেখযোগ্য অবস্থানে রয়েছেন। মোট ${value.toLocaleString('en-US')} ${spec.unit}।\n\nমোট ম্যাচ: ${read(holder,'matches')||'0'} · মোট রান: ${read(holder,'runs')||'0'} · মোট উইকেট: ${read(holder,'wickets')||'0'}`,
-   imageUrl:playerPhoto(holder),sourceUrl:`/records?player=${encodeURIComponent(read(holder,'name'))}&record=${spec.id}`,source:'Hall of Fame & Records',newsType:'Normal',portal:'records'
+   content:`FCL-এর রেকর্ড ডেটা অনুযায়ী ${read(holder,'name')} ${spec.label.toLowerCase()} তালিকায় উল্লেখযোগ্য অবস্থানে রয়েছেন। মোট ${value.toLocaleString('en-US')} ${spec.unit}।`,
+   imageUrl:playerPhoto(holder),sourceUrl:spec.key==='mom'?`/players?player=${encodeURIComponent(read(holder,'name'))}`:`/records?player=${encodeURIComponent(read(holder,'name'))}&record=${spec.id}`,source:'Hall of Fame & Records',newsType:'Normal',portal:'records'
   });
  });
  const top3=(key:string,label:string,unit:string,id:string)=>{
@@ -83,7 +94,7 @@ function fclPortalStories(data:Row):Story[]{
   if(!list.length)return;
   out.push({id:`fcl-top3-${id}`,category:CATEGORIES[5],title:`FCL সর্বকালের শীর্ষ ৩: ${label}`,author:'FCL Records & Performance',date:read(list[0],'lastPlayed')||read(list[0],'debutYear'),
    content:`FCL-এর অফিসিয়াল রেকর্ড অনুযায়ী ${label} তালিকার প্রথম তিনজন:\n\n${list.map((x,i)=>`${i+1}. ${read(x,'name')} — ${(Number(x[key])||0).toLocaleString('en-US')} ${unit}`).join('\n')}\n\nপ্রথম স্থানে আছেন ${read(list[0],'name')}।`,
-   imageUrl:playerPhoto(list[0]),sourceUrl:`/records?player=${encodeURIComponent(read(list[0],'name'))}&record=${id}`,source:'Hall of Fame & Records',newsType:'Normal',portal:'records'});
+   imageUrl:playerPhoto(list[0]),sourceUrl:id==='top-mom'?`/players?player=${encodeURIComponent(read(list[0],'name'))}`:`/records?record=${id}`,source:'Hall of Fame & Records',newsType:'Normal',portal:'records'});
  };
  top3('runs','সর্বোচ্চ রান সংগ্রাহক','রান','top-runs');
  top3('wickets','সর্বোচ্চ উইকেট শিকারি','উইকেট','top-wickets');
@@ -92,33 +103,32 @@ function fclPortalStories(data:Row):Story[]{
  tournaments.forEach(r=>{const name=read(r,'tournament');if(name){const list=groups.get(name)||[];list.push(r);groups.set(name,list);}});
  const latest=[...groups.entries()].map(([name,items])=>{const sorted=[...items].sort((a,b)=>stamp(read(b,'time'))-stamp(read(a,'time')));return {name,items:sorted,time:read(sorted[0],'time')};}).sort((a,b)=>stamp(b.time)-stamp(a.time)).slice(0,3);
  latest.forEach((tour,index)=>{
-  const sample=tour.items[0]||{};
-  const scorer=[...tour.items].sort((a,b)=>(Number(b.topScorer)||0)-(Number(a.topScorer)||0))[0];
-  const wicket=[...tour.items].sort((a,b)=>(Number(b.topWicket)||0)-(Number(a.topWicket)||0))[0];
-  const details=[
-   (Number(scorer?.topScorer)||0)>0?`Top Scorer: ${read(scorer||{},'playerName')} (${read(scorer||{},'topScorer')} runs)`:'',
-   (Number(wicket?.topWicket)||0)>0?`Top Wicket Taker: ${read(wicket||{},'playerName')} (${read(wicket||{},'topWicket')} wickets)`:'',
-   read(sample,'team')?`Team: ${read(sample,'team')}`:'',
-   read(sample,'chamRu')?`Result: ${read(sample,'chamRu')}`:'',
-   read(sample,'motCpot')?`MOT / CPOT: ${read(sample,'motCpot')}`:''
-  ].filter(Boolean);
+  // Award columns are flags, not run/wicket totals. Mirror Records' award lists.
+  const awardNames=(test:(r:Row)=>boolean)=>[...new Set(tour.items.filter(test).map(r=>read(r,'playerName')).filter(Boolean))].join(', ');
+  const award=(r:Row)=>read(r,'motCpot').toUpperCase();
+  const teams=(test:(r:Row)=>boolean)=>[...new Set(tour.items.filter(test).map(r=>read(r,'team')).filter(Boolean))].join(', ');
+  const result=(r:Row)=>read(r,'chamRu').toUpperCase();
+  const fields=[
+   ['Champion',teams(r=>result(r).includes('CHAM')||result(r).includes('WIN'))],
+   ['Runner-up',teams(r=>!(result(r).includes('CHAM')||result(r).includes('WIN'))&&(result(r).includes('RU')||result(r).includes('RUNNER')))],
+   ['MOT',awardNames(r=>award(r).includes('MOT')&&!award(r).includes('CPOT'))],
+   ['CPOT',awardNames(r=>award(r).includes('CPOT'))],
+   ['Top Scorer',awardNames(r=>Number(r.topScorer)===1)],
+   ['Top Wicket Taker',awardNames(r=>Number(r.topWicket)===1)]
+  ];
+  const details=fields.filter(([,value])=>Boolean(value)).map(([label,value])=>`${label}: ${value}`);
   out.push({
    id:`fcl-tournament-${index}-${tour.name.toLowerCase().replace(/[^a-z0-9]+/g,'-')}`,
    category:CATEGORIES[2],title:`${tour.name} — FCL Tournament Update`,
    author:'FCL Tournament Records',date:tour.time,
    content:details.length?details.join('\n'):`${tour.name}-এর টুর্নামেন্ট পরিসংখ্যান ও খেলোয়াড়দের পারফরম্যান্স FCL Records-এ সংরক্ষিত হয়েছে।`,
-   imageUrl:'',sourceUrl:`/records?tournament=${encodeURIComponent(tour.name)}`,source:'Series & Tournament History',newsType:'Normal',portal:'tournaments'
+   imageUrl:'',sourceUrl:`/records?tour=${encodeURIComponent(tour.name)}`,source:'Series & Tournament History',newsType:'Normal',portal:'tournaments'
   });
  });
  // Player Spotlight: highest career run total from the official player data.
  const topBatter=[...players].sort((a,b)=>(Number(b.runs)||0)-(Number(a.runs)||0))[0];
  if(topBatter&&Number(topBatter.runs)>0){
   out.push({id:`player-spotlight-${read(topBatter,'id')||'top-runner'}`,category:CATEGORIES[6],title:`Player Spotlight: ${read(topBatter,'name')}`,author:'FCL Player Desk',date:read(topBatter,'lastPlayed')||read(topBatter,'debutYear'),content:`FCL-এর খেলোয়াড় পরিসংখ্যান অনুযায়ী ${read(topBatter,'name')} এখন পর্যন্ত ${Number(topBatter.runs).toLocaleString('en-US')} রান করেছেন। তাঁর মোট ম্যাচ ${read(topBatter,'matches')||0}, উইকেট ${read(topBatter,'wickets')||0} এবং ভূমিকা ${read(topBatter,'role')||'FCL Player'}।`,imageUrl:playerPhoto(topBatter),sourceUrl:`/players?player=${encodeURIComponent(read(topBatter,'name'))}`,source:'Players & Stat Cards',newsType:'Normal',portal:'players'});
- }
- // FCL Online: most recently active player based on Last Played Tournament.
- const activePlayer=[...players].filter(x=>read(x,'lastPlayed')&&read(x,'lastPlayed')!=='—').sort((a,b)=>stamp(read(b,'lastPlayed'))-stamp(read(a,'lastPlayed')))[0]||[...players].sort((a,b)=>(Number(b.matches)||0)-(Number(a.matches)||0))[0];
- if(activePlayer){
-  out.push({id:`fcl-online-${read(activePlayer,'id')||'active-player'}`,category:CATEGORIES[3],title:`FCL Online Update: ${read(activePlayer,'name')}`,author:'FCL Online Desk',date:read(activePlayer,'lastPlayed'),content:`FCL Player Directory-তে ${read(activePlayer,'name')}-এর সর্বশেষ অংশগ্রহণের তথ্য পাওয়া যাচ্ছে। সর্বশেষ টুর্নামেন্ট: ${read(activePlayer,'lastPlayed')}। মোট ম্যাচ ${read(activePlayer,'matches')||0}, রান ${read(activePlayer,'runs')||0}, উইকেট ${read(activePlayer,'wickets')||0}।`,imageUrl:playerPhoto(activePlayer),sourceUrl:'/play',source:'FCL Online',newsType:'Normal',portal:'fclOnline'});
  }
  // Birthday news: today's birthdays first, then this week, then this month, else the nearest upcoming one.
  const bdays=players.map(player=>({player,next:nextBirthday(read(player,'birthday'))})).filter(x=>x.next).sort((a,b)=>a.next!.days-b.next!.days);
@@ -182,25 +192,45 @@ function fallbackImage(category:string){
  if(has('match','ম্যাচ'))return '/newspaper-photoes/match-news.jpeg';
  return '/newspaper-photoes/match-news.jpeg';
 }
+// Compact card typography only. The article dialog retains its existing overlay.
+const cardArtworkLabels:Record<string,{label:string;tone:string}>={
+ 'History-Heritage.jpeg':{label:'FCL HISTORY',tone:'gold'},
+ 'Birthday.jpeg':{label:'HAPPY BIRTHDAY',tone:'pink'},
+ 'Special-Report.jpeg':{label:'SPECIAL REPORT',tone:'sky'},
+ 'Poll-Opinion.jpeg':{label:'POLL & OPINION',tone:'lime'},
+ 'Announcement.jpeg':{label:'ANNOUNCEMENT',tone:'red'},
+ 'Ranking-MVP.jpeg':{label:'RANKING & MVP',tone:'purple'},
+ 'Records.jpeg':{label:'FCL RECORDS',tone:'emerald'},
+ 'Player-Spotlight.jpeg':{label:'PLAYER SPOTLIGHT',tone:'amber'},
+ 'Interview.jpeg':{label:'INTERVIEW',tone:'rose'},
+ 'Fun-Satire.jpeg':{label:'FUN & SATIRE',tone:'orange'},
+ 'Social-Buzz.jpeg':{label:'SOCIAL BUZZ',tone:'violet'},
+ 'Memories.jpeg':{label:'FCL MEMORIES',tone:'paper'},
+ 'FCL-Online.jpeg':{label:'FCL ONLINE',tone:'cyan'},
+ 'Series-Tournament.jpeg':{label:'FCL SERIES',tone:'goldblue'},
+ 'match-news.jpeg':{label:'MATCH NEWS',tone:'mint'},
+};
 function featured0(news:Story[]){return news.find(x=>x.newsType==='Featured')||news.find(x=>x.newsType==='Breaking')||news[0];}
-function Cover({story}:{story:Story}){
+function Cover({story,card=false}:{story:Story;card?:boolean}){
  const src=imageLink(story.imageUrl);
- return <StoryImage key={`${src||'fallback'}-${story.id}`} src={src} story={story}/>;
+ return <StoryImage key={`${src||'fallback'}-${story.id}`} src={src} story={story} card={card}/>;
 }
-function StoryImage({src,story}:{src:string;story:Story}){
+function StoryImage({src,story,card}:{src:string;story:Story;card:boolean}){
  const [failed,setFailed]=useState(false);
  const [fallbackFailed,setFallbackFailed]=useState(false);
  const [ratio,setRatio]=useState(0);
  const useUploaded=!!src&&!failed;
  const fallback= fallbackImage(story.category);
  const portrait=ratio>0&&ratio<=1;
- return <div className={`${styles.cover} ${portrait?styles.portraitCover:''} ${useUploaded?styles.realCover:styles.fallbackCover}`}>
+ const design=cardArtworkLabels[fallback.split('/').pop()||'']||cardArtworkLabels['match-news.jpeg'];
+ const cardLabel=story.category.toLowerCase().includes('extraordinary')?{label:'EXTRAORDINARY',tone:'emerald'}:design;
+ return <div className={`${styles.cover} ${portrait?styles.portraitCover:''} ${useUploaded?styles.realCover:styles.fallbackCover} ${card&&!useUploaded?styles.cardFallback:''}`} data-tone={card&&!useUploaded?cardLabel.tone:undefined}>
   {useUploaded?<img src={src} alt={story.title} loading="lazy" referrerPolicy="no-referrer" onLoad={e=>{const im=e.currentTarget;if(im.naturalWidth&&im.naturalHeight)setRatio(im.naturalWidth/im.naturalHeight);}} onError={()=>{setFailed(true);setRatio(0);}}/>:
    !fallbackFailed?<>
     <img className={styles.fallbackArtwork} src={fallback} alt="" aria-hidden="true" loading="lazy" onLoad={e=>{const im=e.currentTarget;if(im.naturalWidth&&im.naturalHeight)setRatio(im.naturalWidth/im.naturalHeight);}} onError={()=>setFallbackFailed(true)}/>
     <div className={styles.fallbackOverlay} aria-hidden="true">
      <img className={styles.fallbackLogo} src="/fcl-logo.png" alt="" />
-     <span className={styles.fallbackTitle}>{story.category}</span>
+     {card?<span className={styles.cardArtText}><small>FCL NEWSPAPER</small><strong>{cardLabel.label}</strong></span>:<span className={styles.fallbackTitle}>{story.category}</span>}
     </div>
    </>:<div className={styles.fallback}><span>FCL</span><small>{story.source.toUpperCase()}</small></div>}
  </div>;
@@ -208,11 +238,11 @@ function StoryImage({src,story}:{src:string;story:Story}){
 function Article({story,onOpen,lead=false,compact=false}:{story:Story;onOpen:(s:Story)=>void;lead?:boolean;compact?:boolean}){
  return <article className={`${styles.article} ${lead?styles.lead:''} ${compact?styles.compact:''}`}>
   <button type="button" onClick={()=>onOpen(story)} className={styles.articleButton}>
-   {!compact&&<Cover story={story}/>}
+   {!compact&&<Cover story={story} card/>}
    <div className={styles.storyCopy}>
     <div className={styles.kicker}>{story.category} {story.newsType==='Breaking'?' · BREAKING':''}</div>
     {lead?<h2>{story.title}</h2>:<h3>{story.title}</h3>}
-    <div className={styles.meta}>{dateLabel(story.date)}{story.author&&` · ${story.author}`}</div>
+    <div className={styles.meta}>{story.portal==='fclOnline'?'খেলার আমন্ত্রণ':dateLabel(story.date)}{story.author&&` · ${story.author}`}</div>
     {!compact&&<p className={styles.excerpt}>{preview(story.content)}</p>}
     <span className={styles.read}>বিস্তারিত পড়ুন →</span>
    </div>
@@ -222,12 +252,16 @@ function Article({story,onOpen,lead=false,compact=false}:{story:Story;onOpen:(s:
 async function get(path:string,signal:AbortSignal){const r=await fetch(path,{cache:'no-store',signal});if(!r.ok)throw Error(path);return r.json();}
 export default function FCLPaperNewsPortal(){
  const [news,setNews]=useState<Story[]>([]),[pool,setPool]=useState<Story[]>([]),[random,setRandom]=useState<Story[]>([]),[category,setCategory]=useState('সব খবর'),[query,setQuery]=useState(''),[page,setPage]=useState(1),[open,setOpen]=useState<Story|null>(null),[loading,setLoading]=useState(true),[errors,setErrors]=useState<string[]>([]),[updated,setUpdated]=useState(''),[edition,setEdition]=useState(''),[logoError,setLogoError]=useState(false);const dataRef=useRef({news:[] as Story[],pool:[] as Story[],signature:''});const closeRef=useRef<HTMLButtonElement>(null);
- const fixed=useMemo(()=>{const p=ordered(pool);return unique(['matches','highVoltage','extraordinary','rankings','records','tournaments','players','fclOnline','birthday','memories'].flatMap(k=>p.find(x=>x.portal===k)?[p.find(x=>x.portal===k)!]:[]));},[pool]);
+ const fixed=useMemo(()=>{const p=ordered(pool);const online=p.filter(x=>x.portal==='fclOnline');const chosen=online[Math.floor(Math.random()*online.length)];return unique(['matches','highVoltage','extraordinary','rankings','records','tournaments','players','fclOnline','birthday','memories'].flatMap(k=>k==='fclOnline'?(chosen?[chosen]:[]):p.find(x=>x.portal===k)?[p.find(x=>x.portal===k)!]:[]));},[pool]);
  const heroFallback=useMemo(()=>{const list=pool.filter(x=>x.id.startsWith('fcl-top3-'));return list.length?list[Math.floor(Date.now()/86400000)%list.length]:undefined;},[pool]);
  const featured=featured0(news)||heroFallback;
  const sideLists=useMemo(()=>{const manualSide=news.filter(x=>x.id!==featured?.id).slice(0,4);const pf=fixed.filter(x=>x.id!==featured?.id);const total=manualSide.length+pf.length;const leftFixed=Math.max(0,Math.ceil(total/2)-manualSide.length);const split=pf.length-leftFixed;return {left:[...manualSide,...pf.slice(split)],right:pf.slice(0,split)};},[news,fixed,featured]);
- useEffect(()=>{const controller=new AbortController();let busy=false;setEdition(new Intl.DateTimeFormat('bn-BD',{dateStyle:'full',timeZone:'Asia/Dhaka'}).format(new Date()));async function load(){if(busy)return;busy=true;const paths=['/api/newspaper','/api/matches','/api/thrillers-data','/api/fcl-memories','/api/fcl-data'];const result=await Promise.allSettled(paths.map(p=>get(p,controller.signal)));if(controller.signal.aborted)return;const old=dataRef.current;let nextNews=old.news;let nextPool=old.pool;const failures:string[]=[];result.forEach((r,i)=>{if(r.status==='rejected'){failures.push(paths[i]);return;}const d=r.value;let incoming:Story[]=[];let keys:string[]=[];if(i===0){if(!Array.isArray(d.news)){failures.push(paths[i]);return;}nextNews=ordered(rows(d.news).map(manual).filter(x=>x.title&&x.content));return;}if(i===1){incoming=rows(d.matches??d).map((r,j)=>portal(r,j,'matches')).filter(x=>x.title&&x.content);keys=['matches'];}else if(i===2){incoming=[...rows(d.highVoltage).map((r,j)=>portal(r,j,'highVoltage')),...rows(d.extraordinary).map((r,j)=>portal(r,j,'extraordinary'))].filter(x=>x.title&&x.content);keys=['highVoltage','extraordinary'];}else if(i===3){incoming=rows(d.memories??d.data).map((r,j)=>portal(r,j,'memories')).filter(x=>x.title&&x.content);keys=['memories'];}else if(i===4){incoming=fclPortalStories(d).filter(x=>x.title&&x.content);keys=['rankings','records','tournaments','players','fclOnline','birthday'];}nextPool=[...nextPool.filter(x=>!keys.includes(x.portal||'')),...incoming];});nextPool=ordered(nextPool);const sig=JSON.stringify([nextNews,nextPool]);if(sig!==old.signature){dataRef.current={news:nextNews,pool:nextPool,signature:sig};setNews(nextNews);setPool(nextPool);setRandom(prev=>randomSix(nextPool,nextNews,prev));}setErrors(failures);setUpdated(new Intl.DateTimeFormat('bn-BD',{timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date()));setLoading(false);busy=false;}void load();const timer=setInterval(()=>void load(),300000);return()=>{controller.abort();clearInterval(timer);};},[]);
+ useEffect(()=>{const controller=new AbortController();let busy=false;setEdition(new Intl.DateTimeFormat('bn-BD',{dateStyle:'full',timeZone:'Asia/Dhaka'}).format(new Date()));async function load(){if(busy)return;busy=true;const paths=['/api/newspaper','/api/matches','/api/thrillers-data','/api/fcl-memories','/api/fcl-data'];const result=await Promise.allSettled(paths.map(p=>get(p,controller.signal)));if(controller.signal.aborted)return;const old=dataRef.current;let nextNews=old.news;let nextPool=old.pool;const failures:string[]=[];result.forEach((r,i)=>{if(r.status==='rejected'){failures.push(paths[i]);return;}const d=r.value;let incoming:Story[]=[];let keys:string[]=[];if(i===0){if(!Array.isArray(d.news)){failures.push(paths[i]);return;}nextNews=ordered(rows(d.news).map(manual).filter(x=>x.title&&x.content));return;}if(i===1){incoming=rows(d.matches??d).map((r,j)=>portal(r,j,'matches')).filter(x=>x.title&&x.content);keys=['matches'];}else if(i===2){incoming=[...rows(d.highVoltage).map((r,j)=>portal(r,j,'highVoltage')),...rows(d.extraordinary).map((r,j)=>portal(r,j,'extraordinary'))].filter(x=>x.title&&x.content);keys=['highVoltage','extraordinary'];}else if(i===3){incoming=rows(d.memories??d.data).map((r,j)=>portal(r,j,'memories')).filter(x=>x.title&&x.content);keys=['memories'];}else if(i===4){incoming=fclPortalStories(d).filter(x=>x.title&&x.content);keys=['rankings','records','tournaments','players','fclOnline','birthday'];}nextPool=[...nextPool.filter(x=>!keys.includes(x.portal||'')),...incoming];});nextPool=nextPool.filter(x=>x.portal!=='fclOnline');if(!nextNews.some(x=>x.category===CATEGORIES[3]))nextPool.push(...onlineInvitations());nextPool=ordered(nextPool);const sig=JSON.stringify([nextNews,nextPool]);if(sig!==old.signature){dataRef.current={news:nextNews,pool:nextPool,signature:sig};setNews(nextNews);setPool(nextPool);setRandom(prev=>randomSix(nextPool,nextNews,prev));}setErrors(failures);setUpdated(new Intl.DateTimeFormat('bn-BD',{timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date()));setLoading(false);busy=false;}void load();const timer=setInterval(()=>void load(),300000);return()=>{controller.abort();clearInterval(timer);};},[]);
  useEffect(()=>{if(!open)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';const prev=document.activeElement as HTMLElement|null;closeRef.current?.focus();const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(null);};window.addEventListener('keydown',key);return()=>{document.body.style.overflow=before;window.removeEventListener('keydown',key);prev?.focus();};},[open]);
  const breaking=news.filter(x=>x.newsType==='Breaking');const allStories=useMemo(()=>ordered([...news,...pool]),[news,pool]);const filtered=useMemo(()=>(category==='সব খবর'&&!query.trim()?news:allStories).filter(x=>(category==='সব খবর'||x.category===category)&&`${x.title} ${x.content} ${x.author}`.toLowerCase().includes(query.trim().toLowerCase())),[news,allStories,category,query]);const active=category!=='সব খবর'||!!query.trim();const remaining=filtered;const total=Math.max(1,Math.ceil(remaining.length/8));const current=Math.min(page,total);
- return <div className={styles.paper}><main className={styles.shell}><header className={styles.header}><div className={styles.top}><Link href="/">← FCL Home</Link><span>{edition||'FCL Digital Edition'}</span><span>APP • FACEBOOK</span></div><div className={styles.masthead}>{!logoError&&<img src="/fcl-paper-logo.jpeg" alt="FCL Newspaper logo" onError={()=>setLogoError(true)}/>}<div><div className={styles.eyebrow}>THE VOICE OF FACEBOOK CRICKET LEAGUE</div><h1>FCL <span>NEWSPAPER</span></h1><p>Every Match. Every Moment. Every Story.</p></div></div><div className={styles.edition}><span>ডিজিটাল সংস্করণ</span><span>NEWS • CRICKET • COMMUNITY</span><span>{updated?`আপডেট ${updated}`:'FCL News Desk'}</span></div></header><nav className={styles.nav} aria-label="News categories">{['সব খবর',...CATEGORIES,...Array.from(new Set([...news,...pool].map(x=>x.category))).filter(x=>x&&!CATEGORIES.includes(x))].map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>{setCategory(c);setPage(1);}}>{c}</button>)}</nav><div className={styles.search}><input type="search" aria-label="Search newspaper" placeholder="সংবাদ খুঁজুন…" value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/>{active&&<button onClick={()=>{setQuery('');setCategory('সব খবর');setPage(1);}}>সব দেখুন</button>}</div>{errors.length>0&&<p className={styles.notice}>কিছু সংবাদ উৎস এখন পাওয়া যাচ্ছে না। আগের পাওয়া তথ্য থাকলে সেটি দেখানো হচ্ছে।</p>}{loading?<div className={styles.notice}>সংবাদ লোড হচ্ছে…</div>:<>{!active&&<>{breaking.length>0&&<div className={styles.breaking}><strong>BREAKING</strong><div>{breaking.map(x=><button key={x.id} onClick={()=>setOpen(x)}>{x.title}</button>)}</div></div>}<div className={styles.front}><aside className={styles.sidebar}><h2 className={styles.sectionTitle}>সর্বশেষ সংবাদ</h2>{sideLists.left.map(x=><Article key={x.id} story={x} onOpen={setOpen} compact/>)}{!sideLists.left.length&&<p className={styles.meta}>আরও সংবাদ প্রকাশিত হলে এখানে দেখা যাবে।</p>}</aside><section className={styles.center}><div className={styles.sectionTitle}>প্রধান সংবাদ <span>EDITOR'S DESK</span></div>{featured?<Article story={featured} onOpen={setOpen} lead/>:<div className={styles.empty}>নতুন সংবাদ প্রকাশের পর এখানে প্রধান শিরোনাম দেখা যাবে।</div>}</section><aside className={styles.sidebar}><h2 className={styles.sectionTitle}>FCL আপডেট</h2>{sideLists.right.map(x=><Article key={x.id} story={x} onOpen={setOpen} compact/>)}{!fixed.length&&<p className={styles.meta}>পোর্টালের তথ্য পাওয়া যায়নি।</p>}</aside></div><section className={styles.universe}><div className={styles.sectionHead}><div><div className={styles.eyebrow}>DISCOVER FCL</div><h2>From the FCL Universe</h2><p>নতুন ও পুরোনো গল্পের সমন্বয় · স্বয়ংক্রিয় নির্বাচন</p></div><button onClick={()=>setRandom(prev=>randomSix(pool,news,prev))}>↻ নতুন গল্প</button></div><div className={styles.grid}>{random.filter(x=>x.id!==featured?.id).map(x=><Article key={x.id} story={x} onOpen={setOpen}/>)}</div>{!random.length&&<p className={styles.meta}>পর্যাপ্ত আলাদা পোর্টাল সংবাদ পাওয়া যায়নি।</p>}</section></>}<section><div className={styles.sectionHead}><h2>{active?'খোঁজার ফলাফল':'সব প্রকাশিত সংবাদ'}</h2><span>{remaining.length} সংবাদ</span></div><div className={styles.archive}>{remaining.slice((current-1)*8,current*8).map(x=><Article key={x.id} story={x} onOpen={setOpen}/>)}</div>{!remaining.length&&<div className={styles.empty}>কোনো সংবাদ পাওয়া যায়নি।</div>}{total>1&&<div className={styles.pagination}><button disabled={current===1} onClick={()=>setPage(current-1)}>← পূর্ববর্তী</button><span>{current} / {total}</span><button disabled={current===total} onClick={()=>setPage(current+1)}>পরবর্তী →</button></div>}</section></>}<footer className={styles.footer}><strong>FCL NEWSPAPER</strong><p>FCL-এর প্রতিটি গল্প, এক মলাটে।</p><small>Facebook Cricket League · Digital Gaming Community</small></footer></main>{open&&<div className={styles.overlay} onClick={()=>setOpen(null)}><section role="dialog" aria-modal="true" aria-labelledby="paper-article-title" className={styles.dialog} onClick={e=>e.stopPropagation()}><div className={styles.dialogTop}><span>FCL NEWSPAPER</span><button ref={closeRef} onClick={()=>setOpen(null)} aria-label="Close article">✕</button></div><div className={styles.dialogBody}><div className={styles.kicker}>{open.category}</div><h2 id="paper-article-title">{open.title}</h2><div className={styles.meta}>{dateLabel(open.date)} · {open.author||open.source}</div><Cover story={open}/><div className={styles.fullText}>{open.content.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((s,i)=>s.startsWith('*')&&s.endsWith('*')?<strong key={i}>{s.replace(/^\*+|\*+$/g,'')}</strong>:<span key={i}>{s}</span>)}</div>{safeLink(open.sourceUrl)&&<a className={styles.source} href={safeLink(open.sourceUrl)} target="_blank" rel="noopener noreferrer">{open.portal?`মূল পোর্টাল: ${open.source}`:'মূল Facebook পোস্ট'} ↗</a>}</div></section></div>}</div>;
+ const categoryList=['সব খবর',...CATEGORIES,...Array.from(new Set([...news,...pool].map(x=>x.category))).filter(x=>x&&x!=='সব খবর'&&!CATEGORIES.includes(x))];
+ const navRef=useRef<HTMLElement>(null);
+ const chooseCategory=(c:string)=>{setCategory(c);setPage(1);setQuery('');};
+ useEffect(()=>{const nav=navRef.current;const button=nav?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');if(nav&&button){const n=nav.getBoundingClientRect(),b=button.getBoundingClientRect();if(b.left<n.left||b.right>n.right)nav.scrollBy({left:b.left-n.left-(n.width-b.width)/2,behavior:'smooth'});}},[category]);
+ return <div className={styles.paper}><main className={styles.shell}><header className={styles.header}><div className={styles.top}><Link href="/">← FCL Home</Link><span>{edition||'FCL Digital Edition'}</span><span>APP • FACEBOOK</span></div><div className={styles.masthead}>{!logoError&&<img src="/fcl-paper-logo.jpeg" alt="FCL Newspaper logo" onError={()=>setLogoError(true)}/>}<div><div className={styles.eyebrow}>THE VOICE OF FACEBOOK CRICKET LEAGUE</div><h1>FCL <span>NEWSPAPER</span></h1><p>Every Match. Every Moment. Every Story.</p></div></div><div className={styles.edition}><span>ডিজিটাল সংস্করণ</span><span>NEWS • CRICKET • COMMUNITY</span><span>{updated?`আপডেট ${updated}`:'FCL News Desk'}</span></div></header><div className={styles.categoryDock}><div className={styles.categoryTools}><label className={styles.categoryPicker}><span>☰ বিভাগসমূহ</span><select aria-label="সকল সংবাদ বিভাগ" value={category} onChange={e=>chooseCategory(e.target.value)}>{categoryList.map(c=><option key={c} value={c}>{c}</option>)}</select></label><span className={styles.categoryCurrent}>{category}</span></div><div className={styles.categoryRail}><button type="button" className={styles.categoryArrow} aria-label="আগের বিভাগগুলো" onClick={()=>navRef.current?.scrollBy({left:-300,behavior:'smooth'})}>‹</button><nav ref={navRef} className={styles.nav} aria-label="News categories">{categoryList.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>chooseCategory(c)}>{c}</button>)}</nav><button type="button" className={styles.categoryArrow} aria-label="পরের বিভাগগুলো" onClick={()=>navRef.current?.scrollBy({left:300,behavior:'smooth'})}>›</button></div></div><div className={styles.search}><input type="search" aria-label="Search newspaper" placeholder="সংবাদ খুঁজুন…" value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/>{active&&<button onClick={()=>{setQuery('');setCategory('সব খবর');setPage(1);}}>সব দেখুন</button>}</div>{errors.length>0&&<p className={styles.notice}>কিছু সংবাদ উৎস এখন পাওয়া যাচ্ছে না। আগের পাওয়া তথ্য থাকলে সেটি দেখানো হচ্ছে।</p>}{loading?<div className={styles.notice}>সংবাদ লোড হচ্ছে…</div>:<>{!active&&<>{breaking.length>0&&<div className={styles.breaking}><strong>BREAKING</strong><div>{breaking.map(x=><button key={x.id} onClick={()=>setOpen(x)}>{x.title}</button>)}</div></div>}<div className={styles.front}><aside className={styles.sidebar}><h2 className={styles.sectionTitle}>সর্বশেষ সংবাদ</h2>{sideLists.left.map(x=><Article key={x.id} story={x} onOpen={setOpen} compact/>)}{!sideLists.left.length&&<p className={styles.meta}>আরও সংবাদ প্রকাশিত হলে এখানে দেখা যাবে।</p>}</aside><section className={styles.center}><div className={styles.sectionTitle}>প্রধান সংবাদ <span>EDITOR'S DESK</span></div>{featured?<Article story={featured} onOpen={setOpen} lead/>:<div className={styles.empty}>নতুন সংবাদ প্রকাশের পর এখানে প্রধান শিরোনাম দেখা যাবে।</div>}</section><aside className={styles.sidebar}><h2 className={styles.sectionTitle}>FCL আপডেট</h2>{sideLists.right.map(x=><Article key={x.id} story={x} onOpen={setOpen} compact/>)}{!fixed.length&&<p className={styles.meta}>পোর্টালের তথ্য পাওয়া যায়নি।</p>}</aside></div><section className={styles.universe}><div className={styles.sectionHead}><div><div className={styles.eyebrow}>DISCOVER FCL</div><h2>From the FCL Universe</h2><p>নতুন ও পুরোনো গল্পের সমন্বয় · স্বয়ংক্রিয় নির্বাচন</p></div><button onClick={()=>setRandom(prev=>randomSix(pool,news,prev))}>↻ নতুন গল্প</button></div><div className={styles.grid}>{random.filter(x=>x.id!==featured?.id).map(x=><Article key={x.id} story={x} onOpen={setOpen}/>)}</div>{!random.length&&<p className={styles.meta}>পর্যাপ্ত আলাদা পোর্টাল সংবাদ পাওয়া যায়নি।</p>}</section></>}<section><div className={styles.sectionHead}><h2>{active?'খোঁজার ফলাফল':'সব প্রকাশিত সংবাদ'}</h2><span>{remaining.length} সংবাদ</span></div><div className={styles.archive}>{remaining.slice((current-1)*8,current*8).map(x=><Article key={x.id} story={x} onOpen={setOpen}/>)}</div>{!remaining.length&&<div className={styles.empty}>কোনো সংবাদ পাওয়া যায়নি।</div>}{total>1&&<div className={styles.pagination}><button disabled={current===1} onClick={()=>setPage(current-1)}>← পূর্ববর্তী</button><span>{current} / {total}</span><button disabled={current===total} onClick={()=>setPage(current+1)}>পরবর্তী →</button></div>}</section></>}<footer className={styles.footer}><strong>FCL NEWSPAPER</strong><p>FCL-এর প্রতিটি গল্প, এক মলাটে।</p><small>Facebook Cricket League · Digital Gaming Community</small></footer></main>{open&&<div className={styles.overlay} onClick={()=>setOpen(null)}><section role="dialog" aria-modal="true" aria-labelledby="paper-article-title" className={styles.dialog} onClick={e=>e.stopPropagation()}><div className={styles.dialogTop}><span>FCL NEWSPAPER</span><button ref={closeRef} onClick={()=>setOpen(null)} aria-label="Close article">✕</button></div><div className={styles.dialogBody}><div className={styles.kicker}>{open.category}</div><h2 id="paper-article-title">{open.title}</h2><div className={styles.meta}>{open.portal==='fclOnline'?'খেলার আমন্ত্রণ':dateLabel(open.date)} · {open.author||open.source}</div><Cover story={open}/><div className={styles.fullText}>{open.content.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((s,i)=>s.startsWith('*')&&s.endsWith('*')?<strong key={i}>{s.replace(/^\*+|\*+$/g,'')}</strong>:<span key={i}>{s}</span>)}</div>{open.category===CATEGORIES[3]&&open.portal!=='fclOnline'&&<Link className={styles.source} href="/play">FCL Online — খেলতে যান ↗</Link>}{safeLink(open.sourceUrl)&&<a className={styles.source} href={safeLink(open.sourceUrl)} target="_blank" rel="noopener noreferrer">{open.portal?`মূল পোর্টাল: ${open.source}`:'মূল Facebook পোস্ট'} ↗</a>}</div></section></div>}</div>;
 }
