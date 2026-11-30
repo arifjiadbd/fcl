@@ -160,3 +160,154 @@
   -webkit-line-clamp: 4; word-break: break-word;
 }
 .dialogBody .cover.fallbackCover .fallbackLogo { height: auto; width: 15%; max-height: none; }
+
+/* Responsive editorial repair: size the layout from the actual newspaper shell,
+   not only the browser viewport. This also works inside narrow embedded views. */
+.shell {
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.paper,
+.shell,
+.front,
+.front > .sidebar,
+.front > .center,
+.article,
+.articleButton,
+.storyCopy,
+.universe,
+.grid,
+.archive {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Keep the lead story full-width on narrow screens while allowing portrait
+   artwork to sit beside its text when the card has enough real width. */
+@container (max-width: 650px) {
+  .front {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    width: 100%;
+    margin: 18px 0 26px;
+  }
+
+  .front > .center,
+  .front > .sidebar,
+  .front > .sidebar:last-child {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+    width: 100%;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+  }
+
+  .front > .center {
+    display: block;
+    order: -2;
+  }
+
+  .front > .sidebar:first-child {
+    order: -1;
+  }
+
+  .front > .sidebar:last-child {
+    order: 0;
+  }
+
+  .front > .sidebar > .sectionTitle {
+    grid-column: 1 / -1;
+  }
+
+  .front > .center > .sectionTitle {
+    width: 100%;
+  }
+
+  .front > .center > .article,
+  .front > .center > .empty {
+    width: 100%;
+  }
+
+  .front > .sidebar > .article {
+    width: 100%;
+    margin: 0;
+  }
+
+  .lead .articleButton:has(> .portraitCover) {
+    display: grid;
+    grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+    align-items: start;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .lead .articleButton:has(> .portraitCover) .cover {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .lead .articleButton:has(> .portraitCover) .storyCopy {
+    min-width: 0;
+  }
+
+  .lead .articleButton:has(> .portraitCover) .kicker {
+    margin-top: 0;
+  }
+
+  .lead h2 {
+    font-size: clamp(18px, 4cqw, 24px);
+    line-height: 1.42;
+    overflow-wrap: anywhere;
+  }
+
+  .lead .excerpt {
+    -webkit-line-clamp: 4;
+  }
+
+  .grid,
+  .archive {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .grid > .article,
+  .archive > .article {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .grid .cover,
+  .archive .cover {
+    max-width: 100%;
+  }
+}
+
+/* Very narrow phones: stack cards instead of squeezing Bengali text. */
+@container (max-width: 360px) {
+  .front > .sidebar,
+  .front > .sidebar:last-child,
+  .grid,
+  .archive {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lead .articleButton:has(> .portraitCover) {
+    grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
+    gap: 9px;
+  }
+
+  .lead h2 {
+    font-size: 18px;
+  }
+}
