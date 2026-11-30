@@ -19,14 +19,20 @@ function playerPhoto(r:Row){const v=read(r,'photoUrl','photo','Photo','Photo URL
 const preview=(s:string)=>s.replace(/\*+/g,'').replace(/\s+/g,' ').trim();
 const ordered=(s:Story[])=>[...s].sort((a,b)=>stamp(b.date)-stamp(a.date)||b.id.localeCompare(a.id,undefined,{numeric:true}));
 const unique=(s:Story[])=>{const seen=new Set<string>();return s.filter(x=>{const k=x.title.trim().toLowerCase().replace(/\s+/g,' ');if(!k||seen.has(k))return false;seen.add(k);return true;});};
-function manual(r:Row,i:number):Story{return {id:`news-${read(r,'rowIndex')||i}`,category:read(r,'category','Category'),title:read(r,'title','Title'),author:read(r,'author','Author')||'FCL News Desk',date:read(r,'date','Date'),content:read(r,'content','Content'),imageUrl:read(r,'imageUrl','ImageUrl'),sourceUrl:read(r,'fbPostUrl','FbPostUrl'),source:'FCL News Desk',newsType:read(r,'newsType','NewsType')||'Normal'};}
+function normalizeCategory(value:string){return /social buzz|ফেসবুক ও মেসেঞ্জার|entertainment|বিনোদন/i.test(value)?CATEGORIES[9]:value;}
+function memoryCategory(r:Row){const c=read(r,'category','Category');return /story|poem|humor|song|comedy|drama|গল্প|কবিতা|কৌতুক|গান|নাটক|বিনোদন/i.test(c)?CATEGORIES[9]:CATEGORIES[10];}
+function positiveStat(r:Row,key:string){const v=read(r,key);const n=Number(v.replace(/,/g,''));return v&&Number.isFinite(n)&&n>0?n:null;}
+const bn=(n:number)=>new Intl.NumberFormat('bn-BD',{maximumFractionDigits:2}).format(n);
+function statLine(r:Row,fields:[string,string][]){return fields.flatMap(([key,label])=>{const n=positiveStat(r,key);return n===null?[]:[`${bn(n)} ${label}`];}).join(', ');}
+const performanceFields:[string,string][]=[['matches','ম্যাচ'],['runs','রান'],['wickets','উইকেট'],['fours','চার'],['sixes','ছক্কা']];
+function manual(r:Row,i:number):Story{return {id:`news-${read(r,'rowIndex')||i}`,category:normalizeCategory(read(r,'category','Category')),title:read(r,'title','Title'),author:read(r,'author','Author')||'FCL News Desk',date:read(r,'date','Date'),content:read(r,'content','Content'),imageUrl:read(r,'imageUrl','ImageUrl'),sourceUrl:read(r,'fbPostUrl','FbPostUrl'),source:'FCL News Desk',newsType:read(r,'newsType','NewsType')||'Normal'};}
 function portal(r:Row,i:number,p:string):Story{
  const base={id:`${p}-${read(r,'id','rowIndex')||i}`,author:read(r,'author'),date:read(r,'date','Date','matchYear','Match Year'),imageUrl:read(r,'thumbnail','photo','Photo','Thumbnail / Photo','imageUrl'),newsType:'Normal',portal:p};
  if(p==='matches')return {...base,category:CATEGORIES[0],title:read(r,'matchTitle','title','Match Title'),content:read(r,'summary','Summary'),sourceUrl:'/matches'+(read(r,'id')?`?match=${encodeURIComponent(read(r,'id'))}&q=${encodeURIComponent(read(r,'matchTitle','title','Match Title'))}`:`?q=${encodeURIComponent(read(r,'matchTitle','title','Match Title'))}`),source:'Match Directory'};
  if(p==='highVoltage')return {...base,category:CATEGORIES[0],title:read(r,'matchTitle','Match Title'),content:read(r,'description','Description'),sourceUrl:`/thrillers?item=${i}`,source:'High Voltage Matches'};
  if(p==='extraordinary')return {...base,category:'অসাধারণ পারফরম্যান্স (Extraordinary Performance)',title:read(r,'performanceTitle','Performance Title'),content:read(r,'description','Description'),author:read(r,'playerName','Player Name'),sourceUrl:`/extraordinary?item=${i}`,source:'Extraordinary Performances'};
- if(p==='series')return {...base,category:CATEGORIES[2],title:[read(r,'series_name')||'ধারাবাহিক গল্প',read(r,'episode_title')||`পর্ব ${read(r,'episode_no')||i+1}`].join(' — '),author:read(r,'Author'),date:read(r,'publish_date'),content:read(r,'Content','summary'),sourceUrl:`/memories?memory=${900000+i}`,source:'FCL Series Archive'};
- return {...base,category:CATEGORIES[10],title:read(r,'title','Title'),content:read(r,'content','Content'),sourceUrl:`/memories?memory=${Number(r.id)||i+1}`,source:'Memories & Adda'};
+ if(p==='series')return {...base,category:CATEGORIES[9],title:[read(r,'series_name')||'ধারাবাহিক গল্প',read(r,'episode_title')||`পর্ব ${read(r,'episode_no')||i+1}`].join(' — '),author:read(r,'Author'),date:read(r,'publish_date'),content:read(r,'Content','summary'),sourceUrl:`/memories?memory=${900000+i}`,source:'FCL Series Archive'};
+ return {...base,category:memoryCategory(r),title:read(r,'title','Title'),content:read(r,'content','Content'),sourceUrl:`/memories?memory=${Number(r.id)||i+1}`,source:'Memories & Adda'};
 }
 // Evergreen editorial invitations, independent of player statistics.
 function onlineInvitations():Story[]{
@@ -75,70 +81,60 @@ function fclPortalStories(data:Row):Story[]{
   out.push({
    id:`fcl-ranking-${rank}-${read(player,'id')||index}`,
    category:CATEGORIES[4],
-   title:`FCL All-Time Ranking #${rank}: ${read(player,'name')}`,
+   title:`সর্বকালীন এফসিএল র‍্যাংকিংয়ে ${bn(rank)} নম্বরে ${read(player,'name')}`,
    author:'FCL Rankings & MVP',
    date:read(player,'lastPlayed')||read(player,'debutYear'),
-   content:`FCL-এর অফিসিয়াল All-Time Points Formula অনুযায়ী ${read(player,'name')} বর্তমানে ${rank===1?'শীর্ষ':`${rank} নম্বরে`} অবস্থান করছেন। তাঁর অর্জিত পয়েন্ট ${points(player).toLocaleString('en-US')}।\n\nরান: ${read(player,'runs')||'0'} · উইকেট: ${read(player,'wickets')||'0'} · ম্যাচ: ${read(player,'matches')||'0'} · MVP: ${read(player,'mot')||'0'}`,
+   content:`এফসিএলের সর্বকালীন পয়েন্ট তালিকায় ${read(player,'name')} ${bn(rank)} নম্বরে অবস্থান করছেন। নির্ধারিত পয়েন্ট পদ্ধতিতে তাঁর সংগ্রহ ${bn(points(player))} পয়েন্ট।${statLine(player,performanceFields)?`\n\nক্যারিয়ার পরিসংখ্যান: ${statLine(player,performanceFields)}।`:''}\n\nখেলোয়াড়ের বিস্তারিত পরিসংখ্যান দেখতে মূল পোর্টালে যান।`,
    imageUrl:playerPhoto(player),sourceUrl:`/players?player=${encodeURIComponent(read(player,'name'))}`,source:'Players & Stat Cards (Ranking)',newsType:'Normal',portal:'rankings'
   });
  });
- const recordSpecs=[
-  {key:'maxRuns',label:'সর্বোচ্চ টুর্নামেন্ট রান',unit:'রান',id:'max-runs'},
-  {key:'maxWickets',label:'সর্বোচ্চ টুর্নামেন্ট উইকেট',unit:'উইকেট',id:'max-wickets'},
-  {key:'mom',label:'Man of the Match অর্জন',unit:'বার',id:'mom-awards'}
- ];
- recordSpecs.forEach(spec=>{
-  const holder=[...players].sort((a,b)=>(Number(b[spec.key])||0)-(Number(a[spec.key])||0))[0];
-  const value=Number(holder?.[spec.key])||0;
-  if(!holder||value<=0)return;
-  out.push({
-   id:`fcl-record-${spec.id}`,category:CATEGORIES[5],
-   title:`${spec.label}: ${read(holder,'name')}`,
-   author:'FCL Records & Performance',date:read(holder,'lastPlayed')||read(holder,'debutYear'),
-   content:`FCL-এর রেকর্ড ডেটা অনুযায়ী ${read(holder,'name')} ${spec.label.toLowerCase()} তালিকায় উল্লেখযোগ্য অবস্থানে রয়েছেন। মোট ${value.toLocaleString('en-US')} ${spec.unit}।`,
-   imageUrl:playerPhoto(holder),sourceUrl:spec.key==='mom'?`/players?player=${encodeURIComponent(read(holder,'name'))}`:`/records?player=${encodeURIComponent(read(holder,'name'))}&record=${spec.id}`,source:'Hall of Fame & Records',newsType:'Normal',portal:'records'
-  });
- });
- const top3=(key:string,label:string,unit:string,id:string)=>{
-  const list=[...players].filter(x=>(Number(x[key])||0)>0).sort((a,b)=>(Number(b[key])||0)-(Number(a[key])||0)).slice(0,3);
+ // Career record leaders; never use Man of the Match counts for editorial stories.
+ const recordSpecs:[string,string,string,string][]=[
+ ['runs','সর্বাধিক ক্যারিয়ার রান','রান','runs'],['wickets','সর্বাধিক ক্যারিয়ার উইকেট','উইকেট','wickets'],
+ ['maxRuns','এক টুর্নামেন্টে সর্বোচ্চ রান','রান','maxruns'],['maxWickets','এক টুর্নামেন্টে সর্বোচ্চ উইকেট','উইকেট','maxwickets'],
+ ['fours','সর্বাধিক চার','চার','fours'],['sixes','সর্বাধিক ছক্কা','ছক্কা','sixes'],['hatTricks','সর্বাধিক হ্যাটট্রিক','হ্যাটট্রিক','hattricks'],
+ ['matches','সর্বাধিক ম্যাচ','ম্যাচ','matches'],['totalTournament','সর্বাধিক টুর্নামেন্টে অংশগ্রহণ','টুর্নামেন্ট','tournaments'],
+ ['champion','সর্বাধিক শিরোপা জয়','বার','champions'],['runnersUp','সর্বাধিক রানার্সআপ','বার','runnersup'],
+ ['totalFinal','সর্বাধিক ফাইনাল','ফাইনাল','finals'],['highestRunScorer','সর্বাধিকবার টুর্নামেন্টের সর্বোচ্চ রান সংগ্রাহক','বার','runking'],
+ ['topWicketTaker','সর্বাধিকবার টুর্নামেন্টের সর্বোচ্চ উইকেট শিকারি','বার','wicketking'],['innings','সর্বাধিক ইনিংস','ইনিংস','innings'],['notOut','সর্বাধিক অপরাজিত ইনিংস','ইনিংস','notout']];
+ recordSpecs.forEach(([key,label,unit,id])=>{
+  const list=players.filter(r=>positiveStat(r,key)!==null).sort((a,b)=>positiveStat(b,key)!-positiveStat(a,key)!);
   if(!list.length)return;
-  out.push({id:`fcl-top3-${id}`,category:CATEGORIES[5],title:`FCL সর্বকালের শীর্ষ ৩: ${label}`,author:'FCL Records & Performance',date:read(list[0],'lastPlayed')||read(list[0],'debutYear'),
-   content:`FCL-এর অফিসিয়াল রেকর্ড অনুযায়ী ${label} তালিকার প্রথম তিনজন:\n\n${list.map((x,i)=>`${i+1}. ${read(x,'name')} — ${(Number(x[key])||0).toLocaleString('en-US')} ${unit}`).join('\n')}\n\nপ্রথম স্থানে আছেন ${read(list[0],'name')}।`,
-   imageUrl:playerPhoto(list[0]),sourceUrl:id==='top-mom'?`/players?player=${encodeURIComponent(read(list[0],'name'))}`:`/records?record=${id}`,source:'Hall of Fame & Records',newsType:'Normal',portal:'records'});
- };
- top3('runs','সর্বোচ্চ রান সংগ্রাহক','রান','top-runs');
- top3('wickets','সর্বোচ্চ উইকেট শিকারি','উইকেট','top-wickets');
- top3('mom','Man of the Match অর্জনকারী','বার','top-mom');
+  const best=positiveStat(list[0],key)!;
+  const leaders=list.filter(r=>positiveStat(r,key)===best);
+  const names=leaders.map(r=>read(r,'name')).join(', ');
+  const top=list.slice(0,3).map(r=>`${read(r,'name')} — ${bn(positiveStat(r,key)!)} ${unit}`).join('\n');
+  out.push({id:`fcl-record-${id}`,category:CATEGORIES[5],title:`${label}: ${names}`,author:'এফসিএল রেকর্ড ডেস্ক',date:'',content:`এফসিএলের সংরক্ষিত রেকর্ডে ${label} বিভাগে ${bn(best)} ${unit} নিয়ে ${names} ${leaders.length>1?'যৌথভাবে শীর্ষে রয়েছেন':'শীর্ষে রয়েছেন'}।\n\n${list.length>1?'তালিকার প্রথম কয়েকজন:\n'+top+'\n\n':''}বিস্তারিত পরিসংখ্যান রয়েছে রেকর্ড পোর্টালে।`,imageUrl:leaders.length===1?playerPhoto(list[0]):'',sourceUrl:`/records?record=${id}`,source:'Hall of Fame & Records',newsType:'Normal',portal:'records'});
+ });
  const groups=new Map<string,Row[]>();
  tournaments.forEach(r=>{const name=read(r,'tournament');if(name){const list=groups.get(name)||[];list.push(r);groups.set(name,list);}});
  const latest=[...groups.entries()].map(([name,items])=>{const sorted=[...items].sort((a,b)=>stamp(read(b,'time'))-stamp(read(a,'time')));return {name,items:sorted,time:read(sorted[0],'time')};}).sort((a,b)=>stamp(b.time)-stamp(a.time));
  latest.forEach(tour=>{
-  // Award columns are flags, not run/wicket totals. Mirror Records' award lists.
-  const awardNames=(test:(r:Row)=>boolean)=>[...new Set(tour.items.filter(test).map(r=>read(r,'playerName')).filter(Boolean))].join(', ');
+  // Award indicators identify recipients; statistics come only from the same tournament row.
   const award=(r:Row)=>read(r,'motCpot').toUpperCase();
   const teams=(test:(r:Row)=>boolean)=>[...new Set(tour.items.filter(test).map(r=>read(r,'team')).filter(Boolean))].join(', ');
   const result=(r:Row)=>read(r,'chamRu').toUpperCase();
-  const fields=[
-   ['Champion',teams(r=>result(r).includes('CHAM')||result(r).includes('WIN'))],
-   ['Runner-up',teams(r=>!(result(r).includes('CHAM')||result(r).includes('WIN'))&&(result(r).includes('RU')||result(r).includes('RUNNER')))],
-   ['MOT',awardNames(r=>award(r).includes('MOT')&&!award(r).includes('CPOT'))],
-   ['CPOT',awardNames(r=>award(r).includes('CPOT'))],
-   ['Top Scorer',awardNames(r=>Number(r.topScorer)===1)],
-   ['Top Wicket Taker',awardNames(r=>Number(r.topWicket)===1)]
-  ];
-  const details=fields.filter(([,value])=>Boolean(value)).map(([label,value])=>`${label}: ${value}`);
-  out.push({
-   id:`fcl-tournament-${encodeURIComponent(tour.name)}`,
-   category:CATEGORIES[2],title:`${tour.name} — FCL Tournament Update`,
-   author:'FCL Tournament Records',date:tour.time,
-   content:details.length?details.join('\n'):`${tour.name}-এর টুর্নামেন্ট পরিসংখ্যান ও খেলোয়াড়দের পারফরম্যান্স FCL Records-এ সংরক্ষিত হয়েছে।`,
-   imageUrl:'',sourceUrl:`/records?tour=${encodeURIComponent(tour.name)}`,source:'Series & Tournament History',newsType:'Normal',portal:'tournaments'
+  const isChampion=(r:Row)=>/^(CHAM(?:PION)?|WIN(?:NER)?)$/i.test(result(r));
+  const champion=teams(isChampion);
+  const runner=teams(r=>!isChampion(r)&&/RU|RUNNER/.test(result(r)));
+  const awardSections:[string,(r:Row)=>boolean][]=[
+   ['টুর্নামেন্টসেরা (MOT)',r=>award(r).includes('MOT')&&!award(r).includes('CPOT')],
+   ['কুল প্লেয়ার অব দ্য টুর্নামেন্ট (CPOT)',r=>award(r).includes('CPOT')],
+   ['সর্বোচ্চ রান সংগ্রাহক',r=>Number(r.topScorer)===1],
+   ['সর্বোচ্চ উইকেট শিকারি',r=>Number(r.topWicket)===1]];
+  const details=awardSections.flatMap(([label,test])=>{
+   const seen=new Set<string>();
+   const entries=tour.items.filter(test).flatMap(r=>{const name=read(r,'playerName');if(!name||seen.has(name))return [];seen.add(name);const stats=statLine(r,performanceFields);return [`${name}${stats?` (${stats})`:''}`];});
+   return entries.length?[`${label}: ${entries.join(' ; ')}।`]:[];
   });
+  const opening=champion?`${tour.name} টুর্নামেন্টে চ্যাম্পিয়ন হয়েছে ${champion}।${runner?` রানার্সআপ ${runner}।`:''}`:`${tour.name} টুর্নামেন্টের সংরক্ষিত রেকর্ড থেকে উঠে এসেছে খেলোয়াড়দের পারফরম্যান্স ও পুরস্কারের তথ্য।${runner?` রানার্সআপ ${runner}।`:''}`;
+  out.push({id:`fcl-tournament-${encodeURIComponent(tour.name)}`,category:CATEGORIES[2],title:champion?`${tour.name}: শিরোপা ${champion}-এর, এক নজরে সেরা পারফরম্যান্স`:`${tour.name}: টুর্নামেন্টের রেকর্ড ও সেরা পারফরম্যান্স`,author:'এফসিএল টুর্নামেন্ট ডেস্ক',date:tour.time,content:[opening,...(details.length?['পুরস্কার ও টুর্নামেন্টভিত্তিক পরিসংখ্যান',...details]:[]),'বিস্তারিত তথ্যের জন্য মূল টুর্নামেন্ট রেকর্ড দেখুন।'].join('\n\n'),imageUrl:'',sourceUrl:`/records?tour=${encodeURIComponent(tour.name)}`,source:'Series & Tournament History',newsType:'Normal',portal:'tournaments'});
+
  });
  // Player Spotlight: all available players; rotation chooses a different subset.
  players.forEach(topBatter=>{
  if(!read(topBatter,'name'))return;
-  out.push({id:`player-spotlight-${read(topBatter,'id')||read(topBatter,'name')}`,category:CATEGORIES[6],title:`Player Spotlight: ${read(topBatter,'name')}`,author:'FCL Player Desk',date:read(topBatter,'lastPlayed')||read(topBatter,'debutYear'),content:`FCL-এর খেলোয়াড় পরিসংখ্যান অনুযায়ী ${read(topBatter,'name')} এখন পর্যন্ত ${read(topBatter,'runs')||'—'} রান করেছেন। তাঁর মোট ম্যাচ ${read(topBatter,'matches')||'—'}, উইকেট ${read(topBatter,'wickets')||'—'} এবং ভূমিকা ${read(topBatter,'role')||'FCL Player'}।`,imageUrl:playerPhoto(topBatter),sourceUrl:`/players?player=${encodeURIComponent(read(topBatter,'name'))}`,source:'Players & Stat Cards',newsType:'Normal',portal:'players'});
+  out.push({id:`player-spotlight-${read(topBatter,'id')||read(topBatter,'name')}`,category:CATEGORIES[6],title:`খেলোয়াড় পরিচিতি: ${read(topBatter,'name')}`,author:'FCL Player Desk',date:read(topBatter,'lastPlayed')||read(topBatter,'debutYear'),content:`এফসিএলের খেলোয়াড় তালিকায় ${read(topBatter,'name')}-এর ক্যারিয়ার পরিসংখ্যান সংরক্ষিত রয়েছে।${statLine(topBatter,performanceFields)?`\n\nক্যারিয়ার পরিসংখ্যান: ${statLine(topBatter,performanceFields)}।`:''}\n\nতাঁর বিস্তারিত তথ্য ও প্লেয়ার কার্ড দেখতে মূল পোর্টালে যান।`,imageUrl:playerPhoto(topBatter),sourceUrl:`/players?player=${encodeURIComponent(read(topBatter,'name'))}`,source:'Players & Stat Cards',newsType:'Normal',portal:'players'});
  });
  // Birthday news: today's birthdays first, then this week, then this month, else the nearest upcoming one.
  const bdays=players.map(player=>({player,next:nextBirthday(read(player,'birthday'))})).filter(x=>x.next).sort((a,b)=>a.next!.days-b.next!.days);
@@ -195,7 +191,7 @@ function fallbackImage(category:string){
  if(has('player spotlight','player','খেলোয়াড়','খেলোয়াড়','প্লেয়ার'))return '/newspaper-photoes/Player-Spotlight.jpeg';
  if(has('interview','সাক্ষাৎকার'))return '/newspaper-photoes/Interview.jpeg';
  if(has('fun','satire','মজা','ব্যঙ্গ','হাস্যরস'))return '/newspaper-photoes/Fun-Satire.jpeg';
- if(has('social','buzz','ফেসবুক','মেসেঞ্জার','সামাজিক'))return '/newspaper-photoes/Social-Buzz.jpeg';
+ if(has('social','buzz','ফেসবুক','মেসেঞ্জার','সামাজিক','entertainment','বিনোদন'))return '/newspaper-photoes/Social-Buzz.jpeg';
  if(has('memory','memories','nostalgia','স্মৃতি','স্মৃতিচারণ'))return '/newspaper-photoes/Memories.jpeg';
  if(has('fcl online','online','অনলাইন'))return '/newspaper-photoes/FCL-Online.jpeg';
  if(has('series','tournament','সিরিজ','টুর্নামেন্ট'))return '/newspaper-photoes/Series-Tournament.jpeg';
@@ -214,7 +210,7 @@ const cardArtworkLabels:Record<string,{label:string;tone:string}>={
  'Player-Spotlight.jpeg':{label:'PLAYER SPOTLIGHT',tone:'amber'},
  'Interview.jpeg':{label:'INTERVIEW',tone:'rose'},
  'Fun-Satire.jpeg':{label:'FUN & SATIRE',tone:'orange'},
- 'Social-Buzz.jpeg':{label:'SOCIAL BUZZ',tone:'violet'},
+ 'Social-Buzz.jpeg':{label:'ENTERTAINMENT',tone:'violet'},
  'Memories.jpeg':{label:'FCL MEMORIES',tone:'paper'},
  'FCL-Online.jpeg':{label:'FCL ONLINE',tone:'cyan'},
  'Series-Tournament.jpeg':{label:'FCL SERIES',tone:'goldblue'},
@@ -271,7 +267,7 @@ function FCLPaperNewsPortalContent(){
  const featured=featured0(news)||heroFallback;
  const sideLists=useMemo(()=>{const birthdays=pool.filter(x=>x.id.startsWith('birthday-today-'));const manualSide=news.filter(x=>x.id!==featured?.id);const pf=fixed.filter(x=>x.id!==featured?.id&&!birthdays.some(b=>b.id===x.id));const right=unique([...birthdays,...manualSide.slice(0,3),...pf.slice(0,5)]);const used=new Set(right.map(x=>x.id));return {left:unique([...manualSide,...pf]).filter(x=>!used.has(x.id)).slice(0,7),right};},[news,fixed,featured,pool]);
 
- useEffect(()=>{const controller=new AbortController();let busy=false;setEdition(new Intl.DateTimeFormat('bn-BD',{dateStyle:'full',timeZone:'Asia/Dhaka'}).format(new Date()));async function load(){if(busy)return;busy=true;const paths=['/api/newspaper','/api/matches','/api/thrillers-data','/api/fcl-memories','/api/fcl-data','/api/fcl-series'];const result=await Promise.allSettled(paths.map(p=>get(p,controller.signal)));if(controller.signal.aborted)return;const old=dataRef.current;let nextNews=old.news;let nextPool=old.pool;const failures:string[]=[];result.forEach((r,i)=>{if(r.status==='rejected'){failures.push(paths[i]);return;}const d=r.value;let incoming:Story[]=[];let keys:string[]=[];if(i===0){if(!Array.isArray(d.news)){failures.push(paths[i]);return;}nextNews=ordered(rows(d.news).map(manual).filter(x=>x.title&&x.content));return;}if(i===1){incoming=rows(d.matches??d).map((r,j)=>portal(r,j,'matches')).filter(x=>x.title&&x.content);keys=['matches'];}else if(i===2){incoming=[...rows(d.highVoltage).map((r,j)=>portal(r,j,'highVoltage')),...rows(d.extraordinary).map((r,j)=>portal(r,j,'extraordinary'))].filter(x=>x.title&&x.content);keys=['highVoltage','extraordinary'];}else if(i===3){incoming=rows(d.memories??d.data).map((r,j)=>portal(r,j,'memories')).filter(x=>x.title&&x.content);keys=['memories'];}else if(i===4){incoming=fclPortalStories(d).filter(x=>x.title&&x.content);keys=['rankings','records','tournaments','players','fclOnline','birthday'];}else if(i===5){incoming=rows(d.series??d).map((r,j)=>portal(r,j,'series')).filter(x=>x.title&&x.content);keys=['series'];}nextPool=[...nextPool.filter(x=>!keys.includes(x.portal||'')),...incoming];});nextPool=nextPool.filter(x=>x.portal!=='fclOnline');if(!nextNews.some(x=>x.category===CATEGORIES[3]))nextPool.push(...onlineInvitations());nextPool=ordered(nextPool);const sig=JSON.stringify([nextNews,nextPool]);if(sig!==old.signature){dataRef.current={news:nextNews,pool:nextPool,signature:sig};setNews(nextNews);setPool(nextPool);let previous:Story[]=[];try{const ids:unknown=JSON.parse(sessionStorage.getItem('fcl-news-edition-ids')||'[]');if(Array.isArray(ids))previous=nextPool.filter(x=>ids.includes(x.id));}catch{}const sample=categoryEdition(nextPool,previous);setEditionPool(sample);setRandom(prev=>randomSix(sample,[...nextNews,...(!nextNews.length&&heroFor(sample)?[heroFor(sample)!]:[])],prev));try{sessionStorage.setItem('fcl-news-edition-ids',JSON.stringify(sample.map(x=>x.id)));}catch{}}setErrors(failures);setUpdated(new Intl.DateTimeFormat('bn-BD',{timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date()));setLoading(false);busy=false;}void load();const timer=setInterval(()=>void load(),300000);return()=>{controller.abort();clearInterval(timer);};},[]);
+ useEffect(()=>{const controller=new AbortController();let busy=false;setEdition(new Intl.DateTimeFormat('bn-BD',{dateStyle:'full',timeZone:'Asia/Dhaka'}).format(new Date()));async function load(){if(busy||controller.signal.aborted||document.visibilityState==='hidden')return;busy=true;const paths=['/api/newspaper','/api/matches','/api/thrillers-data','/api/fcl-memories','/api/fcl-data','/api/fcl-series'];const result=await Promise.allSettled(paths.map(p=>get(p,controller.signal)));if(controller.signal.aborted)return;const old=dataRef.current;let nextNews=old.news;let nextPool=old.pool;const failures:string[]=[];result.forEach((r,i)=>{if(r.status==='rejected'){failures.push(paths[i]);return;}const d=r.value;let incoming:Story[]=[];let keys:string[]=[];if(i===0){if(!Array.isArray(d.news)){failures.push(paths[i]);return;}nextNews=ordered(rows(d.news).map(manual).filter(x=>x.title&&x.content));return;}if(i===1){incoming=rows(d.matches??d).map((r,j)=>portal(r,j,'matches')).filter(x=>x.title&&x.content);keys=['matches'];}else if(i===2){incoming=[...rows(d.highVoltage).map((r,j)=>portal(r,j,'highVoltage')),...rows(d.extraordinary).map((r,j)=>portal(r,j,'extraordinary'))].filter(x=>x.title&&x.content);keys=['highVoltage','extraordinary'];}else if(i===3){incoming=rows(d.memories??d.data).map((r,j)=>portal(r,j,'memories')).filter(x=>x.title&&x.content);keys=['memories'];}else if(i===4){incoming=fclPortalStories(d).filter(x=>x.title&&x.content);keys=['rankings','records','tournaments','players','fclOnline','birthday'];}else if(i===5){incoming=rows(d.series??d).map((r,j)=>portal(r,j,'series')).filter(x=>x.title&&x.content);keys=['series'];}nextPool=[...nextPool.filter(x=>!keys.includes(x.portal||'')),...incoming];});nextPool=nextPool.filter(x=>x.portal!=='fclOnline');if(!nextNews.some(x=>x.category===CATEGORIES[3]))nextPool.push(...onlineInvitations());nextPool=ordered(nextPool);const sig=JSON.stringify([nextNews,nextPool]);{dataRef.current={news:nextNews,pool:nextPool,signature:sig};setNews(nextNews);setPool(nextPool);let previous:Story[]=[];try{const ids:unknown=JSON.parse(sessionStorage.getItem('fcl-news-edition-ids')||'[]');if(Array.isArray(ids))previous=nextPool.filter(x=>ids.includes(x.id));}catch{}const sample=categoryEdition(nextPool,previous);setEditionPool(sample);setRandom(prev=>randomSix(sample,[...nextNews,...(!nextNews.length&&heroFor(sample)?[heroFor(sample)!]:[])],prev));try{sessionStorage.setItem('fcl-news-edition-ids',JSON.stringify(sample.map(x=>x.id)));}catch{}}setErrors(failures);setUpdated(new Intl.DateTimeFormat('bn-BD',{timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date()));setLoading(false);busy=false;}void load();const timer=setInterval(()=>void load(),300000);const onVisible=()=>{if(document.visibilityState==='visible')void load();};document.addEventListener('visibilitychange',onVisible);return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);};},[]);
  useEffect(()=>{if(!open)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';const prev=document.activeElement as HTMLElement|null;closeRef.current?.focus();const key=(e:KeyboardEvent)=>{if(e.key==='Escape')closeArticle();};window.addEventListener('keydown',key);return()=>{document.body.style.overflow=before;window.removeEventListener('keydown',key);prev?.focus();};},[open]);
  const breaking=news.filter(x=>x.newsType==='Breaking');const allStories=useMemo(()=>ordered([...news,...pool]),[news,pool]);const filtered=useMemo(()=>(category==='সব খবর'&&!query.trim()?news:query.trim()?allStories:[...news,...editionPool]).filter(x=>(category==='সব খবর'||x.category===category)&&`${x.title} ${x.content} ${x.author}`.toLowerCase().includes(query.trim().toLowerCase())),[news,allStories,editionPool,category,query]);const active=category!=='সব খবর'||!!query.trim();const remaining=filtered;const total=Math.max(1,Math.ceil(remaining.length/8));const current=Math.min(page,total);
  const categoryList=['সব খবর',...CATEGORIES,...Array.from(new Set([...news,...pool].map(x=>x.category))).filter(x=>x&&x!=='সব খবর'&&!CATEGORIES.includes(x))];
