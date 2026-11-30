@@ -76,6 +76,8 @@ interface TournamentRecord {
   topWicket: number;
 }
 
+type TournamentStats = Pick<TournamentRecord, "runs" | "wickets" | "matches" | "fours" | "sixes">;
+
 interface Tour {
   id: number;
   name: string;
@@ -89,6 +91,7 @@ interface Tour {
   wickets: string[];
   mots: string[];
   cpots: string[];
+  playerStats: Map<string, TournamentStats>;
   playerCount: number;
   search: string;
 }
@@ -1234,6 +1237,7 @@ function buildTours(
         wickets: [],
         mots: [],
         cpots: [],
+        playerStats: new Map(),
         playerCount: 0,
         search: "",
         allPlayers: new Set(),
@@ -1294,6 +1298,18 @@ function buildTours(
         tour.wickets,
         record.playerName
       );
+    }
+
+    if (record.playerName?.trim()) {
+      const playerKey = nameKey(record.playerName);
+      const previous = tour.playerStats.get(playerKey);
+      tour.playerStats.set(playerKey, {
+        runs: (previous?.runs ?? 0) + num(record.runs),
+        wickets: (previous?.wickets ?? 0) + num(record.wickets),
+        matches: (previous?.matches ?? 0) + num(record.matches),
+        fours: (previous?.fours ?? 0) + num(record.fours),
+        sixes: (previous?.sixes ?? 0) + num(record.sixes),
+      });
     }
 
     const award = (
@@ -2466,11 +2482,15 @@ function AwardCell({
   label,
   names,
   color,
+  playerStats,
+  statFields,
 }: {
   icon: string;
   label: string;
   names: string[];
   color: string;
+  playerStats?: Map<string, TournamentStats>;
+  statFields: (keyof TournamentStats)[];
 }) {
   return (
     <div className="fcl-award-cell min-w-0 rounded-xl p-3">
@@ -2478,6 +2498,27 @@ function AwardCell({
         {icon} {label}
       </p>
 
+      {playerStats && names.length > 0 ? (
+        <div className="mt-1 space-y-2">
+          {names.map((name) => {
+            const stats = playerStats.get(nameKey(name));
+            return (
+              <div key={name}>
+                <p className="break-words text-xs font-black leading-relaxed sm:text-sm" style={{ color }}>
+                  {name}
+                </p>
+                <div className="mt-1 space-y-0.5 text-[10px] font-semibold text-[var(--fcl-secondary-text)] sm:text-xs">
+                  {statFields.map((field) => (
+                    <p key={field}>
+                      {{ runs: "🏏 Runs", wickets: "🎯 Wickets", matches: "⚡ Matches", fours: "4️⃣ 4's", sixes: "6️⃣ 6's" }[field]}: {stats ? fmt(stats[field]) : "—"}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
       <p
         className="mt-1 break-words text-xs font-black leading-relaxed sm:text-sm"
         style={{
@@ -2490,6 +2531,7 @@ function AwardCell({
           ? names.join(", ")
           : "—"}
       </p>
+      )}
     </div>
   );
 }
@@ -2642,6 +2684,8 @@ function TournamentDetails({
           icon="🏏"
           label="Top Scorer"
           names={tour.scorers}
+          statFields={["runs"]}
+          playerStats={tour.playerStats}
           color={GREEN}
         />
 
@@ -2649,6 +2693,8 @@ function TournamentDetails({
           icon="🎯"
           label="Top Wicket"
           names={tour.wickets}
+          statFields={["wickets"]}
+          playerStats={tour.playerStats}
           color={GOLD}
         />
 
@@ -2656,6 +2702,8 @@ function TournamentDetails({
           icon="⭐"
           label="MOT"
           names={tour.mots}
+          statFields={["runs", "wickets", "matches", "fours", "sixes"]}
+          playerStats={tour.playerStats}
           color={PURPLE}
         />
 
@@ -2663,6 +2711,8 @@ function TournamentDetails({
           icon="🏅"
           label="CPOT"
           names={tour.cpots}
+          statFields={["runs", "wickets", "matches", "fours", "sixes"]}
+          playerStats={tour.playerStats}
           color={CYAN}
         />
       </div>
