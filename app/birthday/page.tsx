@@ -1070,7 +1070,7 @@ export default function BirthdayPage() {
         </div>
       </header>
 
-      <main className="relative mx-auto max-w-7xl px-3 pt-5 sm:px-6 sm:pt-8">
+      <main className="relative mx-auto max-w-7xl px-3 pt-12 sm:px-6 sm:pt-14">
         {loading ? (
           <div className="bd-sky2 flex h-64 items-center justify-center font-bold animate-pulse">বার্থডে ডেটা লোড হচ্ছে...</div>
         ) : (
