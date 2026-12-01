@@ -77,6 +77,7 @@ interface Player {
   mot?: number;
   cpot?: number;
   runnersUp?: number;
+  teammates?: string | number;
   totalFinal?: number;
   lastPlayed?: string;
   highestRunScorer?: number;
@@ -124,6 +125,15 @@ const WISH_MESSAGES = [
   (name: string) => `Cheers to a true champion, ${name}! Wishing you a wonderful birthday filled with love, laughter, and great achievements in every match you play.`,
   (name: string) => `Happy Birthday to our MVP, ${name}! Thank you for always giving your best performance. May your life's innings be filled with endless boundaries of success!`,
 ];
+
+
+const CARD_FRAMES = [
+  {"name": "Royal Cricket", "ink": "#123c91", "accent": "#00a9e8", "trim": "#16a34a", "topLeft": "Once an FCLian", "topRight": "Always an FCLian", "image": "/birthday-frames/frame-01.webp"},
+  {"name": "Emerald Gala", "ink": "#075c48", "accent": "#24caa2", "trim": "#d6a53b", "topLeft": "Born to Shine", "topRight": "Proud to be FCLian", "image": "/birthday-frames/frame-02.svg"},
+  {"name": "Stadium Spotlight", "ink": "#173e9b", "accent": "#39bdf8", "trim": "#92c83e", "topLeft": "FCL in Our Hearts", "topRight": "Birthday in Our Spirits", "image": "/birthday-frames/frame-03.svg"},
+  {"name": "Sapphire Gold", "ink": "#17316e", "accent": "#d2a337", "trim": "#f4d77b", "topLeft": "Proud FCLian", "topRight": "Birthday Superstar", "image": "/birthday-frames/frame-04.svg"},
+  {"name": "Ice Crystal", "ink": "#08738e", "accent": "#55c9e8", "trim": "#20b989", "topLeft": "Our Birthday Star", "topRight": "Our FCL Pride", "image": "/birthday-frames/frame-05.svg"},
+] as const;
 
 function getPlayerWish(player: Player, salt: number) {
   const seed = (player.id || 0) + player.name.length + salt;
@@ -201,193 +211,83 @@ function agoLabel(d: number) {
   return `${d} দিন আগে`;
 }
 
-function Balloon({ color, dark, w, style }: { color: string; dark: string; w: number; style: React.CSSProperties }) {
-  return (
-    <svg width={w} height={w * 1.6} viewBox="0 0 50 80" style={{ position: "absolute", ...style }}>
-      <path d="M25 2C11 2 3 14 3 28c0 16 12 28 22 30 10-2 22-14 22-30C47 14 39 2 25 2Z" fill={color} />
-      <path d="M25 58l-3.5 5h7z" fill={dark} />
-      <path d="M25 63q-6 8 0 16" stroke="#94a3b8" fill="none" strokeWidth="1" />
-      <ellipse cx="16" cy="17" rx="4.5" ry="9" fill="#fff" opacity=".4" transform="rotate(22 16 17)" />
-    </svg>
-  );
+function FitCardText({ text, max = 12, min = 7, style }: { text: string; max?: number; min?: number; style?: React.CSSProperties }) {
+  const box = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let live = true;
+    const fit = () => {
+      if (!live || !box.current || !inner.current) return;
+      const el = inner.current, parent = box.current;
+      let size = max;
+      el.style.fontSize = `${size}px`;
+      while (size > min && (el.scrollHeight > parent.clientHeight || el.scrollWidth > parent.clientWidth)) {
+        size = Math.max(min, size - .25); el.style.fontSize = `${size}px`;
+      }
+    };
+    fit(); document.fonts?.ready.then(fit);
+    const observer = new ResizeObserver(fit); if (box.current) observer.observe(box.current);
+    return () => { live = false; observer.disconnect(); };
+  }, [text, max, min]);
+  return <div ref={box} style={{ width: "100%", minWidth: 0, height: "100%", display: "flex", alignItems: "center", justifyContent: "center", ...style }}><div ref={inner} style={{ width: "100%", fontSize: max, lineHeight: 1.25, overflowWrap: "anywhere", textAlign: "center" }}>{text}</div></div>;
 }
 
-function RoseIcon({ style, size = 28, absolute = true }: { style?: React.CSSProperties; size?: number; absolute?: boolean }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" style={{ ...(absolute ? { position: "absolute" } : { display: "block", flexShrink: 0 }), ...style }}>
-      <path d="M16 4c-3 0-6 2-6 5 0 2 1 4 3 5l-3 6h3l1.5-3h3L19 20h3l-3-6c2-1 3-3 3-5 0-3-3-5-6-5z" fill="#e11d48" />
-      <path d="M16 9c-1 0-2 1-2 2s1 2 2 2 2-1 2-2-1-2-2-2z" fill="#fb7185" />
-      <path d="M11 23c2 1 6 1 10 0" stroke="#15803d" strokeWidth="2" fill="none" strokeLinecap="round" />
-      <path d="M14 25c1 1 3 1 4 0" stroke="#15803d" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-    </svg>
-  );
+function FCLBalloon({ color, dark, x, y, w, gold = false }: { color: string; dark: string; x: number; y: number; w: number; gold?: boolean }) {
+  return <div aria-hidden="true" style={{ position: "absolute", left: x, top: y, width: w, height: w * 1.65 }}>
+    <div style={{ width: w, height: w * 1.12, borderRadius: "50% 50% 46% 46%", background: `radial-gradient(ellipse at 28% 19%, #ffffffb0 0%, ${color} 28%, ${dark} 90%)`, boxShadow: "inset -2px -3px 5px #0002, 0 3px 5px #18376e26", display: "flex", alignItems: "center", justifyContent: "center", color: gold ? "#573700" : "#fff", font: `800 ${w * .28}px Arial,sans-serif`, textShadow: gold ? "0 1px 1px #fff8" : "0 1px 2px #0005" }}>FCL</div>
+    <svg width={w} height={w*.55} viewBox="0 0 40 22"><path d="M20 0L17 4H23Z" fill={dark}/><path d="M20 4Q10 12 20 21" fill="none" stroke={dark} strokeWidth=".9"/></svg>
+  </div>;
 }
 
-function GiftBox() {
-  return (
-    <svg width="38" height="38" viewBox="0 0 48 48" style={{ position: "absolute", left: 16, bottom: 32 }}>
-      <rect x="5" y="20" width="38" height="24" rx="2" fill="#1d4ed8" />
-      <rect x="3" y="14" width="42" height="9" rx="2" fill="#2563eb" />
-      <rect x="21" y="14" width="6" height="30" fill="#fff" />
-      <path d="M24 14C14 0 6 10 24 14C42 10 34 0 24 14Z" fill="none" stroke="#22c55e" strokeWidth="3" strokeLinejoin="round" />
-    </svg>
-  );
+// Match PlayerCardModal's teammateHistory.count: same tournament + team,
+// excluding the selected player, counting each trimmed teammate name once.
+type BirthdayTournamentRow = { playerName?: string; tournament?: string; team?: string };
+function countBirthdayTeammates(player: Player, tournamentsData: BirthdayTournamentRow[]): number | null {
+  if (!tournamentsData.length) return null;
+  const pNameLower = (player.name || "").trim().toLowerCase();
+  const playerTourTeams = new Map<string, string>();
+  tournamentsData.forEach((r) => {
+    if ((r.playerName || "").trim().toLowerCase() === pNameLower) {
+      if (r.tournament && r.team) playerTourTeams.set(r.tournament.trim(), r.team.trim());
+    }
+  });
+  const teammateNames = new Set<string>();
+  tournamentsData.forEach((r) => {
+    const tour = (r.tournament || "").trim();
+    const team = (r.team || "").trim();
+    const rName = (r.playerName || "").trim();
+    if (tour && team && rName && playerTourTeams.get(tour) === team && rName.toLowerCase() !== pNameLower) {
+      teammateNames.add(rName);
+    }
+  });
+  return teammateNames.size;
 }
 
-function CricketBall() {
-  return (
-    <svg width="34" height="34" viewBox="0 0 42 42" style={{ position: "absolute", right: 18, bottom: 32 }}>
-      <circle cx="21" cy="21" r="19" fill="#b91c1c" />
-      <circle cx="15" cy="14" r="8" fill="#ef4444" opacity=".55" />
-      <path d="M9 7Q23 21 9 35" stroke="#fff" strokeWidth="1.6" fill="none" strokeDasharray="3 2.2" />
-      <path d="M33 7Q19 21 33 35" stroke="#fff" strokeWidth="1.6" fill="none" strokeDasharray="3 2.2" />
-    </svg>
-  );
-}
-
-function WishCard({ player, dateText, salt }: { player: Player; dateText: string; salt: number }) {
-  const len = player.name.length;
-  const nameSize = len > 26 ? 15 : len > 20 ? 17 : len > 14 ? 19 : 22;
-  const dynamicWishText = getPlayerWish(player, salt);
-
-  const chips = [
-    { icon: "🏆", label: "Champion", v: player.champion },
-    { icon: "⭐", label: "MoM", v: player.mom },
-    { icon: "🎯", label: "Hat-trick", v: player.hatTricks },
-    { icon: "🚀", label: "Debut", v: player.debutYear },
-  ].filter((c) => c.v !== undefined && c.v !== null && String(c.v) !== "" && String(c.v) !== "0" && String(c.v) !== "—");
-
-  return (
-    <div
-      style={{
-        width: 400, height: 500, position: "relative", overflow: "hidden", borderRadius: 28,
-        background: "linear-gradient(180deg,#ffffff 0%,#eaf2ff 45%,#cfe2ff 100%)",
-        fontFamily: "'Poppins','Hind Siliguri',sans-serif", boxShadow: "0 0 0 4px rgba(255,255,255,.9)",
-      }}
-    >
-      <svg width="400" height="500" viewBox="0 0 400 500" style={{ position: "absolute", inset: 0 }}>
-        <path d="M0 0H84Q36 22 0 84Z" fill="#1d4ed8" />
-        <path d="M0 0H44Q18 12 0 40Z" fill="#2563eb" />
-        <path d="M10 58Q40 24 96 6" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" fill="none" />
-        <path d="M400 0H330Q372 20 400 74Z" fill="#2563eb" opacity=".9" />
-        <path d="M0 448Q120 484 215 470T400 436V470H0Z" fill="#1d4ed8" />
-        <path d="M0 458Q108 490 205 478" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" fill="none" />
-        <path d="M400 448Q330 470 262 474" stroke="#22c55e" strokeWidth="5" strokeLinecap="round" fill="none" />
-      </svg>
-
-      <Balloon color="#2563eb" dark="#1e3a8a" w={42} style={{ left: -12, top: 112 }} />
-      <RoseIcon style={{ left: 10, top: 168 }} />
-      <Balloon color="#22c55e" dark="#15803d" w={42} style={{ right: -10, top: 104 }} />
-      <RoseIcon style={{ right: 12, top: 162 }} />
-
-      <GiftBox />
-      <CricketBall />
-
-      <div style={{ position: "absolute", left: 52, top: 28, transform: "rotate(-6deg)", fontFamily: "'Pacifico',cursive", fontSize: 9.5, lineHeight: 1.25, color: "#1d4ed8", textAlign: "center" }}>
-        More Birthdays<br />More Happiness ♡
-      </div>
-      <div style={{ position: "absolute", right: 52, top: 22, transform: "rotate(6deg)", fontFamily: "'Pacifico',cursive", fontSize: 9.5, lineHeight: 1.25, color: "#1d4ed8", textAlign: "center" }}>
-        Same Team<br />Same Dream<br />FCL
-      </div>
-
-      <div style={{ position: "absolute", top: 4, left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", padding: "0 16px" }}>
-        <div style={{ width: 34, height: 34, borderRadius: "50%", background: "#fff", padding: 1.5, border: "2px solid #1d4ed8", boxShadow: "0 2px 8px rgba(29,78,216,.3)" }}>
-          <img src="/fcl-logo.png" alt="FCL" crossOrigin="anonymous" style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }} />
-        </div>
-
-        <div style={{ fontFamily: "'Pacifico',cursive", fontSize: 14, color: "#2563eb", lineHeight: 1, marginTop: 1 }}>Happy</div>
-        <div style={{ fontFamily: "'Pacifico',cursive", fontSize: 28, lineHeight: 1, color: "#1e40af", textShadow: "1.5px 1.5px 0 #fff,-1.5px -1.5px 0 #fff" }}>
-          Birthday
-        </div>
-        <div style={{ marginTop: 1, width: 110, height: 16, display: "flex", alignItems: "center", justifyContent: "center", background: "linear-gradient(90deg,#1d4ed8,#22c55e)", color: "#fff", fontFamily: "'Pacifico',cursive", fontSize: 10, clipPath: "polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%)" }}>
-          Champion
-        </div>
-
-        <div style={{ marginTop: 3, padding: 3, borderRadius: "50%", background: "linear-gradient(135deg,#e11d48,#1d4ed8,#22c55e)", boxShadow: "0 6px 16px rgba(29,78,216,0.4)" }}>
-          <div style={{ width: 136, height: 136, borderRadius: "50%", overflow: "hidden", border: "3px solid #fff", background: "#e2e8f0" }}>
-            <img
-              src={getPhoto(player)}
-              alt={player.name}
-              crossOrigin="anonymous"
-              style={{ width: "100%", height: "100%", objectFit: "cover" }}
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src = FALLBACK_PHOTO;
-              }}
-            />
-          </div>
-        </div>
-
-        <div style={{ marginTop: 3, fontSize: nameSize, fontWeight: 800, color: "#0b2a6f", lineHeight: 1.15, textAlign: "center", width: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {player.name}
-        </div>
-        <div style={{ marginTop: 2.5, display: "flex", gap: 5, alignItems: "center", justifyContent: "center" }}>
-          <div style={{ padding: "2px 8px", borderRadius: 999, background: "#0b1220", color: "#fff", fontSize: 8.5, fontWeight: 600 }}>
-            @{player.nickName || "Player"} • {player.role}
-          </div>
-          <div style={{ padding: "2px 8px", borderRadius: 999, background: "linear-gradient(90deg,#1d4ed8,#16a34a)", color: "#fff", fontSize: 8.5, fontWeight: 700 }}>
-            🎂 {dateText}
-          </div>
-        </div>
-
-        <div style={{ margin: "9px 0", width: "100%", display: "flex", alignItems: "stretch", gap: 4 }}>
-          <div style={{ width: 26, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-start", flexShrink: 0 }}>
-            <RoseIcon absolute={false} size={20} />
-            <span style={{ fontFamily: "Georgia,serif", fontSize: 30, lineHeight: "18px", height: 18, color: "#1d4ed8", fontWeight: 700 }}>“</span>
-          </div>
-
-          <div style={{ flex: 1, textAlign: "center", color: "#1e3a8a", fontSize: 10.5, lineHeight: 1.4, fontWeight: 500, paddingTop: 14 }}>
-            {dynamicWishText}
-            <div style={{ fontWeight: 800, fontSize: 9.5, color: "#1d4ed8", marginTop: 3 }}>— FCL Family</div>
-          </div>
-
-          <div style={{ width: 26, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", flexShrink: 0 }}>
-            <RoseIcon absolute={false} size={20} />
-            <span style={{ fontFamily: "Georgia,serif", fontSize: 30, lineHeight: "18px", height: 18, color: "#1d4ed8", fontWeight: 700 }}>”</span>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", gap: 7, width: 240 }}>
-          {[
-            { l: "Matches", v: player.matches },
-            { l: "Runs", v: player.runs },
-            { l: "Wickets", v: player.wickets },
-          ].map((s) => (
-            <div key={s.l} style={{ flex: 1, textAlign: "center", background: "#fff", border: "1.5px solid #bfdbfe", borderRadius: 8, padding: "2px 0", boxShadow: "0 2px 5px rgba(29,78,216,.1)" }}>
-              <div style={{ fontSize: 12, fontWeight: 800, color: "#1d4ed8", lineHeight: 1.1 }}>{s.v}</div>
-              <div style={{ fontSize: 7, fontWeight: 600, color: "#64748b" }}>{s.l}</div>
-            </div>
-          ))}
-        </div>
-
-        {chips.length > 0 && (
-          <div style={{ marginTop: 6, display: "flex", gap: 5, justifyContent: "center", flexWrap: "nowrap" }}>
-            {chips.map((c) => (
-              <div
-                key={c.label}
-                style={{ padding: "2px 7px", borderRadius: 999, background: "#fff", border: "1.2px solid #93c5fd", color: "#0b2a6f", fontSize: 8, fontWeight: 700, whiteSpace: "nowrap" }}
-              >
-                {c.icon} {c.label}: {c.v}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div
-        style={{
-          position: "absolute", left: 0, right: 0, bottom: 0, height: 24, background: "#0b2a6f",
-          display: "flex", alignItems: "center", justifyContent: "center", gap: 12,
-          color: "#fff", fontSize: 9, fontWeight: 600, zIndex: 3,
-        }}
-      >
-        <span>👥 Unity</span>
-        <span style={{ opacity: 0.6 }}>•</span>
-        <span>🤝 Friendship</span>
-        <span style={{ opacity: 0.6 }}>•</span>
-        <span>🤍 Brotherhood</span>
-      </div>
-    </div>
-  );
+function WishCard({ player, dateText, salt, frameIndex = 0, tournamentsData }: { player: Player; dateText: string; salt: number; frameIndex?: number; tournamentsData: BirthdayTournamentRow[] }) {
+  const teammateCount = useMemo(() => countBirthdayTeammates(player, tournamentsData), [player, tournamentsData]);
+  const frame = CARD_FRAMES[frameIndex % CARD_FRAMES.length];
+  const wish = getPlayerWish(player, salt);
+  const present = (v: unknown) => v != null && !["", "—", "-", "0"].includes(String(v).trim());
+  const display = (v: unknown) => v == null || String(v).trim() === "" ? "—" : String(v);
+  const extras = [{label:"Champion",value:player.champion},{label:"Runners-up",value:player.runnersUp},{label:"MOT",value:player.mot},{label:"CPOT",value:player.cpot}].filter(x => present(x.value));
+  const core = [{label:"Matches",value:player.matches},{label:"Runs",value:player.runs},{label:"Wkts",value:player.wickets},{label:"Debut",value:player.debutYear},{label:"Teammates",value:teammateCount}];
+  const ball = [{x:22,y:103,w:32,c:frame.accent,d:frame.ink},{x:48,y:132,w:26,c:"#f9d66a",d:"#a46b0c",gold:true},{x:19,y:151,w:29,c:frame.trim,d:frame.ink},{x:344,y:103,w:32,c:frame.ink,d:"#102e56"},{x:323,y:132,w:26,c:"#f9d66a",d:"#a46b0c",gold:true},{x:350,y:151,w:28,c:frame.accent,d:frame.ink}];
+  return <div style={{width:400,height:500,position:"relative",overflow:"hidden",borderRadius:18,background:"#eff7ff",fontFamily:"'Poppins','Hind Siliguri',Arial,sans-serif",color:frame.ink,boxSizing:"border-box"}}>
+    <img src={frame.image} alt="" style={{position:"absolute",inset:0,width:400,height:500,objectFit:"fill"}} />
+    {Array.from({length:24},(_,i)=>{const x=i%2===0?22+(i*11)%48:330+(i*13)%48; return <span key={i} aria-hidden="true" style={{position:"absolute",left:x,top:88+(i*31)%190,width:3+i%3,height:3+i%4,background:i%3===0?"#d6a63c":frame.accent,transform:`rotate(${i*37}deg)`,opacity:.6,borderRadius:i%2?1:3}}/>;})}
+    {ball.map((b,i)=><FCLBalloon key={i} x={b.x} y={b.y} w={b.w} color={b.c} dark={b.d} gold={b.gold}/>)}
+    <div style={{position:"absolute",top:201,left:33,width:91,height:35,padding:"3px 5px",boxSizing:"border-box",background:"#ffffffef",border:`1px solid ${frame.accent}`,borderRadius:8,fontWeight:800,color:frame.ink,boxShadow:"0 2px 5px #123c9115"}}><FitCardText text={frame.topLeft} max={10.5} min={8}/></div>
+    <div style={{position:"absolute",top:201,right:33,width:91,height:35,padding:"3px 5px",boxSizing:"border-box",background:"#ffffffef",border:`1px solid ${frame.accent}`,borderRadius:8,fontWeight:800,color:frame.ink,boxShadow:"0 2px 5px #123c9115"}}><FitCardText text={frame.topRight} max={10.5} min={8}/></div>
+    <div style={{position:"absolute",top:19,left:182,width:36,height:36,background:"white",border:`2px solid ${frame.accent}`,borderRadius:"50%",padding:2,boxShadow:"0 2px 6px #123c9133"}}><img src="/fcl-logo.png" alt="FCL" crossOrigin="anonymous" style={{width:"100%",height:"100%",objectFit:"contain",borderRadius:"50%"}}/></div>
+    <div style={{position:"absolute",top:59,left:70,right:70,textAlign:"center",fontFamily:"'Poppins',Arial,sans-serif",fontWeight:800,lineHeight:1.02}}><div style={{fontSize:12,letterSpacing:4,color:frame.ink}}>HAPPY</div><div style={{fontSize:29,fontStyle:frameIndex===2?"italic":"normal",letterSpacing:-.7,color:frame.ink,textShadow:"0 2px 0 #fff,0 4px 7px #16438c30"}}>BIRTHDAY</div></div>
+    <div style={{position:"absolute",top:105,left:133,width:134,height:134,padding:4,borderRadius:"50%",background:`linear-gradient(135deg,${frame.ink},${frame.accent},#e9c252,${frame.trim})`,boxShadow:"0 0 0 3px #fff,0 5px 15px #173e9b44"}}><img src={getPhoto(player)} alt={player.name} crossOrigin="anonymous" onError={e=>{if(!e.currentTarget.src.endsWith(encodeURI(FALLBACK_PHOTO)))e.currentTarget.src=FALLBACK_PHOTO;}} style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:"50%",border:"3px solid white"}}/></div>
+    <div style={{position:"absolute",top:243,left:35,right:35,height:28,fontWeight:800}}><FitCardText text={player.name} max={22} min={10}/></div>
+    <div style={{position:"absolute",top:274,left:35,right:35,height:18,display:"flex",justifyContent:"center",gap:5,fontWeight:700,color:"white"}}><div style={{maxWidth:210,width:210,background:frame.ink,borderRadius:9,padding:"0 5px"}}><FitCardText text={`@${player.nickName || "Player"} • ${player.role}`} max={9} min={6}/></div><div style={{width:105,background:"#087b56",borderRadius:9,padding:"0 4px"}}><FitCardText text={`🎂 ${dateText}`} max={9} min={6}/></div></div>
+    <div style={{position:"absolute",top:300,left:35,right:35,height:79,background:"#ffffffef",border:`1px solid ${frame.accent}`,borderRadius:12,padding:"5px 10px",boxShadow:"0 3px 8px #143d7f12",boxSizing:"border-box"}}><div style={{height:54,fontFamily:"'Hind Siliguri','Poppins',Arial,sans-serif",fontWeight:600,color:"#17335d"}}><FitCardText text={wish} max={12} min={6}/></div><div style={{height:13,textAlign:"center",fontSize:9,fontWeight:800}}>— FCL Family</div></div>
+    <div style={{position:"absolute",top:385,left:35,right:35,height:extras.length?39:58,display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:4}}>{core.map(c=><div key={c.label} style={{background:"#fff",border:`1px solid ${frame.accent}`,borderTop:`2px solid ${frame.ink}`,borderRadius:7,padding:"2px 2px",minWidth:0,display:"flex",flexDirection:"column",boxShadow:"0 2px 5px #173e9b20"}}><div style={{flex:1,minHeight:0,fontWeight:800}}><FitCardText text={display(c.value)} max={extras.length?13:17} min={6}/></div><div style={{fontSize:7.3,fontWeight:700,textAlign:"center",color:"#234065",lineHeight:1.2}}>{c.label}</div></div>)}</div>
+    {extras.length>0&&<div style={{position:"absolute",top:430,left:35,right:35,height:24,display:"grid",gridTemplateColumns:`repeat(${extras.length},minmax(0,1fr))`,gap:4}}>{extras.map(c=><div key={c.label} style={{background:"#fff",border:"1px solid #c4d7eb",borderRadius:6,padding:"0 2px",fontWeight:800}}><FitCardText text={`${c.label}: ${display(c.value)}`} max={9} min={6}/></div>)}</div>}
+    <div style={{position:"absolute",left:15,right:15,bottom:12,height:28,background:`linear-gradient(180deg,${frame.ink},#092b65)`,borderTop:"2px solid #b5e736",borderRadius:"40% 40% 9px 9px / 18% 18% 9px 9px",display:"flex",alignItems:"center",justifyContent:"center",gap:5,color:"#fff",fontFamily:"'Poppins',Arial,sans-serif",fontWeight:800,fontSize:9.5,whiteSpace:"nowrap"}}><span aria-hidden="true">👥</span><span style={{color:"#d3f06b"}}>|</span><span>FCL — WHERE FRIENDSHIP BECOMES FAMILY</span><span style={{color:"#d3f06b"}}>|</span><span aria-hidden="true">🤝 ♡</span></div>
+  </div>;
 }
 
 function ScaledCard({
@@ -547,21 +447,27 @@ function PlayerRow({
 
 function CardStudio({
   entry,
+  tournamentsData,
   salt,
   hasPhoto,
   downloading,
   onClose,
   onNewWish,
+  onChangeFrame,
+  frameIndex,
   onDownload,
   onProfile,
   onMessenger,
 }: {
   entry: BdayEntry;
+  tournamentsData: BirthdayTournamentRow[];
   salt: number;
   hasPhoto: boolean;
   downloading: boolean;
   onClose: () => void;
   onNewWish: () => void;
+  onChangeFrame: () => void;
+  frameIndex: number;
   onDownload: (p: Player, ref: RefObject<HTMLDivElement | null>) => void;
   onProfile: (p: Player) => void;
   onMessenger: (name: string) => void;
@@ -592,9 +498,9 @@ function CardStudio({
         </div>
 
         <ScaledCard cardRef={ref} onClick={() => onProfile(player)}>
-          <WishCard player={player} dateText={dateText} salt={salt} />
+          <WishCard player={player} dateText={dateText} salt={salt} frameIndex={frameIndex} tournamentsData={tournamentsData} />
         </ScaledCard>
-        <p className="bd-faint mt-2 text-center text-[10px]">কার্ডে ট্যাপ করলে প্লেয়ার প্রোফাইল খুলবে</p>
+        <p className="bd-faint mt-2 text-center text-[10px]">কার্ডে ট্যাপ করলে প্লেয়ার প্রোফাইল খুলবে • বর্তমান ফ্রেম: {CARD_FRAMES[frameIndex].name}</p>
 
         {!hasPhoto && (
           <div className="bd-glass mt-3 flex items-center gap-3 rounded-2xl border p-3">
@@ -611,7 +517,7 @@ function CardStudio({
           </div>
         )}
 
-        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
           <button
             onClick={() => onDownload(player, ref)}
             disabled={downloading}
@@ -624,6 +530,12 @@ function CardStudio({
             className="bd-sky-btn flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-black transition active:scale-[0.98]"
           >
             🎲 নতুন উইশ
+          </button>
+          <button
+            onClick={onChangeFrame}
+            className="bd-btn flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-black transition active:scale-[0.98]"
+          >
+            🖼️ ফ্রেম বদলান
           </button>
           <button
             onClick={() => onProfile(player)}
@@ -650,6 +562,7 @@ export default function BirthdayPage() {
   const [downloading, setDownloading] = useState(false);
   const [selectedPlayerForModal, setSelectedPlayerForModal] = useState<Player | null>(null);
   const [wishSalt, setWishSalt] = useState<number>(() => Math.floor(Math.random() * 1000));
+  const [frameStyleIndex, setFrameStyleIndex] = useState(0);
 
   const [brokenPhotos, setBrokenPhotos] = useState<Set<string>>(new Set());
   const [cardEntry, setCardEntry] = useState<BdayEntry | null>(null);
@@ -852,6 +765,7 @@ export default function BirthdayPage() {
     if (!ref.current) return;
     setDownloading(true);
     try {
+      await document.fonts?.ready;
       const dataUrl = await toPng(ref.current, {
         cacheBust: true,
         pixelRatio: 3,
@@ -876,7 +790,7 @@ export default function BirthdayPage() {
 
   const DownloadButtons = () =>
     star ? (
-      <div className="flex w-full flex-col gap-2.5 sm:flex-row">
+      <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:flex-wrap">
         <button
           onClick={() => handleDownloadCard(star)}
           disabled={downloading}
@@ -889,6 +803,12 @@ export default function BirthdayPage() {
           className="bd-sky-btn flex items-center justify-center gap-2 rounded-2xl border px-5 py-3.5 text-sm font-black transition active:scale-[0.98]"
         >
           🎲 নতুন উইশ
+        </button>
+        <button
+          onClick={() => setFrameStyleIndex((s) => (s + 1) % CARD_FRAMES.length)}
+          className="bd-btn flex items-center justify-center gap-2 rounded-2xl border px-5 py-3.5 text-sm font-black transition active:scale-[0.98]"
+        >
+          🖼️ ফ্রেম বদলান
         </button>
         <button
           onClick={() => setSelectedPlayerForModal(star)}
@@ -1235,7 +1155,7 @@ export default function BirthdayPage() {
 
                       <div className="lg:col-span-5">
                         <ScaledCard cardRef={cardRef} onClick={() => setSelectedPlayerForModal(star)}>
-                          <WishCard player={star} dateText={dateText} salt={wishSalt} />
+                          <WishCard player={star} dateText={dateText} salt={wishSalt} frameIndex={frameStyleIndex} tournamentsData={tournamentsData} />
                         </ScaledCard>
 
                         <div className="mx-auto mt-5 max-w-[450px] space-y-3 lg:hidden">
@@ -1628,11 +1548,14 @@ export default function BirthdayPage() {
       {cardEntry && (
         <CardStudio
           entry={cardEntry}
+          tournamentsData={tournamentsData}
           salt={wishSalt}
           hasPhoto={playerHasPhoto(cardEntry.player, brokenPhotos)}
           downloading={downloading}
           onClose={() => setCardEntry(null)}
           onNewWish={() => setWishSalt((s) => s + 1)}
+          onChangeFrame={() => setFrameStyleIndex((s) => (s + 1) % CARD_FRAMES.length)}
+          frameIndex={frameStyleIndex}
           onDownload={(p, r) => handleDownloadCard(p, r)}
           onProfile={openProfileFromStudio}
           onMessenger={openMessenger}
