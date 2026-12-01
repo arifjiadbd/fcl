@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo, type RefObject } from "react";
 import Link from "next/link";
 import { toPng } from "html-to-image";
 import PlayerCardModal from "@/components/PlayerCardModal";
+import MonthlyBirthdayPostStudio from "./MonthlyBirthdayPostStudio";
 
 function useIsDark() {
   const [isDark, setIsDark] = useState(true);
@@ -1289,6 +1290,8 @@ export default function BirthdayPage() {
                  </button>
                </div>
              </section>
+
+            <MonthlyBirthdayPostStudio entries={entries} />
 
             {upcoming.length > 0 && (
               <section>
