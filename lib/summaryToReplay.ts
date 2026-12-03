@@ -134,7 +134,11 @@ export function summaryToReplay(match: {
       if (name && /\p{L}/u.test(name) && !/[:=]/.test(name)) squads[activeSquad].push(name.trim());
     }
   }
+  // Preserve the recorded toss statement for the broadcast; never guess a winner.
+  const toss = text.split('\n').filter(line => /\btoss\b/i.test(line)).find(line => /\b(?:won|winner|win|elected|chose|opted)\b/i.test(line))
+    || text.split('\n').find(line => /^toss\s*[:~>–-]/i.test(line));
   return {
+    toss: toss?.trim(),
     id: String(match.id),
     title: match.title,
     date: text.match(/(?:^|\n)\s*(?:🗓️\s*)?Date\s*:\s*(\d{1,2}\/\d{1,2}\/\d{4})/i)?.[1] || match.date,

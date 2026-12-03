@@ -49,6 +49,7 @@ export type ReplayMatch = {
   squads?: Record<string, string[]>;
   mom?: { name: string; impact?: string };
   cpom?: { name: string; impact?: string };
+  toss?: string;
   startTime?: string;
   endTime?: string;
   duration?: string;
