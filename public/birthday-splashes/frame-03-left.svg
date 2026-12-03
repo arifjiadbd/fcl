@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="160" viewBox="0 0 440 160">
+  <defs>
+    <linearGradient id="paint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#174b9b"/>
+      <stop offset="1" stop-color="#09285f"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-30%" width="140%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="5"/>
+      <feOffset dy="4"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <path d="M35 36 Q54 15 92 25 L348 18 Q390 22 402 49 L414 105 Q396 135 359 127 L82 139 Q39 136 28 111 L19 66 Q18 46 35 36Z"
+        fill="url(#paint)" filter="url(#shadow)"/>
+  <path d="M42 42 Q105 31 167 38 T390 37 M34 116 Q110 128 188 118 T402 116"
+        fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="5" stroke-linecap="round"/>
+  <text x="220" y="70" text-anchor="middle" fill="#ffffff" font-family="Arial, DejaVu Sans, sans-serif"
+        font-size="37" font-weight="800" font-style="italic" letter-spacing=".1">FCL in Our</text>
+  <text x="220" y="116" text-anchor="middle" fill="#ffe45c" font-family="Arial, DejaVu Sans, sans-serif"
+        font-size="38" font-weight="900" font-style="italic" letter-spacing=".1">Hearts</text>
+</svg>

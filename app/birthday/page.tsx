@@ -128,11 +128,13 @@ const WISH_MESSAGES = [
 
 
 const CARD_FRAMES = [
-  {"name": "Royal Cricket", "ink": "#123c91", "accent": "#00a9e8", "trim": "#16a34a", "topLeft": "Once an FCLian", "topRight": "Always an FCLian", "image": "/birthday-frames/frame-01.webp"},
-  {"name": "Emerald Gala", "ink": "#075c48", "accent": "#24caa2", "trim": "#d6a53b", "topLeft": "Born to Shine", "topRight": "Proud to be FCLian", "image": "/birthday-frames/frame-02.svg"},
-  {"name": "Stadium Spotlight", "ink": "#173e9b", "accent": "#39bdf8", "trim": "#92c83e", "topLeft": "FCL in Our Hearts", "topRight": "Birthday in Our Spirits", "image": "/birthday-frames/frame-03.svg"},
-  {"name": "Sapphire Gold", "ink": "#17316e", "accent": "#d2a337", "trim": "#f4d77b", "topLeft": "Proud FCLian", "topRight": "Birthday Superstar", "image": "/birthday-frames/frame-04.svg"},
-  {"name": "Ice Crystal", "ink": "#08738e", "accent": "#55c9e8", "trim": "#20b989", "topLeft": "Our Birthday Star", "topRight": "Our FCL Pride", "image": "/birthday-frames/frame-05.svg"},
+  {"name":"Royal Cricket","ink":"#123c91","accent":"#00a9e8","trim":"#16a34a","image":"/birthday-frames/frame-01.webp","leftSplash":"/birthday-splashes/frame-01-left.svg","rightSplash":"/birthday-splashes/frame-01-right.svg"},
+  {"name":"Emerald Gala","ink":"#075c48","accent":"#24caa2","trim":"#d6a53b","image":"/birthday-frames/frame-02.svg","leftSplash":"/birthday-splashes/frame-02-left.svg","rightSplash":"/birthday-splashes/frame-02-right.svg"},
+  {"name":"Stadium Spotlight","ink":"#173e9b","accent":"#39bdf8","trim":"#92c83e","image":"/birthday-frames/frame-03.svg","leftSplash":"/birthday-splashes/frame-03-left.svg","rightSplash":"/birthday-splashes/frame-03-right.svg"},
+  {"name":"Sapphire Gold","ink":"#17316e","accent":"#d2a337","trim":"#f4d77b","image":"/birthday-frames/frame-04.svg","leftSplash":"/birthday-splashes/frame-04-left.svg","rightSplash":"/birthday-splashes/frame-04-right.svg"},
+  {"name":"Ice Crystal","ink":"#08738e","accent":"#55c9e8","trim":"#20b989","image":"/birthday-frames/frame-05.svg","leftSplash":"/birthday-splashes/frame-05-left.svg","rightSplash":"/birthday-splashes/frame-05-right.svg"},
+  {"name":"Glossy Cricket Tribute","ink":"#123c91","accent":"#00a9e8","trim":"#16a34a","image":"/birthday-frames/frame-06-glossy-cricket.webp","leftSplash":"/birthday-splashes/frame-06-left.svg","rightSplash":"/birthday-splashes/frame-06-right.svg"},
+  {"name":"Futuristic Cricket Trophy","ink":"#17316e","accent":"#d2a337","trim":"#55c9e8","image":"/birthday-frames/frame-07-futuristic-trophy.webp","leftSplash":"/birthday-splashes/frame-07-left.svg","rightSplash":"/birthday-splashes/frame-07-right.svg"},
 ] as const;
 
 function getPlayerWish(player: Player, salt: number) {
@@ -231,14 +233,40 @@ function FitCardText({ text, max = 12, min = 7, style }: { text: string; max?: n
   }, [text, max, min]);
   return <div ref={box} style={{ width: "100%", minWidth: 0, height: "100%", display: "flex", alignItems: "center", justifyContent: "center", ...style }}><div ref={inner} style={{ width: "100%", fontSize: max, lineHeight: 1.25, overflowWrap: "anywhere", textAlign: "center" }}>{text}</div></div>;
 }
-
 function FCLBalloon({ color, dark, x, y, w, gold = false }: { color: string; dark: string; x: number; y: number; w: number; gold?: boolean }) {
-  return <div aria-hidden="true" style={{ position: "absolute", left: x, top: y, width: w, height: w * 1.65 }}>
-    <div style={{ width: w, height: w * 1.12, borderRadius: "50% 50% 46% 46%", background: `radial-gradient(ellipse at 28% 19%, #ffffffb0 0%, ${color} 28%, ${dark} 90%)`, boxShadow: "inset -2px -3px 5px #0002, 0 3px 5px #18376e26", display: "flex", alignItems: "center", justifyContent: "center", color: gold ? "#573700" : "#fff", font: `800 ${w * .28}px Arial,sans-serif`, textShadow: gold ? "0 1px 1px #fff8" : "0 1px 2px #0005" }}>FCL</div>
-    <svg width={w} height={w*.55} viewBox="0 0 40 22"><path d="M20 0L17 4H23Z" fill={dark}/><path d="M20 4Q10 12 20 21" fill="none" stroke={dark} strokeWidth=".9"/></svg>
-  </div>;
+  return (
+    <div aria-hidden="true" style={{ position: "absolute", left: x, top: y, width: w, height: w * 1.65 }}>
+      <div style={{
+        width: w,
+        height: w * 1.12,
+        borderRadius: "50% 50% 46% 46%",
+        background: `radial-gradient(ellipse at 28% 19%, #ffffffb0 0%, ${color} 28%, ${dark} 90%)`,
+        boxShadow: "inset -2px -3px 5px #0002, 0 3px 5px #18376e26",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center"
+      }}>
+        <img
+          src="/fcl-logo.png"
+          alt="FCL"
+          crossOrigin="anonymous"
+          style={{
+            width: w * 0.65,
+            height: w * 0.65,
+            objectFit: "contain",
+            borderRadius: "50%",
+            opacity: 0.95,
+            filter: gold ? "drop-shadow(0 1px 2px #57370055)" : "drop-shadow(0 1px 2px #0004)"
+          }}
+        />
+      </div>
+      <svg width={w} height={w * .55} viewBox="0 0 40 22">
+        <path d="M20 0L17 4H23Z" fill={dark}/>
+        <path d="M20 4Q10 12 20 21" fill="none" stroke={dark} strokeWidth=".9"/>
+      </svg>
+    </div>
+  );
 }
-
 // Match PlayerCardModal's teammateHistory.count: same tournament + team,
 // excluding the selected player, counting each trimmed teammate name once.
 type BirthdayTournamentRow = { playerName?: string; tournament?: string; team?: string };
@@ -270,23 +298,37 @@ function WishCard({ player, dateText, salt, frameIndex = 0, tournamentsData }: {
   const present = (v: unknown) => v != null && !["", "—", "-", "0"].includes(String(v).trim());
   const display = (v: unknown) => v == null || String(v).trim() === "" ? "—" : String(v);
   const extras = [{label:"Champion",value:player.champion},{label:"Runners-up",value:player.runnersUp},{label:"MOT",value:player.mot},{label:"CPOT",value:player.cpot}].filter(x => present(x.value));
-  const core = [{label:"Matches",value:player.matches},{label:"Runs",value:player.runs},{label:"Wkts",value:player.wickets},{label:"Debut",value:player.debutYear},{label:"Teammates",value:teammateCount}];
-  const ball = [{x:22,y:103,w:32,c:frame.accent,d:frame.ink},{x:48,y:132,w:26,c:"#f9d66a",d:"#a46b0c",gold:true},{x:19,y:151,w:29,c:frame.trim,d:frame.ink},{x:344,y:103,w:32,c:frame.ink,d:"#102e56"},{x:323,y:132,w:26,c:"#f9d66a",d:"#a46b0c",gold:true},{x:350,y:151,w:28,c:frame.accent,d:frame.ink}];
+  const core = [{label:"Debut",value:player.debutYear,hl:true},{label:"Teammates",value:teammateCount,hl:true},{label:"Matches",value:player.matches},{label:"Runs",value:player.runs},{label:"Wkts",value:player.wickets}];
+  const ball = [{x:20,y:105,w:31,c:frame.accent,d:frame.ink},{x:45,y:134,w:25,c:"#f9d66a",d:"#a46b0c",gold:true},{x:19,y:160,w:28,c:frame.trim,d:frame.ink},{x:42,y:188,w:24,c:"#59d5ff",d:"#0f5c87"},{x:348,y:105,w:31,c:frame.ink,d:"#102e56"},{x:323,y:136,w:25,c:"#f9d66a",d:"#a46b0c",gold:true},{x:352,y:162,w:28,c:frame.accent,d:frame.ink},{x:329,y:190,w:24,c:"#59d5ff",d:"#0f5c87"}];
   return <div style={{width:400,height:500,position:"relative",overflow:"hidden",borderRadius:18,background:"#eff7ff",fontFamily:"'Poppins','Hind Siliguri',Arial,sans-serif",color:frame.ink,boxSizing:"border-box"}}>
     <img src={frame.image} alt="" style={{position:"absolute",inset:0,width:400,height:500,objectFit:"fill"}} />
     {Array.from({length:24},(_,i)=>{const x=i%2===0?22+(i*11)%48:330+(i*13)%48; return <span key={i} aria-hidden="true" style={{position:"absolute",left:x,top:88+(i*31)%190,width:3+i%3,height:3+i%4,background:i%3===0?"#d6a63c":frame.accent,transform:`rotate(${i*37}deg)`,opacity:.6,borderRadius:i%2?1:3}}/>;})}
+    {[[24,80,"#2563eb"],[54,86,"#d6a63c"],[336,82,"#2563eb"],[364,88,"#16a34a"]].map((r,i)=><span key={`r-${i}`} aria-hidden="true" style={{position:"absolute",left:r[0] as number,top:r[1] as number,fontSize:24,color:r[2] as string,fontWeight:900,transform:`rotate(${i%2===0?-8:10}deg)`,lineHeight:1}}>〰</span>)}
     {ball.map((b,i)=><FCLBalloon key={i} x={b.x} y={b.y} w={b.w} color={b.c} dark={b.d} gold={b.gold}/>)}
-    <div style={{position:"absolute",top:201,left:33,width:91,height:35,padding:"3px 5px",boxSizing:"border-box",background:"#ffffffef",border:`1px solid ${frame.accent}`,borderRadius:8,fontWeight:800,color:frame.ink,boxShadow:"0 2px 5px #123c9115"}}><FitCardText text={frame.topLeft} max={10.5} min={8}/></div>
-    <div style={{position:"absolute",top:201,right:33,width:91,height:35,padding:"3px 5px",boxSizing:"border-box",background:"#ffffffef",border:`1px solid ${frame.accent}`,borderRadius:8,fontWeight:800,color:frame.ink,boxShadow:"0 2px 5px #123c9115"}}><FitCardText text={frame.topRight} max={10.5} min={8}/></div>
-    <div style={{position:"absolute",top:19,left:182,width:36,height:36,background:"white",border:`2px solid ${frame.accent}`,borderRadius:"50%",padding:2,boxShadow:"0 2px 6px #123c9133"}}><img src="/fcl-logo.png" alt="FCL" crossOrigin="anonymous" style={{width:"100%",height:"100%",objectFit:"contain",borderRadius:"50%"}}/></div>
-    <div style={{position:"absolute",top:59,left:70,right:70,textAlign:"center",fontFamily:"'Poppins',Arial,sans-serif",fontWeight:800,lineHeight:1.02}}><div style={{fontSize:12,letterSpacing:4,color:frame.ink}}>HAPPY</div><div style={{fontSize:29,fontStyle:frameIndex===2?"italic":"normal",letterSpacing:-.7,color:frame.ink,textShadow:"0 2px 0 #fff,0 4px 7px #16438c30"}}>BIRTHDAY</div></div>
-    <div style={{position:"absolute",top:105,left:133,width:134,height:134,padding:4,borderRadius:"50%",background:`linear-gradient(135deg,${frame.ink},${frame.accent},#e9c252,${frame.trim})`,boxShadow:"0 0 0 3px #fff,0 5px 15px #173e9b44"}}><img src={getPhoto(player)} alt={player.name} crossOrigin="anonymous" onError={e=>{if(!e.currentTarget.src.endsWith(encodeURI(FALLBACK_PHOTO)))e.currentTarget.src=FALLBACK_PHOTO;}} style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:"50%",border:"3px solid white"}}/></div>
-    <div style={{position:"absolute",top:243,left:35,right:35,height:28,fontWeight:800}}><FitCardText text={player.name} max={22} min={10}/></div>
-    <div style={{position:"absolute",top:274,left:35,right:35,height:18,display:"flex",justifyContent:"center",gap:5,fontWeight:700,color:"white"}}><div style={{maxWidth:210,width:210,background:frame.ink,borderRadius:9,padding:"0 5px"}}><FitCardText text={`@${player.nickName || "Player"} • ${player.role}`} max={9} min={6}/></div><div style={{width:105,background:"#087b56",borderRadius:9,padding:"0 4px"}}><FitCardText text={`🎂 ${dateText}`} max={9} min={6}/></div></div>
-    <div style={{position:"absolute",top:300,left:35,right:35,height:79,background:"#ffffffef",border:`1px solid ${frame.accent}`,borderRadius:12,padding:"5px 10px",boxShadow:"0 3px 8px #143d7f12",boxSizing:"border-box"}}><div style={{height:54,fontFamily:"'Hind Siliguri','Poppins',Arial,sans-serif",fontWeight:600,color:"#17335d"}}><FitCardText text={wish} max={12} min={6}/></div><div style={{height:13,textAlign:"center",fontSize:9,fontWeight:800}}>— FCL Family</div></div>
-    <div style={{position:"absolute",top:385,left:35,right:35,height:extras.length?39:58,display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:4}}>{core.map(c=><div key={c.label} style={{background:"#fff",border:`1px solid ${frame.accent}`,borderTop:`2px solid ${frame.ink}`,borderRadius:7,padding:"2px 2px",minWidth:0,display:"flex",flexDirection:"column",boxShadow:"0 2px 5px #173e9b20"}}><div style={{flex:1,minHeight:0,fontWeight:800}}><FitCardText text={display(c.value)} max={extras.length?13:17} min={6}/></div><div style={{fontSize:7.3,fontWeight:700,textAlign:"center",color:"#234065",lineHeight:1.2}}>{c.label}</div></div>)}</div>
-    {extras.length>0&&<div style={{position:"absolute",top:430,left:35,right:35,height:24,display:"grid",gridTemplateColumns:`repeat(${extras.length},minmax(0,1fr))`,gap:4}}>{extras.map(c=><div key={c.label} style={{background:"#fff",border:"1px solid #c4d7eb",borderRadius:6,padding:"0 2px",fontWeight:800}}><FitCardText text={`${c.label}: ${display(c.value)}`} max={9} min={6}/></div>)}</div>}
-    <div style={{position:"absolute",left:15,right:15,bottom:12,height:28,background:`linear-gradient(180deg,${frame.ink},#092b65)`,borderTop:"2px solid #b5e736",borderRadius:"40% 40% 9px 9px / 18% 18% 9px 9px",display:"flex",alignItems:"center",justifyContent:"center",gap:5,color:"#fff",fontFamily:"'Poppins',Arial,sans-serif",fontWeight:800,fontSize:9.5,whiteSpace:"nowrap"}}><span aria-hidden="true">👥</span><span style={{color:"#d3f06b"}}>|</span><span>FCL — WHERE FRIENDSHIP BECOMES FAMILY</span><span style={{color:"#d3f06b"}}>|</span><span aria-hidden="true">🤝 ♡</span></div>
+    <img src={frame.leftSplash} alt="" crossOrigin="anonymous" decoding="sync" style={{position:"absolute",top:222,left:12,width:108,height:42,objectFit:"contain",pointerEvents:"none"}} />
+    <img src={frame.rightSplash} alt="" crossOrigin="anonymous" decoding="sync" style={{position:"absolute",top:222,right:12,width:108,height:41,objectFit:"contain",pointerEvents:"none"}} />
+    <img src="/fcl-logo.png" alt="" crossOrigin="anonymous" style={{position:"absolute",right:40,top:315,width:70,height:70,objectFit:"contain",opacity:.12,filter:"blur(1.8px)",pointerEvents:"none",zIndex:1}} />
+    {/* Bold, readable Happy Birthday headline in a transparent splash-style asset. */}
+    <img src="/birthday-splashes/happy-birthday-user.png" alt="Happy Birthday!" crossOrigin="anonymous" decoding="sync" style={{position:"absolute",top:38,left:98,width:204,height:70,objectFit:"contain",pointerEvents:"none",zIndex:4}} />
+    {/* Separate splash sticker, in the clear space beside the main heading. */}
+    <img src="/birthday-frames/wonderful-birthday-splash.webp" alt="Have a Wonderful Birthday!" crossOrigin="anonymous" decoding="sync" style={{position:"absolute",top:213,left:131,width:138,height:46,objectFit:"contain",pointerEvents:"none",zIndex:4,transform:"rotate(-5deg)"}} />
+    <div style={{position:"absolute",top:103,left:126,width:148,height:148,boxSizing:"border-box",padding:4,borderRadius:"50%",background:`linear-gradient(135deg,${frame.ink},${frame.accent},#e9c252,${frame.trim})`,boxShadow:"0 0 0 3px #fff,0 5px 15px #173e9b44"}}><img src={getPhoto(player)} alt={player.name} crossOrigin="anonymous" onError={e=>{if(!e.currentTarget.src.endsWith(encodeURI(FALLBACK_PHOTO)))e.currentTarget.src=FALLBACK_PHOTO;}} style={{width:"100%",height:"100%",objectFit:"cover",borderRadius:"50%",border:"3px solid white"}}/></div>
+    <div style={{position:"absolute",top:260,left:35,right:35,height:27,fontWeight:800}}><FitCardText text={player.name} max={22} min={10}/></div>
+    <div style={{position:"absolute",top:290,left:35,right:35,height:18,display:"flex",justifyContent:"center",gap:5,fontWeight:700,color:"white"}}><div style={{maxWidth:210,width:210,background:frame.ink,borderRadius:9,padding:"0 5px"}}><FitCardText text={`@${player.nickName || "Player"} • ${player.role}`} max={9} min={6}/></div><div style={{width:105,background:"#087b56",borderRadius:9,padding:"0 4px"}}><FitCardText text={`🎂 ${dateText}`} max={9} min={6}/></div></div>
+    <div style={{position:"absolute",top:314,left:35,right:35,height:75,background:"#ffffffef",border:`1px solid ${frame.accent}`,borderRadius:12,padding:"5px 10px",boxShadow:"0 3px 8px #143d7f12",boxSizing:"border-box"}}><div style={{height:46,fontFamily:"'Hind Siliguri','Poppins',Arial,sans-serif",fontWeight:600,color:"#17335d"}}><FitCardText text={wish} max={12} min={6}/></div><div style={{height:17,display:"flex",alignItems:"center",justifyContent:"center",gap:5,textAlign:"center",fontSize:9,fontWeight:800}}><img src="/fcl-logo.png" alt="FCL" crossOrigin="anonymous" style={{width:14,height:14,objectFit:"contain",borderRadius:"50%"}}/><span>— FCL Family</span></div></div>
+    {/* Reserved stats area: fixed grid tracks, no overlap with the footer. */}
+    <div style={{position:"absolute",top:396,left:35,right:35,height:65,display:"grid",gridTemplateRows:extras.length?"39px 19px":"56px",rowGap:7,boxSizing:"border-box"}}>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:6,minHeight:0}}>
+        {core.map(c=><div key={c.label} style={{boxSizing:"border-box",minWidth:0,minHeight:0,height:"100%",background:c.hl?"linear-gradient(160deg,#fff,#eaf8f4)":"linear-gradient(160deg,#fff,#eff5ff)",border:`1px solid ${c.hl?frame.trim:frame.accent}`,borderRadius:7,padding:"3px 2px",display:"grid",gridTemplateRows:"minmax(0,1fr) 10px",overflow:"hidden",boxShadow:"0 1px 3px #173e9b18"}}>
+          <div style={{minHeight:0,minWidth:0,fontWeight:800}}><FitCardText text={display(c.value)} max={extras.length?13:16} min={6}/></div>
+          <div style={{fontSize:7,fontWeight:700,textAlign:"center",color:c.hl?frame.ink:"#234065",lineHeight:"10px",whiteSpace:"nowrap"}}>{c.label}</div>
+        </div>)}
+      </div>
+      {extras.length>0&&<div style={{display:"grid",gridTemplateColumns:`repeat(${extras.length},minmax(0,1fr))`,gap:6,minHeight:0}}>
+        {extras.map(c=><div key={c.label} style={{boxSizing:"border-box",minWidth:0,minHeight:0,height:"100%",background:c.label==="Champion"?"#fff8df":"#fff",border:`1px solid ${c.label==="Champion"?"#d6a53b":frame.accent}`,borderRadius:6,padding:"1px 3px",fontWeight:800,overflow:"hidden"}}><FitCardText text={`${c.label}: ${display(c.value)}`} max={9} min={6}/></div>)}
+      </div>}
+    </div>
+    <div style={{position:"absolute",left:15,right:15,bottom:7,height:25,background:`linear-gradient(180deg,${frame.ink},#092b65)`,borderTop:"2px solid #b5e736",borderRadius:"40% 40% 9px 9px / 18% 18% 9px 9px",display:"flex",alignItems:"center",justifyContent:"center",gap:5,color:"#fff",fontFamily:"'Poppins',Arial,sans-serif",fontWeight:800,fontSize:8.5,whiteSpace:"nowrap"}}><span aria-hidden="true">👥</span><span style={{color:"#d3f06b"}}>|</span><span>FCL — WHERE FRIENDSHIP BECOMES FAMILY</span><span style={{color:"#d3f06b"}}>|</span><span aria-hidden="true">🤝 ♡</span></div>
   </div>;
 }
 
