@@ -368,7 +368,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     ['DATE', dateText(match.date)], ['VENUE', match.venue || 'Not provided'],
     ['FORMAT / OVERS', `${match.format || 'CRICKET'} · ${match.maxOvers ? `${match.maxOvers} overs` : 'Limit not recorded'}`],
     ['START TIME', match.startTime || '—'], ['CLOSING TIME', match.endTime || '—'],
-    ['DURATION', match.duration || '—'], ['TOSS', match.toss || 'Not provided'],
+    ['DURATION', match.duration || '—'], ['TOSS', match.toss?.replace(/^TOSS:\s*/i,'') || 'Not provided'],
     ...(match.powerplay ? [['POWERPLAY', match.powerplay]] : []),
   ];
   const finalFow = (i: number) => match.innings[i].fallOfWickets ?? [];
@@ -383,9 +383,10 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       if (!ctx) throw new Error('Canvas unavailable');
       const W = 1080, pad = 22, gap = 10, col = (W - 2*pad-gap)/2;
       const light = theme === 'light';
-      const palette: Record<string,string> = light ? {'#f4faff':'#142e45','#ffffff':'#142e45','#76e5ff':'#075779','#83dff5':'#075779','#ffe18b':'#805000','#a9c9dc':'#334e65','#164661':'#d3e8f5','#a9e9ff':'#075779','#9ee6fa':'#075779','#0b2843':'#f6faff','#102f4b':'#e7f0f8','#fff':'#142e45'} : {};
-      const colorFor = (c:string) => palette[c] || c;
-      const photo = await new Promise<HTMLImageElement|null>(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src='/fcl-summary-stadium.webp';});
+      const palette: Record<string,string> = light ? {'#f4faff':'#142e45','#ffffff':'#142e45','#76e5ff':'#075779','#83dff5':'#075779','#ffe18b':'#805000','#a9c9dc':'#334e65','#164661':'#d3e8f5','#a9e9ff':'#075779','#9ee6fa':'#075779','#0b2843':'rgba(246,250,255,.86)','#102f4b':'rgba(231,240,248,.86)','#fff':'#142e45'} : {};
+      const colorFor = (c:string) => palette[c] || (c==='#0b2843'?'rgba(5,24,45,.78)':c==='#102f4b'?'rgba(10,36,60,.80)':c);
+      const loadImage = (src:string) => new Promise<HTMLImageElement|null>(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=src;});
+      const [photo, logo] = await Promise.all([loadImage('/fcl-summary-stadium.webp'), loadImage('/fcl-logo.png')]);
       const tasks: (() => void)[] = [];
       const rect = (x:number,y:number,w:number,h:number,color:string) => tasks.push(() => {ctx.fillStyle=colorFor(color);ctx.fillRect(x,y,w,h);});
       const font = (size:number,bold=false) => `${bold?'700':'400'} ${size}px Arial, sans-serif`;
@@ -404,14 +405,17 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         tasks.push(()=>{ctx.font=font(size,bold);ctx.fillStyle=colorFor(color);ctx.textBaseline='top';ctx.textAlign=center?'center':'left';lines.forEach((l,i)=>ctx.fillText(l,center?x+w/2:x,y+i*step));});
         return lines.length*step;
       };
-      let y=24;
-      y+=text('FCL LIVE TV  /  FINAL MATCH SCORECARD',pad,y,W-2*pad,23,'#76e5ff',true,true)+5;
-      y+=text(reportTitle,pad,y,W-2*pad,34,'#ffffff',true,true)+7;
+      let y=22;
+      if(logo) tasks.push(()=>{const scale=Math.min(54/logo.width,54/logo.height);ctx.drawImage(logo,pad,20,logo.width*scale,logo.height*scale);});
+      y+=text('FCL LIVE TV  /  FINAL MATCH SCORECARD',pad+65,y,W-2*pad-130,24,'#76e5ff',true,true)+5;
+      rect(pad,y,W-2*pad,wrap(reportTitle,W-2*pad,34,true).length*41,'#0b2843'); y+=text(reportTitle,pad,y,W-2*pad,34,'#ffffff',true,true)+7;
       const infoCol=(W-2*pad-2*gap)/3;
-      for(let i=0;i<finalMeta.length;i+=3){
-        const heights=finalMeta.slice(i,i+3).map(([label,value],j)=>{const x=pad+j*(infoCol+gap);text(label,x+4,y,infoCol-8,15,'#83dff5',true);return 19+text(value,x+4,y+19,infoCol-8,19);});
+      for(let i=0;i<6;i+=3){
+        const rowH=Math.max(...finalMeta.slice(i,i+3).map(([,value])=>19+wrap(value,infoCol-8,19).length*23));
+        const heights=finalMeta.slice(i,i+3).map(([label,value],j)=>{const x=pad+j*(infoCol+gap);rect(x,y,infoCol,rowH,'#0b2843');text(label,x+4,y,infoCol-8,15,'#83dff5',true);return 19+text(value,x+4,y+19,infoCol-8,19);});
         y+=Math.max(...heights)+5;
       }
+      for(const [label,value] of finalMeta.slice(6)){ const h=wrap(`${label} · ${value}`,W-2*pad-20,19,true).length*23+10; rect(pad,y,W-2*pad,h,'#0b2843'); text(`${label} · ${value}`,pad+10,y+5,W-2*pad-20,19,'#f4faff',true,true); y+=h+4; }
       const start=y+5;
       const ends=match.innings.map((inn,i)=>{
         const x=pad+i*(col+gap); let cy=start;
@@ -433,17 +437,20 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       });
       y=Math.max(...ends)+5;
       y+=text('FALL OF WICKETS',pad,y,W-2*pad,19,'#83dff5',true,true)+5;
-      const fowEnds=match.innings.map((inn,i)=>{const x=pad+i*(col+gap);let yy=y;yy+=text(inn.team,x,yy,col,18,'#83dff5',true,true)+3;yy+=text(fowText(i),x+4,yy,col-8,19,'#f4faff');return yy;});
+      const fowH=Math.max(...match.innings.map((inn,i)=>wrap(inn.team,col,18,true).length*22+3+wrap(fowText(i),col-8,19).length*23));
+      const fowEnds=match.innings.map((inn,i)=>{const x=pad+i*(col+gap);rect(x,y,col,fowH,'#0b2843');let yy=y;yy+=text(inn.team,x,yy,col,18,'#83dff5',true,true)+3;yy+=text(fowText(i),x+4,yy,col-8,19,'#f4faff');return yy;});
       y=Math.max(...fowEnds)+8;
-      y+=text(match.result || 'MATCH COMPLETE',pad,y,W-2*pad,32,'#ffe18b',true,true)+8;
+      rect(pad,y,W-2*pad,wrap(match.result || 'MATCH COMPLETE',W-2*pad,32,true).length*38,'#0b2843'); y+=text(match.result || 'MATCH COMPLETE',pad,y,W-2*pad,32,'#ffe18b',true,true)+8;
       const awards=[['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const;
-      const heights=awards.map(([label,a],i)=>{const x=pad+i*(col+gap);let yy=y;yy+=text(label,x,yy,col,19,'#83dff5',true,true)+3;yy+=text(a?.name||'Not provided',x,yy,col,26,'#ffe18b',true,true);if(a?.impact)yy+=text(a.impact,x,yy+4,col,20,'#fff',false,true)+4;return yy;});
-      y=Math.max(...heights)+8;
+      const awardH=Math.max(...awards.map(([label,a])=>wrap(label,col-12,19,true).length*23+wrap(a?.name||'Not provided',col-12,26,true).length*31+(a?.impact?wrap(a.impact,col-12,20).length*24+8:0)+22));
+      const awardY=y; awards.forEach((_,i)=>{const x=pad+i*(col+gap);rect(x,awardY,col,awardH,'#0b2843');tasks.push(()=>{ctx.strokeStyle=light?'#b68b32':'#eac96b';ctx.lineWidth=1.5;ctx.strokeRect(x+.75,awardY+.75,col-1.5,awardH-1.5);});});
+      const heights=awards.map(([label,a],i)=>{const x=pad+i*(col+gap);let yy=y+7;yy+=text(label,x,yy,col,19,'#83dff5',true,true)+3;yy+=text(a?.name||'Not provided',x,yy,col,26,'#ffe18b',true,true);if(a?.impact)yy+=text(a.impact,x,yy+4,col,20,'#fff',false,true)+4;return yy;});
+      y=Math.max(y+awardH,...heights)+8;
       y+=text(`FCL VIRTUAL BROADCAST · Recorded summary${match.inferredBalls?' · Some balls faced inferred.':''}`,pad,y,W-2*pad,17,'#a9c9dc',false,true)+18;
       canvas.width=W;canvas.height=Math.max(850,Math.ceil(y));
       ctx.fillStyle=light?'#edf5fc':'#071b33';ctx.fillRect(0,0,W,canvas.height);
       if(photo){const scale=Math.max(W/photo.width,canvas.height/photo.height);const w=photo.width*scale,h=photo.height*scale;ctx.drawImage(photo,(W-w)/2,(canvas.height-h)/2,w,h);}
-      ctx.fillStyle=light?'rgba(245,250,255,.91)':'rgba(0,13,32,.83)';ctx.fillRect(0,0,W,canvas.height);
+      ctx.fillStyle=light?'rgba(245,250,255,.62)':'rgba(0,13,32,.40)';ctx.fillRect(0,0,W,canvas.height);
       ctx.strokeStyle='#efd071';ctx.lineWidth=2;ctx.strokeRect(12,12,W-24,canvas.height-24);
       tasks.forEach(draw=>draw());
       const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/png'));
@@ -741,9 +748,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       </footer>
       {ended && !summaryClosed && <div className={`fcl-final-sheet fcl-final-${theme}`} role="region" aria-label="Final match scorecard">
         <div className="fcl-final-inner">
-          <div className="fcl-final-head"><span>FCL LIVE TV · FINAL SCORECARD</span><div className="fcl-final-actions"><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={() => setSummaryClosed(true)}>✕ Close</button></div></div>
+          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={() => setSummaryClosed(true)}>✕ Close</button></div></div>
           <h2>{match.title || `${match.innings[0].team} vs ${match.innings[1].team}`}</h2>
-          <div className="fcl-final-info">{finalMeta.map(([label,value])=><div key={label}><small>{label}</small><b>{value}</b></div>)}</div>
+          <div className="fcl-final-info">{finalMeta.map(([label,value])=><div key={label} className={label==='TOSS'||label==='POWERPLAY'?'fcl-final-wide':undefined}><small>{label}</small><b>{value}</b></div>)}</div>
           <div className="fcl-final-teams">{match.innings.map((inn,i) => <section key={i} className="fcl-final-team">
             <header style={{background:i===0?'linear-gradient(120deg,#0a3970,#078ec3)':'linear-gradient(120deg,#671a35,#c33c45)'}}><b>{inn.team}</b><strong>{inn.total}/{inn.wickets} <small>({inn.overs} OV)</small></strong></header>
             <h4>BATTING</h4><table><thead><tr><th>BATTER</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead><tbody>{inn.batters.map((b,j)=><tr key={j}><td>{b.name.replace(/\*$/, '')}{b.out===false?'*':''}</td><td>{b.runs}</td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td></tr>)}</tbody></table>
@@ -762,11 +769,20 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         .fcl-final-sheet{position:fixed;inset:0;z-index:90;background:#001326e8;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;color:#f4faff;animation:fcl-sheet-in .45s 2.8s both}.fcl-final-inner{width:min(100%,1000px);max-height:94dvh;overflow:auto;box-sizing:border-box;background:linear-gradient(145deg,#071b33,#0b3754);border:1px solid #efd071;border-radius:12px;padding:14px;box-shadow:0 12px 50px #0008}.fcl-final-head{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#ffe18b;font-weight:900;font-size:12px}.fcl-final-head button,.fcl-reopen{background:#123954;color:white;border:1px solid #6ba8c3;border-radius:5px;padding:6px;cursor:pointer;font-size:11px}.fcl-final-inner h2{text-align:center;margin:9px 0;font-size:clamp(14px,2vw,24px)}.fcl-final-meta{text-align:center;font-size:11px;color:#cce4f5;margin:6px 0;line-height:1.5}.fcl-final-teams,.fcl-final-awards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fcl-final-team{min-width:0;border:1px solid #4a7591;border-radius:7px;overflow:hidden;background:#071e36}.fcl-final-team header{padding:8px;display:flex;flex-direction:column;text-align:center;gap:3px}.fcl-final-team header strong{font-size:24px;color:#fff}.fcl-final-team header small{font-size:11px}.fcl-final-team h4{margin:0;padding:5px;background:#153d59;color:#a9e9ff;font-size:10px}.fcl-final-team table{width:100%;border-collapse:collapse;table-layout:auto;font-size:12px;color:#fff}.fcl-final-team th,.fcl-final-team td{padding:4px;text-align:right;border-bottom:1px solid #ffffff18}.fcl-final-team th:first-child,.fcl-final-team td:first-child{text-align:left;overflow-wrap:anywhere}.fcl-final-team th{color:#a9e9ff;font-size:10px}.fcl-final-result{text-align:center;color:#ffe18b;font-size:clamp(13px,2vw,22px);font-weight:900;padding:10px}.fcl-final-awards>div{display:flex;flex-direction:column;gap:3px;text-align:center;background:#071e36;border:1px solid #4a7591;padding:8px;border-radius:6px;overflow-wrap:anywhere}.fcl-final-awards small{color:#9feaff;font-size:10px}.fcl-final-awards b{color:#ffe18b}.fcl-final-awards span{font-size:11px}.fcl-reopen{position:absolute;right:12px;top:110px;z-index:25}@keyframes fcl-sheet-in{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}@media(max-width:700px){.fcl-match-info{flex-wrap:wrap!important;justify-content:center!important;gap:3px 8px!important;font-size:8px!important;overflow:visible!important}.fcl-final-sheet{padding:4px}.fcl-final-inner{padding:7px;max-height:96dvh}.fcl-final-teams,.fcl-final-awards{gap:3px}.fcl-final-team table{font-size:9px}.fcl-final-team th{font-size:8px}.fcl-final-team td,.fcl-final-team th{padding:3px 2px}.fcl-final-team header{padding:4px;font-size:10px}.fcl-final-team header strong{font-size:17px}.fcl-final-meta{font-size:9px}.fcl-final-awards b{font-size:11px}.fcl-final-awards small{font-size:8px}.fcl-final-head{font-size:9px}.fcl-toss{inset:15% 5% 32%;gap:2px}.fcl-toss strong{font-size:13px}}@media(prefers-reduced-motion:reduce){.fcl-coin,.fcl-coin-flight,.fcl-final-sheet{animation:none!important}}
         .fcl-final-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}.fcl-final-actions button:first-child{background:#087e72;border-color:#65e8cd;font-weight:800}.fcl-final-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:10px 0}.fcl-final-info>div{background:#102e49;border:1px solid #345b76;border-radius:5px;padding:7px;min-width:0;overflow-wrap:anywhere}.fcl-final-info small{display:block;color:#9feaff;font-size:10px}.fcl-final-info b{display:block;color:#fff;font-size:12px;margin-top:3px}.fcl-final-inner{overflow-x:hidden}.fcl-final-team table{table-layout:fixed}.fcl-final-team th:first-child{width:44%}.fcl-final-team td,.fcl-final-team th{overflow-wrap:anywhere}.fcl-final-head>span{min-width:0}.fcl-final-team header b{overflow-wrap:anywhere}.fcl-final-team header strong{overflow-wrap:anywhere}@media(max-width:700px){.fcl-final-info>div{padding:4px}.fcl-final-info small{font-size:8px}.fcl-final-info b{font-size:10px}.fcl-final-actions button{font-size:9px;padding:5px}.fcl-final-team table{font-size:9px}.fcl-final-team th{font-size:7px}.fcl-final-team th:first-child{width:44%}.fcl-final-team td,.fcl-final-team th{padding:3px 1px}.fcl-final-sheet{padding:4px;overflow:hidden}.fcl-final-inner{width:100%;max-width:100%;max-height:calc(100dvh - 12px)}}
 
-        .fcl-final-sheet{--fg:#f4faff;--muted:#a9e9ff;--accent:#ffe18b;--surface:#071e36ed;--sub:#153d59;--border:#4a7591;--veil:rgba(0,13,32,.83);color:var(--fg)}
-        .fcl-final-light{--fg:#142e45;--muted:#075779;--accent:#805000;--surface:#f7fbfff2;--sub:#d3e8f5;--border:#a9c4d8;--veil:rgba(245,250,255,.91)}
+        .fcl-final-sheet{--fg:#f4faff;--muted:#a9e9ff;--accent:#ffe18b;--surface:rgba(5,24,45,.79);--sub:#153d59;--border:#4a7591;--veil:rgba(0,13,32,.40);color:var(--fg)}
+        .fcl-final-light{--fg:#142e45;--muted:#075779;--accent:#805000;--surface:rgba(247,251,255,.86);--sub:#d3e8f5;--border:#a9c4d8;--veil:rgba(245,250,255,.62)}
         .fcl-final-inner{background:linear-gradient(var(--veil),var(--veil)),url('/fcl-summary-stadium.webp') center/cover no-repeat;color:var(--fg);padding:9px;border-color:var(--border)}
         .fcl-final-head,.fcl-final-result,.fcl-final-awards b{color:var(--accent)}.fcl-final-head>span{flex:1}.fcl-final-inner h2{margin:5px 0}.fcl-final-info{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:5px 0}.fcl-final-info>div,.fcl-final-team,.fcl-final-awards>div,.fcl-fow section{background:var(--surface);border-color:var(--border);color:var(--fg);padding:3px}.fcl-final-team{padding:0}.fcl-final-info b,.fcl-final-team table,.fcl-final-awards span{color:var(--fg)}.fcl-final-info small,.fcl-final-team th,.fcl-final-awards small,.fcl-final-meta,.fcl-fow b{color:var(--muted)}.fcl-final-team h4,.fcl-fow h4{background:var(--sub);color:var(--muted);padding:3px;margin:0;font-size:10px}.fcl-final-team header{color:white;padding:4px;gap:1px}.fcl-final-team td,.fcl-final-team th{padding:2px 3px;border-color:var(--border)}.fcl-final-teams,.fcl-final-awards{gap:5px}.fcl-final-result{padding:5px}.fcl-final-awards>div{gap:1px}.fcl-final-meta{margin:3px 0}.fcl-fow{margin-top:5px}.fcl-fow>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.fcl-fow section{min-width:0;border:1px solid var(--border);border-radius:4px;text-align:center;font-size:11px;overflow-wrap:anywhere}.fcl-fow p{margin:3px 0;line-height:1.3}.fcl-final-actions button{background:var(--sub);color:var(--fg);border-color:var(--border)}.fcl-final-actions button:nth-child(2){background:#087e72;color:white}.fcl-final-actions button:first-child{background:var(--sub);color:var(--fg);border-color:var(--border)}
         @media(max-width:700px){.fcl-final-inner{padding:5px}.fcl-final-info{gap:2px}.fcl-final-info>div{padding:3px}.fcl-final-info b{font-size:9px;margin-top:1px}.fcl-final-info small{font-size:7px}.fcl-final-team td,.fcl-final-team th{padding:2px 1px}.fcl-final-head{flex-wrap:wrap}.fcl-final-actions{gap:3px}.fcl-fow section{font-size:9px}.fcl-final-result{font-size:12px}.fcl-final-team header{padding:3px}}
+
+        .fcl-final-inner{background-position:center,center; background-size:cover; border-color:#bda05b;box-shadow:0 12px 50px #0008,0 0 20px #2dbdff30}
+        .fcl-final-brand{display:flex;align-items:center;gap:7px;line-height:1.1}.fcl-final-brand img{width:38px;height:38px;object-fit:contain}.fcl-final-brand em{display:block;font-style:normal;font-size:10px;color:var(--muted);letter-spacing:.06em;margin-top:3px}
+        .fcl-final-inner h2{font-weight:900;background:var(--surface);border-radius:5px;padding:4px;color:var(--fg)}
+        .fcl-final-info .fcl-final-wide{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}.fcl-final-wide small{flex-shrink:0}.fcl-final-wide b{margin:0}
+        .fcl-final-team td{font-weight:600}.fcl-final-team tbody tr:nth-child(even){background:#6bb5e412}.fcl-final-team header b,.fcl-final-team header strong,.fcl-final-team header small{color:#fff}
+        .fcl-final-result{background:var(--surface);border-radius:5px;margin:4px 0}.fcl-final-awards>div{border-color:#c9a34e;box-shadow:inset 0 0 12px #dcb44b16,0 0 8px #dcb44b22}.fcl-final-awards>div:first-child small::before{content:'★ ';color:var(--accent)}.fcl-final-awards>div:last-child small::before{content:'✦ ';color:var(--accent)}
+        .fcl-final-meta{background:var(--surface);border-radius:3px}.fcl-final-light .fcl-final-team tbody tr:nth-child(even){background:#1855800c}
+        @media(max-width:700px){.fcl-final-brand img{width:28px;height:28px}.fcl-final-brand em{font-size:8px}.fcl-final-wide{gap:4px!important}.fcl-final-inner h2{padding:3px}.fcl-final-actions button{padding:4px;font-size:9px}}
       `}</style>
       <p className={`${styles.disclaimer} ${styles.desktopDisclaimer}`}>ⓘ Virtual reconstruction using the match summary: delivery order, bowling allocation and shot descriptions are generated and may differ from recorded figures. Crowd sound is synthesised, background is illustrative photography, no real player footage. Shortcuts: Space play/pause · ←/→ ball · Shift+←/→ over · F fullscreen · M mute.</p>
     </section>
