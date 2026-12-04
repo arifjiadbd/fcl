@@ -773,7 +773,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <button type="button" className={feedFilter === 'key' ? styles.tabOn : ''} onClick={() => setFeedFilter('key')}>⭐ KEY MOMENTS</button>
               <button type="button" className={feedFilter==='special'?styles.tabOn:''} onClick={()=>setFeedFilter('special')}>🏆 SPECIAL MOMENTS</button><small>{innings.team}</small>
             </div>
-            <div className={styles.feed} role="log" aria-live="off">
+            <div className={styles.feed} role="log" aria-live="off"><small style={{padding:"4px 8px",fontSize:10,opacity:.8}}>{lang==='bn'?'ভার্চুয়াল রিপ্লে · বর্ণনা ও টেলিমেট্রি আনুমানিক':'VIRTUAL REPLAY · ILLUSTRATIVE COMMENTARY & TELEMETRY'}</small>
               {!feedBalls.length && <p className={styles.muted}>Press Play — every delivery will appear here with the bowler, the batter and the result.</p>}
               {feedFilter==='special' && (visibleMoments.length?visibleMoments.map((m,i)=><button type="button" key={`${m.pos}-${m.event.title}-${i}`} className={styles.ballRow} onClick={()=>{go(m.pos,false,true);setSelectedMoment(m);setSummaryClosed(true);}}><img className="v81-moment-photo" src={photoFor(m.event.name,m.team)} alt="" onError={e=>{if(!e.currentTarget.src.includes('Placeholder'))e.currentTarget.src='/FCL Cricket Avatar Placeholder.jpg';}}/><span><b>{m.event.title}</b><br/>{m.event.name} · {m.event.stat}{m.event.estimated?' · Estimated replay':''}</span></button>):<p className={styles.muted}>Special performances will appear here as the match unfolds.</p>)}
               {feedFilter === 'all'  && [...live.overList].reverse().map(o => <div className={styles.overGroup} key={o.index}>
@@ -782,7 +782,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   const isNew = cur === b;
                   return <button type="button" key={b.ballInInnings} className={`${styles.ballRow} ${isNew ? styles.ballNew : ''}`} onClick={() => go(posOf(b), false)}>
                     <span className={styles.ballNo}><b>{b.over}</b>{c.badge && <i className={`${styles.badge} ${badgeClass(c.badge)}`}>{c.badge}</i>}</span>
-                    <span className={styles.ballText}>{c.lead}, <b className={c.badge ? styles.hot : ''}>{c.headline}</b>, {c.detail}</span>
+                    <span className={styles.ballText}><b className={c.badge ? styles.hot : ''}>{c.lead} · {c.headline}</b><span style={{display:"block",marginTop:3}}>{c.detail}</span>{c.humor && <span style={{display:'block',marginTop:5,padding:'5px 7px',borderLeft:'3px solid '+(theme==='light'?'#b66b08':'#ffcc66'),borderRadius:4,background:theme==='light'?'#fff4db':'#3b2c17',color:theme==='light'?'#805000':'#ffe19a',fontWeight:700,lineHeight:1.45}}>{c.humor}</span>}</span>
                   </button>;
                 })}
                 <div className={styles.overCard}>
@@ -797,11 +797,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                 const c = commentaryFor(b, lang, match, balls, limit);
                 return <button type="button" key={b.ballInInnings} className={styles.ballRow} onClick={() => go(posOf(b), false)}>
                   <span className={styles.ballNo}><b>{b.over}</b>{c.badge && <i className={`${styles.badge} ${badgeClass(c.badge)}`}>{c.badge}</i>}</span>
-                  <span className={styles.ballText}>{c.lead}, <b className={styles.hot}>{c.headline}</b>, {c.detail}</span>
+                  <span className={styles.ballText}><b className={styles.hot}>{c.lead} · {c.headline}</b><span style={{display:"block",marginTop:3}}>{c.detail}</span>{c.humor && <span style={{display:'block',marginTop:5,padding:'5px 7px',borderLeft:'3px solid '+(theme==='light'?'#b66b08':'#ffcc66'),borderRadius:4,background:theme==='light'?'#fff4db':'#3b2c17',color:theme==='light'?'#805000':'#ffe19a',fontWeight:700,lineHeight:1.45}}>{c.humor}</span>}</span>
                 </button>;
               }) : feedBalls.length ? <p className={styles.muted}>No boundaries or wickets yet in this innings.</p> : null)}
             </div>
-            {simulated && <p className={styles.feedNote}>ⓘ Delivery order and bowling allocation are estimated; compare with the recorded scorecard.</p>}
+            <p className={styles.feedNote}>{lang==='bn'?'ⓘ ভার্চুয়াল রিপ্লে: শট, আউটের ধরন, ফিল্ডার, গতি ও দূরত্বের বর্ণনা আনুমানিক; মূল স্কোরকার্ডই রেকর্ড।':'ⓘ Virtual replay: shot descriptions, dismissals, fielders, speed and distance may be illustrative; recorded scorecard is authoritative.'}</p>
           </section>
 
           <section className={styles.panel}>
