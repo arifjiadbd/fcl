@@ -465,7 +465,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const fowText = (i: number) => finalFow(i).length ? finalFow(i).map((f,j)=>`${f.score}/${j+1} (${f.over})`).join(', ') : match.innings[i].wickets ? 'Not recorded' : 'No wickets fell';
   const fowEntries = (i: number) => finalFow(i).map((f,j)=>({ wicket: j + 1, scoreText: `${f.score}/${j+1}`, over: String(f.over) }));
   const wicketTone = (n: number) => ['#22d3ee','#38bdf8','#f59e0b','#fb7185','#a78bfa','#34d399'][Math.max(0,(n-1)%6)];
-  const finalBowling = (i: number) => match.innings[1-i].bowlingFigures ?? [];
+  // Bowling figures are stored under the innings in which the opposition bowled.
+  const finalBowling = (i: number) => match.innings[i].bowlingFigures ?? [];
+  const bowlingTeamName = (i: number) => match.innings[1 - i]?.team || 'OPPOSITION';
   const reportTitle = `${match.innings[0].team} vs ${match.innings[1].team}`;
   const titleKey = (v:string) => norm(v).replace(/[^\p{L}\p{N}]/gu,'');
   const rawTitle = match.title?.trim() || '';
@@ -557,7 +559,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           rect(tx+1,cy,col-2,26,'#164661');text(label,tx+8,cy+3,col-16,18,'#a9e9ff',true);cy+=26;
           [headers,...rows].forEach((row,ri)=>{const size=ri===0?16:19,h=rowHeight(row,widths,ri===0);rect(tx+1,cy,col-2,h,ri%2?'#0b2843':'#102f4b');let xx=tx;row.forEach((v,j)=>{const th=wrap(v,widths[j]-10,size,true).length*Math.ceil(size*1.18);text(v,xx+5,cy+(h-th)/2,widths[j]-10,size,ri===0?'#9ee6fa':'#fff',true,j>0);xx+=widths[j];});cy+=h;});
         };
-        table(x,'BATTING',bh,batting[i],batWidths);table(x+col+gap,'BOWLING · '+inn.team,oh,bowling[i],bowlWidths);cursor+=teamH+6;
+        table(x,'BATTING',bh,batting[i],batWidths);table(x+col+gap,'BOWLING · '+bowlingTeamName(i),oh,bowling[i],bowlWidths);cursor+=teamH+6;
       });
       y=cursor;
       panel(pad,y,W-2*pad,28,'#164661',6);panel(pad+8,y+4,170,20,'#0b2843',12,light?'#94b2c9':'#6a8daa');text('FALL OF WICKETS',pad+8,y+6,170,15,'#ffe18b',true,true);y+=32;
@@ -924,7 +926,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           <div className="fcl-final-teams">{match.innings.map((inn,i) => { const scoreText = scoreTextOf(inn); return <section key={i} className="fcl-final-team">
             <header style={{background:i===0?'linear-gradient(120deg,#0a3970,#078ec3)':'linear-gradient(120deg,#671a35,#c33c45)'}}><b style={{fontSize:fitFinalTeamSize(inn.team)}}>{inn.team}</b><strong style={{fontSize:fitFinalScoreSize(scoreText)}}>{scoreText}</strong></header>
             <div className="v8-innings-tables"><div><h4>BATTING</h4><table><thead><tr><th>BATTER</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead><tbody>{inn.batters.map((b,j)=><tr key={j}><td>{b.name.replace(/\*$/, '')}{b.out===false?'*':''}</td><td>{b.runs}</td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td></tr>)}</tbody></table>
-            </div><div><h4>BOWLING · {inn.team}</h4><table><thead><tr><th>BOWLER</th><th>O</th><th>R</th><th>W</th></tr></thead><tbody>{finalBowling(i).map((b,j)=><tr key={j}><td>{b.name}</td><td>{b.overs}</td><td>{b.runs}</td><td>{b.wickets}</td></tr>)}</tbody></table>
+            </div><div><h4>BOWLING · {bowlingTeamName(i)}</h4><table><thead><tr><th>BOWLER</th><th>O</th><th>R</th><th>W</th></tr></thead><tbody>{finalBowling(i).map((b,j)=><tr key={j}><td>{b.name}</td><td>{b.overs}</td><td>{b.runs}</td><td>{b.wickets}</td></tr>)}</tbody></table>
             {!finalBowling(i).length && <p className="fcl-final-meta">Bowling figures not recorded</p>}</div></div>
           </section>; })}</div>
           <div className="fcl-fow"><h4>FALL OF WICKETS</h4><div>{match.innings.map((inn,i)=><section key={i}><b>{inn.team}</b>{fowEntries(i).length ? <div className="fcl-fow-list">{fowEntries(i).map(entry => <span key={`${i}-${entry.wicket}`} className="fcl-fow-chip" style={{['--wicket-tone' as string]: wicketTone(entry.wicket)}}><i>{entry.wicket}W</i><span>{entry.scoreText}</span><small>{entry.over}</small></span>)}</div> : <p>{fowText(i)}</p>}</section>)}</div></div>
@@ -935,7 +937,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             <line x1={finalWorm.L} x2={finalWorm.W-finalWorm.R} y1={finalWorm.targetY} y2={finalWorm.targetY} stroke="var(--accent)" strokeDasharray="4 3"/><text x={finalWorm.W-finalWorm.R} y={finalWorm.targetY-3} textAnchor="end" fontSize="8" fill="var(--accent)">TARGET {finalWorm.target}</text>
             {finalWorm.lines.map((points,i)=><polyline key={i} points={points} fill="none" stroke={theme==='light'?(i?'#a86b00':'#007c9c'):(i?'#ffc74b':'#2de9ff')} strokeWidth="2.3"/>)}{finalWorm.wk.map((w,i)=><circle key={i} cx={w.cx} cy={w.cy} r="2.7" fill="#ef4444" stroke="white" strokeWidth=".7"/>)}
           </svg><p><span style={{color:theme==='light'?'#007c9c':'#2de9ff'}}>● {shortTeams[0]}</span> · <span style={{color:theme==='light'?'#a86b00':'#ffc74b'}}>● {shortTeams[1]}</span> · <span style={{color:'#ef4444'}}>●</span> Wicket · Overs</p></div><div className="fcl-final-awards"><div><small>MAN OF THE MATCH</small><b>{match.mom?.name || 'Not provided'}</b>{match.mom?.impact && <span>{match.mom.impact}</span>}</div><div><small>COOL PLAYER OF THE MATCH</small><b>{match.cpom?.name || 'Not provided'}</b>{match.cpom?.impact && <span>{match.cpom.impact}</span>}</div></div>
-          </div><p className="fcl-final-meta">Recorded match summary{match.inferredBalls ? ' · Some balls faced inferred.' : ''}</p>
+          </div><p className="fcl-final-meta">©️FCL ONLINE{match.inferredBalls ? ' · Some balls faced inferred.' : ''}</p>
         </div>
       </div>}
       {ended && summaryClosed && <button type="button" className="fcl-reopen" onClick={() => {setSelectedMoment(null);setSummaryClosed(false);}}>VIEW FINAL SCORECARD</button>}
