@@ -86,7 +86,7 @@ export function summaryToReplay(match: {
 
   if (innings.length !== 2) return null;
   for (const inn of innings) {
-    if (!inn.team || !inn.batters.length || inn.wickets > 10 || inn.wickets < 0) return null;
+    if (!inn.team || !inn.batters.length || inn.wickets > 11 || inn.wickets < 0) return null;
     const unknown = inn.batters.filter(b => missing.has(b));
     const [o, b] = inn.overs.split('.').map(Number);
     if (unknown.length) {

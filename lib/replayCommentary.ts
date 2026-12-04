@@ -1,4 +1,4 @@
-import type { ReplayBall } from './matchReplay';
+import type { ReplayBall, ReplayMatch } from './matchReplay';
 
 export type CommentaryLang = 'en' | 'bn';
 export type CommentaryTag =
@@ -106,6 +106,8 @@ const BN = {
   runs: ['কয়েকটি রান আদায় করে নিলেন'],
 } as const;
 
+const EXTRA = {"en": {"dot": ["holds firm", "cannot find a gap", "keeps it down", "finds a fielder", "takes no risk", "is tied down", "plays it safely", "has no run available", "is kept quiet", "resets for the next ball"], "single": ["takes one quickly", "keeps the score moving", "finds a single", "collects one safely", "nudges for one", "takes the available run", "rotates the score", "runs one comfortably", "picks up one", "adds a useful single"], "two": ["collects a brace", "runs hard for two", "adds two more", "finds room for two", "comes back for two", "picks up a couple", "makes two count", "takes a useful pair", "keeps moving with two", "gets two safely"], "three": ["adds three", "runs three hard", "collects a triple", "takes three safely", "finds room for three", "three more to the total", "keeps the scoreboard moving with three", "excellent running for three", "makes it three", "gets a valuable three"], "four": ["finds the rope", "collects a boundary", "gets four in style", "adds four more", "sends it away for four", "makes the boundary count", "four runs for the batter", "a lovely boundary", "brings the crowd alive with four", "gets another four"], "six": ["clears the rope", "launches a maximum", "sends it soaring", "hits a huge six", "gets all six", "delivers a mighty blow", "finds the stands", "adds a maximum", "lights up the stadium", "produces a spectacular six"], "runs": ["adds to the score", "keeps things moving", "collects useful runs", "makes the delivery count", "takes the available runs", "advances the total", "gets more runs", "keeps the innings ticking", "adds valuable runs", "finds scoring room"], "wicket": ["A big breakthrough!", "The innings takes a twist.", "A crucial moment.", "The fielding side celebrates.", "Another wicket falls.", "Pressure increases.", "A new chapter in the innings.", "The crowd reacts!", "A costly loss.", "What a turning point!"]}, "bn": {"dot": ["রান পেলেন না", "ফাঁক খুঁজে পেলেন না", "বল ঠেকালেন", "ফিল্ডারের হাতে বল", "ঝুঁকি নিলেন না", "বোলারের জয় এই বলে", "রানের খাতা বন্ধ", "একটু শান্তি পেল বোলার", "বল গেল রান গেল না", "পরের বলের অপেক্ষা"], "single": ["দ্রুত এক রান", "স্কোরে এক যোগ", "সহজ এক রান", "নিরাপদে এক রান", "ঠেলে এক রান", "এক রান আদায়", "স্কোর সচল রাখলেন", "দৌড়ে এক রান", "একটি মূল্যবান রান", "এক রানেই সন্তুষ্ট"], "two": ["দুই রান আদায়", "চমৎকার দৌড়ে দুই", "আরও দুই রান", "গ্যাপে দুই রান", "ফিরে এলেন দ্বিতীয় রানে", "দুই রান পেলেন", "দুই রান কাজে লাগবে", "মূল্যবান দুই রান", "স্কোরে দুই যোগ", "নিরাপদ দুই রান"], "three": ["তিন রান যোগ", "দৌড়ে তিন রান", "দারুণ তিন রান", "নিরাপদে তিন রান", "তিন রানের সুযোগ", "স্কোরে আরও তিন", "তিন রান আদায়", "দুর্দান্ত দৌড়", "তিন রান পূর্ণ", "মূল্যবান তিন রান"], "four": ["সীমানা ছুঁল বল", "চার রান আদায়", "দারুণ বাউন্ডারি", "আরও চার রান", "বল ছুটল সীমানায়", "চারের আনন্দ", "ব্যাটে চার রান", "চমৎকার চার", "গ্যালারি মাতালেন", "চার রান উপহার"], "six": ["বিশাল ছক্কা", "সীমানা পার", "আকাশে উড়ল বল", "ছয় রান আদায়", "বল গ্যালারিতে", "ব্যাটে ঝড়", "দর্শকেরা উচ্ছ্বসিত", "আরও ছয় রান", "বল ফেরত আনতে হবে!", "বোলারের জন্য দুঃসংবাদ"], "runs": ["স্কোর বাড়ালেন", "রান আদায়", "মূল্যবান রান", "বল কাজে লাগালেন", "সুযোগের রান", "স্কোর এগোল", "আরও রান", "রানের চাকা সচল", "দরকারি রান", "রানের সুযোগ পেলেন"], "wicket": ["বড় সাফল্য!", "ম্যাচে নতুন মোড়।", "গুরুত্বপূর্ণ মুহূর্ত।", "ফিল্ডিং দলে আনন্দ।", "আরও একটি উইকেট।", "চাপ বাড়ল।", "নতুন ব্যাটারের অপেক্ষা।", "গ্যালারিতে উত্তেজনা!", "বড় ক্ষতি।", "ব্যাটারকে এবার বিশ্রাম নিতে হবে!"]}} as const;
+
 const HEAD = {
   en: { dot: 'no run', single: '1 run', two: '2 runs', three: '3 runs', four: 'FOUR', six: 'SIX', runs: 'runs', wicket: 'WICKET', wide: 'wide', noball: 'no ball', bye: 'bye', legbye: 'leg bye' },
   bn: { dot: 'কোনো রান নেই', single: '১ রান', two: '২ রান', three: '৩ রান', four: 'চার', six: 'ছক্কা', runs: 'রান', wicket: 'উইকেট', wide: 'ওয়াইড', noball: 'নো বল', bye: 'বাই', legbye: 'লেগ বাই' },
@@ -116,7 +118,49 @@ const BIG = {
   bn: { dot: 'ডট বল', single: '১ রান', two: '২ রান', three: '৩ রান', four: 'চার!', six: 'ছক্কা!', runs: 'রান', wicket: 'উইকেট!', wide: 'ওয়াইড', noball: 'নো বল', bye: 'বাই', legbye: 'লেগ বাই' },
 } as const;
 
-export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en'): BallCommentary {
+// Stable illustrative telemetry: never alters recorded scorecard figures.
+export function replayRandom(ball: ReplayBall, salt: number, matchId = '') {
+  let h = 2166136261;
+  for (const c of `${matchId}:${ball.inningsIndex}:${ball.ballInInnings}:${salt}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+export function deliveryDetail(ball: ReplayBall, match?: ReplayMatch) {
+  const rnd = (n:number) => replayRandom(ball,n,match?.id);
+  const clean = (v:string) => v.replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi,'').trim().toLowerCase();
+  const team = match?.innings[1-ball.inningsIndex].team;
+  const squad = Object.entries(match?.squads ?? {}).find(([k])=>clean(k)===clean(team||''))?.[1] ?? [];
+  const fielders = squad.filter(n=>clean(n)!==clean(ball.bowler) && !clean(n).includes(clean(ball.bowler)) && !clean(ball.bowler).includes(clean(n)));
+  const types = ['bowled','caught','lbw','caught & bowled','stumped'] as const;
+  const dismissal = types[Math.floor(rnd(21)*types.length)];
+  return { distance:90+Math.floor(rnd(31)*61), speed:140+Math.floor(rnd(41)*11), dismissal, fielder:fielders[Math.floor(rnd(51)*fielders.length)] };
+}
+export type ReplayCelebration = { title:string; name:string; stat:string; detailEn:string; detailBn:string; estimated?:boolean };
+export function milestoneAt(ball:ReplayBall, balls:ReplayBall[], match:ReplayMatch): ReplayCelebration[] {
+  const events:ReplayCelebration[]=[];
+  const add=(title:string,name:string,stat:string,en:string,bn:string,estimated=ball.simulated)=>events.push({title,name,stat,detailEn:en,detailBn:bn,estimated});
+  for(const n of [50,100]) if(ball.batterRuns>=n && ball.batterRuns-ball.runs<n) add(n===50?'HALF CENTURY':'CENTURY',ball.batter,`${ball.batterRuns} (${ball.batterBalls})`, `What an innings! ${ball.batter} reaches ${n} runs. Take a bow!`,`অসাধারণ ইনিংস! ${ball.batter} ${n} রান পূর্ণ করলেন। অভিনন্দন!`);
+  if(ball.wicket){
+    const prev=balls.filter(b=>b.inningsIndex===ball.inningsIndex && b.ballInInnings<=ball.ballInInnings && b.bowler===ball.bowler);
+    const count=prev.filter(b=>b.wicket).length;
+    if(count===3) add('3-WICKET HAUL',ball.bowler,'3 WICKETS',`${ball.bowler} claims three wickets in the innings!`,`তিন উইকেট! ${ball.bowler}-এর অসাধারণ বোলিং।`);
+    const overCount=prev.filter(b=>b.wicket && b.overIndex===ball.overIndex).length;
+    if(overCount>=3) add(overCount===3?'TRIPLE STRIKE':`${overCount} WICKETS IN ONE OVER`,ball.bowler,`${overCount} WICKETS IN ONE OVER`,`An extraordinary over from ${ball.bowler}!`,`এক ওভারে ${overCount} উইকেট! ব্যাটিং শিবিরে ভূমিকম্প!`);
+    if(count===5) add('FIVE WICKET HAUL',ball.bowler,'5 WICKETS',`${ball.bowler} has five wickets! A brilliant bowling performance.`,`পাঁচ উইকেট! ${ball.bowler}-এর দুর্দান্ত বোলিং। অভিনন্দন!`);
+    const last=prev.filter(b=>b.legal).slice(-3);
+    if(ball.legal && last.length===3 && last.every(b=>b.wicket) && !prev.some(b=>!b.legal && b.ballInInnings>=last[0].ballInInnings)) add('HAT-TRICK',ball.bowler,'3 CONSECUTIVE WICKETS',`${ball.bowler} takes a hat-trick in this replay! Three in a row.`,`হ্যাটট্রিক! ${ball.bowler} পরপর তিন বলে তিন উইকেট!`);
+  }
+  return events;
+}
+export function chaseMessage(ball:ReplayBall,match:ReplayMatch,lang:CommentaryLang,limit:number) {
+  if(ball.inningsIndex!==1)return '';
+  const need=match.innings[0].total+1-ball.score, left=limit*6-ball.legalBalls;
+  if(need<=0 || left<=0 || ball.wickets>=match.innings[1].wickets && ball.ballInInnings===match.innings[1].deliveries?.length)return '';
+  if(left>12 && !/\bhvm\b/i.test(match.title||''))return '';
+  if(left>12 && need>left*3)return '';
+  return lang==='bn'?`শেষের উত্তেজনা! ${left} বলে দরকার ${need} রান। চাপ এখন তুঙ্গে!`:`Pressure is building! ${need} needed from ${left} balls. Every delivery matters!`;
+}
+export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', match?: ReplayMatch, balls:ReplayBall[] = [], limit=match?.maxOvers ?? 0): BallCommentary {
   const tag = ballTag(ball);
   const seed = ball.inningsIndex * 997 + ball.ballInInnings * 131 + (lang === 'bn' ? 7 : 0);
   const bowler = ball.bowler;
@@ -126,7 +170,7 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en'): Ba
 
   const lead = bn ? `${bowler}-এর বলে ${batter}` : `${bowler} to ${batter}`;
   const headline = tag === 'runs' ? `${ball.runs} ${HEAD[lang][tag]}` : HEAD[lang][tag];
-  const big = BIG[lang][tag];
+  let big: string = BIG[lang][tag];
   const length = pick(T.length, seed, 1);
   const line = pick(T.line, seed, 2);
   const delivery = bn ? `${length} ডেলিভারি, ${line}` : `${length} delivery, ${line}`;
@@ -153,11 +197,23 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en'): Ba
         : `${delivery}, it beats everything and they steal ${ball.extras ?? 1} ${tag === 'bye' ? 'bye' : 'leg bye'}.`;
       break;
     default: {
-      const shot = pick(T[tag === 'runs' ? 'runs' : tag], seed, 3);
+      const pool = [...T[tag === 'runs' ? 'runs' : tag], ...EXTRA[lang][tag]]; const shot = pool[Math.floor(replayRandom(ball,3,match?.id)*pool.length)];
       detail = bn ? `${delivery} — ${batter} ${shot}` : `${delivery}, ${batter} ${shot}`;
     }
   }
-  if (ball.commentary) detail = ball.commentary; // real commentary always wins
+  const tele = deliveryDetail(ball,match);
+  if(tag==='six'){big+=` · ${tele.distance}m (SIM)`;detail+=bn?` সিমুলেটেড দূরত্ব ${tele.distance} মিটার!`:` Illustrative distance: ${tele.distance} metres!`;}
+  if(tag==='wicket'){
+    detail += ' '+pick(EXTRA[lang].wicket,seed,9);
+    if(ball.simulated && !ball.commentary && !ball.runs && ball.legal){
+      const d=tele.dismissal;
+      const desc=bn ? (d==='bowled'?`বোল্ড! ${tele.speed} কিমি/ঘণ্টার বল, ব্যাটসম্যানের চোখের পলক পড়ার আগেই স্টাম্প উড়ে গেল!`:d==='caught & bowled'?`${bowler} নিজের বলেই ক্যাচ ধরলেন!`:d==='caught'?`${tele.fielder||'ফিল্ডার'} দুর্দান্ত ক্যাচ ধরলেন!`:d==='lbw'?'এলবিডব্লিউ!':'স্টাম্পিং!') : (d==='bowled'?`Bowled at ${tele.speed} km/h! Too quick to react.`:d==='caught & bowled'?`Caught and bowled by ${bowler}!`:d==='caught'?`Great catch by ${tele.fielder||'a fielder'}!`:d==='lbw'?'LBW!':'Stumped!');
+      detail+=` [${bn?'সিমুলেটেড':'SIMULATED'}: ${desc}]`;
+    }
+  }
+  if (ball.commentary) detail = ball.commentary + (tag==='six'?` · ${bn?'সিমুলেটেড দূরত্ব':'Illustrative distance'} ${tele.distance}m`:'');
+  if(match){const m=milestoneAt(ball,balls,match); detail += m.map(e=>' '+(e.estimated?(bn?'[রিপ্লে] ':'[Replay] '):'')+(bn?e.detailBn:e.detailEn)).join(''); const chase=chaseMessage(ball,match,lang,limit);if(chase)detail+=' '+chase;}
+
 
   const badge: BallCommentary['badge'] = tag === 'wicket' ? 'W' : tag === 'six' ? '6' : tag === 'four' ? '4' : '';
   return { tag, badge, big, lead, headline, detail, speak: `${lead}. ${headline}. ${detail}` };
