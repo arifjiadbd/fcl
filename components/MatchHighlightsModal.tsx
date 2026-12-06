@@ -197,6 +197,40 @@ function SilverCoin({ playing, flipping, landed, face }: { playing: boolean; fli
   </div></div>;
 }
 
+// Display the actual auto-layout PNG renderer, not a second approximation of it.
+function AutoLayoutScorecardPreview({ match, theme, renderScorecard, children }: {
+  match: ReplayMatch; theme: 'light' | 'dark'; renderScorecard: () => Promise<HTMLCanvasElement>; children: ReactNode;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const renderer = useRef(renderScorecard);
+  renderer.current = renderScorecard;
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  useEffect(() => {
+    let cancelled = false;
+    const element = host.current;
+    setStatus('loading');
+    element?.replaceChildren();
+    void renderer.current().then(canvas => {
+      if (cancelled || !element) return;
+      canvas.style.cssText = 'display:block;width:100%;height:auto;max-width:1080px;margin:0 auto;';
+      canvas.setAttribute('aria-hidden', 'true');
+      element.replaceChildren(canvas);
+      setStatus('ready');
+    }).catch(error => {
+      if (cancelled) return;
+      console.error('FCL scorecard preview:', error);
+      setStatus('error');
+    });
+    return () => { cancelled = true; element?.replaceChildren(); };
+  }, [match, theme]);
+  return <>
+    {status === 'loading' && <p className="fcl-final-meta" role="status">Preparing scorecard preview…</p>}
+    {status === 'error' && <p className="fcl-final-meta" role="status">Image preview unavailable. Recorded scorecard is shown below.</p>}
+    <div ref={host} className="fcl-auto-layout-preview" style={{width:'100%',margin:'0 auto'}} />
+    <div style={status === 'ready' ? {position:'absolute',width:1,height:1,padding:0,margin:-1,overflow:'hidden',clipPath:'inset(50%)',whiteSpace:'normal',border:0} : undefined}>{children}</div>
+  </>;
+}
+
 export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const balls = useMemo(() => buildReplayBalls(match), [match]);
   const firstLength = useMemo(() => balls.filter(b => b.inningsIndex === 0).length, [balls]);
@@ -674,8 +708,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     const inn=match.innings[i], balls=inn.overs.split('.').map(Number), legal=(balls[0]||0)*6+(balls[1]||0);
     return [['FOURS',String(inn.batters.reduce((n,b)=>n+b.fours,0))],['SIXES',String(inn.batters.reduce((n,b)=>n+b.sixes,0))],['RUN RATE',legal?(inn.total*6/legal).toFixed(2):'—']];
   };
-  const downloadSummary = async () => {
-    try {
+  const renderScorecard = async (): Promise<HTMLCanvasElement> => {
       if (document.fonts) await document.fonts.ready;
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
@@ -695,7 +728,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         if(gradient){const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,color);g.addColorStop(1,gradient);ctx.fillStyle=g;}else if(color==='#0b2843'||color==='#164661'){const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,colorFor(color));g.addColorStop(1,light?'#dbeaf8':'#103b61');ctx.fillStyle=g;}else ctx.fillStyle=colorFor(color);
         ctx.fill();ctx.save();ctx.strokeStyle=light?border:(border==='#527a99'?'#36a9d6':border);ctx.lineWidth=1.4;ctx.shadowColor=light?'#47a6c344':'#27dfff88';ctx.shadowBlur=light?3:9;ctx.stroke();ctx.shadowBlur=0;ctx.clip();const shine=ctx.createLinearGradient(x,y,x+w,y);shine.addColorStop(0,'#ffffff00');shine.addColorStop(.28,light?'#ffffffb0':'#66eaffaa');shine.addColorStop(.65,'#ffffff00');shine.addColorStop(1,'#ffffff00');ctx.fillStyle=shine;ctx.fillRect(x+4,y+1,w-8,2);ctx.restore();
       });
-      const font = (size:number,bold=false) => `${bold?'700':'400'} ${size}px Arial, "Noto Sans Bengali", sans-serif`;
+      const font = (size:number,bold=false) => `${bold?'800':'400'} ${size}px Arial, "Noto Sans Bengali", sans-serif`;
       const wrap = (value:string,width:number,size:number,bold=false) => {
         ctx.font=font(size,bold); const lines:string[]=[]; let line='';
         for(const word of value.split(/\s+/)) {
@@ -749,7 +782,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       const batWidths=[col-176,44,44,44,44], bowlWidths=[col-156,56,50,50];
       const batting=match.innings.map((inn,i)=>inn.batters.map((b,j)=>[b.name.replace(/\*$/,'')+(b.out===false?'*':'')+(b.out!==false && dismissalByInnings[i].get(j)?`\n${dismissalByInnings[i].get(j)}`:''),String(b.runs),String(b.balls),String(b.fours),String(b.sixes)]));
       const bowling=match.innings.map((_,i)=>finalBowling(i).length?finalBowling(i).map(b=>[b.name+(b.remark?` (${b.remark})`:""),b.overs,String(b.runs),String(b.wickets)]):[['Not recorded','—','—','—']]);
-      const bodySize=Math.max(...batting.map(a=>a.length),...bowling.map(a=>a.length))>11?17:19;
+      const bodySize=Math.max(...batting.map(a=>a.length),...bowling.map(a=>a.length))>11?20:23;
       const inlineDismissal=(main:string,sub:string|undefined,w:number,size:number)=>{if(!sub)return false;ctx.font=font(size,true);const a=ctx.measureText(main).width;ctx.font=font(14,false);return a+14+ctx.measureText(sub).width<=w;};
       const cellHeight=(v:string,w:number,size:number)=>{const [main,sub]=v.split('\n');if(inlineDismissal(main,sub,w,size))return Math.ceil(size*1.18);return wrap(main,w,size,true).length*Math.ceil(size*1.18)+(sub?2+wrap(sub,w,14,false).length*Math.ceil(14*1.18):0);};
       const rowHeight=(row:string[],widths:number[],head:boolean)=>Math.max(...row.map((v,j)=>cellHeight(v,widths[j]-16,head?16:bodySize)))+5;
@@ -762,7 +795,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         const teamH=headerH+Math.max(batH,bowlH)+12;
         panel(x,top,full,teamH,'#0b2843',12,i===0?'#39c5f7':'#ef668e');
         panel(x+1,top+1,full-2,headerH-2,i===0?'#05265e':'#760c36',9,i===0?'#6eeaff':'#ff8caf',i===0?'#079ed8':'#ec3263');
-        const nameSize=fitSize(inn.team,full*.63-36,29,10,true,1), scoreSize=fitSize(scoreTextOf(inn),full*.37-16,26,10,true,1);
+        const nameSize=fitSize(inn.team,full*.63-36,34,14,true,1), scoreSize=fitSize(scoreTextOf(inn),full*.37-16,32,14,true,1);
         text(inn.team,x+18,top+(headerH-nameSize*1.18)/2,full*.63-36,nameSize,'#fffffe',true);
         text(scoreTextOf(inn),x+full*.63,top+(headerH-scoreSize*1.18)/2,full*.37-12,scoreSize,'#fffffe',true,true);
         const table=(tx:number,label:string,headers:string[],rows:string[][],widths:number[])=>{
@@ -784,7 +817,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         if(i===0){panel(pad+fullW*.25,cursor,fullW*.5,38,'#0b2843',16,'#48deff');text(`TARGET → ${target}`,pad+fullW*.25+12,cursor+8,fullW*.5-24,20,'#ffe18b',true,true);cursor+=45;}cursor+=5;
       });
       y=cursor;
-      const resultSize=fitSize(match.result || 'MATCH COMPLETE',W-2*pad-28,30,20,true,2); const resultH=wrap(match.result || 'MATCH COMPLETE',W-2*pad-28,resultSize,true).length*Math.ceil(resultSize*1.18)+24; panel(pad,y,W-2*pad,resultH,'#0b2843',10,'#e8bb58'); text(match.result || 'MATCH COMPLETE',pad+14,y+12,W-2*pad-28,resultSize,'#ffe18b',true,true);y+=resultH+6;
+      const resultSize=fitSize(match.result || 'MATCH COMPLETE',W-2*pad-28,36,20,true,2); const resultH=wrap(match.result || 'MATCH COMPLETE',W-2*pad-28,resultSize,true).length*Math.ceil(resultSize*1.18)+24; panel(pad,y,W-2*pad,resultH,'#0b2843',10,'#e8bb58'); text(match.result || 'MATCH COMPLETE',pad+14,y+12,W-2*pad-28,resultSize,'#ffe18b',true,true);y+=resultH+6;
       const awards=[['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const;
       const chartY=y, chartW=col, chartH=176, awardX=pad+col+gap;
       panel(pad,chartY,chartW,chartH,'#0b2843');
@@ -838,6 +871,12 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       ctx.save();const rim=ctx.createLinearGradient(0,0,W,canvas.height);rim.addColorStop(0,'#41eaff');rim.addColorStop(.28,'#e9cc79');rim.addColorStop(.55,'#62baff');rim.addColorStop(.8,'#e9cc79');rim.addColorStop(1,'#41eaff');ctx.strokeStyle=rim;ctx.shadowColor='#31ceff';ctx.shadowBlur=12;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(12,12,W-24,canvas.height-24,14);ctx.stroke();ctx.restore();
       const offsetY=(canvas.height-design.height*contentScale)/2;
       ctx.save();ctx.translate(0,offsetY);ctx.scale(contentScale,contentScale);design.tasks.forEach(draw=>draw());ctx.restore();
+      return canvas;
+  };
+
+  const downloadSummary = async () => {
+    try {
+      const canvas = await renderScorecard();
       const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!blob)throw new Error('Image export failed');
       const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=scorecardFilename(match);document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -941,12 +980,14 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <div className={`fcl-tv-team fcl-tv-team-${idx}`} title={innings.team}><small>BATTING</small><strong>{shortTeams[idx]}</strong><small>{idx===0?'1ST INN':'2ND INN'}</small></div>
               <div className="fcl-tv-score"><strong>{live.score}/{live.wickets}</strong><small>{live.oversText} OV</small><small className="fcl-strip-rate">CRR {two(live.crr)}</small></div>
               <div className="fcl-tv-bat">
+                <small className="fcl-pro-label">{cur?.wicket ? "DISMISSED BATTER" : "CURRENT BATTER"}</small>
                 <div className="fcl-tv-line"><span title={striker?.name}>{cur?.wicket ? 'OUT · ' : '▸ '}{striker?.name.replace(/\*$/, '') || '—'}</span><strong>{striker ? `${striker.runs} (${striker.balls})` : '—'}</strong></div>{striker&&<div className={styles.stripBoundaries}><span>4s <b>{striker.fours}</b></span><span>6s <b>{striker.sixes}</b></span><span>SR <b>{striker.balls?two(striker.sr):'—'}</b></span></div>}
                 <div className="fcl-tv-line">{cur?.wicket ? <span className={styles.stripDismissal} title={dismissalByInnings[idx].get(cur.batterIndex)||'Dismissal details not recorded'}>{dismissalByInnings[idx].get(cur.batterIndex)?`${dismissalByInnings[idx].get(cur.batterIndex)} · Est.`:'Dismissal details not recorded'}</span> : <><small>NEXT</small><span title={nextBatter?.name}>{nextBatter?.name.replace(/\*$/, '') || '—'}</span></>}</div>
               </div>
               <div className="fcl-tv-format"><strong>FCL</strong><small>{match.format || 'CRICKET'}</small></div>
               <div className={`fcl-tv-team fcl-tv-team-${1 - idx}`} title={match.innings[1 - idx].team}><small>BOWLING</small><strong>{shortTeams[1 - idx]}</strong></div>
               <div className="fcl-tv-bowl">
+                <small className="fcl-pro-label">CURRENT BOWLER</small>
                 <div className="fcl-tv-line"><span title={live.bowlerName}>{live.bowlerName}</span><strong>{activeBowler ? `${activeBowler.wickets}-${activeBowler.runs} (${activeBowler.overs})` : '0-0 (0.0)'}</strong></div>
                 <div className="fcl-strip-economy">ECON <b>{activeBowler&&activeBowler.legalBalls?two(activeBowler.economy):'—'}</b></div>
                 <div className="fcl-tv-over"><small>THIS OVER{cur&&powerplayAt(match,cur.overIndex,cur.inningsIndex)?` · ${powerplayAt(match,cur.overIndex,cur.inningsIndex)?.toUpperCase()}`:""}</small><div className="fcl-tv-balls">{(thisOver?.balls ?? []).map(b => <i key={b.ballInInnings} className={`fcl-tv-ball-${ballTag(b)}`}>{chipLabel(b)}</i>)}{Array.from({length: Math.max(0, 6 - (thisOver?.balls.filter(b => b.legal).length ?? 0))}, (_, i) => <i key={`empty-${i}`} className="fcl-tv-empty">–</i>)}</div></div>
@@ -963,6 +1004,12 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                 .fcl-premium-strip .fcl-tv-team-0{background:linear-gradient(140deg,#06255b,#087cb5,#053b66)}.fcl-premium-strip .fcl-tv-team-1{background:linear-gradient(140deg,#631032,#bf2852,#751634)}.fcl-premium-strip .fcl-tv-team strong{font-style:italic;font-size:1.65em}.fcl-premium-strip .fcl-tv-score{background:linear-gradient(145deg,#fff4b7,#e6b84b 48%,#b67b1d);border-color:#ffe5a1}.fcl-premium-strip .fcl-tv-score strong{font-size:2em}.fcl-premium-strip .fcl-strip-rate{font-size:.64em;color:#39290c}.fcl-premium-strip .fcl-tv-format{background:linear-gradient(140deg,#e9f7ff,#8dbad6);color:#102c48}.fcl-premium-strip .fcl-tv-bat,.fcl-premium-strip .fcl-tv-bowl{background:linear-gradient(120deg,#0c3356,#071d35);padding:5px 8px;grid-template-rows:auto auto auto;align-content:center;gap:3px}.fcl-premium-strip .fcl-tv-line{min-height:1.55em;gap:6px}.fcl-premium-strip .fcl-tv-line span{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;line-height:1.4}.fcl-premium-strip .fcl-tv-line strong{color:#ffe39a;font-size:1.1em}.fcl-premium-strip .fcl-tv-over{flex-wrap:wrap}.fcl-premium-strip .fcl-tv-balls i{border-radius:50%;min-width:1.55em;height:1.55em;display:grid;place-items:center;padding:0;border:1px solid #ffffff35}.fcl-premium-strip .fcl-strip-economy{font-size:.74em;color:#b3eaff;text-align:right}.fcl-premium-strip .fcl-strip-economy b{color:#ffe18b}.fcl-premium-strip .fcl-tv-chase{border-radius:5px;padding:4px;background:linear-gradient(90deg,#0c3857,#07192d,#0c3857);color:#ffe394;white-space:normal}.fcl-premium-strip.fcl-strip-pp{border-color:#ffdc76;box-shadow:0 0 15px #ffd15c88}.fcl-premium-strip.fcl-event-wicket{border-color:#ff6688}.fcl-premium-strip.fcl-event-six{border-color:#bc9aff}.fcl-premium-strip.fcl-event-four{border-color:#62f4b4}
                 @container (max-width: 640px){.fcl-tv-strip.fcl-premium-strip{grid-template-columns:minmax(32px,.55fr) minmax(48px,.85fr) minmax(0,2.5fr) minmax(32px,.55fr) minmax(0,2.3fr);gap:2px;padding:2px;font-size:9px}.fcl-premium-strip .fcl-tv-format{display:none}.fcl-premium-strip .fcl-tv-bat,.fcl-premium-strip .fcl-tv-bowl{padding:3px 4px;gap:1px}.fcl-premium-strip .fcl-tv-team small{font-size:.65em}.fcl-premium-strip .fcl-tv-line strong{font-size:.92em}.fcl-premium-strip .fcl-tv-score strong{font-size:1.55em}.fcl-premium-strip .fcl-tv-over small{font-size:.67em}}
                 @media(max-width:700px){.fcl-tv-strip.fcl-premium-strip{left:2px;right:2px;bottom:2px;grid-template-columns:minmax(30px,.55fr) minmax(44px,.8fr) minmax(0,2.5fr) minmax(30px,.55fr) minmax(0,2.3fr);font-size:9px;gap:2px;padding:2px}.fcl-premium-strip .fcl-tv-format{display:none}.fcl-premium-strip .fcl-tv-bat,.fcl-premium-strip .fcl-tv-bowl{padding:2px 4px;gap:1px}.fcl-premium-strip .fcl-tv-line strong{font-size:.92em}}
+                /* Broadcast Pro: responsive to the actual stadium, including rotated fullscreen. */
+                .fcl-tv-strip.fcl-premium-strip{container-type:normal;grid-template-columns:minmax(45px,.68fr) minmax(65px,1fr) minmax(0,3.2fr) minmax(32px,.45fr) minmax(45px,.68fr) minmax(0,2.7fr);font-size:clamp(10px,1.12cqw,19px);gap:5px;padding:5px;border-radius:12px;background:linear-gradient(115deg,#07182e,#164965 45%,#07182e);box-shadow:0 0 18px #29caff66,0 5px 20px #000b}
+                .fcl-premium-strip .fcl-tv-bat,.fcl-premium-strip .fcl-tv-bowl{grid-template-rows:auto auto auto auto!important;padding:7px 10px!important;gap:3px;align-content:center;background:linear-gradient(145deg,#145078,#071a33 75%);border-color:#55b9e280;box-shadow:inset 0 1px 0 #a8eaff55,0 2px 7px #0007}
+                .fcl-premium-strip .fcl-pro-label{color:#9feaff;font-size:.67em;letter-spacing:.09em;line-height:1.3}.fcl-premium-strip .fcl-tv-bowl .fcl-pro-label{color:#ffc0d1}.fcl-premium-strip .fcl-tv-line{min-height:0;line-height:1.35;align-items:center}.fcl-premium-strip .fcl-tv-line span{font-weight:800;line-height:1.4;overflow:visible;white-space:normal;overflow-wrap:anywhere;padding:1px 0}.fcl-premium-strip .fcl-tv-line strong{font-size:1.2em;color:#ffe39a;font-variant-numeric:tabular-nums}.fcl-premium-strip .fcl-tv-team-0{background:linear-gradient(150deg,#0c3883,#0a9bce 48%,#06315b)}.fcl-premium-strip .fcl-tv-team-1{background:linear-gradient(150deg,#6c133c,#de3260 48%,#63132c)}.fcl-premium-strip .fcl-tv-score{box-shadow:inset 0 1px 0 #fff,0 0 10px #ffc34e55}.fcl-premium-strip .fcl-tv-balls i{min-width:1.65em;height:1.65em;box-shadow:inset 0 1px 0 #ffffff55}.fcl-premium-strip .fcl-tv-format{background:linear-gradient(145deg,#123f65,#06172d);color:#c9f5ff}.fcl-premium-strip .fcl-tv-chase{padding:5px;color:#ffe6a0;letter-spacing:.025em}.fcl-premium-strip.fcl-event-wicket{box-shadow:0 0 18px #ff526e88}.fcl-premium-strip.fcl-event-six{box-shadow:0 0 18px #bd8aff88}.fcl-premium-strip.fcl-event-four{box-shadow:0 0 18px #54e9ab88}
+                @container (max-width: 760px){.fcl-tv-strip.fcl-premium-strip{grid-template-columns:minmax(28px,.55fr) minmax(44px,.85fr) minmax(0,2.9fr) minmax(28px,.55fr) minmax(0,2.5fr);font-size:clamp(9px,1.5cqw,12px);gap:2px;padding:3px}.fcl-premium-strip .fcl-tv-format{display:none}.fcl-premium-strip .fcl-tv-bat,.fcl-premium-strip .fcl-tv-bowl{padding:3px 5px!important;gap:1px}.fcl-premium-strip .fcl-pro-label{display:none}.fcl-premium-strip .fcl-tv-line strong{font-size:1em}.fcl-premium-strip .fcl-tv-score strong{font-size:1.65em}.fcl-premium-strip .fcl-tv-balls i{min-width:1.35em;height:1.35em}}
+                @container (max-width: 430px){.fcl-tv-strip.fcl-premium-strip{grid-template-columns:minmax(32px,.7fr) minmax(48px,1fr) minmax(0,3.6fr);font-size:10px}.fcl-premium-strip .fcl-tv-team:has(+.fcl-tv-bowl){grid-column:1}.fcl-premium-strip .fcl-tv-bowl{grid-column:2/4;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto!important}.fcl-premium-strip .fcl-tv-over{grid-column:1/-1}.fcl-premium-strip .fcl-tv-team strong{font-size:1.3em}}
               `}</style>
             </div>
           </div>
@@ -1125,9 +1172,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
       <footer className={styles.controls}>{replayControls(false)}</footer>
       {ended && !summaryClosed && !selectedMoment && !milestoneActive && (summaryOnly || skipResult || finishPhase>=3) && <div className={`fcl-final-sheet fcl-final-${theme} fcl-final-instant`} role="region" aria-label="Final match scorecard">
-        <div className="fcl-final-inner">
-          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● LIVE TV</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={() => setSummaryClosed(true)}>✕ Close</button></div></div>
+        <div className="fcl-final-inner" style={{width:'min(100%, 1120px)'}}> 
+          <div className="fcl-final-head" style={{marginBottom:8,justifyContent:'flex-end'}}><div className="fcl-final-actions" style={{width:'100%'}}><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={() => setSummaryClosed(true)}>✕ Close</button></div></div>
           {manualSummary&&<textarea className={styles.resultText} readOnly value={shortSummary} onFocus={e=>e.currentTarget.select()} aria-label="Short match summary"/>}
+          <AutoLayoutScorecardPreview match={match} theme={theme} renderScorecard={renderScorecard}>
+          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><span className="fcl-export-live">● LIVE TV</span></div>
           <div className="fcl-final-hero">
             
             {specialTitle && <div className="fcl-special-title">{specialTitle}</div>}
@@ -1152,6 +1201,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             {finalWorm.lines.map((points,i)=><polyline key={i} points={points} fill="none" stroke={theme==='light'?(i?'#a86b00':'#007c9c'):(i?'#ffc74b':'#2de9ff')} strokeWidth="2.3"/>)}{finalWorm.wk.map((w,i)=><circle key={i} cx={w.cx} cy={w.cy} r="2.7" fill="#ef4444" stroke="white" strokeWidth=".7"/>)}
           </svg><p><span style={{color:theme==='light'?'#007c9c':'#2de9ff'}}>● {shortTeams[0]}</span> · <span style={{color:theme==='light'?'#a86b00':'#ffc74b'}}>● {shortTeams[1]}</span> · <span style={{color:'#ef4444'}}>●</span> Wicket · Overs</p></div><div className="fcl-final-awards"><div><small>MAN OF THE MATCH</small><b>{match.mom?.name || 'Not provided'}</b>{match.mom?.impact && <span>{match.mom.impact}</span>}</div><div><small>COOL PLAYER OF THE MATCH</small><b>{match.cpom?.name || 'Not provided'}</b>{match.cpom?.impact && <span>{match.cpom.impact}</span>}</div></div>
           </div><>{dismissalByInnings.some(m=>m.size>0)&&<p className="fcl-dismissal-note">Dismissal details are simulated, not official records.</p>}</><p className="fcl-final-meta fcl-premium-footer">©️ FCL ONLINE{match.inferredBalls ? ' · Some balls faced inferred.' : ''}</p>
+          </AutoLayoutScorecardPreview>
+          {summaryOnly && <p className="fcl-final-meta">Recorded figures only; no rule-consistent replay sequence available.</p>}
+          {match.inferredBalls && <p className="fcl-final-meta">Some balls faced inferred.</p>}
         </div>
       </div>}
       {ended && summaryClosed && <button type="button" className="fcl-reopen" onClick={() => {setSelectedMoment(null);setSummaryClosed(false);}}>VIEW FINAL SCORECARD</button>}
