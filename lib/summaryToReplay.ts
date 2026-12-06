@@ -10,6 +10,14 @@ export function summaryToReplay(match: {
   title: string;
   summary: string;
   date?: string;
+  matchLink?: string;
+  facebookLink?: string;
+  facebookUrl?: string;
+  link?: string;
+  url?: string;
+  matchNumber?: string | number;
+  season?: string;
+  seriesTitle?: string;
 }): ReplayMatch | null {
   if (!match.summary?.trim()) return null;
   const lines = match.summary
@@ -147,7 +155,18 @@ export function summaryToReplay(match: {
   // Preserve the recorded toss statement for the broadcast; never guess a winner.
   const toss = text.split('\n').filter(line => /\btoss\b/i.test(line)).find(line => /\b(?:won|winner|win|elected|chose|opted)\b/i.test(line))
     || text.split('\n').find(line => /^toss\s*[:~>–-]/i.test(line));
+  const fb = (value?: string) => {
+    if (typeof value !== 'string') return undefined;
+    const candidate = value.match(/https?:\/\/(?:[\w-]+\.)?(?:facebook\.com|fb\.com|fb\.watch)\/[^\s<>]+/i)?.[0];
+    if (!candidate) return undefined;
+    try { const u = new URL(candidate); return /^(?:[\w-]+\.)?(?:facebook\.com|fb\.com|fb\.watch)$/i.test(u.hostname) ? u.href : undefined; } catch { return undefined; }
+  };
+  const heading = lines.find(l => /\b(?:series|tournament|special match)\b/i.test(l) && !/^(?:format|venue|result)/i.test(l));
+  const season = match.season || text.match(/\bseason\s*[: -]?\s*(\d+)/i)?.[1] || match.title.match(/\bseason\s*[: -]?\s*(\d+)/i)?.[1];
+  const matchNumber = match.matchNumber != null ? String(match.matchNumber) : text.match(/\bmatch\s*(?:no\.?|number|#)\s*[: -]?\s*(\d+[^\n]*)/i)?.[1]?.trim() || match.title.match(/\bmatch\s*(?:no\.?|number|#)\s*[: -]?\s*(\d+)/i)?.[1];
   return {
+    matchLink: [match.matchLink, match.facebookLink, match.facebookUrl, match.link, match.url, meta('Match Link')].map(fb).find(Boolean),
+    matchNumber, season, seriesTitle: match.seriesTitle || heading?.replace(/[^\p{L}\p{N})]+$/u,'').replace(/\s*\(?season\s*\d+\)?/i,'').trim(),
     toss: toss?.trim(),
     id: String(match.id),
     title: match.title,

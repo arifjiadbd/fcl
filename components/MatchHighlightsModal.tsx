@@ -149,6 +149,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const randomCall = () => setCoinCall({caller:Math.random()<.5?0:1,face:Math.random()<.5?'HEADS':'TAILS'});
   const preToss = position === 0 && tossPhase < 7;
   const [summaryClosed, setSummaryClosed] = useState(false);
+  const [copyStatus,setCopyStatus] = useState('');
+  const [manualSummary,setManualSummary] = useState(false);
+  useEffect(()=>{setCopyStatus('');setManualSummary(false);},[match.id,open]);
   const [skipResult, setSkipResult] = useState(false);
   const [speed, setSpeed] = useState(DEFAULT_SPEED);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -158,6 +161,40 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [muted, setMuted] = useState(false);
   const [voice, setVoice] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
+  const [stageMode, setStageMode] = useState<'normal'|'focus'|'full'>('normal');
+  const [stageOrigin, setStageOrigin] = useState<'mobile'|'desktop'>('desktop');
+  const stageNative = useRef(false);
+  const stageElement = useRef<HTMLElement | null>(null);
+  const restoreStage = useCallback(async () => {
+    setStageMode('normal');
+    stageNative.current = false;
+    const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
+    try { orientation?.unlock?.(); } catch { /* unsupported */ }
+    if (stageElement.current && document.fullscreenElement === stageElement.current) {
+      try { await document.exitFullscreen(); } catch { /* unsupported */ }
+    }
+    stageElement.current = null;
+  }, []);
+  const expandStage = async (element: HTMLElement) => {
+    stageElement.current = element;
+    setStageOrigin(element.closest(`.${styles.mobileStage}`) ? 'mobile' : 'desktop');
+    setStageMode('full');
+    try {
+      if (element.requestFullscreen && !document.fullscreenElement) {
+        await element.requestFullscreen();
+        stageNative.current = true;
+      }
+      if (matchMedia('(pointer: coarse)').matches && document.fullscreenElement === element) {
+        const orientation = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
+        await orientation?.lock?.('landscape');
+      }
+    } catch { /* CSS fullscreen and portrait rotation fallback */ }
+  };
+  useEffect(() => {
+    const changed = () => { if (stageNative.current && document.fullscreenElement !== stageElement.current) void restoreStage(); };
+    document.addEventListener('fullscreenchange', changed);
+    return () => { document.removeEventListener('fullscreenchange', changed); if (stageElement.current) { try { screen.orientation?.unlock?.(); } catch {} if (document.fullscreenElement === stageElement.current) void document.exitFullscreen().catch(()=>{}); } };
+  }, [restoreStage]);
   const [tab, setTab] = useState<ScoreTab>('all');
   const [viewInnings, setViewInnings] = useState<ViewInnings>('live');
   const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
@@ -298,20 +335,20 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     const old = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { if (document.fullscreenElement) void document.exitFullscreen(); else onClose(); return; }
+      if (e.key === 'Escape') { if (stageMode !== 'normal') { void restoreStage(); return; } if (document.fullscreenElement) void document.exitFullscreen(); else onClose(); return; }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.key === ' ') { if (tag === 'BUTTON') return; e.preventDefault(); act.current.toggle(); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); if (e.shiftKey) act.current.nOver(); else act.current.next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); if (e.shiftKey) act.current.pOver(); else act.current.prev(); }
-      else if (e.key === 'f' || e.key === 'F') act.current.full();
+      else if (e.key === 'f' || e.key === 'F') { if(stageMode!=='normal') void restoreStage(); else act.current.full(); }
       else if (e.key === 'm' || e.key === 'M') act.current.mute();
     };
     window.addEventListener('keydown', key);
     const fs = () => setFullScreen(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', fs);
     return () => { document.body.style.overflow = old; window.removeEventListener('keydown', key); document.removeEventListener('fullscreenchange', fs); };
-  }, [open, onClose]);
+  }, [open, onClose, stageMode, restoreStage]);
 
   useEffect(() => {
     if (!open || !playing || position !== 0 || tossPhase < 1 || tossPhase > 6) return;
@@ -453,12 +490,29 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const visibleMoments=[...specialMoments.filter(m=>m.pos<=position),...(ended?([['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const).flatMap(([title,a])=>a?[{pos:balls.length,team:undefined,event:{title,name:a.name,stat:a.impact||'',detailEn:'Congratulations on an outstanding performance!',detailBn:'অসাধারণ পারফরম্যান্সের জন্য অভিনন্দন!',estimated:false}}]:[]):[])];
   const keyFeed = feedBalls.filter(b=>isKey(b)||milestoneAt(b,balls,match).length).reverse();
   const top = (i: 0 | 1) => {
-    const f = finals[i];
-    const bat = [...f.batters].sort((a, b) => b.runs - a.runs)[0];
-    const bowl = [...(match.innings[1-i].bowlingFigures?.length ? match.innings[1-i].bowlingFigures! : finals[1-i].bowlers)].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
+    const bat = [...match.innings[i].batters].sort((a, b) => b.runs - a.runs)[0];
+    const bowl = [...(match.innings[1-i].bowlingFigures?.length ? match.innings[1-i].bowlingFigures! : [])].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
     return { bat, bowl };
   };
 
+  const recordedToss = (match.toss || '').replace(/^TOSS\s*[:~-]\s*/i,'');
+  const shortToss = (()=>{const m=recordedToss.match(/^(.+?)\s+won\s+(?:the\s+)?toss\s*(?:&|and)?\s*(?:chose|elected|opted)\s+to\s+(bat|bowl)\b/i);if(!m)return recordedToss||'Not recorded';const i=match.innings.findIndex(x=>norm(x.team)===norm(m[1]));return `${i>=0?shortTeams[i]:m[1]} & ${m[2].toLowerCase()==='bowl'?'Ball':'Bat'} First`;})();
+  const shortResult = (()=>{const m=(match.result||'').match(/^(.+?)\s+won\s+by\s+(\d+)\s+(wickets?|runs?)\b/i);if(!m)return match.result||'Not recorded';const i=match.innings.findIndex(x=>norm(x.team)===norm(m[1]));return `${i>=0?shortTeams[i]:m[1]} Win By ${m[2]} ${m[3][0].toUpperCase()+m[3].slice(1).toLowerCase()}!`;})();
+  const shortFormat = match.maxOvers && match.maxWickets ? `${match.maxOvers} Overs - ${match.maxWickets} Wickets` : [match.maxOvers?`${match.maxOvers} Overs`:null,match.maxWickets?`${match.maxWickets} Wickets`:null,match.format].filter(Boolean).join(' - ') || 'Not recorded';
+  const shortSummary = [
+    `🌟 ${match.seriesTitle || match.title || 'FCL MATCH'} 🌟`,
+    ...(match.season?[`📍 Season ${match.season.replace(/^season\s*/i,'')}`]:[]), '',
+    `🎲 Match No : ${match.matchNumber || 'Not recorded'}`,
+    `🗓 Match Date : ${dateText(match.date)}`, `🕘 Match Time : ${match.startTime||'Not recorded'}`,
+    `🏏 Match Format : ${shortFormat}`, '⛳ Venue : https://fcl-online.vercel.app', '👨 Umpire : FCL ONLINE APP', '',
+    `${match.innings[0].team} (${shortTeams[0]})`, '----------- 🆚 ---------', `${match.innings[1].team} (${shortTeams[1]})`, '',
+    `🔘 Toss : ${shortToss}`, 'Short Score :', ...match.innings.map((inn,i)=>`${shortTeams[i]} : ${inn.total}/${inn.wickets} (${inn.overs.replace(/\.0$/,'')} Over)`),
+    `#Results : ${shortResult}`, `#Match Link : ${match.matchLink||'Not recorded'}`
+  ].join('\n');
+  const copyShortSummary = async () => {
+    try { if(!navigator.clipboard?.writeText)throw Error('Clipboard unavailable');await navigator.clipboard.writeText(shortSummary);setCopyStatus('Copied ✓');setManualSummary(false); }
+    catch {setCopyStatus('Select and copy below');setManualSummary(true);}
+  };
   const eventClass = !cur ? '' : tag === 'wicket' ? styles.wicket : tag === 'six' ? styles.six : tag === 'four' ? styles.four : styles.other;
   const burstClass = tag === 'six' ? styles.burstSix : tag === 'four' ? styles.burstFour : tag === 'wicket' ? styles.burstWicket : '';
 
@@ -613,7 +667,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       awards.forEach(([label,a],i)=>{const [bg,end,border,band,title,name,points]=AWARD_COLORS[theme][i];const h=awardHeights[i]+extra;panel(awardX,ay,col,h,bg,7,border,end);const labelH=wrap(label,col-24,18,true).length*Math.ceil(18*1.18);const nm=a?.name||'Not provided',sz=fitSize(nm,col-16,27,17,true,2);const nh=wrap(nm,col-16,sz,true).length*Math.ceil(sz*1.18);const ph=a?.impact?wrap(a.impact,col-16,16).length*Math.ceil(16*1.18):0;const bandH=labelH+4;let yy=ay+Math.max(3,(h-bandH-4-nh-(ph?ph+2:0))/2);panel(awardX+8,yy,col-16,bandH,band,10,border);text(label,awardX+12,yy+2,col-24,18,title,true,true);yy+=bandH+4;yy+=text(nm,awardX+8,yy,col-16,sz,name,true,true);if(a?.impact)text(a.impact,awardX+8,yy+2,col-16,16,points,false,true);ay+=h+5;});
       y=chartY+bottomH+6;
       if(match.warnings?.length){const warning=`DATA CHECK: ${match.warnings.join(" · ")}`;const h=wrap(warning,W-2*pad-16,14).length*17+10;panel(pad,y,W-2*pad,h,"#0b2843");text(warning,pad+8,y+5,W-2*pad-16,14,"#ffe18b",true);y+=h+4;}
-      const footer=`©️ FCL ONLINE${summaryOnly?" · Replay unavailable":""}${match.inferredBalls?' · Some balls faced inferred.':''}`;
+      const footer = `©️ FCL ONLINE`;
       const footerH=wrap(footer,W-2*pad-16,15).length*18+10;
       panel(pad,y,W-2*pad,footerH,'#0b2843',5);text(footer,pad+8,y+5,W-2*pad-16,15,'#a9c9dc',false,true);y+=footerH+10;
       canvas.width=W;canvas.height=1350;
@@ -632,7 +686,14 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   };
 
   const stadiumView = (
-    <div className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''}`}>
+    <div className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
+            <div className={styles.stageWindowActions}>
+              {stageMode !== 'normal' && <button type="button" onClick={togglePlay} disabled={!balls.length} aria-label={playing?'Pause':'Play'} title={playing?'Pause':'Play'}>{playing?'Ⅱ':'▶'}</button>}
+              {stageMode !== 'normal' && <button type="button" onClick={()=>setMuted(m=>!m)} aria-label="Toggle sound" title="Toggle sound">{muted?'🔇':'🔊'}</button>}
+              {stageMode === 'normal' && <button type="button" onClick={e=>{setStageOrigin(e.currentTarget.closest(`.${styles.mobileStage}`)?'mobile':'desktop');setStageMode('focus');}} title="Theater mode — screen only" aria-label="Theater mode">▣</button>}
+              {stageMode !== 'full' && <button type="button" onClick={e=>{const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} title="Fullscreen screen only" aria-label="Fullscreen screen only">⛶</button>}
+              {stageMode !== 'normal' && <button type="button" onClick={()=>void restoreStage()} title="Minimize / restore dashboard" aria-label="Minimize / restore dashboard">▁</button>}
+            </div>
             <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />
             <div className={styles.stadiumShade} />
             <div className={styles.stadiumScan} />
@@ -669,17 +730,13 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             {situation && !ended && !milestones.length && <div className="v8-pressure">{situation}</div>}
             {naturalEnd && !celebration && finishPhase<3 && <div className="v8-fireworks" aria-hidden="true">{Array.from({length:5},(_,j)=><div key={j} className="v8-fire-center" style={{left:`${[12,82,48,25,70][j]}%`,top:`${[22,30,12,62,55][j]}%`,animationDelay:`${j*.35}s`}}>{Array.from({length:16},(_,i)=><i key={i} style={{background:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],color:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],transform:`rotate(${i*22.5}deg)`,animationDelay:`${j*.35}s`}}/>)}</div>)}</div>}
             {celebration && (!skipResult || selectedMoment) && <div key={`${position}-${finishPhase}-${milestoneIndex}-${celebration.title}`} className="v8-celebration"><img src={photoFor(celebration.name,selectedMoment?.team ?? (ended&&award?undefined:celebration.name===cur?.bowler?match.innings[1-idx].team:innings.team))} alt={celebration.name} onError={e=>{if(!e.currentTarget.src.includes('Placeholder'))e.currentTarget.src='/FCL Cricket Avatar Placeholder.jpg';}}/><div><small>{celebration.estimated?'ESTIMATED REPLAY · ':''}FCL LIVE TV</small><strong>{celebration.title}</strong><b>{celebration.name}</b><em>{celebration.stat}</em><p>{lang==='bn'?celebration.detailBn:celebration.detailEn}</p></div></div>}
-            {ended && !celebration && <div className={styles.endOverlay}>
-              <b>🏆 MATCH COMPLETE</b>
-              <strong>{match.result || 'Match finished'}</strong>
-              <div className={styles.endGrid}>
-                {([0, 1] as const).map(i => { const t = top(i); return <div key={i}>
-                  <span>{match.innings[i].team}</span>
-                  {t.bat && <p>🏏 {t.bat.name.replace(/\*$/, '')} <b>{t.bat.runs}</b> ({t.bat.balls})</p>}
-                  {t.bowl && <p>🎯 {t.bowl.name} <b>{t.bowl.wickets}/{t.bowl.runs}</b> ({t.bowl.overs})</p>}
-                </div>; })}
-              </div>
-              <small>FINAL RESULT · FCL VIRTUAL TV</small>
+            {ended && !celebration && <div className={`${styles.endOverlay} ${styles.premiumResult}`}>
+              <div className={styles.resultKicker}>🏆 MATCH COMPLETE <span>FINAL RESULT</span></div>
+              <strong className={styles.resultWinner}>{match.result || 'Match finished'}</strong>
+              <div className={styles.resultScores}>{([0,1] as const).map(i=>{const inn=match.innings[i],t=top(i);return <div key={i} className={styles.resultTeam} data-team={i}><span>{inn.team}</span><strong>{inn.total}/{inn.wickets} <small>({inn.overs} OV)</small></strong>{t.bat&&<p>🏏 {t.bat.name} <b>{t.bat.runs} ({t.bat.balls})</b></p>}{t.bowl&&<p>🎯 {t.bowl.name} <b>{t.bowl.wickets}/{t.bowl.runs} ({t.bowl.overs})</b></p>}</div>;})}</div>
+              <div className={styles.resultAwards}>{([['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const).map(([label,a],i)=><div key={label} data-award={i}><span>{i===0?'🏆':'★'} {label}</span><strong>{a?.name||'Not recorded'}</strong>{a?.impact&&<small>{a.impact}</small>}</div>)}</div>
+              <div className={styles.resultActions}><small>©️ FCL ONLINE</small><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy Short Summary'}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>{manualSummary?'Hide':'View'} Summary</button></div>
+              {manualSummary&&<textarea className={styles.resultText} readOnly value={shortSummary} onFocus={e=>e.currentTarget.select()} aria-label="Short match summary"/>}
             </div>}
 
             <div className="fcl-tv-strip" aria-label="Replay broadcast score" style={preToss?{display:"none"}:undefined}>
@@ -707,7 +764,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   );
 
   return <div className={styles.overlay} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-    <section ref={boxRef} className={`${styles.modal} ${theme === 'light' ? styles.light : ''}`} role="dialog" aria-modal="true" aria-label={`${match.title || 'Cricket'} Virtual TV`}>
+    <section ref={boxRef} className={`${styles.modal} ${theme === 'light' ? styles.light : ''} ${stageMode!=='normal'?styles.stageOnly:''}`} role="dialog" aria-modal="true" aria-label={`${match.title || 'Cricket'} Virtual TV`}>
       <header className={styles.head}>
         <div className={styles.brand}><img src="/fcl-logo.png" alt="FCL official logo" /><span>FCL <em>LIVE TV</em></span></div>
         <div className={styles.matchHeading}><span className={styles.ribbon}>SPECIAL CRICKET MATCH</span><strong>{match.title || `${match.innings[0].team} vs ${match.innings[1].team}`}</strong></div>
@@ -735,7 +792,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <span>🎬 {summaryOnly ? 'RECORDED SCORECARD ONLY' : simulated ? 'SIMULATED REPLAY' : 'OFFICIAL BALL-BY-BALL'}</span>
       </div>
 
-      <div className={styles.mobileStage}>{stadiumView}</div>
+      <div className={`${styles.mobileStage} ${stageMode!=='normal'&&stageOrigin==='mobile'?styles.stageActive:stageMode!=='normal'?styles.stageInactive:''}`}>{stadiumView}</div>
       <nav className={styles.mobileNav} aria-label="Replay details" style={preToss?{display:"none"}:undefined}>
         <button type="button" onClick={() => jumpToPanel(commentaryRef.current)}>🎙 Commentary</button>
         <button type="button" onClick={() => jumpToPanel(scorecardRef.current)}>▤ Scorecard</button>
@@ -754,7 +811,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         </aside>
 
         <main className={styles.center}>
-          <div className={styles.desktopStage}>{stadiumView}</div>
+          <div className={`${styles.desktopStage} ${stageMode!=='normal'&&stageOrigin==='desktop'?styles.stageActive:stageMode!=='normal'?styles.stageInactive:''}`}>{stadiumView}</div>
 
           {chasing && !ended && <section className={`${styles.panel} fcl-compare`}><h3>AT THE SAME STAGE <span>{live.oversText} OV · {simulated?'ESTIMATED':'BALL-BY-BALL'}</span></h3><div className="fcl-compare-grid"><div><small>{match.innings[0].team}</small><b>{comparable?`${previousScore}/${previousWickets}`:`${match.innings[0].total}/${match.innings[0].wickets}`}</b><small>{comparable?'1ST INNINGS':`FINAL · ${match.innings[0].overs} OV`}</small></div><div><small>{match.innings[1].team}</small><b>{live.score}/{live.wickets}</b><small>CHASE</small></div></div><p className={comparable?(delta>0?'fcl-ahead':delta<0?'fcl-behind':''):''}>{comparable?(delta===0?'LEVEL ON RUNS':`${Math.abs(delta)} RUNS ${delta>0?'AHEAD':'BEHIND'}`)+(previousWickets===live.wickets?' · SAME WICKETS LOST':` · ${Math.abs(previousWickets-live.wickets)} ${previousWickets>live.wickets?'FEWER':'MORE'} WICKETS LOST`):(firstBalls.length?'First innings ended before this stage — final score shown':'First innings replay unavailable — final score shown')}</p></section>}
 
@@ -900,7 +957,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       </footer>
       {ended && !summaryClosed && !selectedMoment && !milestoneActive && (summaryOnly || skipResult || finishPhase>=3) && <div className={`fcl-final-sheet fcl-final-${theme} fcl-final-instant`} role="region" aria-label="Final match scorecard">
         <div className="fcl-final-inner">
-          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● LIVE TV</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={() => setSummaryClosed(true)}>✕ Close</button></div></div>
+          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● LIVE TV</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={() => setSummaryClosed(true)}>✕ Close</button></div></div>
+          {manualSummary&&<textarea className={styles.resultText} readOnly value={shortSummary} onFocus={e=>e.currentTarget.select()} aria-label="Short match summary"/>}
           <div className="fcl-final-hero">
             
             {specialTitle && <div className="fcl-special-title">{specialTitle}</div>}

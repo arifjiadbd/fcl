@@ -38,6 +38,10 @@ export type ReplayInnings = {
 export type ReplayMatch = {
   id: string;
   title?: string;
+  matchNumber?: string;
+  seriesTitle?: string;
+  season?: string;
+  matchLink?: string;
   date?: string;
   venue?: string;
   winner?: string;
