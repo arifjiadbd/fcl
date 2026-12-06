@@ -14,7 +14,6 @@ type ScoreTab = 'all' | 'bat' | 'bowl' | 'fow';
 type ViewInnings = 'live' | 0 | 1;
 type FeedFilter = 'all' | 'key' | 'special';
 
-const AWARD_COLORS = {"light": [["#fff8e7", "#f9e8bd", "#b78526", "#f0d58e", "#563700", "#754500", "#53452c"], ["#effbff", "#d5eff7", "#2189a8", "#bce5f2", "#08465d", "#075b78", "#284e60"]], "dark": [["#302719", "#151e2c", "#cda64c", "#59421f", "#fff0bc", "#ffda75", "#f2e4c5"], ["#103446", "#0a2137", "#37b9da", "#164d65", "#d2f7ff", "#75e7ff", "#c6e8f2"]]};
 const DEFAULT_SPEED = 0.20;
 const SPEEDS = [DEFAULT_SPEED, 0.5, 1, 2, 4];
 const isKey = (b: ReplayBall) => !!b.wicket || b.runs >= 4;
@@ -675,173 +674,181 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     return [['FOURS',String(inn.batters.reduce((n,b)=>n+b.fours,0))],['SIXES',String(inn.batters.reduce((n,b)=>n+b.sixes,0))],['RUN RATE',legal?(inn.total*6/legal).toFixed(2):'—']];
   };
   const downloadSummary = async () => {
+    let staging: HTMLDivElement | null = null;
     try {
       if (document.fonts) await document.fonts.ready;
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas unavailable');
-      const outputW = 1080, outputH = 1350;
-      const light = theme === 'light';
-      const palette: Record<string,string> = light ? {'#f4faff':'#142e45','#ffffff':'#142e45','#76e5ff':'#075779','#83dff5':'#075779','#9feaff':'#075779','#ffe18b':'#805000','#a9c9dc':'#334e65','#164661':'#d3e8f5','#a9e9ff':'#075779','#9ee6fa':'#075779','#0b2843':'#f3f8ff','#102f4b':'#e2eef9','#fff':'#142e45'} : {};
-      const colorFor = (c:string) => palette[c] || (c==='#0b2843'?'#071f3c':c==='#102f4b'?'#102f53':c);
-      const loadImage = (src:string) => new Promise<HTMLImageElement|null>(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=src;});
-      const [photo, logo] = await Promise.all([loadImage('/fcl-summary-stadium.webp'), loadImage('/fcl-logo.png')]);
-      const layout = (W: number, scale: number) => {
-      const pad = 28 / scale, gap = 10 / scale, col = (W - 2*pad-gap)/2;
-      const tasks: (() => void)[] = [];
-      const rect = (x:number,y:number,w:number,h:number,color:string) => tasks.push(() => {ctx.fillStyle=colorFor(color);ctx.fillRect(x,y,w,h);});
-      const panel = (x:number,y:number,w:number,h:number,color:string,r=8,border=light?'#92b2c9':'#527a99',gradient?:string) => tasks.push(()=>{
-        ctx.beginPath();ctx.roundRect(x,y,w,h,r);
-        if(gradient){const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,color);g.addColorStop(1,gradient);ctx.fillStyle=g;}else if(color==='#0b2843'||color==='#164661'){const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,colorFor(color));g.addColorStop(1,light?'#dbeaf8':'#103b61');ctx.fillStyle=g;}else ctx.fillStyle=colorFor(color);
-        ctx.fill();ctx.save();ctx.strokeStyle=light?border:(border==='#527a99'?'#36a9d6':border);ctx.lineWidth=1.4;ctx.shadowColor=light?'#47a6c344':'#27dfff88';ctx.shadowBlur=light?3:9;ctx.stroke();ctx.shadowBlur=0;ctx.clip();const shine=ctx.createLinearGradient(x,y,x+w,y);shine.addColorStop(0,'#ffffff00');shine.addColorStop(.28,light?'#ffffffb0':'#66eaffaa');shine.addColorStop(.65,'#ffffff00');shine.addColorStop(1,'#ffffff00');ctx.fillStyle=shine;ctx.fillRect(x+4,y+1,w-8,2);ctx.restore();
-      });
-      const font = (size:number,bold=false) => `${bold?'800':'400'} ${size}px Arial, "Noto Sans Bengali", sans-serif`;
-      const wrap = (value:string,width:number,size:number,bold=false) => {
-        ctx.font=font(size,bold); const lines:string[]=[]; let line='';
-        for(const word of value.split(/\s+/)) {
-          const trial=line?`${line} ${word}`:word;
-          if(ctx.measureText(trial).width<=width){line=trial;continue;}
-          if(line){lines.push(line);line='';}
-          for(const char of Array.from(word)){if(line && ctx.measureText(line+char).width>width){lines.push(line);line='';}line+=char;}
+      const source = boxRef.current?.querySelector<HTMLDivElement>('.fcl-final-inner');
+      if (!source) throw new Error('Final scorecard preview unavailable');
+      const W = 1080, H = 1350;
+      // Use the real preview markup and its theme, not a second drawing engine.
+      staging = document.createElement('div');
+      staging.className = `fcl-final-sheet fcl-final-${theme} fcl-final-instant`;
+      staging.setAttribute('aria-hidden', 'true');
+      staging.style.cssText = 'position:fixed!important;left:-20000px!important;top:0!important;right:auto!important;bottom:auto!important;width:1080px!important;height:auto!important;display:block!important;padding:0!important;margin:0!important;animation:none!important;visibility:visible!important;opacity:1!important;overflow:visible!important;pointer-events:none!important;';
+      const card = source.cloneNode(true) as HTMLDivElement;
+      card.querySelectorAll('button,textarea').forEach(el => el.remove());
+      card.style.cssText += ';width:1080px!important;max-width:none!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;margin:0!important;box-sizing:border-box!important;';
+      // Keep the clone inside the modal so inherited CSS variables/fonts are identical.
+      staging.appendChild(card);
+      (source.parentElement?.parentElement || document.body).appendChild(staging);
+      card.querySelectorAll<HTMLElement>('td:not(:first-child),th:not(:first-child)').forEach(cell => { cell.style.whiteSpace = 'nowrap'; cell.style.overflowWrap = 'normal'; cell.style.wordBreak = 'normal'; });
+      const assets = new Map<string, Promise<string>>();
+      const inlineAsset = (raw: string): Promise<string> => {
+        if (raw.startsWith('data:') || raw.startsWith('#')) return Promise.resolve(raw);
+        const url = new URL(raw, document.baseURI).href;
+        let pending = assets.get(url);
+        if (!pending) {
+          pending = fetch(url, { credentials: 'same-origin' }).then(async response => {
+            if (!response.ok) throw new Error(`Asset unavailable: ${url}`);
+            const blob = await response.blob();
+            return new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result));
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            });
+          });
+          assets.set(url, pending);
         }
-        if(line)lines.push(line); return lines.length?lines:['—'];
+        return pending;
       };
-      const fitSize = (value:string,width:number,start:number,min:number,bold=false,maxLines=1) => { let size=start; while(size>min && wrap(value,width,size,bold).length>maxLines) size-=1; while(size>min){ ctx.font=font(size,bold); const lines=wrap(value,width,size,bold); if(lines.every(line=>ctx.measureText(line).width<=width)) break; size-=1; } return size; };
-      const text = (v:string,x:number,y:number,w:number,size=22,color='#f4faff',bold=false,center=false) => {
-        const lines=wrap(v,w,size,bold), step=Math.ceil(size*1.18);
-        tasks.push(()=>{ctx.font=font(size,bold);ctx.fillStyle=colorFor(color);ctx.textBaseline='top';ctx.textAlign=center?'center':'left';lines.forEach((l,i)=>ctx.fillText(l,center?x+w/2:x,y+i*step));});
-        return lines.length*step;
-      };
-      let y=0;
-      const heroW=W-2*pad, headerY=y;
-      panel(pad,y,heroW,74,'#061a34',9,'#5b9fc5','#103b60');
-      if(logo) tasks.push(()=>{const scale=Math.min(62/logo.width,62/logo.height);ctx.drawImage(logo,pad+12,headerY+6,logo.width*scale,logo.height*scale);});
-      tasks.push(()=>{ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='italic 900 36px Arial';ctx.fillStyle='#ffffff';ctx.fillText('FCL',pad+83,headerY+29);ctx.fillStyle='#46e9ff';ctx.shadowColor='#38dfff';ctx.shadowBlur=8;ctx.fillText('LIVE TV',pad+160,headerY+29);ctx.shadowBlur=0;ctx.font='bold 15px Arial';ctx.fillStyle='#bfe9ff';ctx.fillText('FINAL MATCH SCORECARD',pad+84,headerY+54);});
-      const liveBadgeY=y+19; panel(W-pad-155,liveBadgeY,140,35,'#831b35',8,'#f37588','#b72d45');
-      tasks.push(()=>{ctx.beginPath();ctx.arc(W-pad-139,liveBadgeY+17,5,0,Math.PI*2);ctx.fillStyle='#ff9bac';ctx.fill();});
-      text('LIVE TV',W-pad-125,liveBadgeY+8,100,16,'#fffffe',true,true);
-      y+=80;
-      const specialSize=specialTitle?fitSize(specialTitle,heroW-40,28,18,true,2):0;
-      const specialH=specialTitle?wrap(specialTitle,heroW-40,specialSize,true).length*Math.ceil(specialSize*1.18)+3:0;
-      const titleSize=fitSize(reportTitle,heroW-40,32,19,true,2);
-      const titleBlockH=wrap(reportTitle,heroW-40,titleSize,true).length*Math.ceil(titleSize*1.18);
-      const heroH=specialH+titleBlockH+24;
-      panel(pad,y,heroW,heroH,'#0b2843',8);
-      let heroY=y+11;
-      if(specialTitle)heroY+=text(specialTitle,pad+20,heroY,heroW-40,specialSize,'#9feaff',true,true)+4;
-      text(reportTitle,pad+20,heroY,heroW-40,titleSize,'#ffffff',true,true);y+=heroH+5;
-      const infoCol=(W-2*pad-2*gap)/3;
-      for(let i=0;i<6;i+=3){
-        const rowH=Math.max(...finalMeta.slice(i,i+3).map(([,value])=>25+wrap(value,infoCol-24,18).length*22));
-        finalMeta.slice(i,i+3).forEach(([label,value],j)=>{const x=pad+j*(infoCol+gap);panel(x,y,infoCol,rowH+10,'#0b2843',8);text(label,x+12,y+6,infoCol-24,14,'#83dff5',true);return 25+text(value,x+12,y+25,infoCol-24,18);});
-        y+=rowH+17;
-      }
-      for(const [label,value] of finalMeta.slice(6)){
-        if(label==='POWERPLAY' && showPpCards){
-          const full=W-2*pad, n=Math.min(4,ppCards.length), cw=(full-(n-1)*8)/n;
-          for(let j=0;j<ppCards.length;j+=n){const group=ppCards.slice(j,j+n);const h=58;group.forEach((pp,k)=>{const x=pad+k*(cw+8);panel(x,y,cw,h,'#0b2843',9,pp.mode?.includes('spp')?'#d9ae4e':'#39badc');text(ppLabel(pp.mode),x+10,y+8,cw-20,16,'#83dff5',true,true);text(`OVER ${pp.over}`,x+10,y+30,cw-20,19,'#ffe18b',true,true);});y+=h+7;}
-          continue;
+      await Promise.all(Array.from(card.querySelectorAll('img')).map(async img => {
+        try { img.src = await inlineAsset(img.currentSrc || img.src); await img.decode(); }
+        catch { img.remove(); }
+      }));
+      // Export typography is independent of viewport and never shrinks with a tall card.
+      staging.classList.add('fcl-export-bold');
+      const exportStyle = document.createElement('style');
+      exportStyle.textContent = `
+.fcl-export-bold .fcl-final-inner{padding:18px!important; font-family:Arial,system-ui,sans-serif!important; display:block!important;}
+.fcl-export-bold .fcl-final-head{padding:6px 12px!important;}
+.fcl-export-bold .fcl-final-brand{font-size:27px!important;gap:10px!important;}
+.fcl-export-bold .fcl-final-brand img{width:40px!important;height:40px!important;}
+.fcl-export-bold .fcl-final-brand em{font-size:12px!important;}
+.fcl-export-bold .fcl-export-live{font-size:12px!important;}
+.fcl-export-bold .fcl-final-hero{padding:4px!important;}
+.fcl-export-bold .fcl-special-title{font-size:23px!important;padding:4px 12px!important;margin:2px auto!important;}
+.fcl-export-bold .fcl-final-inner h2{font-size:25px!important;line-height:1.16!important;padding:5px 10px!important;margin:3px 0!important;}
+.fcl-export-bold .fcl-final-info{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;margin:5px 0!important;}
+.fcl-export-bold .fcl-final-info>div{padding:4px 9px!important;}
+.fcl-export-bold .fcl-final-info small{font-size:11px!important;line-height:1.15!important;font-weight:800!important;}
+.fcl-export-bold .fcl-final-info b{font-size:15px!important;line-height:1.2!important;margin:1px 0!important;font-weight:800!important;}
+.fcl-export-bold .fcl-pp-cards{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))!important;gap:4px!important;}
+.fcl-export-bold .fcl-pp-cards>span{padding:3px 6px!important;gap:1px!important;}
+.fcl-export-bold .fcl-final-team header{padding:6px 12px!important;}
+.fcl-export-bold .fcl-final-team header b,.fcl-export-bold .fcl-final-team header strong{font-size:23px!important;line-height:1.2!important;font-weight:900!important;}
+.fcl-export-bold .fcl-final-teams{gap:6px!important;}
+.fcl-export-bold .v8-innings-tables{padding:4px 6px!important;gap:8px!important;}
+.fcl-export-bold .fcl-final-team table{font-size:17px!important;table-layout:fixed!important;}
+.fcl-export-bold .fcl-final-team h4{font-size:14px!important;font-weight:800!important;padding:3px 7px!important;line-height:1.2!important;}
+.fcl-export-bold .fcl-final-team td,.fcl-export-bold .fcl-final-team th{padding:2px 5px!important;line-height:1.18!important;font-size:17px!important;font-weight:800!important;vertical-align:middle!important;}
+.fcl-export-bold .fcl-final-team th{font-size:13px!important;}
+.fcl-export-bold .fcl-final-team th:first-child,.fcl-export-bold .fcl-final-team td:first-child{width:62%!important;}
+.fcl-export-bold .fcl-final-team td:not(:first-child),.fcl-export-bold .fcl-final-team th:not(:first-child){white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;text-align:center!important;}
+.fcl-export-bold .fcl-final-team td:first-child span{display:block!important;font-size:11px!important;line-height:1.2!important;font-weight:500!important;margin:0!important;padding:0!important;}
+.fcl-export-bold .fcl-innings-highlights{margin-top:5px!important;padding:4px!important;}
+.fcl-export-bold .fcl-innings-highlights>div{padding:4px!important;}
+.fcl-export-bold .fcl-innings-highlights small{font-size:12px!important;font-weight:700!important;}
+.fcl-export-bold .fcl-innings-highlights b{font-size:20px!important;margin-top:1px!important;}
+.fcl-export-bold .fcl-inline-fow{padding:3px 6px 5px!important;margin-top:2px!important;}
+.fcl-export-bold .fcl-inline-fow>.fcl-fow-list{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))!important;gap:4px!important;margin-top:3px!important;}
+.fcl-export-bold .fcl-fow-chip{padding:4px!important;gap:1px!important;}
+.fcl-export-bold .fcl-fow-chip span{font-size:15px!important;font-weight:900!important;}
+.fcl-export-bold .fcl-fow-chip strong{font-size:12px!important;line-height:1.2!important;font-weight:800!important;}
+.fcl-export-bold .fcl-fow-chip small{font-size:11px!important;line-height:1.2!important;}
+.fcl-export-bold .fcl-target-band{font-size:16px!important;padding:4px 24px!important;margin:3px auto 5px!important;}
+.fcl-export-bold .fcl-final-result{font-size:23px!important;padding:6px 10px!important;line-height:1.2!important;}
+.fcl-export-bold .fcl-final-bottom{gap:7px!important;}
+.fcl-export-bold .fcl-final-chart{padding:5px 8px!important;}
+.fcl-export-bold .fcl-final-chart h4,.fcl-export-bold .fcl-final-chart p{font-size:12px!important;font-weight:700!important;}
+.fcl-export-bold .fcl-final-chart svg{width:100%!important;height:150px!important;}
+.fcl-export-bold .fcl-final-chart svg text{font-size:9px!important;font-weight:700!important;}
+.fcl-export-bold .fcl-final-bottom .fcl-final-awards>div{padding:5px 8px!important;gap:2px!important;}
+.fcl-export-bold .fcl-final-awards small{font-size:13px!important;padding:3px 7px!important;}
+.fcl-export-bold .fcl-final-awards b{font-size:23px!important;line-height:1.2!important;padding:1px!important;}
+.fcl-export-bold .fcl-final-awards span{font-size:13px!important;font-weight:700!important;}
+.fcl-export-bold .fcl-dismissal-note{font-size:10px!important;margin:4px!important;}
+.fcl-export-bold .fcl-premium-footer{font-size:14px!important;padding:5px 10px!important;margin:4px 0 0!important;}
+`;
+      staging.appendChild(exportStyle);
+      const logicalWidth = W;
+      const measure = () => Math.max(Math.ceil(card.getBoundingClientRect().height), card.scrollHeight + 2 * card.clientTop);
+      // Keep the 4:5 canvas for ordinary matches; use extra height for dense cards rather than unreadable text.
+      const logicalHeight = Math.max(H, measure());
+      card.style.setProperty('height', `${logicalHeight}px`, 'important');
+      // The visible preview is not modified.
+      const snapshot = card.cloneNode(true) as HTMLDivElement;
+      const originalNodes = [card, ...Array.from(card.querySelectorAll('*'))];
+      const clonedNodes = [snapshot, ...Array.from(snapshot.querySelectorAll('*'))];
+      const jobs: Promise<void>[] = [];
+      const copyStyle = (from: Element, to: Element, pseudo?: string) => {
+        const computed = getComputedStyle(from, pseudo);
+        const style = (to as HTMLElement | SVGElement).style;
+        for (const prop of Array.from(computed)) {
+          if (prop.startsWith('animation') || prop.startsWith('transition') || prop === 'content') continue;
+          const value = computed.getPropertyValue(prop);
+          if (!value) continue;
+          if (value.includes('url(')) {
+            jobs.push((async () => {
+              let result = value;
+              for (const match of Array.from(value.matchAll(/url\(["']?([^"')]+)["']?\)/g))) {
+                try { result = result.replace(match[0], `url("${await inlineAsset(match[1])}")`); }
+                catch { result = result.replace(match[0], 'none'); }
+              }
+              style.setProperty(prop, result);
+            })());
+          } else style.setProperty(prop, value);
         }
-        const labelW=146, valueW=W-2*pad-labelW-32, valueSize=19, h=Math.max(44,wrap(value,valueW,valueSize,true).length*23+20);
-        panel(pad,y,W-2*pad,h,'#0b2843',9,'#bba15c');panel(pad+8,y+6,labelW,h-12,'#164661',8);text(label,pad+16,y+(h-18)/2,labelW-16,15,'#ffe18b',true,true);text(value,pad+labelW+22,y+10,valueW,valueSize,'#ffe18b',true,true);y+=h+7;
-      }
-      const start=y+5;
-      const batWidths=[col-176,44,44,44,44], bowlWidths=[col-156,56,50,50];
-      const batting=match.innings.map((inn,i)=>inn.batters.map((b,j)=>[b.name.replace(/\*$/,'')+(b.out===false?'*':'')+(b.out!==false && dismissalByInnings[i].get(j)?`\n${dismissalByInnings[i].get(j)}`:''),String(b.runs),String(b.balls),String(b.fours),String(b.sixes)]));
-      const bowling=match.innings.map((_,i)=>finalBowling(i).length?finalBowling(i).map(b=>[b.name+(b.remark?` (${b.remark})`:""),b.overs,String(b.runs),String(b.wickets)]):[['Not recorded','—','—','—']]);
-      const bodySize=Math.max(...batting.map(a=>a.length),...bowling.map(a=>a.length))>11?20:23;
-      const inlineDismissal=(main:string,sub:string|undefined,w:number,size:number)=>{if(!sub)return false;ctx.font=font(size,true);const a=ctx.measureText(main).width;ctx.font=font(14,false);return a+14+ctx.measureText(sub).width<=w;};
-      const cellHeight=(v:string,w:number,size:number)=>{const [main,sub]=v.split('\n');if(inlineDismissal(main,sub,w,size))return Math.ceil(size*1.18);return wrap(main,w,size,true).length*Math.ceil(size*1.18)+(sub?2+wrap(sub,w,14,false).length*Math.ceil(14*1.18):0);};
-      const rowHeight=(row:string[],widths:number[],head:boolean)=>Math.max(...row.map((v,j)=>cellHeight(v,widths[j]-16,head?16:bodySize)))+5;
-      const bh=['BATTER','R','B','4s','6s'], oh=['BOWLER','O','R','W'];
-      const tableHeight=(headers:string[],rows:string[][],widths:number[])=>30+[headers,...rows].reduce((n,row,i)=>n+rowHeight(row,widths,i===0),0);
-      let cursor=start;
-      match.innings.forEach((inn,i)=>{
-        const full=W-2*pad, headerH=50, x=pad, top=cursor;
-        const batH=tableHeight(bh,batting[i],batWidths), bowlH=tableHeight(oh,bowling[i],bowlWidths);
-        const teamH=headerH+Math.max(batH,bowlH)+12;
-        panel(x,top,full,teamH,'#0b2843',12,i===0?'#39c5f7':'#ef668e');
-        panel(x+1,top+1,full-2,headerH-2,i===0?'#05265e':'#760c36',9,i===0?'#6eeaff':'#ff8caf',i===0?'#079ed8':'#ec3263');
-        const nameSize=fitSize(inn.team,full*.63-36,34,14,true,1), scoreSize=fitSize(scoreTextOf(inn),full*.37-16,32,14,true,1);
-        text(inn.team,x+18,top+(headerH-nameSize*1.18)/2,full*.63-36,nameSize,'#fffffe',true);
-        text(scoreTextOf(inn),x+full*.63,top+(headerH-scoreSize*1.18)/2,full*.37-12,scoreSize,'#fffffe',true,true);
-        const table=(tx:number,label:string,headers:string[],rows:string[][],widths:number[])=>{
-          let cy=top+headerH+3;
-          panel(tx+3,cy,col-6,28,'#164661',5);text(label,tx+12,cy+5,col-24,fitSize(label,col-24,17,10,true,1),'#a9e9ff',true);cy+=30;
-          [headers,...rows].forEach((row,ri)=>{const size=ri===0?16:bodySize,h=rowHeight(row,widths,ri===0);rect(tx+3,cy,col-6,h,ri%2?'#0b2843':'#102f4b');let xx=tx;row.forEach((v,j)=>{const th=cellHeight(v,widths[j]-16,size), [main,sub]=v.split('\n'), yy=cy+(h-th)/2;const mh=text(main,xx+8,yy,widths[j]-16,size,ri===0?'#9ee6fa':'#fff',true,j>0);if(sub){if(inlineDismissal(main,sub,widths[j]-16,size)){ctx.font=font(size,true);const dx=ctx.measureText(main).width+14;text(sub,xx+8+dx,yy+(mh-17)/2,widths[j]-16-dx,14,'#a9c9dc',false);}else text(sub,xx+8,yy+mh+2,widths[j]-16,14,'#a9c9dc',false);}xx+=widths[j];});cy+=h;});
-        };
-        table(x,'BATTING',bh,batting[i],batWidths);table(x+col+gap,'BOWLING · '+bowlingTeamName(i),oh,bowling[i],bowlWidths);
-        const spare=batH-bowlH;
-        if(spare>=84){const hx=x+col+gap+10, hy=top+headerH+bowlH+10, hw=col-20, hh=Math.min(spare-12,88);panel(hx,hy,hw,hh,'#0b2843',8,'#36a9d6');text('INNINGS HIGHLIGHTS',hx+10,hy+6,hw-20,13,'#83dff5',true,true);inningsHighlights(i).forEach(([label,value],j)=>{const cw=hw/3;text(label,hx+j*cw+5,hy+25,cw-10,12,'#83dff5',true,true);text(value,hx+j*cw+5,hy+40,cw-10,19,'#ffe18b',true,true);});}
-        cursor+=teamH+8;
-        const entries=fowEntries(i), fullW=W-2*pad;
-        panel(pad,cursor,fullW,30,'#164661',7);text('FALL OF WICKETS',pad+12,cursor+6,fullW-24,15,'#ffe18b',true);cursor+=35;
-        const ncols=Math.max(1,Math.min(entries.length,Math.max(6,Math.min(11,Math.floor(fullW/150))))), tileW=(fullW-(ncols-1)*4)/ncols;
-        for(let k=0;k<entries.length;k+=ncols){const group=entries.slice(k,k+ncols),sz=14;
-          const tileH=53+Math.max(...group.map(e=>wrap(e.batter,tileW-16,sz,true).length*Math.ceil(sz*1.18)));
-          group.forEach((e,j)=>{const xx=pad+j*(tileW+4);panel(xx,cursor,tileW,tileH,'#0b2843',7,wicketTone(e.wicket));text(`${e.wicket}-${e.scoreText.split('/')[0]}`,xx+8,cursor+6,tileW-16,16,'#ffe18b',true,true);text(e.batter,xx+8,cursor+26,tileW-16,sz,'#f4faff',true,true);text(`${e.over} Ov`,xx+8,cursor+tileH-22,tileW-16,13,'#83dff5',true,true);});cursor+=tileH+4;}
-        if(!entries.length)cursor+=text(fowText(i),pad,cursor,fullW,16,'#f4faff',true,true)+4;
-        if(i===0){panel(pad+fullW*.25,cursor,fullW*.5,38,'#0b2843',16,'#48deff');text(`TARGET → ${target}`,pad+fullW*.25+12,cursor+8,fullW*.5-24,20,'#ffe18b',true,true);cursor+=45;}cursor+=5;
-      });
-      y=cursor;
-      const resultSize=fitSize(match.result || 'MATCH COMPLETE',W-2*pad-28,36,20,true,2); const resultH=wrap(match.result || 'MATCH COMPLETE',W-2*pad-28,resultSize,true).length*Math.ceil(resultSize*1.18)+24; panel(pad,y,W-2*pad,resultH,'#0b2843',10,'#e8bb58'); text(match.result || 'MATCH COMPLETE',pad+14,y+12,W-2*pad-28,resultSize,'#ffe18b',true,true);y+=resultH+6;
-      const awards=[['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const;
-      const chartY=y, chartW=col, chartH=176, awardX=pad+col+gap;
-      panel(pad,chartY,chartW,chartH,'#0b2843');
-      text(`RUN PROGRESSION · ${chartLabel}`,pad+5,chartY+3,chartW-10,15,'#83dff5',true,true);
-      const plotX=pad+36, plotY=chartY+30, plotW=chartW-48, plotH=99;
-      tasks.push(()=>{
-        const xx=(n:number)=>plotX+(n-finalWorm.L)/(finalWorm.W-finalWorm.L-finalWorm.R)*plotW;
-        const yy=(n:number)=>plotY+(n-10)/(finalWorm.H-finalWorm.B-10)*plotH;
-        const colors=light?['#007c9c','#a86b00']:['#2de9ff','#ffc74b'];
-        ctx.font='12px Arial';ctx.textBaseline='middle';ctx.textAlign='right';
-        for(const t of finalWorm.yTicks){const py=yy(finalWorm.y(t));ctx.strokeStyle=light?'#7995a8':'#58758c';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(plotX,py);ctx.lineTo(plotX+plotW,py);ctx.stroke();ctx.fillStyle=colorFor('#f4faff');ctx.fillText(String(t),plotX-4,py);}
-        ctx.strokeStyle=colorFor('#ffe18b');ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(plotX,yy(finalWorm.targetY));ctx.lineTo(plotX+plotW,yy(finalWorm.targetY));ctx.stroke();ctx.setLineDash([]);
-        finalWorm.lines.forEach((line,i)=>{ctx.beginPath();line.split(' ').forEach((point,j)=>{const [px,py]=point.split(',').map(Number);if(j===0)ctx.moveTo(xx(px),yy(py));else ctx.lineTo(xx(px),yy(py));});ctx.strokeStyle=colors[i];ctx.lineWidth=2.8;ctx.stroke();});
-        finalWorm.wk.forEach(w=>{ctx.beginPath();ctx.arc(xx(w.cx),yy(w.cy),3,0,Math.PI*2);ctx.fillStyle='#ef4444';ctx.fill();});
-        ctx.textAlign='center';ctx.fillStyle=colorFor('#f4faff');finalWorm.xTicks.filter((_,i)=>i%Math.max(1,Math.ceil(finalWorm.xTicks.length/9))===0).forEach(o=>ctx.fillText(String(o),xx(finalWorm.x(o*6)),plotY+plotH+12));
-        ctx.textAlign='right';ctx.fillStyle=colorFor('#ffe18b');ctx.fillText(`TARGET ${finalWorm.target}`,plotX+plotW,Math.max(plotY+5,yy(finalWorm.targetY)-7));
-      });
-      text(`${shortTeams[0]} (blue) · ${shortTeams[1]} (gold) · Wicket (red) · Overs`,pad+4,chartY+153,chartW-8,13,'#f4faff',true,true);
-      const awardHeights=awards.map(([label,a])=>wrap(label,col-24,18,true).length*22+wrap(a?.name||'Not provided',col-16,27,true).length*32+(a?.impact?wrap(a.impact,col-16,16).length*19:0)+22);
-      const bottomH=Math.max(chartH,awardHeights[0]+awardHeights[1]+5);
-      const extra=(bottomH-5-awardHeights[0]-awardHeights[1])/2;
-      let ay=chartY;
-      awards.forEach(([label,a],i)=>{const [bg,end,border,band,title,name,points]=AWARD_COLORS[theme][i];const h=awardHeights[i]+extra;panel(awardX,ay,col,h,bg,7,border,end);const labelH=wrap(label,col-24,18,true).length*Math.ceil(18*1.18);const nm=a?.name||'Not provided',sz=fitSize(nm,col-16,27,17,true,2);const nh=wrap(nm,col-16,sz,true).length*Math.ceil(sz*1.18);const ph=a?.impact?wrap(a.impact,col-16,16).length*Math.ceil(16*1.18):0;const bandH=labelH+4;let yy=ay+Math.max(3,(h-bandH-4-nh-(ph?ph+2:0))/2);panel(awardX+8,yy,col-16,bandH,band,10,border);text(label,awardX+12,yy+2,col-24,18,title,true,true);yy+=bandH+4;yy+=text(nm,awardX+8,yy,col-16,sz,name,true,true);if(a?.impact)text(a.impact,awardX+8,yy+2,col-16,16,points,false,true);ay+=h+5;});
-      y=chartY+bottomH+6;
-      if(match.warnings?.length){const warning=`DATA CHECK: ${match.warnings.join(" · ")}`;const h=wrap(warning,W-2*pad-16,14).length*17+10;panel(pad,y,W-2*pad,h,"#0b2843");text(warning,pad+8,y+5,W-2*pad-16,14,"#ffe18b",true);y+=h+4;}
-      if(dismissalByInnings.some(m=>m.size)){const note='Dismissal details are simulated, not official records.';const h=wrap(note,W-2*pad-16,13).length*16+6;text(note,pad+8,y+3,W-2*pad-16,13,'#a9c9dc',false,true);y+=h;}
-      const footer = `©️ FCL ONLINE`;
-      const footerH=38;
-      panel(pad,y,W-2*pad,footerH,'#0b2843',9,'#35cce8');text(footer,pad+14,y+8,W-2*pad-28,19,'#83dff5',true,true);y+=footerH+10;
-      return {tasks,height:y};
+        style.setProperty('animation', 'none');
+        style.setProperty('transition', 'none');
       };
-      // Reflow at a wider logical width before uniform scaling. This keeps both physical margins fixed and preserves glyph aspect ratios.
-      let contentScale=1, design=layout(outputW,contentScale), upper=1;
-      for(let pass=0;pass<24 && design.height*contentScale>outputH-48;pass++){
-        upper=contentScale;
-        contentScale*=Math.min(.96,(outputH-48)/(design.height*contentScale));
-        design=layout(outputW/contentScale,contentScale);
-      }
-      // Recover as much type size as possible after the wider layout reduces wrapping.
-      for(let pass=0;pass<12 && upper-contentScale>.0005;pass++){
-        const candidate=(upper+contentScale)/2, trial=layout(outputW/candidate,candidate);
-        if(trial.height*candidate<=outputH-48){contentScale=candidate;design=trial;}else upper=candidate;
-      }
-      if(design.height*contentScale>outputH-48)throw new Error('Scorecard cannot fit safely');
-      canvas.width=outputW;canvas.height=outputH;
-      const W=outputW;
-      ctx.fillStyle=light?'#edf5fc':'#071b33';ctx.fillRect(0,0,W,canvas.height);
-      if(photo){const scale=Math.max(W/photo.width,canvas.height/photo.height);const w=photo.width*scale,h=photo.height*scale;ctx.drawImage(photo,(W-w)/2,(canvas.height-h)/2,w,h);}
-      ctx.fillStyle=light?'rgba(224,238,250,.72)':'rgba(0,13,32,.72)';ctx.fillRect(0,0,W,canvas.height);
-      for(const [cx,cy,c] of [[0,0,'#009dff55'],[W,0,'#32dfff44'],[W,canvas.height,'#c3448950'],[0,canvas.height,'#00a88b44']] as const){const g=ctx.createRadialGradient(cx,cy,0,cx,cy,520);g.addColorStop(0,c);g.addColorStop(1,'#00000000');ctx.fillStyle=g;ctx.fillRect(0,0,W,canvas.height);}
-      ctx.save();const rim=ctx.createLinearGradient(0,0,W,canvas.height);rim.addColorStop(0,'#41eaff');rim.addColorStop(.28,'#e9cc79');rim.addColorStop(.55,'#62baff');rim.addColorStop(.8,'#e9cc79');rim.addColorStop(1,'#41eaff');ctx.strokeStyle=rim;ctx.shadowColor='#31ceff';ctx.shadowBlur=12;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(12,12,W-24,canvas.height-24,14);ctx.stroke();ctx.restore();
-      const offsetY=(canvas.height-design.height*contentScale)/2;
-      ctx.save();ctx.translate(0,offsetY);ctx.scale(contentScale,contentScale);design.tasks.forEach(draw=>draw());ctx.restore();
-      const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/png'));
-      if(!blob)throw new Error('Image export failed');
-      const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=scorecardFilename(match);document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);
-    } catch { window.alert('Could not download the scorecard. Please try again.'); }
+      originalNodes.forEach((el, index) => {
+        const copy = clonedNodes[index];
+        copyStyle(el, copy);
+        if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') return;
+        for (const pseudo of ['::before', '::after']) {
+          const content = getComputedStyle(el, pseudo).content;
+          if (!content || content === 'none' || content === 'normal') continue;
+          if (!/^['"]/.test(content)) continue;
+          const span = document.createElement('span');
+          span.textContent = content.slice(1, -1);
+          copyStyle(el, span, pseudo);
+          if (pseudo === '::before') copy.prepend(span); else copy.append(span);
+        }
+      });
+      await Promise.all(jobs);
+      snapshot.style.setProperty('margin', '0');
+      snapshot.style.setProperty('position', 'relative');
+      snapshot.style.setProperty('overflow', 'visible');
+      snapshot.style.setProperty('box-shadow', 'none');
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('width', String(W)); svg.setAttribute('height', String(logicalHeight));
+      svg.setAttribute('viewBox', `0 0 ${logicalWidth} ${logicalHeight}`);
+      svg.setAttribute('preserveAspectRatio', 'xMidYMin meet');
+      const foreign = document.createElementNS(svg.namespaceURI, 'foreignObject');
+      foreign.setAttribute('width', '100%'); foreign.setAttribute('height', '100%');
+      foreign.appendChild(snapshot); svg.appendChild(foreign);
+      // XMLSerializer escapes ampersands, HTML attributes and Bengali text correctly.
+      // A self-contained data URI avoids SVG blob-origin canvas security failures.
+      const xml = new XMLSerializer().serializeToString(svg);
+      const image = new Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve(); image.onerror = () => reject(new Error('Preview image rendering failed'));
+        image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+      });
+      const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = logicalHeight;
+      const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('Canvas unavailable');
+      ctx.fillStyle = theme === 'light' ? '#eaf4fb' : '#071b33'; ctx.fillRect(0, 0, W, logicalHeight);
+      ctx.drawImage(image, 0, 0, W, logicalHeight);
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('PNG encoding failed');
+      const url = URL.createObjectURL(blob); const a = document.createElement('a');
+      a.href = url; a.download = scorecardFilename(match);
+      document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      console.error('FCL scorecard export:', error);
+      window.alert('Could not download the scorecard. ' + (error instanceof Error ? error.message : 'Please try again.'));
+    } finally { staging?.remove(); }
   };
 
   const replayControls = (inStage: boolean) => {
