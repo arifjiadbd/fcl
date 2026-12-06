@@ -29,7 +29,7 @@ export type ReplayInnings = {
   overs: string;
   batters: ReplayBatter[];
   bowlers?: string[];
-  bowlingFigures?: { name: string; overs: string; runs: number; wickets: number }[];
+  bowlingFigures?: { name: string; overs: string; runs: number; wickets: number; remark?: string }[];
   fallOfWickets?: { batter: string; score: number; over: string }[];
   /** When available, exact ball-by-ball events override the illustrative sequence. */
   deliveries?: ReplayDelivery[];
@@ -45,6 +45,8 @@ export type ReplayMatch = {
   innings: [ReplayInnings, ReplayInnings];
   format?: string;
   maxOvers?: number;
+  maxWickets?: number;
+  warnings?: string[];
   powerplay?: string;
   squads?: Record<string, string[]>;
   mom?: { name: string; impact?: string };
@@ -74,6 +76,8 @@ export type ReplayBall = ReplayDelivery & {
   wickets: number;
   over: string;
   simulated: boolean;
+  /** Credited run value after over multiplier (raw runs remain for boundary tags). */
+  creditedRuns?: number;
   /** Index into innings.batters (-1 when unknown). */
   batterIndex: number;
   /** Cumulative batter figures AFTER this delivery. */
@@ -83,148 +87,86 @@ export type ReplayBall = ReplayDelivery & {
   batterSixes: number;
 };
 
-type Draft = ReplayDelivery & { batterIndex: number };
+type Draft = ReplayDelivery & { batterIndex: number; creditedRuns?: number };
 
-/* ------------------------------------------------------------------ */
-/* Deterministic random helpers (same match => same replay every time) */
-/* ------------------------------------------------------------------ */
-function hashSeed(text: string): number {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+/** FCL number cricket: 0..6 except 5; matching non-zero numbers dismiss.
+ * Reconstruct a possible sequence, never claim it is the actual number list.
+ * Half-over rounding is allocated incrementally to preserve the over total.
+ */
+export function powerplayAt(match: ReplayMatch, overIndex: number, inningsIndex?: number): 'bat-pp'|'bowl-pp'|'bat-spp'|'bowl-spp'|undefined {
+  const rules = match.powerplay || '';
+  const re = /(\d+)(?:st|nd|rd|th)?\s+over\s+(bat(?:ting)?|bowl(?:ing)?)\s+(super\s*(?:power\s*play|pp)|spp|power\s*play|pp)/gi;
+  for (const m of rules.matchAll(re)) if (Number(m[1]) === overIndex+1) return `${/^bat/i.test(m[2])?'bat':'bowl'}-${/super|spp/i.test(m[3])?'spp':'pp'}` as ReturnType<typeof powerplayAt>;
+  if (inningsIndex !== undefined) {
+    const inn = match.innings[inningsIndex];
+    let start = 0;
+    for (const f of inn?.bowlingFigures ?? []) {
+      const [o,b] = f.overs.split('.').map(Number);
+      const end = start + o*6 + b;
+      if (overIndex*6 >= start && overIndex*6 < end && start % 6 === 0 && end-start <= 6) {
+        const remark = f.remark?.match(/\b(bat|bowl)\s*(spp|pp)\b/i);
+        if (remark) return `${remark[1].toLowerCase()}-${remark[2].toLowerCase()}` as ReturnType<typeof powerplayAt>;
+      }
+      start = end;
+    }
   }
-  return h >>> 0;
+  return undefined;
 }
-
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function shuffle<T>(items: T[], rnd: () => number): T[] {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [items[i], items[j]] = [items[j], items[i]];
+function solveFclInnings(inn: ReplayInnings, match: ReplayMatch): Draft[] | null {
+  const [o,b] = inn.overs.split('.').map(Number), length=o*6+b;
+  if (!length || inn.batters.reduce((n,x)=>n+x.balls,0)!==length) return null;
+  const figures=inn.bowlingFigures??[], checkpoints=inn.fallOfWickets??[];
+  const slots=inn.batters.flatMap((x,i)=>Array.from({length:x.balls},(_,j)=>({i,last:j===x.balls-1,wicket:j===x.balls-1&&x.out===true})));
+  const count=slots.filter(x=>x.wicket).length;
+  if(count!==inn.wickets || inn.batters.reduce((n,x)=>n+x.runs,0)!==inn.total) return null;
+  const fullFigures=figures.length===Math.ceil(length/6)&&figures.every((f,i)=>f.overs===(i===figures.length-1&&b?`0.${b}`:'1.0'));
+  // An aggregated bowling table does not establish the individual over order.
+  // Do not assign it a fictitious order unless an explicit schedule is provided.
+  if (figures.length && !fullFigures && inn.bowlers?.length !== Math.ceil(length/6)) return null;
+  const modes=Array.from({length:Math.ceil(length/6)},(_,i)=>powerplayAt(match,i,match.innings.indexOf(inn)));
+  const memo=new Set<string>(); let budget=240000;
+  const path:Draft[]=[];
+  function visit(pos:number, br:number, f:number, s:number, raw:number, ow:number, score:number, wk:number, boundaries:number):boolean {
+    if (--budget<0) return false;
+    if(pos===length) return score===inn.total&&wk===inn.wickets;
+    const slot=slots[pos], batter=inn.batters[slot.i], oi=Math.floor(pos/6), mode=modes[oi];
+    const key=[pos,br,f,s,raw,ow,score,wk,boundaries].join(','); if(memo.has(key))return false;
+    const credited=(n:number)=>mode==='bat-spp'?n*2:mode==='bowl-spp'?Math.round(n/2):n;
+    for(const n of slot.wicket?[0]:[6,4,3,2,1,0]) {
+      const r=credited(raw+n)-credited(raw), nr=br+r,nf=f+(n===4?1:0),ns=s+(n===6?1:0),nw=wk+(slot.wicket?1:0), no=ow+(slot.wicket?1:0), total=score+r, nb=boundaries+(n===4||n===6?1:0);
+      if(nr>batter.runs||nf>batter.fours||ns>batter.sixes||total>inn.total||(mode==='bowl-pp'&&nb>3))continue;
+      if(slot.last&&(nr!==batter.runs||nf!==batter.fours||ns!==batter.sixes))continue;
+      const cp=slot.wicket?checkpoints[wk]:undefined;
+      if(cp&&(cp.score!==total||cp.over!==oversString(pos+1)))continue;
+      const end=(pos+1)%6===0||pos+1===length;
+      if(fullFigures&&(credited(raw+n)>figures[oi].runs||no>figures[oi].wickets||(end&&(credited(raw+n)!==figures[oi].runs||no!==figures[oi].wickets))))continue;
+      path.push({batter:batter.name,batterIndex:slot.i,runs:n,creditedRuns:r,wicket:slot.wicket,bowler:fullFigures?figures[oi].name:undefined});
+      if(visit(pos+1,slot.last?0:nr,slot.last?0:nf,slot.last?0:ns,end?0:raw+n,end?0:no,total,nw,end?0:nb))return true;
+      path.pop();
+    }
+    memo.add(key);return false;
   }
-  return items;
-}
-
-const repeat = (n: number, value: number): number[] => Array.from({ length: Math.max(0, n) }, () => value);
-
-/* ------------------------------------------------------------------ */
-/* Reconstruction: only scorecard aggregates exist -> labelled "simulated" */
-/* Every batter's runs / balls / 4s / 6s and the innings total are kept   */
-/* exactly; only the ORDER of balls inside a batter's innings is invented. */
-/* ------------------------------------------------------------------ */
-function reconstructInnings(inn: ReplayInnings, seedText: string): Draft[] {
-  const rnd = mulberry32(hashSeed(seedText));
-  const drafts: Draft[] = [];
-
-  inn.batters.forEach((batter, batterIndex) => {
-    const balls = Math.max(0, Math.floor(batter.balls));
-    if (!balls) return;
-    const sixes = Math.min(Math.max(0, batter.sixes), balls);
-    const fours = Math.min(Math.max(0, batter.fours), balls - sixes);
-    const plain = balls - sixes - fours;
-    const out = !!batter.out;
-    const wicketOnPlain = out && plain > 0;
-    const body = repeat(plain - (wicketOnPlain ? 1 : 0), 0);
-    const boundaries = [...repeat(sixes, 6), ...repeat(fours, 4)];
-
-    let left = Math.max(0, batter.runs - fours * 4 - sixes * 6);
-    let wicketRuns = 0;
-    const open = body.map((_, i) => i);
-    while (left > 0 && open.length) {
-      const pick = Math.floor(rnd() * open.length);
-      const i = open[pick];
-      const add = Math.min(left, 3 - body[i], rnd() < 0.2 ? 2 : 1);
-      body[i] += add;
-      left -= add;
-      if (body[i] >= 3) open.splice(pick, 1);
-    }
-    if (left > 0) {
-      if (body.length) body[body.length - 1] += left;
-      else if (boundaries.length) boundaries[boundaries.length - 1] += left;
-      else if (wicketOnPlain) wicketRuns = left;
-    }
-
-    shuffle([...boundaries, ...body], rnd).forEach(runs => drafts.push({ batter: batter.name, batterIndex, runs }));
-    if (wicketOnPlain) drafts.push({ batter: batter.name, batterIndex, runs: wicketRuns, wicket: true });
-    else if (out && drafts.length) drafts[drafts.length - 1].wicket = true;
-  });
-
-  // Extras = innings total - runs off the bat. Byes / leg-byes sit on dot balls,
-  // the rest become wides, so the final score always equals the real total.
-  const batRuns = drafts.reduce((sum, d) => sum + d.runs, 0);
-  let extrasLeft = Math.max(0, inn.total - batRuns);
-  if (extrasLeft > 0 && drafts.length) {
-    const dots = shuffle(
-      drafts.map((d, i) => (d.runs === 0 && !d.wicket && !d.extras ? i : -1)).filter(i => i >= 0),
-      rnd,
-    );
-    const byeCount = Math.min(dots.length, Math.ceil(extrasLeft / 2));
-    for (let k = 0; k < byeCount; k++) {
-      const d = drafts[dots[k]];
-      d.extras = 1;
-      d.extraType = rnd() < 0.5 ? 'bye' : 'legbye';
-    }
-    extrasLeft -= byeCount;
-    for (let w = 0; w < extrasLeft; w++) {
-      const at = Math.floor(rnd() * drafts.length);
-      const ref = drafts[at];
-      drafts.splice(at, 0, { batter: ref.batter, batterIndex: ref.batterIndex, runs: 0, extras: 1, extraType: 'wide' });
-    }
+  if (!visit(0,0,0,0,0,0,0,0,0)) return null;
+  if (figures.length && !fullFigures) {
+    const actual = new Map<string,{runs:number;balls:number;wickets:number}>();
+    path.forEach((d,pos)=>{const name=inn.bowlers![Math.floor(pos/6)];d.bowler=name;const a=actual.get(name)??{runs:0,balls:0,wickets:0};a.runs+=d.creditedRuns??d.runs;a.balls++;a.wickets+=d.wicket?1:0;actual.set(name,a);});
+    const recorded = new Map<string,{runs:number;balls:number;wickets:number}>();
+    for(const f of figures){const [o,b]=f.overs.split('.').map(Number);const a=recorded.get(f.name)??{runs:0,balls:0,wickets:0};a.runs+=f.runs;a.balls+=o*6+b;a.wickets+=f.wickets;recorded.set(f.name,a);}
+    if (actual.size!==recorded.size || [...recorded].some(([name,r])=>{const a=actual.get(name);return !a||a.runs!==r.runs||a.balls!==r.balls||a.wickets!==r.wickets;})) return null;
   }
-  // Constrain the existing single-batter sequence to recorded wicket checkpoints.
-  // A bounded search permutes each batter's deliveries while retaining their figures.
-  const checkpoints = inn.fallOfWickets ?? [];
-  const figures = inn.bowlingFigures ?? [];
-  const overBalls = (v: string) => { const [o,b] = v.split('.').map(Number); return o*6+(b||0); };
-  const schedule = inn.bowlers?.length ? inn.bowlers : figures.map(b => b.name);
-  const cost = (ds: Draft[]) => {
-    let score=0, legal=0, w=0, penalty=0;
-    const stats = new Map<string,{runs:number; wickets:number; balls:number}>();
-    for (const d of ds) {
-      const name=d.bowler || schedule[Math.floor(legal/6)%schedule.length] || 'Bowler';
-      const st=stats.get(name) ?? {runs:0,wickets:0,balls:0};
-      const ok=d.extraType!=='wide' && d.extraType!=='noball';
-      if(ok){legal++;st.balls++;}
-      score+=d.runs+(d.extras??0);
-      st.runs+=d.runs+(['wide','noball'].includes(d.extraType??'')?(d.extras??0):0);
-      if(d.wicket){st.wickets++;const c=checkpoints[w++];if(c)penalty+=10*(Math.abs(c.score-score)+Math.abs(overBalls(c.over)-legal));}
-      stats.set(name,st);
-    }
-    for(const f of figures){const st=stats.get(f.name)??{runs:0,wickets:0,balls:0};penalty+=Math.abs(st.runs-f.runs)+5*Math.abs(st.wickets-f.wickets)+5*Math.abs(st.balls-overBalls(f.overs));}
-    return penalty;
-  };
-  if(checkpoints.length || figures.length){
-    let best=drafts.slice(), bestCost=cost(best), current=best.slice(), currentCost=bestCost;
-    for(let k=0;k<18000 && bestCost>0 && current.length>1;k++){
-      const a=Math.floor(rnd()*current.length), b=Math.floor(rnd()*current.length);
-      if(current[a].batterIndex!==current[b].batterIndex || current[a].wicket || current[b].wicket)continue;
-      [current[a],current[b]]=[current[b],current[a]];
-      const c=cost(current), temp= Math.max(.15,3*(1-k/18000));
-      if(c<=currentCost || rnd()<Math.exp((currentCost-c)/temp)){currentCost=c;if(c<bestCost){best=current.slice();bestCost=c;}}
-      else [current[a],current[b]]=[current[b],current[a]];
-    }
-    return best;
-  }
-  return drafts;
+  return path;
 }
 
 export function buildReplayBalls(match: ReplayMatch): ReplayBall[] {
+  const reconstructed = match.innings.map(inn => inn.deliveries?.length ? null : solveFclInnings(inn, match));
+  // No invented extras or impossible balls: keep the recorded scorecard accessible.
+  if (match.innings.some((inn,i)=>!inn.deliveries?.length && !reconstructed[i])) return [];
   return match.innings.flatMap((inn, inningsIndex) => {
     const exact = !!inn.deliveries?.length;
+    let nextEntry = 0;
     const scripted: Draft[] = exact
-      ? inn.deliveries!.map(d => ({ ...d, batterIndex: inn.batters.findIndex(b => b.name === d.batter) }))
-      : reconstructInnings(inn, `${match.id}|${inningsIndex}`);
+      ? inn.deliveries!.map(d => { const at = inn.batters.findIndex((b,i) => i >= nextEntry && b.name.replace(/\*$/,'') === d.batter.replace(/\*$/,'')); if(d.wicket && at>=0) nextEntry=at+1; return {...d,batterIndex:at}; })
+      : reconstructed[inningsIndex]!;
 
     let score = 0;
     let wickets = 0;
@@ -237,7 +179,7 @@ export function buildReplayBalls(match: ReplayMatch): ReplayBall[] {
       const legal = delivery.extraType !== 'wide' && delivery.extraType !== 'noball';
       const overIndex = Math.floor(legalCount / 6);
       const ballInOver = (legalCount % 6) + 1;
-      const teamRuns = delivery.runs + extras;
+      const teamRuns = (delivery.creditedRuns ?? delivery.runs) + extras;
       score += teamRuns;
       if (delivery.wicket) wickets++;
       if (legal) legalCount++;
@@ -245,14 +187,14 @@ export function buildReplayBalls(match: ReplayMatch): ReplayBall[] {
       const key = delivery.batterIndex >= 0 ? `#${delivery.batterIndex}` : `n:${delivery.batter}`;
       const st = stats.get(key) ?? { runs: 0, balls: 0, fours: 0, sixes: 0 };
       if (delivery.extraType !== 'wide') st.balls++;
-      st.runs += delivery.runs;
+      st.runs += delivery.creditedRuns ?? delivery.runs;
       if (delivery.runs === 4) st.fours++;
       if (delivery.runs === 6) st.sixes++;
       stats.set(key, st);
 
       return {
         ...delivery,
-        bowler: delivery.bowler || (bowlers ? bowlers[overIndex % bowlers.length] : 'Bowler'),
+        bowler: delivery.bowler || (bowlers?.length ? bowlers[overIndex % bowlers.length] : 'Bowler'),
         inningsIndex,
         ballInInnings: index + 1,
         legalBalls: legalCount,
@@ -388,7 +330,7 @@ export function computeReplayState(
       bowlerMap.set(b.bowler, bw);
     }
     if (b.legal) bw.legalBalls++;
-    bw.runs += b.runs + (b.extraType === 'wide' || b.extraType === 'noball' ? b.extras ?? 0 : 0);
+    bw.runs += (b.creditedRuns ?? b.runs) + (b.extraType === 'wide' || b.extraType === 'noball' ? b.extras ?? 0 : 0);
     if (b.wicket) bw.wickets++;
 
     let ov = overMap.get(b.overIndex);
@@ -418,8 +360,10 @@ export function computeReplayState(
   }));
   const overList = [...overMap.values()].map(o => ({ ...o, complete: o.balls.filter(b => b.legal).length >= 6 }));
 
-  const score = current?.score ?? 0;
-  const legalBalls = current?.legalBalls ?? 0;
+  const finished = played.length > 0 && !next;
+  if (finished) inn.batters.forEach((b,i)=>{Object.assign(batters[i],{runs:b.runs,balls:b.balls,fours:b.fours,sixes:b.sixes,sr:b.balls?100*b.runs/b.balls:0,status:b.out===true?'out':'batting'});});
+  const score = finished ? inn.total : current?.score ?? 0;
+  const legalBalls = finished ? inn.overs.split('.').map(Number).reduce((a,b)=>a*6+b) : current?.legalBalls ?? 0;
   const chasing = idx === 1;
   const target = chasing ? match.innings[0].total + 1 : null;
   const ballsLeft = chasing ? Math.max(0, oversLimit(match) * 6 - legalBalls) : null;
@@ -429,7 +373,7 @@ export function computeReplayState(
     inningsIndex: idx,
     team: inn.team,
     score,
-    wickets: current?.wickets ?? 0,
+    wickets: finished ? inn.wickets : current?.wickets ?? 0,
     legalBalls,
     oversText: oversString(legalBalls),
     extras,
@@ -439,9 +383,9 @@ export function computeReplayState(
     ballsLeft,
     rrr: need !== null && ballsLeft ? (need / ballsLeft) * 6 : null,
     batters,
-    bowlers,
+    bowlers: finished && inn.bowlingFigures?.length ? inn.bowlingFigures.map(f=>{const [o,b]=f.overs.split('.').map(Number); const legalBalls=o*6+b;return {...f,legalBalls,economy:legalBalls?f.runs*6/legalBalls:0,active:false};}) : bowlers,
     overList,
-    fow,
+    fow: finished && inn.fallOfWickets?.length ? inn.fallOfWickets.map((f,i)=>({...f,wicketNo:i+1})) : fow,
     current,
     next,
     strikerIndex,

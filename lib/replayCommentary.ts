@@ -1,4 +1,5 @@
 import type { ReplayBall, ReplayMatch } from './matchReplay';
+import { powerplayAt } from './matchReplay';
 
 export type CommentaryLang = 'en' | 'bn';
 export type CommentaryTag =
@@ -80,7 +81,7 @@ export type ReplayCelebration = { title:string; name:string; stat:string; detail
 export function milestoneAt(ball:ReplayBall, balls:ReplayBall[], match:ReplayMatch): ReplayCelebration[] {
   const events:ReplayCelebration[]=[];
   const add=(title:string,name:string,stat:string,en:string,bn:string,estimated=ball.simulated)=>events.push({title,name,stat,detailEn:en,detailBn:bn,estimated});
-  for(const n of [50,100]) if(ball.batterRuns>=n && ball.batterRuns-ball.runs<n) add(n===50?'HALF CENTURY':'CENTURY',ball.batter,`${ball.batterRuns} (${ball.batterBalls})`, `What an innings! ${ball.batter} reaches ${n} runs. Take a bow!`,`অসাধারণ ইনিংস! ${ball.batter} ${n} রান পূর্ণ করলেন। অভিনন্দন!`);
+  for(const n of [50,100]) if(ball.batterRuns>=n && ball.batterRuns-(ball.creditedRuns??ball.runs)<n) add(n===50?'HALF CENTURY':'CENTURY',ball.batter,`${ball.batterRuns} (${ball.batterBalls})`, `What an innings! ${ball.batter} reaches ${n} runs. Take a bow!`,`অসাধারণ ইনিংস! ${ball.batter} ${n} রান পূর্ণ করলেন। অভিনন্দন!`);
   if(ball.wicket){
     const prev=balls.filter(b=>b.inningsIndex===ball.inningsIndex && b.ballInInnings<=ball.ballInInnings && b.bowler===ball.bowler);
     const count=prev.filter(b=>b.wicket).length;
@@ -250,6 +251,17 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
   if(tag==='wicket'&&!ball.commentary) detail+=bn?` দলীয় স্কোর ${ball.score}/${ball.wickets}।`:` The score is ${ball.score}/${ball.wickets}.`;
   if(ball.runs>0 && ['wide','noball','wicket'].includes(tag) && !ball.commentary) detail+=bn?` ব্যাট থেকে ${ball.runs} রানও যোগ হয়েছে।`:` ${ball.runs} runs off the bat also count.`;
   if(match){const m=milestoneAt(ball,balls,match); detail+=m.map(e=>' '+(bn?e.detailBn:e.detailEn)).join(''); const chase=chaseMessage(ball,match,lang,limit);if(chase && (ball.legal || ball.wicket))detail+=' '+chase;}
+  if(match){const pp=powerplayAt(match,ball.overIndex,ball.inningsIndex);if(pp){const r=ball.creditedRuns??ball.runs;detail+=bn?` ${pp.toUpperCase()}: এই বলে ${r} রান গণনা।`:` ${pp.toUpperCase()}: ${r} credited runs on this ball.`;}}
   const badge:BallCommentary['badge']=tag==='wicket'?'W':tag==='six'?'6':tag==='four'?'4':'';
   return {tag,badge,big,lead,headline,detail,humor,telemetry,verdict,verdictTitle,verdictTone,speak:[lead,headline,detail,telemetry,humor,verdictTitle,verdict].filter(Boolean).join(". ")};
+}
+
+export function powerplayIntro(mode: NonNullable<ReturnType<typeof powerplayAt>>, lang: CommentaryLang) {
+  const labels = {'bat-pp':'BAT PP','bowl-pp':'BOWL PP','bat-spp':'BAT SPP','bowl-spp':'BOWL SPP'};
+  const rules = {'bat-pp':'Batter unrestricted · Bowler: max 3 fours/sixes','bowl-pp':'Bowler unrestricted · Batter: max 3 fours/sixes','bat-spp':'DOUBLE RUNS · 2×','bowl-spp':'HALF RUNS · 0.5× · Rounded up at .5'};
+  const bnRules = {'bat-pp':'ব্যাটার স্বাধীন, বোলারের সর্বোচ্চ তিনটি ৪/৬','bowl-pp':'বোলার স্বাধীন, ব্যাটারের সর্বোচ্চ তিনটি ৪/৬','bat-spp':'এই ওভারের রান দ্বিগুণ','bowl-spp':'এই ওভারের রান অর্ধেক, .৫ হলে পূর্ণ সংখ্যায়'};
+  const hype = lang==='bn'?'প্রস্তুত থাকুন! এবার শুরু হচ্ছে':'SIT TIGHT! IT’S TIME FOR';
+  const outro = lang==='bn'?'উপভোগ করুন এই উত্তেজনাপূর্ণ ওভার!':'LET’S ENJOY THE ACTION!';
+  const rule = lang==='bn'?bnRules[mode]:rules[mode];
+  return {label:labels[mode],hype,outro,rule,speak:`${hype} ${labels[mode]}. ${rule}. ${outro}`};
 }

@@ -25,7 +25,8 @@ export function summaryToReplay(match: {
   // Example: Asif Iqbal Khan* 57 (13) 5 5
   const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*(\d{1,3})\s*\)\s+(\d{1,2})\s+(\d{1,2})\s*$/;
   // Example bowling line: আরিফ জিয়াদ 1.0 16 1
-  const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+(\d{1,3})\s+(\d{1,2})\s*$/;
+  const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+(\d{1,3})\s+(\d{1,2})\s*(?:\(([^)]*)\))?\s*$/;
+  const warnings: string[] = [];
   const innings: ReplayInnings[] = [];
   let current: ReplayInnings | null = null;
   const missing = new Set<ReplayBatter>();
@@ -62,13 +63,14 @@ export function summaryToReplay(match: {
     if (section === 'batting') {
       const incomplete = line.match(/^(.+?)\s+(\d{1,3})\s*\(\s*\)?\s*(\d{1,2})\s+(\d{1,2})$/);
       const row = line.match(batterPattern) ?? (incomplete ? [line, incomplete[1], incomplete[2], '0', incomplete[3], incomplete[4]] : null);
-      if (!row) continue;
+      if (!row) { warnings.push(`Unparsed batting line: ${line}`); continue; }
       const name = row[1].trim();
       const runs = Number(row[2]);
       const balls = Number(row[3]);
       const fours = Number(row[4]);
       const sixes = Number(row[5]);
-      if (!name || (!incomplete && balls < fours + sixes) || fours * 4 + sixes * 6 > runs) continue;
+      if (!name) continue;
+      if (!incomplete && balls < fours + sixes) warnings.push(`${current.team}: boundary count exceeds balls for ${name}`);
       const batter: ReplayBatter = {
         name: name.replace(/\*$/, '').trim(), runs, balls, fours, sixes,
         out: !name.endsWith('*'),
@@ -77,9 +79,11 @@ export function summaryToReplay(match: {
       if (incomplete) missing.add(batter);
     } else if (section === 'bowling') {
       const row = line.match(bowlingPattern);
-      if (row) { current.bowlers!.push(row[1].trim()); current.bowlingFigures!.push({name: row[1].trim(), overs: row[2], runs: Number(row[3]), wickets: Number(row[4])}); }
+      if (!row) warnings.push(`Unparsed bowling line: ${line}`);
+      if (row) { current.bowlers!.push(row[1].trim()); current.bowlingFigures!.push({name: row[1].trim(), overs: row[2], runs: Number(row[3]), wickets: Number(row[4]), remark: row[5]?.trim()}); }
     } else if (section === 'fow') {
-      const f = line.match(/^(?:\d+)\s*[-–]\s*(\d+)\s*\((.+?),\s*(\d+\.\d)\s*(?:ov(?:ers?)?\.?)?\)/i);
+      const f = line.match(/^\*?\s*(?:\d+)\s*[-–]\s*(\d+)\s*\((.+?),\s*(\d+\.\d)\s*(?:ov(?:ers?)?\.?)?\)/i);
+      if (!f) warnings.push(`Unparsed FOW line: ${line}`);
       if (f) current.fallOfWickets!.push({score:Number(f[1]), batter:f[2].trim(), over:f[3]});
     }
   }
@@ -99,7 +103,13 @@ export function summaryToReplay(match: {
     const balls = inn.batters.reduce((sum, batter) => sum + batter.balls, 0);
     // Require sufficiently complete aggregates; some innings contain extras.
     // Reject unsupported/inconsistent text rather than show another match's data.
-    if (runs > inn.total || inn.total - runs > Math.max(10, Math.ceil(inn.total * 0.2))) return null;
+    if (runs !== inn.total) warnings.push(`${inn.team}: batting runs ${runs}, recorded ${inn.total}`);
+    const figs = inn.bowlingFigures ?? [];
+    const sum = (key: 'runs' | 'wickets') => figs.reduce((n, f) => n + f[key], 0);
+    const legal = figs.reduce((n,f)=>{const [a,b]=f.overs.split('.').map(Number);return n+a*6+b;},0);
+    if (sum('runs') !== inn.total || sum('wickets') !== inn.wickets || legal !== o*6+b) warnings.push(`${inn.team}: bowling totals differ from recorded innings`);
+    if (inn.fallOfWickets?.length !== inn.wickets) warnings.push(`${inn.team}: FOW count differs`);
+    if (balls !== o*6+b) warnings.push(`${inn.team}: batting balls differ from recorded overs`);
     const [wholeOvers, extraBalls] = inn.overs.split('.').map(Number);
     if (extraBalls > 5 || balls > wholeOvers * 6 + extraBalls + 8) return null;
   }
@@ -147,6 +157,9 @@ export function summaryToReplay(match: {
     squads,
     mom: awards('MOM'),
     cpom: awards('CPOM'),
+    warnings,
+    powerplay: lines.find(line => /\b(?:power\s*play|super\s*pp|spp|pp)\b/i.test(line) && /\d+(?:st|nd|rd|th)\s+over/i.test(line)),
+    maxWickets: Number(text.match(/(\d+)\s*wickets\b/i)?.[1]) || undefined,
     format: meta('Format'),
     maxOvers: Number(text.match(/(\d+)\s*overs?\s*&/i)?.[1]) || undefined,
     winner: result?.match(/^(.+?)\s+won\b/i)?.[1],
