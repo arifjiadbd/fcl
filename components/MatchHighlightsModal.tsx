@@ -66,10 +66,10 @@ function FloatingStagePanel({ title, className, layout, update, children }: { ti
   const stop=()=>{drag.current=null;};
   // Re-clamp after orientation or viewport changes, without resetting preferences.
   useEffect(()=>{const el=panel.current;const parent=el?.offsetParent as HTMLElement|null;if(!el||!parent||typeof ResizeObserver==='undefined')return;
-    const observer=new ResizeObserver(()=>{if(drag.current)return;const pw=parent.clientWidth,ph=parent.clientHeight;if(!pw||!ph)return;const x=clamp(el.offsetLeft,0,pw-el.offsetWidth)/pw,y=clamp(el.offsetTop,0,ph-el.offsetHeight)/ph;if(el.offsetLeft+el.offsetWidth>pw+1||el.offsetTop+el.offsetHeight>ph+1)update({...layout,x,y});});observer.observe(parent);return()=>observer.disconnect();},[layout,update]);
-  return <div ref={panel} className={`${className} ${styles.floatPanel} ${layout.collapsed?styles.floatCollapsed:''}`} style={{...(layout.x!==undefined?{left:`${layout.x*100}%`,right:'auto'}:{}),...(layout.y!==undefined?{top:`${layout.y*100}%`,bottom:'auto'}:{}),...(layout.w!==undefined&&!layout.collapsed?{width:`${layout.w*100}%`}:{}),...(layout.h!==undefined&&!layout.collapsed?{height:`${layout.h*100}%`}:{})}}>
+    const observer=new ResizeObserver(()=>{if(drag.current)return;const pw=parent.clientWidth,ph=parent.clientHeight;if(!pw||!ph)return;const x=clamp(el.offsetLeft,0,pw-el.offsetWidth)/pw,y=clamp(el.offsetTop,0,ph-el.offsetHeight)/ph;if(el.offsetLeft+el.offsetWidth>pw+1||el.offsetTop+el.offsetHeight>ph+1)update({...layout,x,y});});observer.observe(parent);observer.observe(el);return()=>observer.disconnect();},[layout,update]);
+  return <div ref={panel} className={`${className} ${styles.floatPanel} ${layout.collapsed?styles.floatCollapsed:''}`} data-collapsed={!!layout.collapsed} data-custom-height={layout.h!==undefined} style={{...(layout.x!==undefined?{left:`${layout.x*100}%`,right:'auto'}:{}),...(layout.y!==undefined?{top:`${layout.y*100}%`,bottom:'auto'}:{}),...(layout.w!==undefined&&!layout.collapsed?{width:`${layout.w*100}%`}:{}),...(layout.h!==undefined&&!layout.collapsed?{height:`${layout.h*100}%`}:{})}}>
     <div className={styles.floatHeader} onPointerDown={e=>start(e)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
-      <span title="Drag to move">⠿ {title}</span><button type="button" onClick={()=>update({...layout,collapsed:!layout.collapsed})} aria-expanded={!layout.collapsed} aria-label={`${layout.collapsed?'Restore':'Minimize'} ${title}`}>{layout.collapsed?'+':'−'}</button><button type="button" title="Reset position and size" aria-label={`Reset ${title}`} onClick={()=>update({collapsed:layout.collapsed})}>↺</button>
+      <span title="Drag to move">⠿ {title}</span><button type="button" onClick={()=>{const el=panel.current;const parent=el?.offsetParent as HTMLElement|null; if(el&&parent&&parent.clientWidth&&parent.clientHeight){const w=layout.collapsed?Math.max(el.offsetWidth,layout.w?layout.w*parent.clientWidth:parent.clientWidth*.28):el.offsetWidth;const h=layout.collapsed?Math.max(70,layout.h?layout.h*parent.clientHeight:parent.clientHeight*.35):32;update({...layout,x:clamp(el.offsetLeft,0,parent.clientWidth-w)/parent.clientWidth,y:clamp(el.offsetTop,0,parent.clientHeight-h)/parent.clientHeight,collapsed:!layout.collapsed});}else update({...layout,collapsed:!layout.collapsed});}} aria-expanded={!layout.collapsed} aria-label={`${layout.collapsed?'Restore':'Minimize'} ${title}`}>{layout.collapsed?'+':'−'}</button><button type="button" title="Reset position and size" aria-label={`Reset ${title}`} onClick={()=>update({collapsed:layout.collapsed})}>↺</button>
     </div>
     {!layout.collapsed&&<><div className={styles.floatBody}>{children}</div><div className={styles.floatResize} role="presentation" title="Drag to resize" onPointerDown={e=>start(e,true)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>◢</div></>}
   </div>;
@@ -153,6 +153,21 @@ function playSfx(ctx: AudioContext, tag: CommentaryTag, v: number) {
   if (tag === 'six') { roar(ctx, 0.38 * v, 2.8, 750); window.setTimeout(() => roar(ctx, 0.2 * v, 1.6, 1200), 450); }
 }
 
+function coinTossSound(ctx: AudioContext, volume: number, landing: boolean) {
+  if (ctx.state !== 'running' || volume <= 0) return;
+  const start=ctx.currentTime;
+  const hits=landing?[0,.075,.14]:[0,.11,.24];
+  hits.forEach((delay,i)=>{
+    [1850,2840,4290].forEach((hz,j)=>{
+      const tone=ctx.createOscillator(), gain=ctx.createGain();
+      const t=start+delay, duration=landing?.26:.18;
+      tone.type='sine';tone.frequency.setValueAtTime(hz*(1-i*.07),t);tone.frequency.exponentialRampToValueAtTime(hz*.87,t+duration);
+      gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume*.095/(1+i+j)),t+.005);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+      tone.connect(gain).connect(ctx.destination);tone.start(t);tone.stop(t+duration+.01);
+    });
+  });
+}
+
 function SilverCoin({ playing, flipping, landed, face }: { playing: boolean; flipping: boolean; landed: boolean; face: "HEADS" | "TAILS" }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   return <div className={`fcl-coin-flight ${flipping?"fcl-flipping":landed?"fcl-still fcl-landed":"fcl-still"}`} style={{animationPlayState:playing?'running':'paused'}}><div className={`fcl-coin ${face==="TAILS"?"fcl-land-tails":""}`} style={{animationPlayState:playing?'running':'paused'}}>
@@ -210,11 +225,15 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [fullScreen, setFullScreen] = useState(false);
   const [commentaryLayout,setCommentaryLayout]=useState<FloatLayout>({});
   const [comparisonLayout,setComparisonLayout]=useState<FloatLayout>({});
+  const [stageControlsVisible,setStageControlsVisible]=useState(false);
+  const [dashboardOptions,setDashboardOptions]=useState(false);
+  const [stageOptions,setStageOptions]=useState(false);
   const [stageMode, setStageMode] = useState<'normal'|'focus'|'full'>('normal');
   const [stageOrigin, setStageOrigin] = useState<'mobile'|'desktop'>('desktop');
   const stageNative = useRef(false);
   const stageElement = useRef<HTMLElement | null>(null);
   const restoreStage = useCallback(async () => {
+    setStageControlsVisible(false); setStageOptions(false);
     setStageMode('normal');
     stageNative.current = false;
     const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
@@ -350,6 +369,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   }, [balls.length, ensureAudio, position, tossPhase]);
 
   const endMatch = () => { go(balls.length, false, true); setTossPhase(7); setSkipResult(true); setSummaryClosed(false); };
+  const endInnings = () => {
+    if (!balls.length || position >= balls.length) return;
+    if (position < firstLength) { go(firstLength,false,true); }
+    else endMatch();
+  };
   const nextOver = () => { const e = overEnds.find(v => v > position); go(e ?? balls.length); };
   const prevOver = () => { const e = [...overEnds].reverse().find(v => v < position); go(e ?? 0); };
   const nextKey = () => { const n = keyIdx.find(i => i >= position); go(n === undefined ? balls.length : n + 1); };
@@ -386,7 +410,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { if (stageMode !== 'normal') { void restoreStage(); return; } if (document.fullscreenElement) void document.exitFullscreen(); else onClose(); return; }
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === ' ') { if (tag === 'BUTTON') return; e.preventDefault(); act.current.toggle(); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); if (e.shiftKey) act.current.nOver(); else act.current.next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); if (e.shiftKey) act.current.pOver(); else act.current.prev(); }
@@ -401,7 +425,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
   useEffect(() => {
     if (!open || !playing || position !== 0 || tossPhase < 1 || tossPhase > 6) return;
-    const timer = window.setTimeout(() => setTossPhase(p => p + 1), [0,9000,2000,2600,2600,3800,1500][tossPhase]);
+    const timer = window.setTimeout(() => setTossPhase(p => p + 1), [0,9000,2000,2600,3200,3800,1500][tossPhase]);
     return () => window.clearTimeout(timer);
   }, [open, playing, position, tossPhase]);
 
@@ -416,6 +440,14 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     const t = window.setTimeout(stepForward, Math.max(milestoneDelay, Math.min(base, position === firstLength ? 1800 : 1000) / speed));
     return () => window.clearTimeout(t);
   }, [open, playing, position, speed, mode, balls, firstLength, stepForward, tossPhase, match, milestoneActive, ppActive]);
+
+  const lastCoinSound = useRef(0);
+  useEffect(()=>{
+    if(!open || position!==0 || tossPhase===0){lastCoinSound.current=0;return;}
+    if(!playing || ![4,5].includes(tossPhase) || lastCoinSound.current===tossPhase)return;
+    lastCoinSound.current=tossPhase;
+    if(!muted && volume>0 && audioRef.current)coinTossSound(audioRef.current,volume/100,tossPhase===5);
+  },[open,position,tossPhase,playing,muted,volume]);
 
   useEffect(() => {
     if (!open || !playing || !voice || muted || position !== 0 || ![1,3,5].includes(tossPhase) || !('speechSynthesis' in window)) return;
@@ -538,7 +570,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const feedBalls = live.overList.flatMap(o => o.balls);
   const visibleMoments=[...specialMoments.filter(m=>m.pos<=position),...(ended?([['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const).flatMap(([title,a])=>a?[{pos:balls.length,team:undefined,event:{title,name:a.name,stat:a.impact||'',detailEn:'Congratulations on an outstanding performance!',detailBn:'অসাধারণ পারফরম্যান্সের জন্য অভিনন্দন!',estimated:false}}]:[]):[])];
   const keyFeed = feedBalls.filter(b=>isKey(b)||milestoneAt(b,balls,match).length).reverse();
-  const stageFeed = [...feedBalls].slice(-4).reverse();
+  const stageFeed = [...feedBalls].reverse();
   const dismissalByInnings = [new Map<number,string>(),new Map<number,string>()];
   for(const b of balls){if(b.wicket && b.batterIndex>=0){const d=dismissalShort(b,match);if(d) dismissalByInnings[b.inningsIndex].set(b.batterIndex,`~ ${d}`);}}
 
@@ -739,15 +771,51 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     } catch { window.alert('Could not download the scorecard. Please try again.'); }
   };
 
+  const replayControls = (inStage: boolean) => {
+    const expanded=inStage?stageOptions:dashboardOptions;
+    const setExpanded=inStage?setStageOptions:setDashboardOptions;
+    return <div className={`${styles.replayDock} ${inStage?styles.replayDockStage:''}`}>
+        <div className={styles.timeLine} style={preToss?{display:"none"}:undefined}>
+          <b>OVER {live.oversText} · BALL {position}/{balls.length}</b>
+          <div className={styles.sliderWrap}>
+            <input type="range" min={0} max={balls.length} value={position} onChange={e => go(Number(e.target.value), false)} aria-label="Replay timeline" />
+            <div className={styles.marks} aria-hidden>
+              {balls.map((b, i) => isKey(b) ? <i key={i} className={b.wicket ? styles.markW : b.runs === 6 ? styles.mark6 : styles.mark4} style={{ left: `${((i + 1) / balls.length) * 100}%` }} /> : null)}
+              {firstLength > 0 && firstLength < balls.length && <i className={styles.markBreak} style={{ left: `${(firstLength / balls.length) * 100}%` }} />}
+            </div>
+          </div>
+          <b className={styles.keyCount}>⭐ {keyIdx.length}</b>
+        </div>
+      <div className={styles.dockPrimary}>
+        <button type="button" data-tone="nav" onClick={prevOver} disabled={preToss} title="Previous over" aria-label="Previous over">⏮ <span>Over</span></button>
+        <button type="button" data-tone="nav" onClick={()=>go(position-1)} disabled={preToss} title="Previous ball" aria-label="Previous ball">◀ <span>Ball</span></button>
+        <button type="button" data-tone="play" onClick={togglePlay} disabled={!balls.length} title="Play / pause (Space)">{playing?'Ⅱ Pause':'▶ Play'}</button>
+        <button type="button" data-tone="nav" onClick={()=>go(position+1)} disabled={preToss} title="Next ball" aria-label="Next ball"><span>Ball</span> ▶</button>
+        <button type="button" data-tone="nav" onClick={nextOver} disabled={preToss} title="Next over" aria-label="Next over"><span>Over</span> ⏭</button>
+        <button type="button" data-tone="innings" onClick={endInnings} disabled={!balls.length||ended} title={position<firstLength?'Finish first innings':'Finish second innings'}>⏩ Innings</button>
+        <button type="button" data-tone="end" onClick={endMatch} title="End match and view result">■ End</button>
+        <button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':'More'}</button>
+      </div>
+      {expanded&&<div className={styles.dockOptions}>
+        <div className={styles.dockGroup}><small>NAVIGATION</small><div><button type="button" onClick={()=>go(0,false)}>↺ Restart</button><button type="button" disabled={preToss} onClick={prevKey} title="Previous highlight">⭐ ◀</button><button type="button" disabled={preToss} onClick={nextKey} title="Next highlight">⭐ ▶</button></div></div>
+        <div className={styles.dockGroup}><small>PLAYBACK</small><div><label>Speed <select aria-label="Replay speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{SPEEDS.map(v=><option key={v} value={v}>{v===DEFAULT_SPEED?v.toFixed(2):v}×</option>)}</select></label><button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full</button><button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button></div></div>
+        <div className={styles.dockGroup}><small>AUDIO</small><div><button type="button" aria-pressed={voice} onClick={()=>setVoice(v=>!v)}>🎙 Voice</button><button type="button" onClick={()=>{ensureAudio();setMuted(m=>!m);}} aria-label="Toggle sound">{muted||volume===0?'🔇':'🔊'}</button><input type="range" min={0} max={100} value={volume} onChange={e=>{ensureAudio();setVolume(Number(e.target.value));setMuted(false);}} aria-label="Volume"/></div></div>
+        <div className={styles.dockGroup}><small>DISPLAY</small><div><button type="button" onClick={()=>setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button><button type="button" onClick={inStage?()=>void restoreStage():toggleFullScreen}>{inStage?'Restore dashboard':fullScreen?'⤢ Exit':'⛶ Full'}</button></div></div>
+      </div>}
+    </div>;
+  };
+
   const stadiumView = (
     <div className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
             <div className={styles.stageWindowActions}>
+              {(stageMode!=='normal'||fullScreen) && <button type="button" className={styles.dockToggle} onClick={()=>setStageControlsVisible(v=>!v)} aria-expanded={stageControlsVisible} title={stageControlsVisible?'Hide replay controls':'Show replay controls'}>{stageControlsVisible?'⌄ Hide':'⚙ Controls'}</button>}
               {stageMode !== 'normal' && <button type="button" onClick={togglePlay} disabled={!balls.length} aria-label={playing?'Pause':'Play'} title={playing?'Pause':'Play'}>{playing?'Ⅱ':'▶'}</button>}
               {stageMode !== 'normal' && <button type="button" onClick={()=>setMuted(m=>!m)} aria-label="Toggle sound" title="Toggle sound">{muted?'🔇':'🔊'}</button>}
               {stageMode === 'normal' && <button type="button" onClick={e=>{setStageOrigin(e.currentTarget.closest(`.${styles.mobileStage}`)?'mobile':'desktop');setStageMode('focus');}} title="Theater mode — screen only" aria-label="Theater mode">▣</button>}
               {stageMode !== 'full' && <button type="button" onClick={e=>{const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} title="Fullscreen screen only" aria-label="Fullscreen screen only">⛶</button>}
               {stageMode !== 'normal' && <button type="button" onClick={()=>void restoreStage()} title="Minimize / restore dashboard" aria-label="Minimize / restore dashboard">▁</button>}
             </div>
+            {(stageMode!=='normal'||fullScreen)&&stageControlsVisible&&<div className={styles.stageDock}>{replayControls(true)}</div>}
             <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />
             <div className={styles.stadiumShade} />
             <div className={styles.stadiumScan} />
@@ -761,7 +829,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <small>PRESS PLAY TO START THE VIRTUAL REPLAY</small>
             </div>}
 
-            {position === 0 && !ended && tossPhase >= 1 && tossPhase <= 6 && <div className={`fcl-toss fcl-opening-${tossPhase}`} role="status">
+            {position === 0 && !ended && tossPhase >= 1 && tossPhase <= 6 && <div className={`fcl-toss fcl-opening-${tossPhase}`} role="status"><div className={styles.tossEffects} aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{left:`${8+(i*37)%85}%`,top:`${6+(i*23)%88}%`,animationDelay:`${i*.13}s`}}/>)}</div>
               {tossPhase === 1 ? <div className="v8-opening"><img src="/fcl-logo.png" alt="FCL"/><small>FCL LIVE TV · {specialTitle || 'MATCH PRESENTATION'}</small><div className="v8-faceoff"><b>{match.innings[0].team}</b><em>VS</em><b>{match.innings[1].team}</b></div><div className="v8-meta">{dateText(match.date)} · {match.startTime||'—'} · {match.format||'CRICKET'} · {limit} OVERS</div><small>{match.venue||'Venue not recorded'}</small><p>{lang==='bn'?'স্বাগতম! আজকের এই দুর্দান্ত ক্রিকেট লড়াইয়ের প্রতিটি বল উপভোগ করুন।':'Ladies and gentlemen, welcome! Two teams, one battlefield. Enjoy every thrilling moment!'}</p></div> : tossPhase <= 5 ? <>
               <small className="fcl-toss-kicker">OFFICIAL MATCH TOSS · FCL SILVER COIN</small>
               <SilverCoin key={tossPhase===4?'flight':tossPhase===5?'landed':'still'} playing={playing} flipping={tossPhase===4} landed={tossPhase===5} face={tossPhase>=4?landingFace:'HEADS'}/>
@@ -975,41 +1043,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <p className={`${styles.disclaimer} ${styles.mobileDisclaimer}`}>ⓘ Virtual reconstruction, not real footage. Delivery order, bowling allocation and shot descriptions may differ from recorded figures. Crowd sound is synthesised.</p>
       </div>
 
-      <footer className={styles.controls}>
-        <div className={styles.timeLine} style={preToss?{display:"none"}:undefined}>
-          <b>OVER {live.oversText} · BALL {position}/{balls.length}</b>
-          <div className={styles.sliderWrap}>
-            <input type="range" min={0} max={balls.length} value={position} onChange={e => go(Number(e.target.value), false)} aria-label="Replay timeline" />
-            <div className={styles.marks} aria-hidden>
-              {balls.map((b, i) => isKey(b) ? <i key={i} className={b.wicket ? styles.markW : b.runs === 6 ? styles.mark6 : styles.mark4} style={{ left: `${((i + 1) / balls.length) * 100}%` }} /> : null)}
-              {firstLength > 0 && firstLength < balls.length && <i className={styles.markBreak} style={{ left: `${(firstLength / balls.length) * 100}%` }} />}
-            </div>
-          </div>
-          <b className={styles.keyCount}>⭐ {keyIdx.length}</b>
-        </div>
-        <div className={styles.controlButtons}>
-          <button type="button" onClick={() => go(0, false)} title="Restart">↺ Restart</button>
-          <button type="button" disabled={preToss} onClick={prevOver} title="Previous over (Shift+←)">⏮ Over</button>
-          <button type="button" disabled={preToss} onClick={() => go(position - 1)} title="Previous ball (←)">◀ Ball</button>
-          <button type="button" className={styles.primary} onClick={togglePlay} disabled={!balls.length} title="Play / pause (Space)">{playing ? '❚❚ Pause' : '▶ Play'}</button>
-          <button type="button" disabled={preToss} onClick={() => go(position + 1)} title="Next ball (→)">Ball ▶</button>
-          <button type="button" disabled={preToss} onClick={nextOver} title="Next over (Shift+→)">Over ⏭</button>
-          <button type="button" className="fcl-end-button" onClick={endMatch} title="Skip replay and open final scorecard">⏭ END</button>
-          <button type="button" disabled={preToss} onClick={prevKey} title="Previous highlight">⭐◀</button>
-          <button type="button" disabled={preToss} onClick={nextKey} title="Next highlight">⭐▶</button>
-          <div className={styles.speed}><span>Speed</span>{SPEEDS.map(s => <button type="button" className={speed === s ? styles.chosen : ''} key={s} onClick={() => setSpeed(s)}>{s === DEFAULT_SPEED ? s.toFixed(2) : s}×</button>)}</div>
-          <div className={styles.speed}>
-            <button type="button" className={mode === 'full' ? styles.chosen : ''} onClick={() => setMode('full')} title="Every ball">FULL</button>
-            <button type="button" className={mode === 'highlights' ? styles.chosen : ''} onClick={() => setMode('highlights')} title="Only 4s, 6s and wickets">⭐ HIGHLIGHTS</button>
-          </div>
-          <button type="button" className={voice ? styles.chosen : ''} onClick={() => setVoice(v => !v)} aria-pressed={voice} title="Read commentary aloud">🎙 Voice</button>
-          <label className={styles.volume}>
-            <button type="button" onClick={() => { ensureAudio(); setMuted(m => !m); }} title="Mute (M)" aria-label="Toggle sound">{muted || volume === 0 ? '🔇' : '🔉'}</button>
-            <input type="range" min={0} max={100} value={volume} onChange={e => { ensureAudio(); setVolume(Number(e.target.value)); setMuted(false); }} aria-label="Volume" />
-          </label>
-          <button type="button" onClick={toggleFullScreen} title="Fullscreen (F)">{fullScreen ? '⤢ Exit' : '⛶ Full'}</button>
-        </div>
-      </footer>
+      <footer className={styles.controls}>{replayControls(false)}</footer>
       {ended && !summaryClosed && !selectedMoment && !milestoneActive && (summaryOnly || skipResult || finishPhase>=3) && <div className={`fcl-final-sheet fcl-final-${theme} fcl-final-instant`} role="region" aria-label="Final match scorecard">
         <div className="fcl-final-inner">
           <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● LIVE TV</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={() => setSummaryClosed(true)}>✕ Close</button></div></div>

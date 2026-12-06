@@ -510,3 +510,60 @@
 .stageCommentaryRow span{font-size:clamp(8px,5cqw,13px)}.stageCommentaryRow b{font-size:clamp(8px,4.5cqw,12px)}
 .stadium :global(.fcl-tv-line) .stripDismissal{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;font-size:.78em;font-weight:600;color:#b8eaff;line-height:1.15}
 @media(pointer:coarse){.floatHeader button{width:25px;height:25px}.floatResize{width:30px;height:30px}.floatHeader{padding:3px}.floatBody{padding:2px 3px 10px}}
+
+/* Widget restore: avoid intrinsic width collapsing to zero under inline-size containment. */
+.floatPanel.floatCollapsed{container-type:normal;width:min(230px,55%);min-width:min(150px,55%);height:32px;min-height:32px;max-height:32px;overflow:visible;z-index:10;pointer-events:auto}
+.floatCollapsed .floatHeader{height:100%;box-sizing:border-box;border-radius:9px;padding:3px 5px;gap:4px}
+.floatCollapsed .floatHeader>span{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.floatCollapsed .floatHeader button{width:24px;height:24px;flex:none;font-size:17px;position:relative;z-index:1}
+.floatPanel .floatHeader button:focus-visible{outline:2px solid #ffdc73;outline-offset:1px}
+/* Phone / touch fullscreen: two fixed-height commentary entries, then scroll. */
+@media(pointer:coarse), (max-width:700px){
+ .stageCommentary.floatPanel:not(.floatCollapsed){width:min(30%,245px);max-height:calc(100% - 12px)}
+ .stageCommentary.floatPanel:not(.floatCollapsed)[data-custom-height='false']{height:160px;max-height:min(160px,54%)}
+ .stageCommentary .floatBody{padding:0 3px;overflow-y:auto;scrollbar-width:thin;touch-action:pan-y}
+ .stageCommentaryRow{height:63px;min-height:63px;box-sizing:border-box;overflow-y:auto;padding:4px;gap:4px;touch-action:pan-y;scrollbar-width:thin}
+ .stageCommentaryRow span,.stageCommentaryRow b{font-size:10px;line-height:1.25}
+ .stageCommentary .floatHumor,.stageCommentary .floatVerdict{font-size:9px;padding:2px 3px;margin-top:2px}
+ .stageCommentary .floatHeader{height:29px;box-sizing:border-box}
+ .floatPanel.floatCollapsed{width:min(200px,55%);min-width:min(140px,55%)}
+}
+/* Center toss in the actual broadcast surface, not the viewport. */
+.stadium :global(.fcl-toss){inset:7% 7% 7%!important;justify-content:center!important;align-items:center;box-sizing:border-box;gap:clamp(3px,0.9cqw,12px);padding:clamp(5px,1.2cqw,20px);overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at center,#174b72f5,#07152df5 72%);border:1px solid #8bdfff;box-shadow:0 0 24px #29c9ff66,inset 0 0 30px #30b6ff22}
+.stadium{container-type:inline-size}
+/* Use stage width for type scaling; preserve existing aspect-ratio sizing. */
+.stadium :global(.fcl-toss)>:not(.tossEffects){position:relative;z-index:1}
+.stadium :global(.fcl-toss strong){font-size:clamp(14px,3.3cqw,36px)!important;line-height:1.12;text-shadow:0 0 12px #46dfff60}
+.stadium :global(.fcl-toss small){font-size:clamp(9px,1.8cqw,19px)!important;line-height:1.2}
+.stadium :global(.fcl-toss p){font-size:clamp(10px,2.1cqw,23px)!important;line-height:1.25}
+.stadium :global(.fcl-toss .fcl-coin){width:clamp(38px,18cqw,180px)!important}
+.stadium :global(.fcl-opening-5 .fcl-coin){width:clamp(30px,21.2cqw,130px)!important}
+.stadium :global(.fcl-opening-4 .fcl-coin-flight){margin:0}
+.stadium :global(.v8-opening){max-height:100%;gap:clamp(2px,0.6cqw,10px)}
+.stadium :global(.v8-opening img){width:clamp(22px,9cqw,90px);height:clamp(22px,9cqw,90px);object-fit:contain}
+.stadium :global(.v8-faceoff b){font-size:clamp(11px,2.5cqw,28px)}
+.tossEffects{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0;background:radial-gradient(ellipse at center,transparent 40%,#1fc5ff16 100%)}
+.tossEffects::before{content:'';position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent 0 12%,#52cfff25 16%,transparent 21% 42%,#ffdc7830 46%,transparent 51% 72%,#52cfff25 76%,transparent 81%);animation:tossLightSweep 12s linear infinite}
+.tossEffects i{position:absolute;width:3px;height:3px;border-radius:50%;background:#d6f6ff;box-shadow:0 0 9px 2px #62dfff;animation:tossSpark 1.8s ease-in-out infinite}
+@keyframes tossLightSweep{to{transform:rotate(360deg)}}
+@keyframes tossSpark{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1.6)}}
+@media(prefers-reduced-motion:reduce){.tossEffects::before,.tossEffects i{animation:none}}
+
+@media(max-width:700px){.mobileStage .stadium:not(.stageFull):not(.stageFocus) :global(.fcl-toss){gap:2px;padding:3px}.mobileStage .stadium:not(.stageFull):not(.stageFocus) :global(.fcl-toss .fcl-coin){width:clamp(28px,10cqw,52px)!important}.mobileStage .stadium:not(.stageFull):not(.stageFocus) :global(.fcl-toss strong){font-size:clamp(11px,3.5cqw,16px)!important}.mobileStage .stadium:not(.stageFull):not(.stageFocus) :global(.v8-opening img){width:25px;height:25px}}
+
+/* Compact playback dock; same actions in dashboard and native stage fullscreen. */
+.replayDock{display:grid;gap:6px;min-width:0;color:#e8f7ff;background:linear-gradient(120deg,#071b30,#0b314b);border:1px solid #3a8aac;border-radius:10px;padding:7px;box-sizing:border-box;font-family:Arial,system-ui,sans-serif}
+.replayDock .timeLine{margin:0;gap:8px;font-size:10px}.replayDock .timeLine b{color:#cdeaff}.replayDock .keyCount{color:#ffdc86!important}
+.dockPrimary{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px}
+.replayDock button,.replayDock select{border:1px solid #5993b0;border-radius:7px;background:#163e59;color:#f1faff;font-weight:800;padding:6px 9px;font-size:11px;line-height:1.2;cursor:pointer;white-space:nowrap;min-height:28px;box-sizing:border-box}
+.replayDock button[data-tone='play']{background:linear-gradient(130deg,#10b99e,#0ae6cb);color:#03252a;border-color:#65fce1;min-width:76px}.replayDock button[data-tone='innings']{background:linear-gradient(135deg,#ffdf82,#d89b37);color:#30210d;border-color:#ffe6a3}.replayDock button[data-tone='end']{background:linear-gradient(130deg,#9e294a,#d44a60);border-color:#ed8b9a}.replayDock button[data-tone='settings']{background:#453376;border-color:#a79cdb}.replayDock button[aria-pressed='true']{background:#086f79;border-color:#49e5d9;color:white}.replayDock button:hover:not(:disabled){filter:brightness(1.15)}.replayDock button:disabled{opacity:.4;cursor:not-allowed}.replayDock button:focus-visible,.replayDock select:focus-visible{outline:2px solid #ffe18b;outline-offset:1px}
+.dockOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:6px;border-top:1px solid #528aa855;padding-top:6px}.dockGroup{display:flex;flex-direction:column;gap:4px;min-width:0;padding:5px;background:#04172b80;border-radius:6px}.dockGroup>small{font-size:9px;color:#9edaf0;letter-spacing:.08em;font-weight:900}.dockGroup>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.dockGroup label{display:flex;align-items:center;gap:4px;font-size:10px}.dockGroup input[type=range]{width:65px;accent-color:#1fe4d4}.replayDock select{padding:4px;min-width:58px}
+.controls:has(.replayDock){padding:4px;border:0;background:transparent;box-shadow:none}.stageDock{position:absolute;z-index:59;top:54px;left:50%;transform:translateX(-50%);width:min(760px,94%);max-height:calc(100% - 105px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y;box-shadow:0 6px 24px #000b;border-radius:10px}.stageDock .replayDock{background:linear-gradient(120deg,#061a30f5,#0b314bf5)}.stageOnly .stadium .stageWindowActions .dockToggle,.stadium .stageWindowActions .dockToggle{font-size:11px;white-space:nowrap;padding:0 8px;background:#174b69;border-color:#74deff}.stageDock .dockOptions{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+/* Fixed-height cards keep exactly three PC rows or two phone rows in the default viewport. The outer body scrolls through all deliveries; long text can scroll inside its row. */
+@media(pointer:fine) and (min-width:701px){
+ .stageCommentary.floatPanel:not(.floatCollapsed)[data-custom-height='false']{height:307px;max-height:calc(100% - 8px)}
+ .stageCommentary .floatHeader{height:30px;box-sizing:border-box}
+ .stageCommentary .floatBody{padding:0 3px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+ .stageCommentaryRow{height:91px;min-height:91px;box-sizing:border-box;overflow-y:auto;scrollbar-width:thin;padding:6px;align-items:start}
+}
+@media(pointer:coarse),(max-width:700px){.replayDock{gap:4px;padding:5px}.replayDock button,.replayDock select{padding:4px 6px;font-size:10px;min-height:25px}.replayDock .timeLine{font-size:9px;gap:4px}.dockOptions{grid-template-columns:repeat(2,minmax(0,1fr))}.stageDock{top:42px;max-height:calc(100% - 86px)}.stageDock .dockOptions{grid-template-columns:repeat(2,minmax(0,1fr))}.dockPrimary{gap:3px}.replayDock button[data-tone='play']{min-width:60px}.stageOnly .stadium .stageWindowActions button{height:29px;min-width:29px;font-size:15px}.stageOnly .stadium .stageWindowActions .dockToggle{font-size:10px}}
