@@ -497,3 +497,16 @@
 /* Compact overlays use the stage's actual width, including rotated mobile. */
 .sameStageBox{top:44px;left:8px;width:min(25%,210px);padding:5px 7px;z-index:4;pointer-events:none}.stageCommentary{top:90px;right:8px;width:min(24%,280px);max-height:58%;bottom:auto;z-index:4}.stageCommentaryRow span{overflow-wrap:anywhere}.dismissalInfo{display:block;font-size:.75em;font-weight:500;color:#7fc9de;line-height:1.2;overflow-wrap:anywhere}.light .dismissalInfo,:global(.fcl-final-light) .dismissalInfo{color:#37566b}.sameStageGrid b{font-size:clamp(10px,1.3vw,16px)}
 @media(max-width:700px){.sameStageBox{top:30px;width:25%;padding:3px}.sameStageBox small,.sameStageGrid span,.sameStageGrid em,.sameStageBox p{font-size:7px}.sameStageGrid>div{padding:2px}.stageCommentary{top:55px;bottom:auto;width:25%;max-height:50%}.stageOnly .sameStageBox{top:45px}.stageOnly .stageCommentary{top:62px}}
+
+/* Floating broadcast widgets: mouse, touch and rotated fullscreen. */
+.floatPanel{pointer-events:auto;box-sizing:border-box;display:flex;flex-direction:column;padding:0;overflow:hidden;max-width:100%;max-height:calc(100% - 4px);min-width:0;z-index:4;container-type:inline-size}
+.floatHeader{display:flex;align-items:center;gap:3px;padding:4px 5px;background:#09243bf2;border-bottom:1px solid #3e8db4;color:#bff5ff;cursor:grab;touch-action:none;user-select:none;flex-shrink:0}
+.floatHeader:active{cursor:grabbing}.floatHeader>span{flex:1;min-width:0;font-size:clamp(7px,5cqw,12px);font-weight:900;overflow-wrap:anywhere;line-height:1.15}
+.floatHeader button{flex-shrink:0;display:grid;place-items:center;width:22px;height:22px;padding:0;background:#133e5d;color:white;border:1px solid #68b5d7;border-radius:4px;cursor:pointer;font-size:14px;touch-action:manipulation}
+.floatBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:3px 4px 10px;touch-action:pan-y}
+.floatResize{position:absolute;right:0;bottom:0;display:grid;place-items:end;width:24px;height:24px;color:#77dfff;font-size:15px;cursor:nwse-resize;touch-action:none;user-select:none;background:linear-gradient(135deg,transparent 50%,#092a45 51%)}
+.floatPanel.floatCollapsed{width:max-content;max-width:55%;height:auto;min-height:0}.floatCollapsed .floatHeader{border-bottom:0}.floatCollapsed .floatHeader>span{font-size:9px}
+.stageCommentary .floatHumor,.stageCommentary .floatVerdict{display:block;margin-top:4px;padding:4px 5px;border-radius:4px;background:#503719;color:#ffe199;border-left:2px solid #ffc75b;font-weight:700;white-space:normal}.stageCommentary .floatVerdict{background:#17354e;color:#a5eaff;border-color:#48c6ef}
+.stageCommentaryRow span{font-size:clamp(8px,5cqw,13px)}.stageCommentaryRow b{font-size:clamp(8px,4.5cqw,12px)}
+.stadium :global(.fcl-tv-line) .stripDismissal{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;font-size:.78em;font-weight:600;color:#b8eaff;line-height:1.15}
+@media(pointer:coarse){.floatHeader button{width:25px;height:25px}.floatResize{width:30px;height:30px}.floatHeader{padding:3px}.floatBody{padding:2px 3px 10px}}

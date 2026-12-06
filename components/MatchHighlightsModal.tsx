@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import type { LiveBatter, ReplayBall, ReplayMatch } from '@/lib/matchReplay';
 import { buildReplayBalls, computeReplayState, oversLimit, powerplayAt } from '@/lib/matchReplay';
 import type { CommentaryLang, CommentaryTag } from '@/lib/replayCommentary';
@@ -40,6 +41,38 @@ function dismissalShort(ball: ReplayBall, match: ReplayMatch) {
     case 'stumped': return `st ${fielder} b ${ball.bowler}`;
     default: return `b ${ball.bowler}`;
   }
+}
+
+type FloatLayout = { x?: number; y?: number; w?: number; h?: number; collapsed?: boolean };
+function FloatingStagePanel({ title, className, layout, update, children }: { title: string; className: string; layout: FloatLayout; update: (v: FloatLayout) => void; children: ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id:number; x:number; y:number; left:number; top:number; w:number; h:number; pw:number; ph:number; rotated:boolean; resize:boolean } | null>(null);
+  const clamp = (v:number,min:number,max:number) => Math.min(Math.max(min,max),Math.max(min,v));
+  const start = (e:ReactPointerEvent<HTMLElement>, resize=false) => {
+    if(e.button!==0 || !panel.current || (e.target as HTMLElement).closest('button')) return;
+    const el=panel.current, parent=el.offsetParent as HTMLElement | null;
+    if(!parent)return;
+    const r=parent.getBoundingClientRect();
+    const rotated=parent.clientWidth>parent.clientHeight && r.height>r.width && parent.classList.contains(styles.stageFull);
+    drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,left:el.offsetLeft,top:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight,pw:parent.clientWidth,ph:parent.clientHeight,rotated,resize};
+    e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault();
+  };
+  const move = (e:ReactPointerEvent<HTMLElement>) => {
+    const d=drag.current; if(!d || d.id!==e.pointerId)return;
+    const dx=d.rotated?e.clientY-d.y:e.clientX-d.x,dy=d.rotated?d.x-e.clientX:e.clientY-d.y;
+    if(d.resize){const w=clamp(d.w+dx,Math.min(120,d.pw-d.left),d.pw-d.left-4),h=clamp(d.h+dy,Math.min(65,d.ph-d.top),d.ph-d.top-4);update({...layout,x:d.left/d.pw,y:d.top/d.ph,w:w/d.pw,h:h/d.ph});}
+    else update({...layout,x:clamp(d.left+dx,0,d.pw-d.w)/d.pw,y:clamp(d.top+dy,0,d.ph-d.h)/d.ph});
+  };
+  const stop=()=>{drag.current=null;};
+  // Re-clamp after orientation or viewport changes, without resetting preferences.
+  useEffect(()=>{const el=panel.current;const parent=el?.offsetParent as HTMLElement|null;if(!el||!parent||typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(()=>{if(drag.current)return;const pw=parent.clientWidth,ph=parent.clientHeight;if(!pw||!ph)return;const x=clamp(el.offsetLeft,0,pw-el.offsetWidth)/pw,y=clamp(el.offsetTop,0,ph-el.offsetHeight)/ph;if(el.offsetLeft+el.offsetWidth>pw+1||el.offsetTop+el.offsetHeight>ph+1)update({...layout,x,y});});observer.observe(parent);return()=>observer.disconnect();},[layout,update]);
+  return <div ref={panel} className={`${className} ${styles.floatPanel} ${layout.collapsed?styles.floatCollapsed:''}`} style={{...(layout.x!==undefined?{left:`${layout.x*100}%`,right:'auto'}:{}),...(layout.y!==undefined?{top:`${layout.y*100}%`,bottom:'auto'}:{}),...(layout.w!==undefined&&!layout.collapsed?{width:`${layout.w*100}%`}:{}),...(layout.h!==undefined&&!layout.collapsed?{height:`${layout.h*100}%`}:{})}}>
+    <div className={styles.floatHeader} onPointerDown={e=>start(e)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
+      <span title="Drag to move">⠿ {title}</span><button type="button" onClick={()=>update({...layout,collapsed:!layout.collapsed})} aria-expanded={!layout.collapsed} aria-label={`${layout.collapsed?'Restore':'Minimize'} ${title}`}>{layout.collapsed?'+':'−'}</button><button type="button" title="Reset position and size" aria-label={`Reset ${title}`} onClick={()=>update({collapsed:layout.collapsed})}>↺</button>
+    </div>
+    {!layout.collapsed&&<><div className={styles.floatBody}>{children}</div><div className={styles.floatResize} role="presentation" title="Drag to resize" onPointerDown={e=>start(e,true)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>◢</div></>}
+  </div>;
 }
 
 function dateText(value?: string) {
@@ -175,6 +208,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [muted, setMuted] = useState(false);
   const [voice, setVoice] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
+  const [commentaryLayout,setCommentaryLayout]=useState<FloatLayout>({});
+  const [comparisonLayout,setComparisonLayout]=useState<FloatLayout>({});
   const [stageMode, setStageMode] = useState<'normal'|'focus'|'full'>('normal');
   const [stageOrigin, setStageOrigin] = useState<'mobile'|'desktop'>('desktop');
   const stageNative = useRef(false);
@@ -747,8 +782,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             </div>}
 
             {situation && !ended && !milestones.length && <div className="v8-pressure">{situation}</div>}
-            {chasing && !ended && !ppActive && !celebration && <div className={styles.sameStageBox}><small>AT THE SAME STAGE · {comparable?(simulated?'EST.':'LIVE'):'FINAL REF.'}</small><div className={styles.sameStageGrid}><div><span>{shortTeams[0]}</span><b>{comparable?`${previousScore}/${previousWickets}`:`${match.innings[0].total}/${match.innings[0].wickets}`}</b><em>{comparable?'1ST INN':'FINAL'}</em></div><div><span>{shortTeams[1]}</span><b>{live.score}/{live.wickets}</b><em>{live.oversText} OV</em></div></div><p className={comparable?(delta>0?styles.ahead:delta<0?styles.behind:''):''}>{comparable?(delta===0?'LEVEL ON RUNS':`${Math.abs(delta)} RUNS ${delta>0?'AHEAD':'BEHIND'}`):'FINAL SCORE REFERENCE'}</p></div>}
-            {(stageMode!=='normal'||fullScreen) && !preToss && !ended && !celebration && !atBreak && !ppActive && <aside className={styles.stageCommentary}><div className={styles.stageCommentaryHead}>🎙 COMMENTARY · {simulated?'REPLAY':'LIVE'}</div>{stageFeed.length ? stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit);return <button type="button" key={b.ballInInnings} className={styles.stageCommentaryRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead} · {c.headline}<br/>{c.detail}</span></button>;}):<p className={styles.stageCommentaryEmpty}>Commentary will appear here.</p>}</aside>}
+            {chasing && !ended && !ppActive && !celebration && <FloatingStagePanel title="AT THE SAME STAGE" className={styles.sameStageBox} layout={comparisonLayout} update={setComparisonLayout}><small>{comparable?(simulated?'EST.':'LIVE'):'FINAL REF.'}</small><div className={styles.sameStageGrid}><div><span>{shortTeams[0]}</span><b>{comparable?`${previousScore}/${previousWickets}`:`${match.innings[0].total}/${match.innings[0].wickets}`}</b><em>{comparable?'1ST INN':'FINAL'}</em></div><div><span>{shortTeams[1]}</span><b>{live.score}/{live.wickets}</b><em>{live.oversText} OV</em></div></div><p className={comparable?(delta>0?styles.ahead:delta<0?styles.behind:''):''}>{comparable?(delta===0?'LEVEL ON RUNS':`${Math.abs(delta)} RUNS ${delta>0?'AHEAD':'BEHIND'}`):'FINAL SCORE REFERENCE'}</p></FloatingStagePanel>}
+            {(stageMode!=='normal'||fullScreen) && !preToss && !ended && !celebration && !atBreak && !ppActive && <FloatingStagePanel title={`🎙 COMMENTARY · ${simulated?'REPLAY':'LIVE'}`} className={styles.stageCommentary} layout={commentaryLayout} update={setCommentaryLayout}>{stageFeed.length ? stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit);return <button type="button" key={b.ballInInnings} className={styles.stageCommentaryRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead} · {c.headline}<br/>{c.detail}{c.humor&&<span className={styles.floatHumor}>😄 {c.humor}</span>}{c.verdict&&<span className={c.verdictTone==='funny'?styles.floatHumor:styles.floatVerdict}>{c.verdictTitle} · {c.verdict}</span>}</span></button>;}):<p className={styles.stageCommentaryEmpty}>Commentary will appear here.</p>}</FloatingStagePanel>}
 
             {naturalEnd && !celebration && finishPhase<3 && <div className="v8-fireworks" aria-hidden="true">{Array.from({length:5},(_,j)=><div key={j} className="v8-fire-center" style={{left:`${[12,82,48,25,70][j]}%`,top:`${[22,30,12,62,55][j]}%`,animationDelay:`${j*.35}s`}}>{Array.from({length:16},(_,i)=><i key={i} style={{background:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],color:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],transform:`rotate(${i*22.5}deg)`,animationDelay:`${j*.35}s`}}/>)}</div>)}</div>}
             {celebration && (!skipResult || selectedMoment) && <div key={`${position}-${finishPhase}-${milestoneIndex}-${celebration.title}`} className="v8-celebration"><img src={photoFor(celebration.name,selectedMoment?.team ?? (ended&&award?undefined:celebration.name===cur?.bowler?match.innings[1-idx].team:innings.team))} alt={celebration.name} onError={e=>{if(!e.currentTarget.src.includes('Placeholder'))e.currentTarget.src='/FCL Cricket Avatar Placeholder.jpg';}}/><div><small>{celebration.estimated?'ESTIMATED REPLAY · ':''}FCL LIVE TV</small><strong>{celebration.title}</strong><b>{celebration.name}</b><em>{celebration.stat}</em><p>{lang==='bn'?celebration.detailBn:celebration.detailEn}</p></div></div>}
@@ -766,7 +801,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <div className="fcl-tv-score"><strong>{live.score}/{live.wickets}</strong><small>{live.oversText} OV</small></div>
               <div className="fcl-tv-bat">
                 <div className="fcl-tv-line"><span title={striker?.name}>{cur?.wicket ? 'OUT · ' : '▸ '}{striker?.name.replace(/\*$/, '') || '—'}</span><strong>{striker ? `${striker.runs} (${striker.balls})` : '—'}</strong></div>
-                <div className="fcl-tv-line"><small>NEXT</small><span title={nextBatter?.name}>{nextBatter?.name.replace(/\*$/, '') || '—'}</span></div>
+                <div className="fcl-tv-line">{cur?.wicket ? <span className={styles.stripDismissal} title={dismissalByInnings[idx].get(cur.batterIndex)||'Dismissal details not recorded'}>{dismissalByInnings[idx].get(cur.batterIndex)?`${dismissalByInnings[idx].get(cur.batterIndex)} · Est.`:'Dismissal details not recorded'}</span> : <><small>NEXT</small><span title={nextBatter?.name}>{nextBatter?.name.replace(/\*$/, '') || '—'}</span></>}</div>
               </div>
               <div className="fcl-tv-format"><strong>FCL</strong><small>{match.format || 'CRICKET'}</small></div>
               <div className={`fcl-tv-team fcl-tv-team-${1 - idx}`} title={match.innings[1 - idx].team}><small>BOWL</small><strong>{shortTeams[1 - idx]}</strong></div>
