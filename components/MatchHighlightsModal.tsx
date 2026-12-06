@@ -214,6 +214,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [ppSeen,setPpSeen]=useState('');
+  const [startCountdown,setStartCountdown]=useState({boundary:-1,tick:3});
   const [tossPhase, setTossPhase] = useState(0); // 0 ready, 1 intro, 2 coin, 3 call, 4 flip, 5 result, 6 splash, 7 complete
   const [coinCall, setCoinCall] = useState<{caller: number; face: 'HEADS' | 'TAILS'}>({caller:0,face:'HEADS'});
   const tossWinner = useMemo(() => {
@@ -288,10 +289,14 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   useEffect(()=>{if(!open||!milestoneActive)return;const timer=window.setTimeout(()=>setMilestoneProgress({position,index:milestoneIndex+1}),3400);return()=>window.clearTimeout(timer);},[open,position,milestoneIndex,milestoneActive]);
   useEffect(()=>{setMilestoneProgress({position:-1,index:0});},[position,match.id]);
   // Announce before the first delivery; hold playback independently of speed.
+  const startBoundary=position===0?0:position===firstLength&&firstLength>0&&firstLength<balls.length?firstLength:-1;
+  const countdownTick=startCountdown.boundary===startBoundary?startCountdown.tick:3;
+  const countdownActive=!!(open && playing && balls.length && tossPhase===7 && startBoundary>=0 && countdownTick>=0 && !skipResult && !milestoneActive);
+  useEffect(()=>{if(!countdownActive)return;const timer=window.setTimeout(()=>setStartCountdown({boundary:startBoundary,tick:countdownTick-1}),countdownTick===0?650:1000);return()=>window.clearTimeout(timer);},[countdownActive,startBoundary,countdownTick]);
   const nextPpBall=balls[position];
   const nextPpMode=nextPpBall && powerplayAt(match,nextPpBall.overIndex,nextPpBall.inningsIndex);
   const ppKey=nextPpBall?`${nextPpBall.inningsIndex}:${nextPpBall.overIndex}`:'';
-  const ppActive=!!(nextPpMode && nextPpBall.ballInOver===1 && (position===0 || balls[position-1]?.overIndex!==nextPpBall.overIndex || balls[position-1]?.inningsIndex!==nextPpBall.inningsIndex) && ppSeen!==ppKey && playing && tossPhase===7 && !skipResult && !milestoneActive);
+  const ppActive=!!(nextPpMode && nextPpBall.ballInOver===1 && (position===0 || balls[position-1]?.overIndex!==nextPpBall.overIndex || balls[position-1]?.inningsIndex!==nextPpBall.inningsIndex) && ppSeen!==ppKey && playing && tossPhase===7 && !skipResult && !milestoneActive && !countdownActive);
   const ppIntro=nextPpMode?powerplayIntro(nextPpMode,lang):null;
   useEffect(()=>{if(!open||!ppActive)return;const t=window.setTimeout(()=>setPpSeen(ppKey),3500);return()=>window.clearTimeout(t);},[open,ppActive,ppKey]);
   useEffect(()=>{if(!open||!ppActive||!voice||muted||!ppIntro||!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(ppIntro.speak);u.lang=lang==='bn'?'bn-BD':'en-IN';u.volume=volume/100;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);},[open,ppActive,ppKey,voice,muted,lang,volume]);
@@ -304,6 +309,19 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const squadsRef = useRef<HTMLElement>(null);
   const jumpToPanel = (panel: HTMLElement | null) => panel?.scrollIntoView({ block: "start", behavior: "auto" });
   const audioRef = useRef<AudioContext | null>(null);
+  const lastCountdownSound=useRef('');
+  useEffect(()=>{
+    if(!countdownActive){if(startBoundary<0||tossPhase!==7)lastCountdownSound.current='';return;}
+    const key=`${startBoundary}:${countdownTick}`;
+    if(lastCountdownSound.current===key)return;
+    lastCountdownSound.current=key;
+    const audio=audioRef.current;
+    if(muted||!volume||!audio||audio.state!=='running')return;
+    const osc=audio.createOscillator(), gain=audio.createGain(), t=audio.currentTime;
+    osc.type='sine';osc.frequency.setValueAtTime(countdownTick===0?880:440+((3-countdownTick)*110),t);
+    gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,.13*volume/100),t+.025);gain.gain.exponentialRampToValueAtTime(.0001,t+.24);
+    osc.connect(gain).connect(audio.destination);osc.start(t);osc.stop(t+.25);
+  },[countdownActive,startBoundary,countdownTick,tossPhase,muted,volume]);
   const manualRef = useRef(false);
   const fxPos = useRef(0);
 
@@ -352,6 +370,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     if (preToss && n > 0 && !bypass) return;
     setSelectedMoment(null);
     setPpSeen('');
+    setStartCountdown({boundary:-1,tick:3});
     manualRef.current = manual;
     if (manual) ensureAudio();
     setPlaying(false);
@@ -367,18 +386,18 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       if (p >= balls.length) return p;
       if (mode === 'highlights') {
         const n = keyIdx.find(i => i >= p);
-        const stop=balls.findIndex((b,i)=>i>p && i<=(n??balls.length-1) && b.ballInOver===1 && !!powerplayAt(match,b.overIndex,b.inningsIndex));
+        const stop=balls.findIndex((b,i)=>i>p && i<=(n??balls.length-1) && (i===firstLength || (b.ballInOver===1 && !!powerplayAt(match,b.overIndex,b.inningsIndex))));
         return stop>=0?stop:n === undefined ? balls.length : n + 1;
       }
       return p + 1;
     });
-  }, [balls, keyIdx, mode, match]);
+  }, [balls, keyIdx, mode, match, firstLength]);
 
   const togglePlay = useCallback(() => {
     setSelectedMoment(null);
     ensureAudio();
     if (!balls.length) return;
-    if (position >= balls.length && balls.length) { setPosition(0); setPpSeen(''); setSkipResult(false); randomCall(); setTossPhase(1); setSummaryClosed(false); setPlaying(true); return; }
+    if (position >= balls.length && balls.length) { setPosition(0); setPpSeen(''); setStartCountdown({boundary:-1,tick:3}); setSkipResult(false); randomCall(); setTossPhase(1); setSummaryClosed(false); setPlaying(true); return; }
     if (position === 0 && tossPhase === 0) { randomCall(); setTossPhase(1); }
     setPlaying(p => !p);
   }, [balls.length, ensureAudio, position, tossPhase]);
@@ -415,7 +434,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
   /* ---------------- effects ---------------- */
   useEffect(() => {
-    setSelectedMoment(null); setPpSeen(''); setPosition(0); setPlaying(false); setTossPhase(0); setSkipResult(summaryOnly); setSummaryClosed(false); setSpeed(DEFAULT_SPEED); setViewInnings('live'); setTab('all'); fxPos.current = 0;
+    setSelectedMoment(null); setPpSeen(''); setStartCountdown({boundary:-1,tick:3}); setPosition(0); setPlaying(false); setTossPhase(0); setSkipResult(summaryOnly); setSummaryClosed(false); setSpeed(DEFAULT_SPEED); setViewInnings('live'); setTab('all'); fxPos.current = 0;
   }, [match.id, open, summaryOnly]);
 
   useEffect(() => {
@@ -445,16 +464,16 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   }, [open, playing, position, tossPhase]);
 
   useEffect(() => {
-    if (!open || !playing || !balls.length || ppActive || milestoneActive || (position === 0 && tossPhase !== 7)) return;
+    if (!open || !playing || !balls.length || ppActive || countdownActive || milestoneActive || (position === 0 && tossPhase !== 7)) return;
     if (position >= balls.length) { setPlaying(false); return; }
     const cur = position ? balls[position - 1] : undefined;
     let base = !cur ? 1500 : cur.wicket ? 3700 : cur.runs === 6 ? 3500 : cur.runs === 4 ? 3100 : cur.runs >= 2 ? 2300 : 1950;
     if (position === firstLength && firstLength > 0) base = 4600;
     if (mode === 'highlights') base = Math.max(base, 2800);
-    const milestoneDelay=position===firstLength ? 4000 : 0;
+    const milestoneDelay=position===firstLength && startCountdown.boundary!==firstLength ? 4000 : 0;
     const t = window.setTimeout(stepForward, Math.max(milestoneDelay, Math.min(base, position === firstLength ? 1800 : 1000) / speed));
     return () => window.clearTimeout(t);
-  }, [open, playing, position, speed, mode, balls, firstLength, stepForward, tossPhase, match, milestoneActive, ppActive]);
+  }, [open, playing, position, speed, mode, balls, firstLength, stepForward, tossPhase, match, milestoneActive, ppActive, countdownActive, startCountdown.boundary]);
 
   const lastCoinSound = useRef(0);
   useEffect(()=>{
@@ -646,24 +665,35 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const scoreTextOf = (inn: ReplayMatch['innings'][number]) => `${inn.total}/${inn.wickets} (${inn.overs} OV)`;
   const fitFinalTeamSize = (value: string) => { const len = Array.from(value).length; return len > 22 ? 'clamp(16px,1.8vw,24px)' : len > 16 ? 'clamp(18px,2vw,27px)' : 'clamp(20px,2.2vw,30px)'; };
   const fitFinalScoreSize = (value: string) => { const len = Array.from(value).length; return len > 18 ? 'clamp(13px,1.5vw,20px)' : len > 14 ? 'clamp(15px,1.7vw,23px)' : 'clamp(17px,1.9vw,26px)'; };
+  const ppSource = (match.powerplay || '').trim();
+  const ppParts = ppSource.split(/\s*(?:&|;|\band\b)\s*/i).filter(Boolean);
+  const ppCards = ppParts.length && ppParts.every(part=>/^\d+(?:st|nd|rd|th)?\s+over\s+(?:bat(?:ting)?|bowl(?:ing)?)\s+(?:super\s*(?:power\s*play|pp)|spp|power\s*play|pp)(?:\s*\((?:0\.5|2)\s*[x×]\))?!?$/i.test(part)) ? Array.from({length:limit},(_,i)=>({over:i+1,mode:powerplayAt(match,i)})).filter(x=>x.mode) : [];
+  const showPpCards = ppCards.length===ppParts.length && ppCards.length>0;
+  const ppLabel = (mode?:string) => ({'bat-pp':'BAT PP','bowl-pp':'BOWL PP','bat-spp':'BAT SPP · 2×','bowl-spp':'BOWL SPP · 0.5×'} as Record<string,string>)[mode||'']||'';
+  const inningsHighlights = (i:number) => {
+    const inn=match.innings[i], balls=inn.overs.split('.').map(Number), legal=(balls[0]||0)*6+(balls[1]||0);
+    return [['FOURS',String(inn.batters.reduce((n,b)=>n+b.fours,0))],['SIXES',String(inn.batters.reduce((n,b)=>n+b.sixes,0))],['RUN RATE',legal?(inn.total*6/legal).toFixed(2):'—']];
+  };
   const downloadSummary = async () => {
     try {
       if (document.fonts) await document.fonts.ready;
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas unavailable');
-      const W = 1080, pad = 22, gap = 10, col = (W - 2*pad-gap)/2;
+      const outputW = 1080, outputH = 1350;
       const light = theme === 'light';
-      const palette: Record<string,string> = light ? {'#f4faff':'#142e45','#ffffff':'#142e45','#76e5ff':'#075779','#83dff5':'#075779','#9feaff':'#075779','#ffe18b':'#805000','#a9c9dc':'#334e65','#164661':'#d3e8f5','#a9e9ff':'#075779','#9ee6fa':'#075779','#0b2843':'rgba(246,250,255,.92)','#102f4b':'rgba(231,240,248,.92)','#fff':'#142e45'} : {};
-      const colorFor = (c:string) => palette[c] || (c==='#0b2843'?'rgba(5,24,45,.86)':c==='#102f4b'?'rgba(10,36,60,.88)':c);
+      const palette: Record<string,string> = light ? {'#f4faff':'#142e45','#ffffff':'#142e45','#76e5ff':'#075779','#83dff5':'#075779','#9feaff':'#075779','#ffe18b':'#805000','#a9c9dc':'#334e65','#164661':'#d3e8f5','#a9e9ff':'#075779','#9ee6fa':'#075779','#0b2843':'#f3f8ff','#102f4b':'#e2eef9','#fff':'#142e45'} : {};
+      const colorFor = (c:string) => palette[c] || (c==='#0b2843'?'#071f3c':c==='#102f4b'?'#102f53':c);
       const loadImage = (src:string) => new Promise<HTMLImageElement|null>(resolve=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>resolve(null);img.src=src;});
       const [photo, logo] = await Promise.all([loadImage('/fcl-summary-stadium.webp'), loadImage('/fcl-logo.png')]);
+      const layout = (W: number, scale: number) => {
+      const pad = 28 / scale, gap = 10 / scale, col = (W - 2*pad-gap)/2;
       const tasks: (() => void)[] = [];
       const rect = (x:number,y:number,w:number,h:number,color:string) => tasks.push(() => {ctx.fillStyle=colorFor(color);ctx.fillRect(x,y,w,h);});
       const panel = (x:number,y:number,w:number,h:number,color:string,r=8,border=light?'#92b2c9':'#527a99',gradient?:string) => tasks.push(()=>{
         ctx.beginPath();ctx.roundRect(x,y,w,h,r);
-        if(gradient){const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,color);g.addColorStop(1,gradient);ctx.fillStyle=g;}else ctx.fillStyle=colorFor(color);
-        ctx.fill();ctx.save();ctx.strokeStyle=light?border:(border==='#527a99'?'#36a9d6':border);ctx.lineWidth=1.4;ctx.shadowColor=light?'#47a6c344':'#27dfff88';ctx.shadowBlur=light?3:9;ctx.stroke();ctx.restore();
+        if(gradient){const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,color);g.addColorStop(1,gradient);ctx.fillStyle=g;}else if(color==='#0b2843'||color==='#164661'){const g=ctx.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,colorFor(color));g.addColorStop(1,light?'#dbeaf8':'#103b61');ctx.fillStyle=g;}else ctx.fillStyle=colorFor(color);
+        ctx.fill();ctx.save();ctx.strokeStyle=light?border:(border==='#527a99'?'#36a9d6':border);ctx.lineWidth=1.4;ctx.shadowColor=light?'#47a6c344':'#27dfff88';ctx.shadowBlur=light?3:9;ctx.stroke();ctx.shadowBlur=0;ctx.clip();const shine=ctx.createLinearGradient(x,y,x+w,y);shine.addColorStop(0,'#ffffff00');shine.addColorStop(.28,light?'#ffffffb0':'#66eaffaa');shine.addColorStop(.65,'#ffffff00');shine.addColorStop(1,'#ffffff00');ctx.fillStyle=shine;ctx.fillRect(x+4,y+1,w-8,2);ctx.restore();
       });
       const font = (size:number,bold=false) => `${bold?'700':'400'} ${size}px Arial, "Noto Sans Bengali", sans-serif`;
       const wrap = (value:string,width:number,size:number,bold=false) => {
@@ -682,7 +712,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         tasks.push(()=>{ctx.font=font(size,bold);ctx.fillStyle=colorFor(color);ctx.textBaseline='top';ctx.textAlign=center?'center':'left';lines.forEach((l,i)=>ctx.fillText(l,center?x+w/2:x,y+i*step));});
         return lines.length*step;
       };
-      let y=8;
+      let y=0;
       const heroW=W-2*pad, headerY=y;
       panel(pad,y,heroW,74,'#061a34',9,'#5b9fc5','#103b60');
       if(logo) tasks.push(()=>{const scale=Math.min(62/logo.width,62/logo.height);ctx.drawImage(logo,pad+12,headerY+6,logo.width*scale,logo.height*scale);});
@@ -695,54 +725,66 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       const specialH=specialTitle?wrap(specialTitle,heroW-40,specialSize,true).length*Math.ceil(specialSize*1.18)+3:0;
       const titleSize=fitSize(reportTitle,heroW-40,32,19,true,2);
       const titleBlockH=wrap(reportTitle,heroW-40,titleSize,true).length*Math.ceil(titleSize*1.18);
-      const heroH=specialH+titleBlockH+12;
+      const heroH=specialH+titleBlockH+24;
       panel(pad,y,heroW,heroH,'#0b2843',8);
-      let heroY=y+5;
+      let heroY=y+11;
       if(specialTitle)heroY+=text(specialTitle,pad+20,heroY,heroW-40,specialSize,'#9feaff',true,true)+4;
       text(reportTitle,pad+20,heroY,heroW-40,titleSize,'#ffffff',true,true);y+=heroH+5;
       const infoCol=(W-2*pad-2*gap)/3;
       for(let i=0;i<6;i+=3){
-        const rowH=Math.max(...finalMeta.slice(i,i+3).map(([,value])=>17+wrap(value,infoCol-14,18).length*22));
-        const heights=finalMeta.slice(i,i+3).map(([label,value],j)=>{const x=pad+j*(infoCol+gap);panel(x,y,infoCol,rowH+4,'#0b2843',5);text(label,x+7,y+2,infoCol-14,14,'#83dff5',true);return 17+text(value,x+7,y+19,infoCol-14,18);});
-        y+=Math.max(...heights)+7;
+        const rowH=Math.max(...finalMeta.slice(i,i+3).map(([,value])=>25+wrap(value,infoCol-24,18).length*22));
+        finalMeta.slice(i,i+3).forEach(([label,value],j)=>{const x=pad+j*(infoCol+gap);panel(x,y,infoCol,rowH+10,'#0b2843',8);text(label,x+12,y+6,infoCol-24,14,'#83dff5',true);return 25+text(value,x+12,y+25,infoCol-24,18);});
+        y+=rowH+17;
       }
-      for(const [label,value] of finalMeta.slice(6)){ const labelSize=16, valueSize=22; const lines=wrap(value,W-2*pad-150,valueSize,true); const h=Math.max(30, lines.length*Math.ceil(valueSize*1.18)+12); panel(pad,y,W-2*pad,h,'#0b2843',5); panel(pad+8,y+5,84,h-10,'#164661',16,light?'#84b4d0':'#5f89a7'); text(label,pad+8,y+(h-10-labelSize)/2+4,84,labelSize,'#ffe18b',true,true); text(value,pad+102,y+(h-lines.length*Math.ceil(valueSize*1.18))/2,W-2*pad-114,valueSize,'#ffe18b',true,true); y+=h+4; }
+      for(const [label,value] of finalMeta.slice(6)){
+        if(label==='POWERPLAY' && showPpCards){
+          const full=W-2*pad, n=Math.min(4,ppCards.length), cw=(full-(n-1)*8)/n;
+          for(let j=0;j<ppCards.length;j+=n){const group=ppCards.slice(j,j+n);const h=58;group.forEach((pp,k)=>{const x=pad+k*(cw+8);panel(x,y,cw,h,'#0b2843',9,pp.mode?.includes('spp')?'#d9ae4e':'#39badc');text(ppLabel(pp.mode),x+10,y+8,cw-20,16,'#83dff5',true,true);text(`OVER ${pp.over}`,x+10,y+30,cw-20,19,'#ffe18b',true,true);});y+=h+7;}
+          continue;
+        }
+        const labelW=146, valueW=W-2*pad-labelW-32, valueSize=19, h=Math.max(44,wrap(value,valueW,valueSize,true).length*23+20);
+        panel(pad,y,W-2*pad,h,'#0b2843',9,'#bba15c');panel(pad+8,y+6,labelW,h-12,'#164661',8);text(label,pad+16,y+(h-18)/2,labelW-16,15,'#ffe18b',true,true);text(value,pad+labelW+22,y+10,valueW,valueSize,'#ffe18b',true,true);y+=h+7;
+      }
       const start=y+5;
       const batWidths=[col-176,44,44,44,44], bowlWidths=[col-156,56,50,50];
       const batting=match.innings.map((inn,i)=>inn.batters.map((b,j)=>[b.name.replace(/\*$/,'')+(b.out===false?'*':'')+(b.out!==false && dismissalByInnings[i].get(j)?`\n${dismissalByInnings[i].get(j)}`:''),String(b.runs),String(b.balls),String(b.fours),String(b.sixes)]));
       const bowling=match.innings.map((_,i)=>finalBowling(i).length?finalBowling(i).map(b=>[b.name+(b.remark?` (${b.remark})`:""),b.overs,String(b.runs),String(b.wickets)]):[['Not recorded','—','—','—']]);
-      const bodySize=Math.max(...batting.map(a=>a.length),...bowling.map(a=>a.length))>11?16:19;
-      const cellHeight=(v:string,w:number,size:number)=>{const [main,sub]=v.split('\n');return wrap(main,w,size,true).length*Math.ceil(size*1.18)+(sub?2+wrap(sub,w,12,false).length*Math.ceil(12*1.18):0);};
-      const rowHeight=(row:string[],widths:number[],head:boolean)=>Math.max(...row.map((v,j)=>cellHeight(v,widths[j]-10,head?16:bodySize)))+5;
+      const bodySize=Math.max(...batting.map(a=>a.length),...bowling.map(a=>a.length))>11?17:19;
+      const inlineDismissal=(main:string,sub:string|undefined,w:number,size:number)=>{if(!sub)return false;ctx.font=font(size,true);const a=ctx.measureText(main).width;ctx.font=font(14,false);return a+14+ctx.measureText(sub).width<=w;};
+      const cellHeight=(v:string,w:number,size:number)=>{const [main,sub]=v.split('\n');if(inlineDismissal(main,sub,w,size))return Math.ceil(size*1.18);return wrap(main,w,size,true).length*Math.ceil(size*1.18)+(sub?2+wrap(sub,w,14,false).length*Math.ceil(14*1.18):0);};
+      const rowHeight=(row:string[],widths:number[],head:boolean)=>Math.max(...row.map((v,j)=>cellHeight(v,widths[j]-16,head?16:bodySize)))+5;
       const bh=['BATTER','R','B','4s','6s'], oh=['BOWLER','O','R','W'];
-      const tableHeight=(headers:string[],rows:string[][],widths:number[])=>26+[headers,...rows].reduce((n,row,i)=>n+rowHeight(row,widths,i===0),0);
+      const tableHeight=(headers:string[],rows:string[][],widths:number[])=>30+[headers,...rows].reduce((n,row,i)=>n+rowHeight(row,widths,i===0),0);
       let cursor=start;
       match.innings.forEach((inn,i)=>{
-        const full=W-2*pad, headerH=46, x=pad, top=cursor;
+        const full=W-2*pad, headerH=50, x=pad, top=cursor;
         const batH=tableHeight(bh,batting[i],batWidths), bowlH=tableHeight(oh,bowling[i],bowlWidths);
-        const teamH=headerH+Math.max(batH,bowlH)+8;
-        panel(x,top,full,teamH,'#0b2843',8);
-        panel(x+1,top+1,full-2,headerH-2,i===0?'#0a3970':'#671a35',7,'#ffffff40',i===0?'#078ec3':'#c33c45');
-        const nameSize=fitSize(inn.team,full*.63-24,29,10,true,1), scoreSize=fitSize(scoreTextOf(inn),full*.37-16,26,10,true,1);
-        text(inn.team,x+12,top+(headerH-nameSize*1.18)/2,full*.63-24,nameSize,'#fffffe',true);
+        const teamH=headerH+Math.max(batH,bowlH)+12;
+        panel(x,top,full,teamH,'#0b2843',12,i===0?'#39c5f7':'#ef668e');
+        panel(x+1,top+1,full-2,headerH-2,i===0?'#05265e':'#760c36',9,i===0?'#6eeaff':'#ff8caf',i===0?'#079ed8':'#ec3263');
+        const nameSize=fitSize(inn.team,full*.63-36,29,10,true,1), scoreSize=fitSize(scoreTextOf(inn),full*.37-16,26,10,true,1);
+        text(inn.team,x+18,top+(headerH-nameSize*1.18)/2,full*.63-36,nameSize,'#fffffe',true);
         text(scoreTextOf(inn),x+full*.63,top+(headerH-scoreSize*1.18)/2,full*.37-12,scoreSize,'#fffffe',true,true);
         const table=(tx:number,label:string,headers:string[],rows:string[][],widths:number[])=>{
           let cy=top+headerH+3;
-          rect(tx+1,cy,col-2,26,'#164661');text(label,tx+8,cy+3,col-16,fitSize(label,col-16,18,10,true,1),'#a9e9ff',true);cy+=26;
-          [headers,...rows].forEach((row,ri)=>{const size=ri===0?16:bodySize,h=rowHeight(row,widths,ri===0);rect(tx+1,cy,col-2,h,ri%2?'#0b2843':'#102f4b');let xx=tx;row.forEach((v,j)=>{const th=cellHeight(v,widths[j]-10,size), [main,sub]=v.split('\n'), yy=cy+(h-th)/2;const mh=text(main,xx+5,yy,widths[j]-10,size,ri===0?'#9ee6fa':'#fff',true,j>0);if(sub)text(sub,xx+5,yy+mh+2,widths[j]-10,12,'#a9c9dc',false);xx+=widths[j];});cy+=h;});
+          panel(tx+3,cy,col-6,28,'#164661',5);text(label,tx+12,cy+5,col-24,fitSize(label,col-24,17,10,true,1),'#a9e9ff',true);cy+=30;
+          [headers,...rows].forEach((row,ri)=>{const size=ri===0?16:bodySize,h=rowHeight(row,widths,ri===0);rect(tx+3,cy,col-6,h,ri%2?'#0b2843':'#102f4b');let xx=tx;row.forEach((v,j)=>{const th=cellHeight(v,widths[j]-16,size), [main,sub]=v.split('\n'), yy=cy+(h-th)/2;const mh=text(main,xx+8,yy,widths[j]-16,size,ri===0?'#9ee6fa':'#fff',true,j>0);if(sub){if(inlineDismissal(main,sub,widths[j]-16,size)){ctx.font=font(size,true);const dx=ctx.measureText(main).width+14;text(sub,xx+8+dx,yy+(mh-17)/2,widths[j]-16-dx,14,'#a9c9dc',false);}else text(sub,xx+8,yy+mh+2,widths[j]-16,14,'#a9c9dc',false);}xx+=widths[j];});cy+=h;});
         };
-        table(x,'BATTING',bh,batting[i],batWidths);table(x+col+gap,'BOWLING · '+bowlingTeamName(i),oh,bowling[i],bowlWidths);cursor+=teamH+5;
+        table(x,'BATTING',bh,batting[i],batWidths);table(x+col+gap,'BOWLING · '+bowlingTeamName(i),oh,bowling[i],bowlWidths);
+        const spare=batH-bowlH;
+        if(spare>=84){const hx=x+col+gap+10, hy=top+headerH+bowlH+10, hw=col-20, hh=Math.min(spare-12,88);panel(hx,hy,hw,hh,'#0b2843',8,'#36a9d6');text('INNINGS HIGHLIGHTS',hx+10,hy+6,hw-20,13,'#83dff5',true,true);inningsHighlights(i).forEach(([label,value],j)=>{const cw=hw/3;text(label,hx+j*cw+5,hy+25,cw-10,12,'#83dff5',true,true);text(value,hx+j*cw+5,hy+40,cw-10,19,'#ffe18b',true,true);});}
+        cursor+=teamH+8;
         const entries=fowEntries(i), fullW=W-2*pad;
-        panel(pad,cursor,fullW,24,'#164661',6);text('FALL OF WICKETS',pad+8,cursor+3,fullW-16,15,'#ffe18b',true);cursor+=28;
-        const ncols=entries.length>8?6:Math.max(1,Math.min(8,entries.length)), tileW=(fullW-(ncols-1)*4)/ncols;
+        panel(pad,cursor,fullW,30,'#164661',7);text('FALL OF WICKETS',pad+12,cursor+6,fullW-24,15,'#ffe18b',true);cursor+=35;
+        const ncols=Math.max(1,Math.min(entries.length,Math.max(6,Math.min(11,Math.floor(fullW/150))))), tileW=(fullW-(ncols-1)*4)/ncols;
         for(let k=0;k<entries.length;k+=ncols){const group=entries.slice(k,k+ncols),sz=14;
-          const tileH=43+Math.max(...group.map(e=>wrap(e.batter,tileW-10,sz,true).length*Math.ceil(sz*1.18)));
-          group.forEach((e,j)=>{const xx=pad+j*(tileW+4);panel(xx,cursor,tileW,tileH,'#0b2843',7,wicketTone(e.wicket));text(`${e.wicket}-${e.scoreText.split('/')[0]}`,xx+4,cursor+3,tileW-8,16,'#ffe18b',true,true);text(e.batter,xx+5,cursor+23,tileW-10,sz,'#f4faff',true,true);text(`${e.over} Ov`,xx+4,cursor+tileH-17,tileW-8,13,'#83dff5',true,true);});cursor+=tileH+4;}
+          const tileH=53+Math.max(...group.map(e=>wrap(e.batter,tileW-16,sz,true).length*Math.ceil(sz*1.18)));
+          group.forEach((e,j)=>{const xx=pad+j*(tileW+4);panel(xx,cursor,tileW,tileH,'#0b2843',7,wicketTone(e.wicket));text(`${e.wicket}-${e.scoreText.split('/')[0]}`,xx+8,cursor+6,tileW-16,16,'#ffe18b',true,true);text(e.batter,xx+8,cursor+26,tileW-16,sz,'#f4faff',true,true);text(`${e.over} Ov`,xx+8,cursor+tileH-22,tileW-16,13,'#83dff5',true,true);});cursor+=tileH+4;}
         if(!entries.length)cursor+=text(fowText(i),pad,cursor,fullW,16,'#f4faff',true,true)+4;
-        if(i===0){panel(pad,cursor,fullW,30,'#0b2843',7);text(`TARGET ~> ${target}`,pad,cursor+4,fullW,20,'#ffe18b',true,true);cursor+=35;}cursor+=5;
+        if(i===0){panel(pad+fullW*.25,cursor,fullW*.5,38,'#0b2843',16,'#48deff');text(`TARGET → ${target}`,pad+fullW*.25+12,cursor+8,fullW*.5-24,20,'#ffe18b',true,true);cursor+=45;}cursor+=5;
       });
       y=cursor;
-      const resultSize=fitSize(match.result || 'MATCH COMPLETE',W-2*pad-16,30,20,true,2); const resultH=wrap(match.result || 'MATCH COMPLETE',W-2*pad-16,resultSize,true).length*Math.ceil(resultSize*1.18)+12; panel(pad,y,W-2*pad,resultH,'#0b2843'); text(match.result || 'MATCH COMPLETE',pad+8,y+6,W-2*pad-16,resultSize,'#ffe18b',true,true);y+=resultH+6;
+      const resultSize=fitSize(match.result || 'MATCH COMPLETE',W-2*pad-28,30,20,true,2); const resultH=wrap(match.result || 'MATCH COMPLETE',W-2*pad-28,resultSize,true).length*Math.ceil(resultSize*1.18)+24; panel(pad,y,W-2*pad,resultH,'#0b2843',10,'#e8bb58'); text(match.result || 'MATCH COMPLETE',pad+14,y+12,W-2*pad-28,resultSize,'#ffe18b',true,true);y+=resultH+6;
       const awards=[['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const;
       const chartY=y, chartW=col, chartH=176, awardX=pad+col+gap;
       panel(pad,chartY,chartW,chartH,'#0b2843');
@@ -770,17 +812,32 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       if(match.warnings?.length){const warning=`DATA CHECK: ${match.warnings.join(" · ")}`;const h=wrap(warning,W-2*pad-16,14).length*17+10;panel(pad,y,W-2*pad,h,"#0b2843");text(warning,pad+8,y+5,W-2*pad-16,14,"#ffe18b",true);y+=h+4;}
       if(dismissalByInnings.some(m=>m.size)){const note='Dismissal details are simulated, not official records.';const h=wrap(note,W-2*pad-16,13).length*16+6;text(note,pad+8,y+3,W-2*pad-16,13,'#a9c9dc',false,true);y+=h;}
       const footer = `©️ FCL ONLINE`;
-      const footerH=wrap(footer,W-2*pad-16,15).length*18+10;
-      panel(pad,y,W-2*pad,footerH,'#0b2843',5);text(footer,pad+8,y+5,W-2*pad-16,15,'#a9c9dc',false,true);y+=footerH+10;
-      canvas.width=W;canvas.height=1350;
-      const contentScale=(canvas.height-40)/Math.max(1,y);
+      const footerH=38;
+      panel(pad,y,W-2*pad,footerH,'#0b2843',9,'#35cce8');text(footer,pad+14,y+8,W-2*pad-28,19,'#83dff5',true,true);y+=footerH+10;
+      return {tasks,height:y};
+      };
+      // Reflow at a wider logical width before uniform scaling. This keeps both physical margins fixed and preserves glyph aspect ratios.
+      let contentScale=1, design=layout(outputW,contentScale), upper=1;
+      for(let pass=0;pass<24 && design.height*contentScale>outputH-48;pass++){
+        upper=contentScale;
+        contentScale*=Math.min(.96,(outputH-48)/(design.height*contentScale));
+        design=layout(outputW/contentScale,contentScale);
+      }
+      // Recover as much type size as possible after the wider layout reduces wrapping.
+      for(let pass=0;pass<12 && upper-contentScale>.0005;pass++){
+        const candidate=(upper+contentScale)/2, trial=layout(outputW/candidate,candidate);
+        if(trial.height*candidate<=outputH-48){contentScale=candidate;design=trial;}else upper=candidate;
+      }
+      if(design.height*contentScale>outputH-48)throw new Error('Scorecard cannot fit safely');
+      canvas.width=outputW;canvas.height=outputH;
+      const W=outputW;
       ctx.fillStyle=light?'#edf5fc':'#071b33';ctx.fillRect(0,0,W,canvas.height);
       if(photo){const scale=Math.max(W/photo.width,canvas.height/photo.height);const w=photo.width*scale,h=photo.height*scale;ctx.drawImage(photo,(W-w)/2,(canvas.height-h)/2,w,h);}
-      ctx.fillStyle=light?'rgba(237,245,255,.52)':'rgba(0,13,32,.40)';ctx.fillRect(0,0,W,canvas.height);
+      ctx.fillStyle=light?'rgba(224,238,250,.72)':'rgba(0,13,32,.72)';ctx.fillRect(0,0,W,canvas.height);
+      for(const [cx,cy,c] of [[0,0,'#009dff55'],[W,0,'#32dfff44'],[W,canvas.height,'#c3448950'],[0,canvas.height,'#00a88b44']] as const){const g=ctx.createRadialGradient(cx,cy,0,cx,cy,520);g.addColorStop(0,c);g.addColorStop(1,'#00000000');ctx.fillStyle=g;ctx.fillRect(0,0,W,canvas.height);}
       ctx.save();const rim=ctx.createLinearGradient(0,0,W,canvas.height);rim.addColorStop(0,'#41eaff');rim.addColorStop(.28,'#e9cc79');rim.addColorStop(.55,'#62baff');rim.addColorStop(.8,'#e9cc79');rim.addColorStop(1,'#41eaff');ctx.strokeStyle=rim;ctx.shadowColor='#31ceff';ctx.shadowBlur=12;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(12,12,W-24,canvas.height-24,14);ctx.stroke();ctx.restore();
-      const offsetX=0;
-      const offsetY=16;
-      ctx.save();ctx.translate(offsetX,offsetY);ctx.scale(1,contentScale);tasks.forEach(draw=>draw());ctx.restore();
+      const offsetY=(canvas.height-design.height*contentScale)/2;
+      ctx.save();ctx.translate(0,offsetY);ctx.scale(contentScale,contentScale);design.tasks.forEach(draw=>draw());ctx.restore();
       const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!blob)throw new Error('Image export failed');
       const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=scorecardFilename(match);document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -853,13 +910,14 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <small>VIRTUAL CALL &amp; COIN · {tossPhase===5?'RECORDED RESULT':'REPLAY RECONSTRUCTION'}</small>
               </> : <><small>FCL LIVE TV</small><strong>LET THE MATCH BEGIN!</strong><small>{match.innings[0].team} BATS FIRST</small></>}
             </div>}
+            {countdownActive && <div className={styles.inningsCountdown} role="status" aria-live="polite"><div className={styles.countdownRings} aria-hidden="true"/><div className={styles.countdownContent}><small>FCL LIVE TV · {startBoundary===0?'FIRST':'SECOND'} INNINGS</small><span>{match.innings[startBoundary===0?0:1].team}</span><strong key={countdownTick} className={countdownTick===0?styles.countdownStart:styles.countdownNumber}>{countdownTick===0?"LET’S START!":countdownTick}</strong><em>{countdownTick===0?'THE ACTION BEGINS':'GET READY FOR THE ACTION'}</em></div></div>}
             {position > 0 && cur && !skipResult && !celebration && !atBreak && !ended && <div key={`event-${position}`} className={`${styles.eventFlash} ${eventClass}`}>
               <span className={styles.eventMeta}>BALL {cur.over} · {cm?.lead}</span>
               <strong>{cm?.big}</strong>{cur.wicket && dismissalByInnings[idx].get(cur.batterIndex) && <span className={styles.eventSub}>{dismissalByInnings[idx].get(cur.batterIndex)} · Estimated replay</span>}
               
             </div>}
 
-            {atBreak && !celebration && <div className={styles.breakCard}>
+            {atBreak && !celebration && !countdownActive && <div className={styles.breakCard}>
               <b>INNINGS BREAK</b>
               <strong>{match.innings[0].team} {match.innings[0].total}/{match.innings[0].wickets}</strong>
               <span>{match.innings[1].team} NEED {target} TO WIN</span>
@@ -879,25 +937,32 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <div className={styles.resultBrand}><img src="/fcl-logo.png" alt=""/> ©️ FCL ONLINE</div>
             </div>}
 
-            <div className="fcl-tv-strip" aria-label="Replay broadcast score" style={preToss?{display:"none"}:undefined}>
-              <div className={`fcl-tv-team fcl-tv-team-${idx}`} title={innings.team}><small>BAT</small><strong>{shortTeams[idx]}</strong></div>
-              <div className="fcl-tv-score"><strong>{live.score}/{live.wickets}</strong><small>{live.oversText} OV</small></div>
+            <div className={`fcl-tv-strip fcl-premium-strip fcl-event-${tag||'idle'} ${cur&&powerplayAt(match,cur.overIndex,cur.inningsIndex)?'fcl-strip-pp':''}`} aria-label="Replay broadcast score" style={preToss?{display:"none"}:undefined}>
+              <div className={`fcl-tv-team fcl-tv-team-${idx}`} title={innings.team}><small>BATTING</small><strong>{shortTeams[idx]}</strong><small>{idx===0?'1ST INN':'2ND INN'}</small></div>
+              <div className="fcl-tv-score"><strong>{live.score}/{live.wickets}</strong><small>{live.oversText} OV</small><small className="fcl-strip-rate">CRR {two(live.crr)}</small></div>
               <div className="fcl-tv-bat">
-                <div className="fcl-tv-line"><span title={striker?.name}>{cur?.wicket ? 'OUT · ' : '▸ '}{striker?.name.replace(/\*$/, '') || '—'}</span><strong>{striker ? `${striker.runs} (${striker.balls})` : '—'}</strong></div>{striker&&<div className={styles.stripBoundaries}><span>4s <b>{striker.fours}</b></span><span>6s <b>{striker.sixes}</b></span></div>}
+                <div className="fcl-tv-line"><span title={striker?.name}>{cur?.wicket ? 'OUT · ' : '▸ '}{striker?.name.replace(/\*$/, '') || '—'}</span><strong>{striker ? `${striker.runs} (${striker.balls})` : '—'}</strong></div>{striker&&<div className={styles.stripBoundaries}><span>4s <b>{striker.fours}</b></span><span>6s <b>{striker.sixes}</b></span><span>SR <b>{striker.balls?two(striker.sr):'—'}</b></span></div>}
                 <div className="fcl-tv-line">{cur?.wicket ? <span className={styles.stripDismissal} title={dismissalByInnings[idx].get(cur.batterIndex)||'Dismissal details not recorded'}>{dismissalByInnings[idx].get(cur.batterIndex)?`${dismissalByInnings[idx].get(cur.batterIndex)} · Est.`:'Dismissal details not recorded'}</span> : <><small>NEXT</small><span title={nextBatter?.name}>{nextBatter?.name.replace(/\*$/, '') || '—'}</span></>}</div>
               </div>
               <div className="fcl-tv-format"><strong>FCL</strong><small>{match.format || 'CRICKET'}</small></div>
-              <div className={`fcl-tv-team fcl-tv-team-${1 - idx}`} title={match.innings[1 - idx].team}><small>BOWL</small><strong>{shortTeams[1 - idx]}</strong></div>
+              <div className={`fcl-tv-team fcl-tv-team-${1 - idx}`} title={match.innings[1 - idx].team}><small>BOWLING</small><strong>{shortTeams[1 - idx]}</strong></div>
               <div className="fcl-tv-bowl">
                 <div className="fcl-tv-line"><span title={live.bowlerName}>{live.bowlerName}</span><strong>{activeBowler ? `${activeBowler.wickets}-${activeBowler.runs} (${activeBowler.overs})` : '0-0 (0.0)'}</strong></div>
+                <div className="fcl-strip-economy">ECON <b>{activeBowler&&activeBowler.legalBalls?two(activeBowler.economy):'—'}</b></div>
                 <div className="fcl-tv-over"><small>THIS OVER{cur&&powerplayAt(match,cur.overIndex,cur.inningsIndex)?` · ${powerplayAt(match,cur.overIndex,cur.inningsIndex)?.toUpperCase()}`:""}</small><div className="fcl-tv-balls">{(thisOver?.balls ?? []).map(b => <i key={b.ballInInnings} className={`fcl-tv-ball-${ballTag(b)}`}>{chipLabel(b)}</i>)}{Array.from({length: Math.max(0, 6 - (thisOver?.balls.filter(b => b.legal).length ?? 0))}, (_, i) => <i key={`empty-${i}`} className="fcl-tv-empty">–</i>)}</div></div>
               </div>
-              {chasing && <div className="fcl-tv-chase">TARGET {target} · NEED {live.need} FROM {live.ballsLeft} BALLS</div>}
+              {chasing && <div className="fcl-tv-chase">TARGET {target} · NEED {live.need} FROM {live.ballsLeft} BALLS · RRR {live.rrr!==null?two(live.rrr):'—'}</div>}
               <style>{`
                 .fcl-tv-strip{position:absolute;z-index:4;bottom:4px;left:5px;right:5px;display:grid;grid-template-columns:minmax(32px,.65fr) minmax(48px,.9fr) minmax(0,2.5fr) minmax(30px,.55fr) minmax(32px,.65fr) minmax(0,2.6fr);align-items:stretch;gap:1px;background:#07182b;color:#fff;font-family:Arial,system-ui,sans-serif;box-shadow:0 3px 12px #0009;font-size:clamp(9px,1vw,14px);line-height:1.2;text-align:left;container-type:inline-size}
                 .fcl-tv-strip *{box-sizing:border-box;min-width:0}.fcl-tv-strip small{font-size:.75em;font-weight:800;white-space:nowrap}.fcl-tv-team,.fcl-tv-score,.fcl-tv-format{display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4px 2px;text-align:center}.fcl-tv-team{clip-path:polygon(0 0,100% 9%,100% 100%,0 100%);border-top:2px solid #ffffff80}.fcl-tv-team-0{background:linear-gradient(145deg,#0a3970,#078ec3)}.fcl-tv-team-1{background:linear-gradient(145deg,#671a35,#c33c45)}.fcl-tv-team strong{font-size:1.35em;overflow:hidden;max-width:100%;text-overflow:ellipsis}.fcl-tv-score{background:linear-gradient(135deg,#ffe19a,#d99a28);color:#142132}.fcl-tv-score strong{font-size:1.75em;white-space:nowrap}.fcl-tv-format{background:#e9eef5;color:#102c48}.fcl-tv-format small{max-width:100%;overflow:hidden;text-overflow:ellipsis}.fcl-tv-bat,.fcl-tv-bowl{background:linear-gradient(110deg,#074a79,#09253f);padding:3px 5px;display:grid;grid-template-rows:1fr 1fr;gap:2px}.fcl-tv-line,.fcl-tv-over{display:flex;align-items:center;gap:4px;min-width:0}.fcl-tv-line+ .fcl-tv-line,.fcl-tv-over{border-top:1px solid #ffffff30;padding-top:2px}.fcl-tv-line span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}.fcl-tv-line strong{white-space:nowrap;font-size:.9em}.fcl-tv-line small,.fcl-tv-over small{color:#a9e9ff}.fcl-tv-balls{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1}.fcl-tv-balls i{flex:0 0 auto;min-width:1.25em;padding:2px 3px;text-align:center;font-style:normal;font-weight:900;background:#e2eaf3;color:#132e46}.fcl-tv-balls .fcl-tv-ball-four{background:#13834b;color:white}.fcl-tv-balls .fcl-tv-ball-six{background:#7542cb;color:white}.fcl-tv-balls .fcl-tv-ball-wicket{background:#c32b3c;color:white}.fcl-tv-balls .fcl-tv-empty{background:#ffffff18;color:#b8cddd}.fcl-tv-balls .fcl-tv-ball-wide,.fcl-tv-balls .fcl-tv-ball-noball,.fcl-tv-balls .fcl-tv-ball-bye,.fcl-tv-balls .fcl-tv-ball-legbye{background:#ffd36a;color:#332100}.fcl-tv-chase{grid-column:1/-1;text-align:center;background:#102d49;color:#ffe18a;font-size:.8em;font-weight:800;padding:2px}
                 @container (max-width: 540px){.fcl-tv-bat,.fcl-tv-bowl{font-size:9px;padding:2px 3px}.fcl-tv-over{gap:2px}.fcl-tv-balls i{padding:1px 2px}}
                 @media(max-width:700px){.fcl-tv-strip{left:2px;right:2px;bottom:2px;grid-template-columns:minmax(25px,.55fr) minmax(39px,.8fr) minmax(0,2fr) minmax(25px,.55fr) minmax(0,2.2fr);font-size:8px}.fcl-tv-format{display:none}.fcl-tv-bat,.fcl-tv-bowl{padding:2px 3px}.fcl-tv-line,.fcl-tv-over{gap:2px}.fcl-tv-balls i{padding:1px 2px}.fcl-tv-over small{font-size:6px}}
+
+                .fcl-tv-strip.fcl-premium-strip{border:1px solid #53d9f7aa;border-radius:9px;padding:4px;gap:4px;background:linear-gradient(120deg,#06152c,#123a5b,#06152c);box-shadow:0 0 13px #2bcbff66,0 4px 18px #000a;grid-template-columns:minmax(42px,.7fr) minmax(60px,1fr) minmax(0,2.9fr) minmax(30px,.5fr) minmax(42px,.7fr) minmax(0,2.7fr);font-size:clamp(10px,1.05vw,16px)}
+                .fcl-premium-strip .fcl-tv-team,.fcl-premium-strip .fcl-tv-score,.fcl-premium-strip .fcl-tv-format,.fcl-premium-strip .fcl-tv-bat,.fcl-premium-strip .fcl-tv-bowl{border-radius:6px;border:1px solid #78cfff45;clip-path:none;box-shadow:inset 0 1px 0 #ffffff40;min-width:0}
+                .fcl-premium-strip .fcl-tv-team-0{background:linear-gradient(140deg,#06255b,#087cb5,#053b66)}.fcl-premium-strip .fcl-tv-team-1{background:linear-gradient(140deg,#631032,#bf2852,#751634)}.fcl-premium-strip .fcl-tv-team strong{font-style:italic;font-size:1.65em}.fcl-premium-strip .fcl-tv-score{background:linear-gradient(145deg,#fff4b7,#e6b84b 48%,#b67b1d);border-color:#ffe5a1}.fcl-premium-strip .fcl-tv-score strong{font-size:2em}.fcl-premium-strip .fcl-strip-rate{font-size:.64em;color:#39290c}.fcl-premium-strip .fcl-tv-format{background:linear-gradient(140deg,#e9f7ff,#8dbad6);color:#102c48}.fcl-premium-strip .fcl-tv-bat,.fcl-premium-strip .fcl-tv-bowl{background:linear-gradient(120deg,#0c3356,#071d35);padding:5px 8px;grid-template-rows:auto auto auto;align-content:center;gap:3px}.fcl-premium-strip .fcl-tv-line{min-height:1.55em;gap:6px}.fcl-premium-strip .fcl-tv-line span{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip;line-height:1.4}.fcl-premium-strip .fcl-tv-line strong{color:#ffe39a;font-size:1.1em}.fcl-premium-strip .fcl-tv-over{flex-wrap:wrap}.fcl-premium-strip .fcl-tv-balls i{border-radius:50%;min-width:1.55em;height:1.55em;display:grid;place-items:center;padding:0;border:1px solid #ffffff35}.fcl-premium-strip .fcl-strip-economy{font-size:.74em;color:#b3eaff;text-align:right}.fcl-premium-strip .fcl-strip-economy b{color:#ffe18b}.fcl-premium-strip .fcl-tv-chase{border-radius:5px;padding:4px;background:linear-gradient(90deg,#0c3857,#07192d,#0c3857);color:#ffe394;white-space:normal}.fcl-premium-strip.fcl-strip-pp{border-color:#ffdc76;box-shadow:0 0 15px #ffd15c88}.fcl-premium-strip.fcl-event-wicket{border-color:#ff6688}.fcl-premium-strip.fcl-event-six{border-color:#bc9aff}.fcl-premium-strip.fcl-event-four{border-color:#62f4b4}
+                @container (max-width: 640px){.fcl-tv-strip.fcl-premium-strip{grid-template-columns:minmax(32px,.55fr) minmax(48px,.85fr) minmax(0,2.5fr) minmax(32px,.55fr) minmax(0,2.3fr);gap:2px;padding:2px;font-size:9px}.fcl-premium-strip .fcl-tv-format{display:none}.fcl-premium-strip .fcl-tv-bat,.fcl-premium-strip .fcl-tv-bowl{padding:3px 4px;gap:1px}.fcl-premium-strip .fcl-tv-team small{font-size:.65em}.fcl-premium-strip .fcl-tv-line strong{font-size:.92em}.fcl-premium-strip .fcl-tv-score strong{font-size:1.55em}.fcl-premium-strip .fcl-tv-over small{font-size:.67em}}
+                @media(max-width:700px){.fcl-tv-strip.fcl-premium-strip{left:2px;right:2px;bottom:2px;grid-template-columns:minmax(30px,.55fr) minmax(44px,.8fr) minmax(0,2.5fr) minmax(30px,.55fr) minmax(0,2.3fr);font-size:9px;gap:2px;padding:2px}.fcl-premium-strip .fcl-tv-format{display:none}.fcl-premium-strip .fcl-tv-bat,.fcl-premium-strip .fcl-tv-bowl{padding:2px 4px;gap:1px}.fcl-premium-strip .fcl-tv-line strong{font-size:.92em}}
               `}</style>
             </div>
           </div>
@@ -1068,12 +1133,12 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             {specialTitle && <div className="fcl-special-title">{specialTitle}</div>}
             <h2>{reportTitle}</h2>
           </div>
-          <div className="fcl-final-info">{finalMeta.map(([label,value])=><div key={label} className={label==='TOSS'||label==='POWERPLAY'?'fcl-final-wide':undefined}><small>{label}</small><b>{value}</b></div>)}</div>
+          <div className="fcl-final-info">{finalMeta.map(([label,value])=><div key={label} className={label==='TOSS'||label==='POWERPLAY'?'fcl-final-wide':undefined}><small>{label}</small>{label==='POWERPLAY' && showPpCards ? <div className="fcl-pp-cards">{ppCards.map(pp=><span key={pp.over}><b>{ppLabel(pp.mode)}</b><small>OVER {pp.over}</small></span>)}</div>:<b>{value}</b>}</div>)}</div>
           <div className="fcl-final-teams">{match.innings.map((inn,i) => { const scoreText = scoreTextOf(inn); return <section key={i} className="fcl-final-team">
             <header style={{background:i===0?'linear-gradient(120deg,#0a3970,#078ec3)':'linear-gradient(120deg,#671a35,#c33c45)'}}><b style={{fontSize:fitFinalTeamSize(inn.team)}}>{inn.team}</b><strong style={{fontSize:fitFinalScoreSize(scoreText)}}>{scoreText}</strong></header>
-            <div className="v8-innings-tables"><div><h4>BATTING</h4><table><thead><tr><th>BATTER</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead><tbody>{inn.batters.map((b,j)=><tr key={j}><td>{b.name.replace(/\*$/, '')}{b.out===false?'*':''}{b.out!==false && dismissalByInnings[i].get(j) && <span className={styles.dismissalInfo}>{dismissalByInnings[i].get(j)} · Est.</span>}</td><td>{b.runs}</td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td></tr>)}</tbody></table>
+            <div className="v8-innings-tables"><div><h4>BATTING</h4><table><thead><tr><th>BATTER</th><th>R</th><th>B</th><th>4s</th><th>6s</th></tr></thead><tbody>{inn.batters.map((b,j)=><tr key={j}><td>{b.name.replace(/\*$/, '')}{b.out===false?'*':''}{b.out!==false && dismissalByInnings[i].get(j) && <span className={styles.dismissalInfo}>{dismissalByInnings[i].get(j)}</span>}</td><td>{b.runs}</td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td></tr>)}</tbody></table>
             </div><div><h4>BOWLING · {bowlingTeamName(i)}</h4><table><thead><tr><th>BOWLER</th><th>O</th><th>R</th><th>W</th></tr></thead><tbody>{finalBowling(i).map((b,j)=><tr key={j}><td>{b.name}{b.remark ? ` (${b.remark})` : ""}</td><td>{b.overs}</td><td>{b.runs}</td><td>{b.wickets}</td></tr>)}</tbody></table>
-            {!finalBowling(i).length && <p className="fcl-final-meta">Bowling figures not recorded</p>}</div></div>
+            {!finalBowling(i).length && <p className="fcl-final-meta">Bowling figures not recorded</p>}{inn.batters.length>finalBowling(i).length+1 && <div className="fcl-innings-highlights"><h4>INNINGS HIGHLIGHTS</h4><div>{inningsHighlights(i).map(([label,value])=><span key={label}><small>{label}</small><b>{value}</b></span>)}</div></div>}</div></div>
           <div className="fcl-fow fcl-inline-fow"><h4>FALL OF WICKETS</h4><div className="fcl-fow-list">{fowEntries(i).map(e=><span key={e.wicket} className="fcl-fow-chip" style={{['--wicket-tone' as string]:wicketTone(e.wicket)}}><span>{e.wicket}-{e.scoreText.split('/')[0]}</span><strong>{e.batter}</strong><small>{e.over} Ov</small></span>)}{!fowEntries(i).length&&<p>{fowText(i)}</p>}</div></div>{i===0&&<div className="fcl-target-band">TARGET ~&gt; {target}</div>}
           </section>; })}</div>
 
@@ -1086,7 +1151,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             <line x1={finalWorm.L} x2={finalWorm.W-finalWorm.R} y1={finalWorm.targetY} y2={finalWorm.targetY} stroke="var(--accent)" strokeDasharray="4 3"/><text x={finalWorm.W-finalWorm.R} y={finalWorm.targetY-3} textAnchor="end" fontSize="8" fill="var(--accent)">TARGET {finalWorm.target}</text>
             {finalWorm.lines.map((points,i)=><polyline key={i} points={points} fill="none" stroke={theme==='light'?(i?'#a86b00':'#007c9c'):(i?'#ffc74b':'#2de9ff')} strokeWidth="2.3"/>)}{finalWorm.wk.map((w,i)=><circle key={i} cx={w.cx} cy={w.cy} r="2.7" fill="#ef4444" stroke="white" strokeWidth=".7"/>)}
           </svg><p><span style={{color:theme==='light'?'#007c9c':'#2de9ff'}}>● {shortTeams[0]}</span> · <span style={{color:theme==='light'?'#a86b00':'#ffc74b'}}>● {shortTeams[1]}</span> · <span style={{color:'#ef4444'}}>●</span> Wicket · Overs</p></div><div className="fcl-final-awards"><div><small>MAN OF THE MATCH</small><b>{match.mom?.name || 'Not provided'}</b>{match.mom?.impact && <span>{match.mom.impact}</span>}</div><div><small>COOL PLAYER OF THE MATCH</small><b>{match.cpom?.name || 'Not provided'}</b>{match.cpom?.impact && <span>{match.cpom.impact}</span>}</div></div>
-          </div><p className="fcl-final-meta">©️FCL ONLINE{match.inferredBalls ? ' · Some balls faced inferred.' : ''}</p>
+          </div><>{dismissalByInnings.some(m=>m.size>0)&&<p className="fcl-dismissal-note">Dismissal details are simulated, not official records.</p>}</><p className="fcl-final-meta fcl-premium-footer">©️ FCL ONLINE{match.inferredBalls ? ' · Some balls faced inferred.' : ''}</p>
         </div>
       </div>}
       {ended && summaryClosed && <button type="button" className="fcl-reopen" onClick={() => {setSelectedMoment(null);setSummaryClosed(false);}}>VIEW FINAL SCORECARD</button>}
@@ -1159,6 +1224,14 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 .fcl-final-light .fcl-final-awards>div:last-child{background:linear-gradient(145deg,#effbff,#d5eff7);border-color:#2189a8;box-shadow:none}.fcl-final-light .fcl-final-awards>div:last-child small{background:#bce5f2;border-color:#2189a8;color:#08465d;text-shadow:none}.fcl-final-light .fcl-final-awards>div:last-child small::before{color:#08465d}.fcl-final-light .fcl-final-awards>div:last-child b{color:#075b78;text-shadow:none}.fcl-final-light .fcl-final-awards>div:last-child span{color:#284e60}
 .fcl-final-dark .fcl-final-awards>div:first-child{background:linear-gradient(145deg,#302719,#151e2c);border-color:#cda64c;box-shadow:none}.fcl-final-dark .fcl-final-awards>div:first-child small{background:#59421f;border-color:#cda64c;color:#fff0bc;text-shadow:none}.fcl-final-dark .fcl-final-awards>div:first-child small::before{color:#fff0bc}.fcl-final-dark .fcl-final-awards>div:first-child b{color:#ffda75;text-shadow:none}.fcl-final-dark .fcl-final-awards>div:first-child span{color:#f2e4c5}
 .fcl-final-dark .fcl-final-awards>div:last-child{background:linear-gradient(145deg,#103446,#0a2137);border-color:#37b9da;box-shadow:none}.fcl-final-dark .fcl-final-awards>div:last-child small{background:#164d65;border-color:#37b9da;color:#d2f7ff;text-shadow:none}.fcl-final-dark .fcl-final-awards>div:last-child small::before{color:#d2f7ff}.fcl-final-dark .fcl-final-awards>div:last-child b{color:#75e7ff;text-shadow:none}.fcl-final-dark .fcl-final-awards>div:last-child span{color:#c6e8f2}
+
+/* Premium final scorecard: scoped to the report only. */
+.fcl-final-sheet .fcl-final-inner{padding:18px; border:1px solid #46cfff; border-radius:18px; box-shadow:0 0 24px #31caff66,0 18px 55px #0008;background:radial-gradient(ellipse at 0 0,#126cba66,transparent 50%),radial-gradient(ellipse at 100% 100%,#0c786544,transparent 48%),linear-gradient(var(--veil),var(--veil)),url('/fcl-summary-stadium.webp') center/cover;}
+.fcl-final-dark{--surface:#081f3c;--sub:#123d62;--border:#3783ac;--veil:#041328d9}.fcl-final-light{--surface:#f5faff;--sub:#dcecf8;--border:#8bbbd7;--veil:#e0eef9d9}
+.fcl-final-sheet .fcl-final-head{padding:10px 14px;border-radius:10px;background:linear-gradient(125deg,#041b36,#10557c);border:1px solid #42c8e9;box-shadow:inset 0 1px 1px #99efff99;color:white}.fcl-final-sheet .fcl-final-brand,.fcl-final-sheet .fcl-final-brand em{color:#d8f7ff}.fcl-final-sheet .fcl-final-inner h2{padding:12px 16px;line-height:1.25;overflow-wrap:anywhere;text-shadow:none}.fcl-final-sheet .fcl-final-info{gap:7px;margin:8px 0}.fcl-final-sheet .fcl-final-info>div{padding:9px 12px;border-radius:8px;min-width:0;overflow-wrap:anywhere}.fcl-final-sheet .fcl-final-wide{align-items:center;flex-wrap:wrap}.fcl-final-sheet .fcl-final-wide small{white-space:nowrap}.fcl-pp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:6px;flex:1;min-width:0}.fcl-pp-cards>span{padding:7px 9px;border:1px solid #39b9dd;border-radius:8px;text-align:center;background:var(--surface);display:grid;gap:3px}.fcl-pp-cards>span:nth-child(even){border-color:#d2aa50}.fcl-final-sheet .fcl-pp-cards small{background:none;border:0;box-shadow:none;padding:0;color:var(--accent)}
+.fcl-final-sheet .fcl-final-teams{gap:10px}.fcl-final-sheet .fcl-final-team{border-radius:12px;box-shadow:0 0 9px #37bbec38;overflow:hidden}.fcl-final-sheet .fcl-final-team header{padding:12px 16px;gap:10px;box-shadow:inset 0 1px 2px #c9f7ff99,0 3px 8px #00172c55}.fcl-final-sheet .fcl-final-team header b,.fcl-final-sheet .fcl-final-team header strong{line-height:1.25;overflow-wrap:anywhere;white-space:normal;text-overflow:clip}.fcl-final-sheet .v8-innings-tables{gap:8px;padding:7px}.fcl-final-sheet .v8-innings-tables>div{min-width:0}.fcl-final-sheet .fcl-final-team h4{padding:7px 9px;border-radius:5px;font-size:11px;line-height:1.3}.fcl-final-sheet .fcl-final-team td,.fcl-final-sheet .fcl-final-team th{padding:5px 8px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}.fcl-final-sheet .fcl-final-team td:first-child span{font-size:.83em;line-height:1.35;color:var(--muted)}.fcl-innings-highlights{margin-top:9px;border:1px solid var(--border);border-radius:8px;padding:6px;background:var(--surface)}.fcl-innings-highlights>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px 3px}.fcl-innings-highlights span{text-align:center;min-width:0}.fcl-innings-highlights small{display:block;color:var(--muted);font-size:9px}.fcl-innings-highlights b{display:block;font-size:17px;color:var(--accent);margin-top:4px}
+.fcl-final-sheet .fcl-inline-fow{padding:7px 9px 10px}.fcl-final-sheet .fcl-fow-chip{padding:8px 6px;line-height:1.25;box-shadow:inset 0 1px 1px #ffffff44,0 0 5px #41cfff33}.fcl-final-sheet .fcl-fow-chip span{font-size:14px;line-height:1.25}.fcl-final-sheet .fcl-target-band{margin:4px auto 9px;width:fit-content;padding:8px 24px;border:1px solid #45cfee;border-radius:999px;background:var(--surface);box-shadow:0 0 10px #35c9ea55}.fcl-final-sheet .fcl-final-result{padding:12px 16px;line-height:1.3;border:1px solid #d9b34f;border-radius:9px;background:linear-gradient(110deg,var(--surface),var(--sub),var(--surface));box-shadow:0 0 10px #dcb44b44;text-shadow:none}.fcl-final-sheet .fcl-final-chart{padding:9px;border-radius:10px;box-shadow:0 0 9px #2ac9ef33}.fcl-final-sheet .fcl-final-bottom{gap:8px}.fcl-final-sheet .fcl-final-bottom .fcl-final-awards>div{padding:9px 12px;border-radius:10px;box-shadow:inset 0 1px 2px #ffffff66,0 0 9px #3dcaff33}.fcl-final-sheet .fcl-final-awards small{padding:5px 10px;line-height:1.3}.fcl-final-sheet .fcl-final-awards b{padding:3px 0;line-height:1.25;overflow-wrap:anywhere}.fcl-final-sheet .fcl-premium-footer{padding:10px 14px;margin:7px 0 0;border:1px solid var(--border);border-radius:8px;text-align:center;font-size:13px;font-weight:900;letter-spacing:.05em}.fcl-dismissal-note{font-size:10px;line-height:1.4;text-align:center;color:var(--fg);margin:8px 5px}
+@media(max-width:700px){.fcl-final-sheet .fcl-final-inner{padding:9px}.fcl-final-sheet .fcl-final-info>div{padding:6px 8px}.fcl-final-sheet .fcl-final-team header{padding:8px 9px}.fcl-final-sheet .v8-innings-tables{padding:4px;gap:4px}.fcl-final-sheet .fcl-final-team td,.fcl-final-sheet .fcl-final-team th{padding:4px 3px}.fcl-final-sheet .fcl-final-team h4{padding:5px;font-size:9px}.fcl-final-sheet .fcl-final-bottom .fcl-final-awards>div{padding:6px}.fcl-final-sheet .fcl-final-awards small{padding:4px}.fcl-final-sheet .fcl-final-head{padding:7px}.fcl-final-sheet .fcl-final-info{gap:4px}.fcl-pp-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.fcl-final-sheet .fcl-final-inner h2{padding:8px}.fcl-final-sheet .fcl-fow-chip{padding:6px 4px}}
 `}</style>
       <p className={`${styles.disclaimer} ${styles.desktopDisclaimer}`}>ⓘ Virtual reconstruction using the match summary: delivery order, bowling allocation and shot descriptions are generated and may differ from recorded figures. Crowd sound is synthesised, background is illustrative photography, no real player footage. Shortcuts: Space play/pause · ←/→ ball · Shift+←/→ over · F fullscreen · M mute.</p>
     </section>
