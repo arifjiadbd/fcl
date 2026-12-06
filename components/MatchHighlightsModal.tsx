@@ -197,40 +197,6 @@ function SilverCoin({ playing, flipping, landed, face }: { playing: boolean; fli
   </div></div>;
 }
 
-// Display the actual auto-layout PNG renderer, not a second approximation of it.
-function AutoLayoutScorecardPreview({ match, theme, renderScorecard, children }: {
-  match: ReplayMatch; theme: 'light' | 'dark'; renderScorecard: () => Promise<HTMLCanvasElement>; children: ReactNode;
-}) {
-  const host = useRef<HTMLDivElement>(null);
-  const renderer = useRef(renderScorecard);
-  renderer.current = renderScorecard;
-  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  useEffect(() => {
-    let cancelled = false;
-    const element = host.current;
-    setStatus('loading');
-    element?.replaceChildren();
-    void renderer.current().then(canvas => {
-      if (cancelled || !element) return;
-      canvas.style.cssText = 'display:block;width:100%;height:auto;max-width:1080px;margin:0 auto;';
-      canvas.setAttribute('aria-hidden', 'true');
-      element.replaceChildren(canvas);
-      setStatus('ready');
-    }).catch(error => {
-      if (cancelled) return;
-      console.error('FCL scorecard preview:', error);
-      setStatus('error');
-    });
-    return () => { cancelled = true; element?.replaceChildren(); };
-  }, [match, theme]);
-  return <>
-    {status === 'loading' && <p className="fcl-final-meta" role="status">Preparing scorecard preview…</p>}
-    {status === 'error' && <p className="fcl-final-meta" role="status">Image preview unavailable. Recorded scorecard is shown below.</p>}
-    <div ref={host} className="fcl-auto-layout-preview" style={{width:'100%',margin:'0 auto'}} />
-    <div style={status === 'ready' ? {position:'absolute',width:1,height:1,padding:0,margin:-1,overflow:'hidden',clipPath:'inset(50%)',whiteSpace:'normal',border:0} : undefined}>{children}</div>
-  </>;
-}
-
 export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const balls = useMemo(() => buildReplayBalls(match), [match]);
   const firstLength = useMemo(() => balls.filter(b => b.inningsIndex === 0).length, [balls]);
@@ -708,7 +674,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     const inn=match.innings[i], balls=inn.overs.split('.').map(Number), legal=(balls[0]||0)*6+(balls[1]||0);
     return [['FOURS',String(inn.batters.reduce((n,b)=>n+b.fours,0))],['SIXES',String(inn.batters.reduce((n,b)=>n+b.sixes,0))],['RUN RATE',legal?(inn.total*6/legal).toFixed(2):'—']];
   };
-  const renderScorecard = async (): Promise<HTMLCanvasElement> => {
+  const downloadSummary = async () => {
+    try {
       if (document.fonts) await document.fonts.ready;
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
@@ -871,12 +838,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       ctx.save();const rim=ctx.createLinearGradient(0,0,W,canvas.height);rim.addColorStop(0,'#41eaff');rim.addColorStop(.28,'#e9cc79');rim.addColorStop(.55,'#62baff');rim.addColorStop(.8,'#e9cc79');rim.addColorStop(1,'#41eaff');ctx.strokeStyle=rim;ctx.shadowColor='#31ceff';ctx.shadowBlur=12;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(12,12,W-24,canvas.height-24,14);ctx.stroke();ctx.restore();
       const offsetY=(canvas.height-design.height*contentScale)/2;
       ctx.save();ctx.translate(0,offsetY);ctx.scale(contentScale,contentScale);design.tasks.forEach(draw=>draw());ctx.restore();
-      return canvas;
-  };
-
-  const downloadSummary = async () => {
-    try {
-      const canvas = await renderScorecard();
       const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/png'));
       if(!blob)throw new Error('Image export failed');
       const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=scorecardFilename(match);document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -1172,11 +1133,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
       <footer className={styles.controls}>{replayControls(false)}</footer>
       {ended && !summaryClosed && !selectedMoment && !milestoneActive && (summaryOnly || skipResult || finishPhase>=3) && <div className={`fcl-final-sheet fcl-final-${theme} fcl-final-instant`} role="region" aria-label="Final match scorecard">
-        <div className="fcl-final-inner" style={{width:'min(100%, 1120px)'}}> 
-          <div className="fcl-final-head" style={{marginBottom:8,justifyContent:'flex-end'}}><div className="fcl-final-actions" style={{width:'100%'}}><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={() => setSummaryClosed(true)}>✕ Close</button></div></div>
+        <div className="fcl-final-inner">
+          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● LIVE TV</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={() => setSummaryClosed(true)}>✕ Close</button></div></div>
           {manualSummary&&<textarea className={styles.resultText} readOnly value={shortSummary} onFocus={e=>e.currentTarget.select()} aria-label="Short match summary"/>}
-          <AutoLayoutScorecardPreview match={match} theme={theme} renderScorecard={renderScorecard}>
-          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><span className="fcl-export-live">● LIVE TV</span></div>
           <div className="fcl-final-hero">
             
             {specialTitle && <div className="fcl-special-title">{specialTitle}</div>}
@@ -1201,9 +1160,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             {finalWorm.lines.map((points,i)=><polyline key={i} points={points} fill="none" stroke={theme==='light'?(i?'#a86b00':'#007c9c'):(i?'#ffc74b':'#2de9ff')} strokeWidth="2.3"/>)}{finalWorm.wk.map((w,i)=><circle key={i} cx={w.cx} cy={w.cy} r="2.7" fill="#ef4444" stroke="white" strokeWidth=".7"/>)}
           </svg><p><span style={{color:theme==='light'?'#007c9c':'#2de9ff'}}>● {shortTeams[0]}</span> · <span style={{color:theme==='light'?'#a86b00':'#ffc74b'}}>● {shortTeams[1]}</span> · <span style={{color:'#ef4444'}}>●</span> Wicket · Overs</p></div><div className="fcl-final-awards"><div><small>MAN OF THE MATCH</small><b>{match.mom?.name || 'Not provided'}</b>{match.mom?.impact && <span>{match.mom.impact}</span>}</div><div><small>COOL PLAYER OF THE MATCH</small><b>{match.cpom?.name || 'Not provided'}</b>{match.cpom?.impact && <span>{match.cpom.impact}</span>}</div></div>
           </div><>{dismissalByInnings.some(m=>m.size>0)&&<p className="fcl-dismissal-note">Dismissal details are simulated, not official records.</p>}</><p className="fcl-final-meta fcl-premium-footer">©️ FCL ONLINE{match.inferredBalls ? ' · Some balls faced inferred.' : ''}</p>
-          </AutoLayoutScorecardPreview>
-          {summaryOnly && <p className="fcl-final-meta">Recorded figures only; no rule-consistent replay sequence available.</p>}
-          {match.inferredBalls && <p className="fcl-final-meta">Some balls faced inferred.</p>}
         </div>
       </div>}
       {ended && summaryClosed && <button type="button" className="fcl-reopen" onClick={() => {setSelectedMoment(null);setSummaryClosed(false);}}>VIEW FINAL SCORECARD</button>}
