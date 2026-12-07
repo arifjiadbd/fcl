@@ -219,6 +219,7 @@ type ScorecardInput = {
   bowling: [ScFig[], ScFig[]];
   bowlingTeams: [string, string];
   fow: [ScFow[], ScFow[]];
+  dismissals: [Map<number, string>, Map<number, string>];
   footer: string;
   assets: { logo: string; stadium: string };
 };
@@ -336,14 +337,20 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
     if (logo) { const r = Math.min(ls / logo.width, ls / logo.height); c.save(); c.shadowColor = P.cyan; c.shadowBlur = 14; c.drawImage(logo, X0 + 4, y + (h - logo.height * r) / 2, logo.width * r, logo.height * r); c.restore(); }
     const tx = X0 + 4 + ls + 12;
     const w1 = T('FCL', tx, y + h * .56, { size: h * .56, w: 900, italic: true, color: P.text, glow: dark ? P.cyan : undefined, blur: 14 });
-    T('ONLINE', tx + w1 + 10, y + h * .56, { size: h * .50, w: 800, italic: true, color: P.cyan, glow: dark ? P.cyan : undefined, blur: 12 });
+    const w2 = T('ONLINE', tx + w1 + 10, y + h * .56, { size: h * .50, w: 800, italic: true, color: P.cyan, glow: dark ? P.cyan : undefined, blur: 12 });
     T('OFFICIAL FACEBOOK CRICKET LEAGUE APP', tx + 2, y + h * .80, { size: h * .15, w: 700, color: P.muted, max: 360 });
-    const dx = tx + 395;
-    c.fillStyle = P.line; c.fillRect(dx, y + h * .16, 2, h * .68);
-    T('Same Passion', dx + 18, y + h * .44, { size: h * .26, w: 600, italic: true, color: P.text, max: 200 });
-    T('New Era', dx + 36, y + h * .74, { size: h * .28, w: 700, italic: true, color: P.cyan, max: 200 });
-    // LIVE TV pill
+    // Two-line brand slogan, immediately beside FCL ONLINE.
     const pw = Math.min(190, h * 2.3), ph = Math.min(46, h * .56), px = X0 + IW - pw - 4, py = y + (h - ph) / 2;
+    const dx = tx + w1 + 10 + w2 + 16;
+    c.save(); c.strokeStyle = dark ? '#4196c8' : '#237ca7'; c.lineWidth = 1.7;
+    c.beginPath(); c.moveTo(dx, y + h * .22); c.lineTo(dx, y + h * .77); c.stroke(); c.restore();
+    const sx = dx + 14, sloganMax = Math.max(30, px - sx - 16);
+    c.font = font(h * .25, 800, true);
+    const sloganW = Math.min(sloganMax, Math.max(c.measureText('Same Passion').width, c.measureText('New Era').width));
+    const sloganCenter = sx + sloganW / 2;
+    T('Same Passion', sloganCenter, y + h * .45, { size: h * .25, w: 800, italic: true, color: dark ? '#ffffff' : P.text, align: 'center', max: sloganMax, min: 9 });
+    T('New Era', sloganCenter, y + h * .70, { size: h * .25, w: 800, italic: true, color: dark ? '#35e6ef' : P.cyan, align: 'center', max: sloganMax, min: 9 });
+    // LIVE TV pill
     c.save(); c.shadowColor = 'rgba(255,60,80,.85)'; c.shadowBlur = 16; c.fillStyle = lin(px, py, px, py + ph, [[0, '#ff4d5e'], [1, '#b3122a']]); rr(px, py, pw, ph, 9); c.fill(); c.restore();
     c.lineWidth = 1.5; c.strokeStyle = 'rgba(255,255,255,.55)'; rr(px, py, pw, ph, 9); c.stroke();
     c.fillStyle = '#fff'; c.beginPath(); c.arc(px + ph * .5, py + ph / 2, ph * .15, 0, 7); c.fill();
@@ -410,19 +417,19 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
       if (t.icon === 'gear') { c.beginPath(); c.arc(ix, iy, ir * .55, 0, 7); c.stroke(); for (let a = 0; a < 8; a++) { const an = a * Math.PI / 4; c.beginPath(); c.moveTo(ix + Math.cos(an) * ir * .8, iy + Math.sin(an) * ir * .8); c.lineTo(ix + Math.cos(an) * ir * 1.2, iy + Math.sin(an) * ir * 1.2); c.stroke(); } }
       if (t.icon === 'glass') { c.beginPath(); c.moveTo(ix - ir * .8, iy - ir); c.lineTo(ix + ir * .8, iy - ir); c.lineTo(ix, iy); c.lineTo(ix + ir * .8, iy + ir); c.lineTo(ix - ir * .8, iy + ir); c.lineTo(ix, iy); c.closePath(); c.stroke(); }
       c.restore();
-      const tx = x + 12 + h * .20 + ir + 10, tw = w - (tx - x) - 8;
-      T(t.k, tx, y + h * .33, { size: h * .21, w: 800, color: P.muted, max: tw });
+      const tx = x + 12 + h * .20 + ir + 7, tw = w - (tx - x) - 8;
+      T(t.k, tx, y + h * .32, { size: h * .25, w: 900, color: P.muted, max: tw });
       if (t.sub) {
-        T(t.v, tx, y + h * .60, { size: h * .26, w: 900, color: P.text, max: tw, min: 9 });
-        T(t.sub, tx, y + h * .86, { size: h * .21, w: 700, color: P.text, max: tw, min: 8, alpha: .9 });
-      } else T(t.v, tx, y + h * .74, { size: h * .31, w: 900, color: P.text, max: tw, min: 9 });
+        T(t.v, tx, y + h * .60, { size: h * .31, w: 900, color: P.text, max: tw, min: 9 });
+        T(t.sub, tx, y + h * .89, { size: h * .24, w: 800, color: P.text, max: tw, min: 8, alpha: .9 });
+      } else T(t.v, tx, y + h * .77, { size: h * .38, w: 900, color: P.text, max: tw, min: 9 });
       x += w + gap;
     }
     y += h + (hasPP ? 6 * f : G);
     if (hasPP) {
       c.fillStyle = P.panel; rr(X0, y, IW, hPP, 9); c.fill(); c.lineWidth = 1.4; c.strokeStyle = P.gold; rr(X0, y, IW, hPP, 9); c.stroke();
-      T('POWERPLAY', X0 + 14, y + hPP * .68, { size: hPP * .42, w: 900, color: P.gold });
-      T(d.meta.powerplay as string, X0 + 14 + 120 * f, y + hPP * .68, { size: hPP * .46, w: 800, color: P.text, max: IW - 150 * f - 24, min: 9 });
+      const ppLabelW = T('POWERPLAY', X0 + 14, y + hPP * .70, { size: hPP * .50, w: 900, color: P.gold });
+      T(d.meta.powerplay as string, X0 + 14 + ppLabelW + 18, y + hPP * .70, { size: hPP * .55, w: 900, color: P.text, max: IW - ppLabelW - 46, min: 9 });
       y += hPP + G;
     }
   }
@@ -435,7 +442,7 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
     const cw = 120 * f;
     c.fillStyle = lin(X0, 0, X0 + cw, 0, [[0, P.gold2], [1, dark ? '#e7a400' : '#cf9300']]); para(X0 + 1, y + 1, cw, h - 2, h * .3, 'r'); c.fill();
     T('TOSS', X0 + cw / 2 - 4, y + h * .68, { size: h * .52, w: 900, color: dark ? '#10243f' : '#fff', align: 'center' });
-    T((d.toss || 'NOT RECORDED').toUpperCase() + (/[!.]$/.test(d.toss) ? '' : '!!'), X0 + cw + (IW - cw) / 2, y + h * .68, { size: h * .50, w: 900, color: P.gold, align: 'center', max: IW - cw - 30, min: 10, glow: dark ? P.gold2 : undefined, blur: 8 });
+    T((d.toss || 'NOT RECORDED').toUpperCase() + (/[!.]$/.test(d.toss) ? '' : '!!'), X0 + cw + (IW - cw) / 2, y + h * .68, { size: h * .65, w: 900, color: P.gold, align: 'center', max: IW - cw - 30, min: 10, glow: dark ? P.gold2 : undefined, blur: 8 });
     y += h + G;
   }
 
@@ -480,8 +487,8 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
       cols.forEach((col, k) => T(col.k, edges[k], y + pad * .6 + hTh * .70, { size: hs, w: 800, color: P.muted, align: 'right' }));
       return edges;
     };
-    const bCols = [{ k: 'R', w: 50 }, { k: 'B', w: 46 }, { k: '4s', w: 42 }, { k: '6s', w: 42 }];
-    const oCols = [{ k: 'O', w: 54 }, { k: 'R', w: 54 }, { k: 'W', w: 46 }];
+    const bCols = [{ k: 'R', w: 50 }, { k: 'B', w: 46 }, { k: '4s', w: 42 }, { k: '6s', w: 36 }, { k: 'SR', w: 66 }];
+    const oCols = [{ k: 'O', w: 54 }, { k: 'R', w: 54 }, { k: 'W', w: 40 }, { k: 'ECON', w: 65 }];
     const bE = head(bxL, bw, 'BATTING', bCols, P.cyan);
     const oE = head(bxR, ow, `BOWLING · ${d.bowlingTeams[i]}`.toUpperCase(), oCols, P.gold);
     const ry0 = y + pad * .6 + hTh + pad * .4;
@@ -496,16 +503,47 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
       const b = bat[k];
       if (b) {
         if (k === topIdx) { c.fillStyle = P.rowTop; c.fillRect(bxL, ry, bw, rowH); }
+        const dismissal = b.out === false ? 'Not Out' : d.dismissals[i].get(k);
         const nm = b.name.replace(/\*$/, '') + (b.out === false ? '*' : '');
-        T(nm, bxL + 10, tb, { size: fs, w: k === topIdx ? 900 : 700, color: P.text, max: bE[0] - bCols[0].w - bxL - 18 + 0, min: 8 });
-        const vals = [b.runs, b.balls, b.fours, b.sixes];
+        const nameX = bxL + 10;
+        const nameRoom = bE[0] - bCols[0].w - nameX - 8;
+        const nameSize = Math.min(23, Math.max(12, rowH * .70));
+        const nameWeight = k === topIdx ? 900 : 800;
+        if (dismissal) {
+          // Share one baseline; preserve a visible separator and space for both texts.
+          const gap = 7;
+          const sep = '·';
+          const detailSize = Math.min(15, Math.max(10, rowH * .47));
+          c.font = font(detailSize, 700);
+          const sepW = c.measureText(sep).width;
+          const detailW = c.measureText(dismissal).width;
+          c.font = font(nameSize, nameWeight);
+          const naturalName = c.measureText(nm).width;
+          const available = nameRoom - gap * 2 - sepW;
+          const nameBudget = Math.min(naturalName, Math.max(available * .48, available - detailW));
+          const nw = b.out === false ? (() => {
+            c.font = font(nameSize, nameWeight);
+            const starW = c.measureText('*').width;
+            const fitted = T(nm.slice(0, -1), nameX, tb, { size: nameSize, w: nameWeight, color: P.text, max: Math.max(1, nameBudget - starW), min: 9 });
+            return fitted + T('*', nameX + fitted, tb, { size: nameSize, w: nameWeight, color: P.text });
+          })() : T(nm, nameX, tb, { size: nameSize, w: nameWeight, color: P.text, max: nameBudget, min: 9 });
+          const sepX = nameX + nw + gap;
+          T(sep, sepX, tb, { size: detailSize, w: 700, color: P.muted });
+          const detailX = sepX + sepW + gap;
+          T(dismissal, detailX, tb, { size: detailSize, w: 700, color: P.muted, max: nameX + nameRoom - detailX, min: 8 });
+        } else {
+          T(nm, nameX, tb, { size: nameSize, w: nameWeight, color: P.text, max: nameRoom, min: 9 });
+        }
+        const vals = [b.runs, b.balls, b.fours, b.sixes, b.balls ? two(b.runs * 100 / b.balls) : '—'];
         vals.forEach((v, q) => T(String(v), bE[q], tb, { size: fs, w: q === 0 ? 900 : 700, color: q === 0 && k === topIdx ? P.gold : P.text, align: 'right', alpha: q > 1 && !v ? .45 : 1 }));
       }
       const o = bowl[k];
       if (o) {
         if (k === topBowl) { c.fillStyle = P.rowTop; c.fillRect(bxR, ry, ow, rowH); }
-        T(o.name + (o.remark ? ` (${o.remark})` : ''), bxR + 10, tb, { size: fs, w: k === topBowl ? 900 : 700, color: P.text, max: oE[0] - oCols[0].w - bxR - 18, min: 8 });
-        [o.overs, o.runs, o.wickets].forEach((v, q) => T(String(v), oE[q], tb, { size: fs, w: q === 2 ? 900 : 700, color: q === 2 && o.wickets > 0 ? P.gold : P.text, align: 'right' }));
+        T(o.name + (o.remark ? ` (${o.remark})` : ''), bxR + 10, tb, { size: Math.min(23, Math.max(12, rowH * .70)), w: k === topBowl ? 900 : 800, color: P.text, max: oE[0] - oCols[0].w - bxR - 18, min: 8 });
+        const [whole, part] = String(o.overs).split('.').map(Number);
+        const legal = (whole || 0) * 6 + (part || 0);
+        [o.overs, o.runs, o.wickets, legal ? two(o.runs * 6 / legal) : '—'].forEach((v, q) => T(String(v), oE[q], tb, { size: fs, w: q === 2 ? 900 : 700, color: q === 2 && o.wickets > 0 ? P.gold : P.text, align: 'right' }));
       }
     }
     if (!bowl.length) T('Bowling figures not recorded', bxR + 10, ry0 + rowH * .7, { size: fs * .8, w: 600, color: P.dim, italic: true, max: ow - 20 });
@@ -596,10 +634,10 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
       if (kind === 'gold') { c.beginPath(); c.moveTo(ix - ir * .8, iy - ir); c.lineTo(ix + ir * .8, iy - ir); c.quadraticCurveTo(ix + ir * .8, iy + ir * .35, ix, iy + ir * .4); c.quadraticCurveTo(ix - ir * .8, iy + ir * .35, ix - ir * .8, iy - ir); c.closePath(); c.fill(); c.beginPath(); c.arc(ix - ir * .95, iy - ir * .45, ir * .38, Math.PI * .5, Math.PI * 1.5); c.stroke(); c.beginPath(); c.arc(ix + ir * .95, iy - ir * .45, ir * .38, -Math.PI * .5, Math.PI * .5); c.stroke(); c.fillRect(ix - ir * .12, iy + ir * .35, ir * .24, ir * .5); c.fillRect(ix - ir * .55, iy + ir * .85, ir * 1.1, ir * .2); }
       else { c.beginPath(); for (let q = 0; q < 10; q++) { const rad = q % 2 ? ir * .45 : ir * 1.05, an = -Math.PI / 2 + q * Math.PI / 5; c.lineTo(ix + Math.cos(an) * rad, iy + Math.sin(an) * rad); } c.closePath(); c.fill(); }
       c.restore();
-      const tx = ix + ir + 16, tw = ax + aw - tx - 12;
-      T(label, tx, ay + ah * .30, { size: Math.max(9.5, Math.min(ah * .15, 15)), w: 900, color: tone, max: tw, min: 7 });
-      T(a?.name || 'Not provided', tx, ay + ah * .64, { size: Math.min(ah * .32, 34), w: 900, italic: true, color: P.text, max: tw, min: 11 });
-      if (a?.impact) T(a.impact, tx, ay + ah * .88, { size: Math.max(9.5, Math.min(ah * .17, 17)), w: 800, color: P.muted, max: tw, min: 7 });
+      const leftText = ix + ir + 12, tw = ax + aw - leftText - 12, tx = leftText + tw / 2;
+      T(label, tx, ay + ah * .30, { size: Math.max(12, Math.min(ah * .22, 22)), w: 900, color: tone, align: 'center', max: tw, min: 9 });
+      T(a?.name || 'Not provided', tx, ay + ah * .64, { size: Math.min(ah * .32, 34), w: 900, italic: true, color: P.text, align: 'center', max: tw, min: 11 });
+      if (a?.impact) T(a.impact, tx, ay + ah * .88, { size: Math.max(11, Math.min(ah * .23, 23)), w: 800, color: P.muted, align: 'center', max: tw, min: 8 });
     };
     award(y, 'gold', 'MAN OF THE MATCH', d.match.mom);
     award(y + ah + gapA, 'cyan', 'COOL PLAYER OF THE MATCH', d.match.cpom);
@@ -1109,7 +1147,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         bowling: [finalBowling(0), finalBowling(1)],
         bowlingTeams: [bowlingTeamName(0), bowlingTeamName(1)],
         fow: [finalFow(0).map((f, j) => ({ wicket: j + 1, score: f.score, over: String(f.over), batter: f.batter })), finalFow(1).map((f, j) => ({ wicket: j + 1, score: f.score, over: String(f.over), batter: f.batter }))],
-        footer: `© FCL ONLINE${match.inferredBalls ? ' · Some balls faced inferred' : ''}`,
+        dismissals: [dismissalByInnings[0], dismissalByInnings[1]],
+        footer: `© FCL ONLINE${dismissalByInnings.some(m => m.size) ? ' · Dismissals estimated' : ''}${match.inferredBalls ? ' · Some balls faced inferred' : ''}`,
         assets: { logo: '/fcl-logo.png', stadium: '/fcl-summary-stadium.webp' },
       });
       const url = URL.createObjectURL(blob); const a = document.createElement('a');
