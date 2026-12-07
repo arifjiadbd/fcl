@@ -418,7 +418,7 @@ function PlayerRow({
           onOpen(p);
         }
       }}
-      className={`group flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-2.5 text-left transition active:scale-[0.99] sm:p-3 ${
+      className={`bd-player-row group flex w-full cursor-pointer items-center gap-3 rounded-2xl border p-2.5 text-left transition active:scale-[0.99] sm:p-3 ${
         isToday ? "border-emerald-400/50 bg-gradient-to-r from-blue-500/15 to-emerald-500/5" : "bd-row"
       }`}
     >
@@ -520,9 +520,9 @@ function CardStudio({
   const when = daysLeft === 0 ? "আজ" : daysAgo <= daysLeft ? agoLabel(daysAgo) : leftLabel(daysLeft);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[10050] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="bd-panel relative max-h-[94vh] w-full max-w-lg overflow-y-auto rounded-t-[2rem] border p-4 sm:rounded-[2rem] sm:p-6">
+      <div className="bd-panel bd-studio-dialog relative max-h-[94vh] w-full max-w-lg overflow-y-auto rounded-t-[2rem] border p-4 sm:rounded-[2rem] sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 className="bd-head text-base font-black sm:text-lg">🎁 বার্থডে কার্ড</h3>
@@ -589,6 +589,48 @@ function CardStudio({
       </div>
     </div>
   );
+}
+
+function BirthdayCarousel({ children, label }: { children: React.ReactNode[]; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(2);
+  const [page, setPage] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [manualPause, setManualPause] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const count = children.length;
+  const pages = Math.max(1, Math.ceil(count / columns));
+  const current = Math.min(page, pages - 1);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setColumns(Math.max(1, Math.min(8, Math.floor((el.clientWidth + 12) / (el.clientWidth < 480 ? 150 : 184)))));
+    measure();
+    const ro = new ResizeObserver(measure); ro.observe(el);
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReducedMotion(mq.matches); update();
+    mq.addEventListener('change', update);
+    return () => { ro.disconnect(); mq.removeEventListener('change', update); };
+  }, []);
+  useEffect(() => { setPage(0); }, [columns, count]);
+  useEffect(() => {
+    if (pages <= 1 || paused || manualPause || focusWithin || reducedMotion) return;
+    const timer = window.setInterval(() => setPage(p => (p + 1) % pages), 4500);
+    return () => window.clearInterval(timer);
+  }, [pages, paused, manualPause, focusWithin, reducedMotion, current]);
+  return <div ref={ref} className="bd-carousel" aria-label={label} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setFocusWithin(true)} onBlurCapture={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocusWithin(false); }}>
+    <div className="bd-carousel-grid" style={{gridTemplateColumns: `repeat(${Math.min(columns, count)}, minmax(0, 1fr))`}}>
+      {children.slice(current * columns, (current + 1) * columns)}
+    </div>
+    {pages > 1 && <div className="bd-carousel-controls">
+      <span className="bd-faint">{current * columns + 1}–{Math.min(count, (current + 1) * columns)} / {count}</span>
+      <div className="bd-carousel-dots">{Array.from({length: pages}, (_, i) => <button key={i} type="button" aria-label={`Page ${i+1}`} aria-current={i===current ? 'true' : undefined} onClick={() => setPage(i)} className={i===current ? 'active' : ''}/>)}</div>
+      <button type="button" className="bd-btn" aria-label="Previous birthdays" onClick={() => setPage((current + pages - 1) % pages)}>‹</button>
+      <button type="button" className="bd-btn" aria-label={manualPause ? 'Resume automatic birthdays' : 'Pause automatic birthdays'} onClick={() => setManualPause(v => !v)}>{manualPause ? '▶' : 'Ⅱ'}</button>
+      <button type="button" className="bd-btn" aria-label="Next birthdays" onClick={() => setPage((current + 1) % pages)}>›</button>
+    </div>}
+  </div>;
 }
 
 export default function BirthdayPage() {
@@ -864,7 +906,7 @@ export default function BirthdayPage() {
   const starHasPhoto = star ? playerHasPhoto(star, brokenPhotos) : true;
 
   return (
-    <div className={`bd-root ${isDark ? "bd-dark" : "bd-light"} relative min-h-screen overflow-hidden pb-24 selection:bg-blue-500/30`}>
+    <div className={`bd-root ${isDark ? "bd-dark" : "bd-light"} relative min-h-screen overflow-x-clip pb-24 selection:bg-blue-500/30`}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Pacifico&family=Poppins:wght@500;600;700;800&family=Hind+Siliguri:wght@500;600;700&display=swap');`}</style>
       <style>{`
         .bd-root {
@@ -1002,6 +1044,74 @@ export default function BirthdayPage() {
 
         .bd-root .bd-track { background: var(--chip-bg); }
         .bd-root .bd-scroll { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+
+        .bd-root .bd-panel-frame { position: relative; isolation: isolate; }
+        .bd-root .bd-panel-frame::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(135deg, rgba(56,189,248,0.35), rgba(16,185,129,0.22), rgba(245,158,11,0.18)); -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+        .bd-root .bd-festive-corners { position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: .95; }
+        .bd-root .bd-festive-corners.soft { opacity: .65; }
+        .bd-root .bd-confetti { position: absolute; width: 12px; height: 12px; border-radius: 4px; box-shadow: 18px 16px 0 rgba(16,185,129,.18), 40px 40px 0 rgba(37,99,235,.15), 75px 18px 0 rgba(245,158,11,.16), 100px 34px 0 rgba(14,165,233,.14), 70px 56px 0 rgba(16,185,129,.18); }
+        .bd-root .bd-confetti.a { left: 16px; top: 14px; background: rgba(37,99,235,.2); transform: rotate(15deg); }
+        .bd-root .bd-confetti.b { right: 26px; top: 18px; background: rgba(16,185,129,.18); transform: rotate(-15deg); }
+        .bd-root .bd-confetti.c { right: 70px; bottom: 18px; background: rgba(245,158,11,.16); transform: rotate(20deg); }
+        .bd-root .bd-balloon { position: absolute; width: 34px; height: 42px; border-radius: 50% 50% 48% 48%; box-shadow: inset -3px -4px 8px rgba(0,0,0,.08), 0 10px 24px rgba(15,23,42,.08); }
+        .bd-root .bd-balloon::before { content: ""; position: absolute; left: 50%; bottom: -14px; width: 1.5px; height: 16px; background: rgba(71,85,105,.38); transform: translateX(-50%); }
+        .bd-root .bd-balloon::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 8px; height: 7px; background: rgba(15,23,42,.16); clip-path: polygon(50% 100%, 0 0, 100% 0); transform: translateX(-50%); }
+        .bd-root .bd-balloon.left { left: 18px; top: 22px; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.88) 0 14%, #60a5fa 18%, #2563eb 78%); }
+        .bd-root .bd-balloon.right { right: 18px; top: 26px; background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.88) 0 14%, #6ee7b7 18%, #059669 78%); }
+        .bd-root.bd-dark .bd-balloon.left { background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.65) 0 14%, #60a5fa 18%, #1d4ed8 82%); }
+        .bd-root.bd-dark .bd-balloon.right { background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.65) 0 14%, #6ee7b7 18%, #047857 82%); }
+        .bd-root .bd-stat-card { box-shadow: 0 12px 28px rgba(15,23,42,.06); }
+        .bd-root.bd-dark .bd-stat-card { box-shadow: 0 16px 36px rgba(0,0,0,.22); }
+        .bd-root .bd-mini-card { box-shadow: 0 14px 26px rgba(15,23,42,.06); }
+        .bd-root.bd-dark .bd-mini-card { box-shadow: 0 16px 34px rgba(0,0,0,.24); }
+
+        /* FCL shared stadium visual system — Birthday Celebration Edition */
+        .bd-root {--bg:#edf5fc;--surface:#fff;--surface-2:#e9f4fc;--head:#10243d;--sub:#405675;--faint:#526881;--line:#c6d8e8;--line2:#b3cde1;--glass-bg:rgba(255,255,255,.88);--glass-line:#c6dce8;--panel:linear-gradient(135deg,rgba(255,255,255,.96),rgba(235,250,242,.88));--panel-line:#b8d8d0;--g1:#047857;--g2:#15803d;--g3:#4d7c0f;--header-bg:rgba(241,249,255,.95);padding-top:64px;background:linear-gradient(180deg,rgba(238,247,255,.77),#edf5fc 760px),url('/fcl-header-stadium.webp') center top / 100% auto no-repeat,#edf5fc;}
+        .bd-root.bd-dark {--bg:#050e20;--surface:#0d1f37;--surface-2:#132d47;--head:#f8fafc;--text:#e2e8f0;--text2:#d4e2f2;--sub:#b4c8dc;--faint:#9fb5cb;--line:#28435d;--line2:#34536b;--glass-bg:rgba(13,31,55,.86);--glass-line:#294c60;--panel:linear-gradient(135deg,rgba(9,28,49,.97),rgba(6,29,36,.92));--panel-line:#28604f;--g1:#86efac;--g2:#a3e635;--g3:#22d3ee;--header-bg:rgba(5,17,35,.95);background:linear-gradient(180deg,rgba(3,12,29,.35),rgba(5,14,32,.88) 620px,#050e20 1000px),url('/fcl-header-stadium.webp') center top / 100% auto no-repeat,#050e20;}
+        .bd-root .bd-header {top:64px;box-shadow:0 8px 26px #03122822;}
+        .bd-root .bd-header > div,.bd-root .bd-main {max-width:1720px;width:100%;margin-inline:auto;padding-inline:clamp(14px,2.4vw,36px);}
+        .bd-root .bd-main {padding-top:22px;}
+        .bd-root .bd-header .bd-gtext {font-size:clamp(17px,2.2vw,27px);font-weight:900;}
+        .bd-root .bd-gtext,.bd-root .bd-gtext3 {background-image:linear-gradient(100deg,var(--g1),var(--g2),var(--g3),var(--g1));background-size:220% 100%;animation:bdStadiumShine 7s linear infinite;}
+        @keyframes bdStadiumShine {to{background-position:220% 0;}}
+        .bd-root .bd-panel-empty {overflow:hidden;background:linear-gradient(100deg,rgba(244,251,255,.95),rgba(239,250,245,.76)),url('/fcl-header-stadium.webp') center 45% / cover;border-color:var(--panel-line);min-height:220px;}
+        .bd-root.bd-dark .bd-panel-empty {background:linear-gradient(100deg,rgba(3,13,31,.95),rgba(5,30,40,.55)),url('/fcl-header-stadium.webp') center 45% / cover;}
+        .bd-root .bd-panel-empty > :not(.bd-festive-corners) {position:relative;z-index:1;}
+        .bd-root .bd-panel-empty h1 {font-size:clamp(27px,3.6vw,50px);overflow-wrap:anywhere;}
+        .bd-root .bd-panel-frame {border-radius:26px;}
+        .bd-root .bd-panel-frame h2 {overflow-wrap:anywhere;}
+        .bd-root .bd-festive-corners {opacity:.45;overflow:hidden;border-radius:inherit;}
+        .bd-root .bd-balloon {animation:bdBalloonFloat 5s ease-in-out infinite;}
+        .bd-root .bd-balloon.right {animation-delay:-2s;}
+        @keyframes bdBalloonFloat {50%{transform:translateY(8px) rotate(5deg);}}
+        .bd-root .bd-stat-card {border-radius:18px;min-height:104px;box-shadow:0 10px 24px #071a3014;}
+        .bd-root .bd-stat-card:nth-child(2n) {border-top:2px solid #38bdf8;}
+        .bd-root .bd-stat-card:nth-child(2n+1) {border-top:2px solid #34d399;}
+        .bd-root .bd-stat-card:nth-child(4) {border-top-color:#fbbf24;}
+        .bd-root .bd-carousel {padding:14px;border:1px solid var(--glass-line);border-radius:22px;background:var(--glass-bg);min-width:0;}
+        .bd-root .bd-carousel-grid {display:grid;gap:12px;align-items:stretch;}
+        .bd-root .bd-carousel-grid > .bd-mini-card {width:100%;min-width:0;border-radius:17px;display:flex;flex-direction:column;justify-content:space-between;padding:15px 9px;background:linear-gradient(145deg,var(--surface),var(--surface-2));border:1px solid var(--line2);box-shadow:none;}
+        .bd-root .bd-carousel-grid > .bd-mini-card:hover {border-color:var(--em2);box-shadow:0 0 18px #22c55e22;}
+        .bd-root .bd-mini-card .bd-avatar {width:80px;height:80px;max-width:100%;border-color:var(--em2);box-shadow:0 0 15px #22c55e25;}
+        .bd-root .bd-mini-card .bd-head {white-space:normal;overflow-wrap:anywhere;line-height:1.4;font-size:15px;}
+        .bd-root .bd-mini-card .bd-sub {font-size:12px;line-height:1.5;}
+        .bd-root .bd-mini-card .bd-amber-pill {font-size:11px;white-space:normal;}
+        .bd-root .bd-mini-card > div:last-child {flex-wrap:wrap;gap:5px;}
+        .bd-root .bd-carousel-controls {display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;font-size:12px;}
+        .bd-root .bd-carousel-controls > button {border:1px solid var(--line2);border-radius:10px;width:36px;height:36px;font-size:19px;font-weight:800;}
+        .bd-root .bd-carousel-dots {display:flex;gap:6px;flex:1;justify-content:center;}
+        .bd-root .bd-carousel-dots button {width:12px;height:12px;border:1px solid var(--line2);border-radius:50%;background:var(--chip-bg);}
+        .bd-root .bd-carousel-dots button.active {background:#16a34a;border-color:#86efac;}
+        .bd-root .bd-calendar {padding:clamp(12px,2vw,25px);border:1px solid var(--glass-line);border-radius:24px;background:var(--glass-bg);}
+        .bd-root .bd-player-row {min-height:84px;border-radius:16px;}
+        .bd-root .bd-player-row .bd-name {font-size:15px;white-space:normal;overflow-wrap:anywhere;line-height:1.4;}
+        .bd-root .bd-player-row .bd-sub {font-size:12px;}
+        .bd-root .bd-studio-dialog {max-width:620px;max-height:94dvh;}
+        .bd-root .bd-studio-dialog .bd-head {font-size:20px;}
+        .bd-root .bd-studio-dialog .bd-faint {font-size:12px;}
+        .bd-root button:focus-visible,.bd-root a:focus-visible {outline:2px solid var(--em2);outline-offset:3px;}
+        @media(max-width:760px){.bd-root{padding-top:52px;background-size:auto,auto 580px,auto;}.bd-root .bd-header{top:52px;}.bd-root .bd-main{padding-top:14px;}.bd-root .bd-carousel{padding:9px;}.bd-root .bd-carousel-grid{gap:12px;}.bd-root .bd-mini-card .bd-avatar{width:64px;height:64px;}.bd-root .bd-mini-card .bd-head{font-size:13px;}.bd-root .bd-stat-card{min-height:86px;}.bd-root .bd-panel-empty{min-height:190px;}.bd-root .bd-player-row{gap:7px;}.bd-root .bd-player-row .bd-name{font-size:13px;}.bd-root .bd-player-row .bd-sub{font-size:10px;}.bd-root .bd-balloon{width:24px;height:30px;opacity:.65;}.bd-root .bd-studio-dialog{max-width:100%;}}
+        @media(prefers-reduced-motion:reduce){.bd-root .bd-gtext,.bd-root .bd-gtext3,.bd-root .bd-balloon{animation:none;}}
       `}</style>
 
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.18),transparent_65%)]" />
@@ -1032,17 +1142,24 @@ export default function BirthdayPage() {
         </div>
       </header>
 
-      <main className="relative mx-auto max-w-7xl px-3 pt-12 sm:px-6 sm:pt-14">
+      <main className="bd-main relative mx-auto max-w-7xl px-3 pt-12 sm:px-6 sm:pt-14">
         {loading ? (
           <div className="bd-sky2 flex h-64 items-center justify-center font-bold animate-pulse">বার্থডে ডেটা লোড হচ্ছে...</div>
         ) : (
-          <div className="space-y-6 sm:space-y-8">
+          <div className="space-y-7 sm:space-y-9">
             {todayStars.length === 0 ? (
-              <section className="bd-panel-empty min-h-[230px] sm:min-h-[250px] rounded-3xl border p-5 sm:p-10 lg:flex lg:items-center lg:justify-between lg:gap-10">
+              <section className="bd-panel-empty bd-panel-frame min-h-[250px] sm:min-h-[290px] rounded-[2rem] border p-6 sm:p-12 lg:flex lg:items-center lg:justify-between lg:gap-10">
+                <div className="bd-festive-corners" aria-hidden="true">
+                  <span className="bd-confetti a" />
+                  <span className="bd-confetti b" />
+                  <span className="bd-confetti c" />
+                  <span className="bd-balloon left" />
+                  <span className="bd-balloon right" />
+                </div>
                 <div className="text-center lg:text-left">
                   <p className="text-4xl">📅</p>
-                  <h1 className="bd-head mt-2 text-2xl font-black sm:text-4xl">আজ কারো জন্মদিন নেই</h1>
-                  <p className="bd-sub mt-2 max-w-md text-xs leading-relaxed sm:text-sm">
+                  <h1 className="bd-head mt-3 text-3xl font-black sm:text-5xl">আজ কারো জন্মদিন নেই</h1>
+                  <p className="bd-sub mt-3 max-w-lg text-sm leading-relaxed sm:text-[15px]">
                     পরের জন্মদিনগুলো নিচে দেখুন, অথবা মাস বেছে পুরো তালিকা ঘুরে আসুন।
                   </p>
                 </div>
@@ -1062,13 +1179,20 @@ export default function BirthdayPage() {
             ) : (
               <section className="space-y-6">
                 {isGroup && (
-                  <div className="bd-panel relative overflow-hidden rounded-[2rem] border p-5 sm:p-8">
+                  <div className="bd-panel bd-panel-frame relative overflow-hidden rounded-[2rem] border p-6 sm:p-10">
+                    <div className="bd-festive-corners" aria-hidden="true">
+                      <span className="bd-confetti a" />
+                      <span className="bd-confetti b" />
+                      <span className="bd-confetti c" />
+                      <span className="bd-balloon left" />
+                      <span className="bd-balloon right" />
+                    </div>
                     <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
                     <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl" />
 
                     <div className="relative z-10 text-center">
                       <p className="text-3xl sm:text-4xl">🎉🎂🎈</p>
-                      <h1 className="bd-head mt-2 text-2xl font-black leading-tight sm:text-4xl">
+                      <h1 className="bd-head mt-2 text-3xl font-black leading-tight sm:text-5xl">
                         আজ <span className="bd-gtext">{todayStars.length} জনের</span> জন্মদিন!
                       </h1>
                       <p className="bd-text2 mt-1.5 text-xs sm:text-sm">নামে ট্যাপ করুন — তার স্পেশাল উইশ কার্ড দেখুন ও ডাউনলোড করুন</p>
@@ -1135,9 +1259,16 @@ export default function BirthdayPage() {
                 {star && (
                   <div
                     ref={detailRef}
-                    className="bd-panel relative scroll-mt-24 overflow-hidden rounded-[2rem] border p-4 sm:p-8 lg:p-12"
+                    className="bd-panel bd-panel-frame relative scroll-mt-24 overflow-hidden rounded-[2rem] border p-5 sm:p-10 lg:p-14"
                   >
                     <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-blue-500/20 blur-3xl" />
+                    <div className="bd-festive-corners" aria-hidden="true">
+                      <span className="bd-confetti a" />
+                      <span className="bd-confetti b" />
+                      <span className="bd-confetti c" />
+                      <span className="bd-balloon left" />
+                      <span className="bd-balloon right" />
+                    </div>
 
                     <div className="relative z-10 grid items-center gap-6 lg:grid-cols-12 lg:gap-12">
                       <div className="text-center lg:col-span-7 lg:text-left">
@@ -1148,17 +1279,17 @@ export default function BirthdayPage() {
                           🎂 {dateBn}
                         </span>
 
-                        <h2 className="bd-head mt-3 text-3xl font-black leading-tight sm:text-5xl lg:text-6xl">
+                        <h2 className="bd-head mt-3 text-3xl font-black leading-tight sm:text-6xl lg:text-7xl">
                           শুভ জন্মদিন,
                           <br />
                           <span className="bd-gtext3">{star.name}</span> 🎉
                         </h2>
 
-                        <div className="bd-glass relative mx-auto mt-6 max-w-xl rounded-2xl border p-4 text-left backdrop-blur sm:p-5 lg:mx-0">
+                        <div className="bd-glass relative mx-auto mt-6 max-w-2xl rounded-[1.6rem] border p-5 text-left backdrop-blur sm:p-6 lg:mx-0">
                           <span className="absolute -top-3 left-4 rounded-full bg-gradient-to-r from-blue-600 to-emerald-500 px-3 py-0.5 text-[10px] font-black text-white">
                             💌 এফসিএল পরিবারের শুভেচ্ছা
                           </span>
-                          <p className="bd-text pt-1 text-[13px] leading-relaxed sm:text-[15px] sm:leading-8">“{getPlayerWish(star, wishSalt)}”</p>
+                          <p className="bd-text pt-2 text-[14px] leading-7 sm:text-[16px] sm:leading-8">“{getPlayerWish(star, wishSalt)}”</p>
                           <p className="bd-sky mt-2 text-right text-xs font-black sm:text-sm">— FCL Family</p>
                         </div>
 
@@ -1177,14 +1308,14 @@ export default function BirthdayPage() {
                           </div>
                         )}
 
-                        <div className="mt-6 hidden grid-cols-3 gap-4 lg:grid">
+                        <div className="mt-7 hidden grid-cols-3 gap-4 lg:grid">
                           {[
                             { label: "ম্যাচ", value: star.matches, color: "bd-head" },
                             { label: "রান", value: star.runs, color: "bd-sky2" },
                             { label: "উইকেট", value: star.wickets, color: "bd-em2" },
                           ].map((s) => (
-                            <div key={s.label} className="bd-glass rounded-2xl border p-5 backdrop-blur">
-                              <p className={`text-4xl font-black ${s.color}`}>{s.value}</p>
+                            <div key={s.label} className="bd-glass rounded-[1.4rem] border p-6 backdrop-blur shadow-lg shadow-blue-900/5">
+                              <p className={`text-5xl font-black ${s.color}`}>{s.value}</p>
                               <p className="bd-sub mt-1 text-xs font-semibold">{s.label}</p>
                             </div>
                           ))}
@@ -1201,7 +1332,7 @@ export default function BirthdayPage() {
                         </ScaledCard>
 
                         <div className="mx-auto mt-5 max-w-[450px] space-y-3 lg:hidden">
-                          <div className="bd-glass bd-divide grid grid-cols-3 rounded-2xl border py-2.5 text-center">
+                          <div className="bd-glass bd-divide grid grid-cols-3 rounded-[1.4rem] border py-3.5 text-center">
                             <div>
                               <p className="bd-head text-base font-black">{star.matches}</p>
                               <p className="bd-sub text-[10px]">ম্যাচ</p>
@@ -1225,7 +1356,7 @@ export default function BirthdayPage() {
             )}
 
              <section aria-label="বার্থডে পরিসংখ্যান" className="space-y-2.5">
-               <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+               <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6 lg:gap-4">
                  {[
                    { icon: "👥", label: "মোট প্লেয়ার", value: stats.total, color: "bd-head" },
                    { icon: "🎂", label: "জন্মদিন নথিভুক্ত", value: stats.bdayCount, color: "bd-sky2" },
@@ -1237,10 +1368,10 @@ export default function BirthdayPage() {
                    const Tag: any = s.onClick ? "button" : "div";
                    return (
                      <Tag key={s.label} onClick={s.onClick}
-                       className={`bd-glass min-w-0 rounded-xl border px-1.5 py-2 text-center backdrop-blur transition sm:px-2 sm:py-2.5 ${s.onClick ? "cursor-pointer hover:brightness-110" : ""}`}>
-                       <p className="text-sm leading-none sm:text-base">{s.icon}</p>
-                       <p className={`mt-1 text-lg font-black leading-none sm:text-2xl ${s.color}`}>{s.value}</p>
-                       <p className="bd-sub mt-1 text-[9px] font-semibold leading-tight sm:text-[10px]">{s.label}</p>
+                       className={`bd-glass bd-stat-card min-w-0 rounded-2xl border px-2 py-3 text-center backdrop-blur transition sm:px-3 sm:py-4 ${s.onClick ? "cursor-pointer hover:brightness-110" : ""}`}>
+                       <p className="text-base leading-none sm:text-lg">{s.icon}</p>
+                       <p className={`mt-1.5 text-2xl font-black leading-none sm:text-3xl ${s.color}`}>{s.value}</p>
+                       <p className="bd-sub mt-1.5 text-[10px] font-semibold leading-tight sm:text-[11px]">{s.label}</p>
                      </Tag>
                    );
                  })}
@@ -1258,14 +1389,14 @@ export default function BirthdayPage() {
             {upcoming.length > 0 && (
               <section>
                 <div className="mb-3 flex items-end justify-between">
-                  <h2 className="bd-head text-base font-black sm:text-xl">⏳ আসন্ন জন্মদিন</h2>
+                  <h2 className="bd-head text-lg font-black sm:text-2xl">⏳ আসন্ন জন্মদিন</h2>
                   <span className="bd-faint text-[11px]">পরের {upcoming.length} জন</span>
                 </div>
-                <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0">
+                <BirthdayCarousel label="আসন্ন জন্মদিন">
                   {upcoming.map((e, i) => (
                     <div
                       key={e.player.name + i}
-                      className="bd-row group flex flex-col justify-between w-[150px] shrink-0 snap-start rounded-2xl border p-3 text-center transition sm:w-[170px]"
+                      className="bd-row bd-mini-card group flex flex-col justify-between min-w-0 w-full rounded-[1.5rem] border p-3.5 text-center transition"
                     >
                       <button onClick={() => setSelectedPlayerForModal(e.player)} className="w-full">
                         <div className="bd-avatar mx-auto h-16 w-16 overflow-hidden rounded-full border-2 sm:h-[72px] sm:w-[72px]">
@@ -1279,8 +1410,8 @@ export default function BirthdayPage() {
                             }}
                           />
                         </div>
-                        <p className="bd-head mt-2 truncate text-xs font-extrabold sm:text-sm">{e.player.name}</p>
-                        <p className="bd-sub mt-0.5 text-[11px]">
+                        <p className="bd-head mt-2.5 break-words text-sm font-extrabold sm:text-[15px]">{e.player.name}</p>
+                        <p className="bd-sub mt-1 text-[11px] sm:text-xs">
                           {String(e.day).padStart(2, "0")} {MONTH_BN[e.month]}
                         </p>
                       </button>
@@ -1301,7 +1432,7 @@ export default function BirthdayPage() {
                       </div>
                     </div>
                   ))}
-                </div>
+                </BirthdayCarousel>
               </section>
             )}
 
@@ -1309,12 +1440,12 @@ export default function BirthdayPage() {
               <section>
                 <div className="mb-3 flex items-end justify-between">
                   <div>
-                    <h2 className="bd-head text-base font-black sm:text-xl">🕘 সদ্য পেরিয়ে যাওয়া জন্মদিন</h2>
-                    <p className="bd-sub mt-0.5 text-[11px]">মিস করে ফেলেছেন? এখনই কার্ড নামিয়ে নিন</p>
+                    <h2 className="bd-head text-lg font-black sm:text-2xl">🕘 সদ্য পেরিয়ে যাওয়া জন্মদিন</h2>
+                    <p className="bd-sub mt-1 text-[11px] sm:text-xs">মিস করে ফেলেছেন? এখনই কার্ড নামিয়ে নিন</p>
                   </div>
                   <span className="bd-faint text-[11px]">গত ১৫ দিনে {recent.length} জন</span>
                 </div>
-                <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 [scrollbar-width:none] sm:mx-0 sm:px-0">
+                <BirthdayCarousel label="সদ্য পেরিয়ে যাওয়া জন্মদিন">
                   {recent.map((e, i) => (
                     <div
                       key={e.player.name + i}
@@ -1324,7 +1455,7 @@ export default function BirthdayPage() {
                       onKeyDown={(ev) => {
                         if (ev.key === "Enter") setSelectedPlayerForModal(e.player);
                       }}
-                      className="bd-row group w-[150px] shrink-0 cursor-pointer snap-start rounded-2xl border p-3 text-center transition sm:w-[170px]"
+                      className="bd-row bd-mini-card group min-w-0 w-full cursor-pointer rounded-[1.5rem] border p-3.5 text-center transition"
                     >
                       <div className="bd-avatar mx-auto h-16 w-16 overflow-hidden rounded-full border-2 sm:h-[72px] sm:w-[72px]">
                         <img
@@ -1337,8 +1468,8 @@ export default function BirthdayPage() {
                           }}
                         />
                       </div>
-                      <p className="bd-head mt-2 truncate text-xs font-extrabold sm:text-sm">{e.player.name}</p>
-                      <p className="bd-sub mt-0.5 text-[11px]">
+                      <p className="bd-head mt-2.5 break-words text-sm font-extrabold sm:text-[15px]">{e.player.name}</p>
+                      <p className="bd-sub mt-1 text-[11px] sm:text-xs">
                         {String(e.day).padStart(2, "0")} {MONTH_BN[e.month]} • {agoLabel(e.daysAgo)}
                       </p>
                       <button
@@ -1346,22 +1477,22 @@ export default function BirthdayPage() {
                           ev.stopPropagation();
                           setCardEntry(e);
                         }}
-                        className="mt-2 inline-block rounded-full bg-gradient-to-r from-blue-600 to-emerald-500 px-3 py-1 text-[10px] font-black text-white transition hover:brightness-110"
+                        className="mt-3 inline-block rounded-full bg-gradient-to-r from-blue-600 to-emerald-500 px-3.5 py-1.5 text-[10px] font-black text-white transition hover:brightness-110"
                       >
                         🎁 কার্ড নামান
                       </button>
                     </div>
                   ))}
-                </div>
+                </BirthdayCarousel>
               </section>
             )}
 
             {/* ক্যালেন্ডার সেকশন */}
-            <section ref={calendarRef} className="scroll-mt-24">
+            <section ref={calendarRef} className="bd-calendar scroll-mt-24">
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <h2 className="bd-head text-lg font-black sm:text-2xl">📅 বার্থডে ক্যালেন্ডার</h2>
-                  <p className="bd-sub mt-0.5 text-xs">মাস বেছে নিন অথবা নাম লিখে খুঁজুন • যেকোনো প্লেয়ারের 🎁 কার্ড নামানো যাবে</p>
+                  <h2 className="bd-head text-xl font-black sm:text-[28px]">📅 বার্থডে ক্যালেন্ডার</h2>
+                  <p className="bd-sub mt-1 text-[13px] sm:text-sm">মাস বেছে নিন অথবা নাম লিখে খুঁজুন • যেকোনো প্লেয়ারের 🎁 কার্ড নামানো যাবে</p>
                 </div>
                 <div className="relative w-full sm:w-72">
                   <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">🔍</span>
@@ -1417,7 +1548,7 @@ export default function BirthdayPage() {
               <div className="lg:grid lg:grid-cols-12 lg:gap-8">
                 {!search && (
                   <aside className="hidden lg:col-span-3 lg:block">
-                    <div className="bd-box sticky top-20 space-y-1.5 rounded-3xl border p-3">
+                    <div className="bd-box sticky top-20 space-y-2 rounded-[1.7rem] border p-4">
                       {MONTH_BN.map((m, i) => {
                         const active = activeMonthTab === i;
                         const isNow = new Date().getMonth() === i;
@@ -1477,13 +1608,18 @@ export default function BirthdayPage() {
              {/* ছবি ও তথ্য জমা দেওয়ার অংশ — ক্যালেন্ডারের পরে */}
              <section ref={photoSectionRef} id="photo-submit" className="scroll-mt-24 space-y-2">
 
-              <div className="bd-panel relative overflow-hidden rounded-2xl border p-3 sm:p-4">
+              <div className="bd-panel bd-panel-frame relative overflow-hidden rounded-[1.7rem] border p-4 sm:p-5">
+                <div className="bd-festive-corners soft" aria-hidden="true">
+                  <span className="bd-confetti a" />
+                  <span className="bd-confetti b" />
+                  <span className="bd-balloon left" />
+                </div>
                 <div className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-blue-500/15 blur-3xl" />
                 <div className="relative z-10">
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="min-w-0 flex-1">
-                      <h2 className="bd-head text-sm font-black sm:text-base">📸 ছবি সংগ্রহ অভিযান</h2>
-                      <p className="bd-text2 mt-1 text-[11px] leading-relaxed sm:text-xs">
+                      <h2 className="bd-head text-base font-black sm:text-xl">📸 ছবি সংগ্রহ অভিযান</h2>
+                      <p className="bd-text2 mt-1.5 text-[12px] leading-relaxed sm:text-[14px]">
                         মোট <b className="bd-head">{stats.total}</b> জনের মধ্যে{" "}
                         <b className="bd-em2">{stats.withPhoto} জনের</b> ছবি আছে,{" "}
                         <b className="bd-amber">{stats.missing.length} জনের</b> ছবি নেই। ছবি না থাকলে নিচের বাটনে সরাসরি Messenger-এ পাঠিয়ে দিন — আমরা কার্ডে বসিয়ে দেব।
@@ -1499,7 +1635,7 @@ export default function BirthdayPage() {
                         <span className="bd-head text-xs font-black">{stats.pct}%</span>
                       </div>
 
-                      <p className="bd-faint mt-1.5 text-[10px]">
+                      <p className="bd-faint mt-2 text-[11px] sm:text-xs">
                         {stats.busiest >= 0 && (
                           <>
                             📊 সবচেয়ে বেশি জন্মদিন: <b className="bd-text2">{MONTH_BN[stats.busiest]}</b> মাসে ({stats.maxC} জন)

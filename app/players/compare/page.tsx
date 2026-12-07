@@ -75,8 +75,6 @@ type StatDefinition = {
    CONSTANTS
 ================================================================ */
 
-const PRIMARY_BLUE = "#1877F2";
-
 const FALLBACK_PHOTO =
   "/FCL Cricket Avatar Placeholder.jpg";
 
@@ -468,7 +466,7 @@ function PlayerAvatar({
         src={imageSrc}
         alt={player.name}
         loading="lazy"
-        className="h-full w-full object-cover"
+        className="h-full w-full object-contain"
         onError={() => {
           if (imageSrc !== FALLBACK_PHOTO) {
             setImageSrc(FALLBACK_PHOTO);
@@ -554,7 +552,7 @@ function PlayerSelector({
 
   return (
     <div
-      className="cp-selector relative min-w-0 rounded-[22px] border p-3.5 sm:p-4"
+      className={`cp-selector cp-player-selector ${active ? "cp-selector-active" : ""}`}
       style={
         {
           "--accent": color,
@@ -707,362 +705,49 @@ function PlayerSelector({
    STAT ROW
 ================================================================ */
 
-function StatRow({
-  stat,
-  player,
-  isBest,
-  maxValue,
-}: {
-  stat: StatDefinition;
-  player: Player;
-  isBest: boolean;
-  maxValue: number;
-}) {
-  const rawValue = stat.value(player);
-
-  const displayValue =
-    typeof rawValue === "number"
-      ? formatNumber(rawValue)
-      : rawValue;
-
-  const currentValue = stat.compareKey
-    ? getStatValue(player, stat.compareKey)
-    : 0;
-
-  const percentage =
-    stat.compareKey && maxValue > 0
-      ? Math.min(
-          100,
-          Math.max(
-            0,
-            (currentValue / maxValue) * 100
-          )
-        )
-      : 0;
-
-  return (
-    <div className="cp-stat-row border-b py-3 last:border-b-0">
-      <div className="flex items-center justify-between gap-3">
-        {/* Label */}
-
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="text-[13px]">
-            {stat.icon}
-          </span>
-
-          <span className="cp-sub text-[11px] font-semibold">
-            {stat.label}
-          </span>
-        </div>
-
-        {/* Value */}
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span
-            className={`text-right text-xs font-black ${
-              isBest
-                ? "cp-best rounded-lg border px-2 py-1"
-                : stat.color === "amber"
-                ? "cp-amber"
-                : stat.color === "blue"
-                ? "cp-blue"
-                : "cp-head"
-            }`}
-          >
-            {displayValue}
-          </span>
-
-          {isBest && (
-            <span
-              title="Best among selected players"
-              className="text-xs"
-            >
-              🔥
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Performance Bar */}
-
-      {stat.compareKey && (
-        <div className="cp-progress-track mt-2.5 h-1 overflow-hidden rounded-full">
-          <div
-            className={`h-full rounded-full transition-all duration-700 ${
-              isBest
-                ? "bg-[#22c55e]"
-                : stat.color === "amber"
-                ? "bg-[#f59e0b]"
-                : "bg-[#1877F2]"
-            }`}
-            style={{
-              width: `${percentage}%`,
-            }}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ================================================================
-   PLAYER COMPARISON CARD
-================================================================ */
-
-function ComparisonCard({
-  player,
-  index,
-  selectedPlayers,
-  maxValues,
-}: {
-  player: Player | null;
-  index: number;
-  selectedPlayers: Player[];
+function ComparisonBoard({ slots, maxValues, selectedCount }: {
+  slots: (Player | null)[];
   maxValues: Record<StatKey, number>;
+  selectedCount: number;
 }) {
-  const color = PLAYER_COLORS[index];
-
-  if (!player) {
-    return (
-      <div
-        className="cp-empty flex min-h-[650px] flex-col items-center justify-center rounded-[26px] border border-dashed p-6 text-center"
-        style={
-          {
-            "--accent": color,
-          } as React.CSSProperties
-        }
-      >
-        <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-[24px] border border-[#1877F2]/20 bg-[#1877F2]/10 text-4xl">
-          👤
-        </div>
-
-        <h3 className="cp-head text-base font-black">
-          Player {index + 1}
-        </h3>
-
-        <p className="cp-sub mt-3 max-w-[200px] text-xs leading-6">
-          ওপরের সার্চ বক্স থেকে একজন প্লেয়ার নির্বাচন
-          করুন।
-        </p>
-
-        <div className="mt-5 rounded-full border border-[#1877F2]/20 bg-[#1877F2]/10 px-4 py-2">
-          <span className="cp-blue text-[10px] font-black">
-            Awaiting Selection
-          </span>
-        </div>
-      </div>
-    );
-  }
-
-  const points = calculateFclPoints(player);
-
-  const battingAvg = calculateBattingAvg(player);
-
-  const bowlingAvg = calculateBowlingAvg(player);
-
-  const isTopPoints =
-    selectedPlayers.length > 1 &&
-    points > 0 &&
-    points === maxValues.points;
-
+  const gridStyle = { "--cp-count": slots.length } as React.CSSProperties;
   return (
-    <article
-      className="cp-comparison-card group relative flex h-full flex-col overflow-hidden rounded-[26px] border"
-      style={
-        {
-          "--accent": color,
-        } as React.CSSProperties
-      }
-    >
-      {/* Top Gradient */}
-
-      <div
-        className="absolute inset-x-0 top-0 h-[4px]"
-        style={{
-          background: `linear-gradient(90deg, ${color}, #1877F2, transparent)`,
-        }}
-      />
-
-      {/* Ambient Glow */}
-
-      <div
-        className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full opacity-20 blur-[70px]"
-        style={{
-          backgroundColor: color,
-        }}
-      />
-
-      {/* Player Header */}
-
-      <div className="relative border-b border-[#1877F2]/10 p-5">
-        {/* Position */}
-
-        <div className="mb-4 flex items-center justify-between">
-          <span className="cp-sub text-[10px] font-black uppercase tracking-[0.2em]">
-            Comparison Player
-          </span>
-
-          <span
-            className="rounded-lg border px-2.5 py-1 text-[10px] font-black"
-            style={{
-              color,
-              borderColor: `${color}40`,
-              backgroundColor: `${color}12`,
-            }}
-          >
-            #{index + 1}
-          </span>
-        </div>
-
-        {/* Avatar and Name */}
-
-        <div className="flex items-center gap-3">
-          <PlayerAvatar
-            player={player}
-            size="large"
-          />
-
-          <div className="min-w-0 flex-1">
-            <h3
-              className="cp-head truncate text-[16px] font-black tracking-tight"
-              title={player.name}
-            >
-              {player.name}
-            </h3>
-
-            {player.nickName && (
-              <p className="cp-sub mt-1 truncate text-[11px] font-medium">
-                @{player.nickName}
-              </p>
-            )}
-
-            <span className="cp-role mt-2 inline-flex max-w-full items-center truncate rounded-lg border px-2.5 py-1 text-[10px] font-black">
-              🏏 {player.role || "FCL Player"}
-            </span>
+    <section className="cp-matrix" style={gridStyle} aria-label="Head to head comparison">
+      <div className="cp-matrix-grid cp-matrix-header">
+        <div className="cp-matrix-intro"><span>⚔️</span><strong>Head to Head</strong><small>Career statistics</small></div>
+        {slots.map((player, index) => (
+          <div key={index} className="cp-portrait-card" style={{ "--accent": PLAYER_COLORS[index] } as React.CSSProperties}>
+            <span className="cp-slot-number">#{index + 1}</span>
+            {player ? <>
+              <PlayerAvatar player={player} size="large" />
+              <h3 className="cp-head">{player.name}</h3>
+              {player.nickName && <small className="cp-sub">@{player.nickName}</small>}
+              <span className="cp-portrait-role">{player.role || "FCL Player"}</span>
+              <div className="cp-portrait-points"><strong>{formatNumber(calculateFclPoints(player))}</strong><small>FCL POINTS</small></div>
+            </> : <div className="cp-await"><span>👤</span><strong>Player {index + 1}</strong><small>Select above</small></div>}
           </div>
-        </div>
-
-        {/* Points Hero */}
-
-        <div className="cp-points-box relative mt-5 overflow-hidden rounded-2xl border p-4">
-          <div className="relative flex items-center justify-between gap-3">
-            <div>
-              <p className="cp-sub text-[9px] font-black uppercase tracking-[0.18em]">
-                Total FCL Points
-              </p>
-
-              <p className="cp-gradient-text mt-1 text-[29px] font-black leading-none tracking-tight">
-                {formatNumber(points)}
-              </p>
-
-              <p className="cp-sub mt-1 text-[9px] font-bold">
-                Performance Rating Points
-              </p>
-            </div>
-
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/10 text-2xl">
-              {isTopPoints ? "👑" : "⭐"}
-            </div>
-          </div>
-        </div>
-
-        {/* Quick Stats */}
-
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="cp-quick-stat rounded-xl border p-2.5 text-center">
-            <p className="cp-blue text-[16px] font-black">
-              {formatNumber(num(player.runs))}
-            </p>
-
-            <p className="cp-sub mt-1 text-[9px] font-bold">
-              Runs
-            </p>
-          </div>
-
-          <div className="cp-quick-stat rounded-xl border p-2.5 text-center">
-            <p className="cp-amber text-[16px] font-black">
-              {formatNumber(num(player.wickets))}
-            </p>
-
-            <p className="cp-sub mt-1 text-[9px] font-bold">
-              Wickets
-            </p>
-          </div>
-
-          <div className="cp-quick-stat rounded-xl border p-2.5 text-center">
-            <p className="cp-emerald text-[16px] font-black">
-              {formatNumber(num(player.champion))}
-            </p>
-
-            <p className="cp-sub mt-1 text-[9px] font-bold">
-              Titles
-            </p>
-          </div>
-        </div>
+        ))}
       </div>
-
-      {/* Detailed Statistics */}
-
-      <div className="relative flex-1 p-5">
-        <div className="mb-3 flex items-center gap-2">
-          <span className="h-1.5 w-5 rounded-full bg-[#1877F2]" />
-
-          <span className="cp-blue text-[10px] font-black uppercase tracking-[0.15em]">
-            Detailed Statistics
-          </span>
-        </div>
-
-        <div>
-          {STAT_DEFINITIONS.map((stat) => {
-            const compareValue = stat.compareKey
-              ? getStatValue(
-                  player,
-                  stat.compareKey
-                )
-              : 0;
-
-            const maximum = stat.compareKey
-              ? maxValues[stat.compareKey]
-              : 0;
-
-            const isBest =
-              selectedPlayers.length > 1 &&
-              !!stat.compareKey &&
-              maximum > 0 &&
-              compareValue === maximum;
-
-            return (
-              <StatRow
-                key={stat.key}
-                stat={stat}
-                player={player}
-                isBest={isBest}
-                maxValue={maximum}
-              />
-            );
-          })}
-        </div>
+      <div className="cp-matrix-stats" role="table" aria-label="Career statistics">
+        {STAT_DEFINITIONS.map((stat) => (
+          <div className={`cp-matrix-grid cp-matrix-row ${stat.highlight ? "cp-matrix-feature" : ""}`} role="row" key={stat.key}>
+            <div className="cp-metric-label" role="rowheader"><span aria-hidden="true">{stat.icon}</span><span>{stat.label}</span></div>
+            {slots.map((player, index) => {
+              const raw = player ? stat.value(player) : null;
+              const value = player && stat.compareKey ? getStatValue(player, stat.compareKey) : 0;
+              const max = stat.compareKey ? maxValues[stat.compareKey] : 0;
+              const best = !!player && selectedCount > 1 && !!stat.compareKey && max > 0 && value === max;
+              const pct = max > 0 ? Math.max(0, Math.min(100, value / max * 100)) : 0;
+              return <div key={index} role="cell" aria-label={`${player?.name || `Player ${index + 1}`}: ${raw ?? "Not selected"}${best ? ", highest" : ""}`} className={`cp-metric-value ${best ? "cp-metric-best" : ""} ${stat.color ? `cp-metric-${stat.color}` : ""}`} style={{ "--accent": PLAYER_COLORS[index] } as React.CSSProperties}>
+                <strong>{raw === null ? "—" : typeof raw === "number" ? formatNumber(raw) : raw}{best && <span className="cp-best-mark" aria-hidden="true"> ✦</span>}</strong>
+                {player && stat.compareKey && <div className="cp-metric-track"><i style={{ width: `${pct}%` }} /></div>}
+              </div>;
+            })}
+          </div>
+        ))}
       </div>
-
-      {/* Card Footer */}
-
-      <div className="cp-card-footer flex items-center justify-between border-t px-5 py-4">
-        <span className="cp-sub text-[10px] font-bold">
-          FCL Official Statistics
-        </span>
-
-        <span className="cp-blue text-xs font-black">
-          🏏
-        </span>
-      </div>
-
-      {/* Hidden Calculations Reference */}
-
-      <span className="sr-only">
-        Batting Average {battingAvg}.
-        Wickets Per Match {bowlingAvg}.
-      </span>
-    </article>
+      <div className="cp-matrix-footer">🏏 FCL Official Statistics <span>✦ Highest among selected players</span></div>
+    </section>
   );
 }
 
@@ -1176,7 +861,7 @@ function AuctionAnalysis({
   ];
 
   return (
-    <section className="cp-analysis relative mt-10 overflow-hidden rounded-[28px] border p-5 sm:p-8">
+    <section className="cp-analysis relative overflow-hidden rounded-[22px] border p-4 sm:p-6">
       {/* Ambient Glow */}
 
       <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-amber-500/10 blur-[90px]" />
@@ -2271,144 +1956,85 @@ export default function PlayerComparePage() {
           }
         }
 
+
+        /* Rankings stadium theme and compact, aligned comparison layout. */
+        .cp-root {position:relative;isolation:isolate;min-height:100vh;padding-top:calc(var(--fcl-navbar-height,56px) + 16px);padding-bottom:32px;}
+        .cp-root .cp-stage {position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;}
+        .cp-root .cp-stage-image {position:absolute;inset:0 0 auto;height:100vh;background:url('/fcl-header-stadium.webp') center 42% / cover no-repeat;opacity:.88;}
+        .cp-root .cp-stage-shade {position:absolute;inset:0 0 auto;height:110vh;background:linear-gradient(180deg,rgba(2,6,23,.25),rgba(2,6,23,.48) 35%,var(--cp-bg) 100%);}
+        .cp-light .cp-stage-shade {background:linear-gradient(180deg,#ffffff55,#fff);}
+        .cp-flood {position:absolute;top:-90px;width:380px;height:380px;border-radius:50%;background:radial-gradient(circle,#bfdbfe66,#1877f233 38%,transparent 68%);filter:blur(10px);animation:cpFlood 5s ease-in-out infinite;}
+        .cp-flood-left {left:-140px;}.cp-flood-right {right:-140px;animation-delay:1.8s;}
+        @keyframes cpFlood {0%,100%{opacity:.5;transform:scale(1)}50%{opacity:1;transform:scale(1.12)}}
+        .cp-root .cp-shell {position:relative;width:100%;max-width:1400px;margin-inline:auto;padding-inline:24px;box-sizing:border-box;min-width:0;}
+        .cp-root .cp-hero {display:flex;align-items:center;justify-content:space-between;gap:16px;background:none;border:0;margin-bottom:16px;}
+        .cp-hero-title {display:flex;align-items:center;gap:14px;min-width:0;}.cp-title-copy{min-width:0;}
+        .cp-emblem {display:grid;place-items:center;width:62px;height:62px;flex:none;border-radius:50%;font-size:30px;background:radial-gradient(circle at 30% 25%,#22c55e55,#081432);border:1px solid #22c55e88;box-shadow:0 0 28px #22c55e44;}
+        .cp-breadcrumb {display:flex;flex-wrap:wrap;gap:5px;font-size:11px;font-weight:700;color:var(--cp-sub);}.cp-breadcrumb a{color:var(--cp-blue);}
+        .cp-hero h1 {font-size:clamp(26px,3.3vw,44px);font-weight:950;line-height:1.1;letter-spacing:-.035em;margin:4px 0;}.cp-hero p{font-size:12px;font-weight:650;}
+        .cp-green-title{background:linear-gradient(90deg,#22c55e,#a3e635,#22c55e);background-size:200% auto;background-clip:text;-webkit-background-clip:text;color:transparent;animation:cpGreen 5s linear infinite;}
+        @keyframes cpGreen{to{background-position:200% center;}}
+        .cp-light .cp-green-title{background-image:linear-gradient(90deg,#047857,#4d7c0f,#047857);}
+        .cp-root .cp-count-selector,.cp-root .cp-matrix,.cp-root .cp-analysis,.cp-root .cp-selector {background:linear-gradient(160deg,rgba(14,28,64,.78),rgba(6,14,36,.84));border:1px solid rgba(70,120,255,.28);box-shadow:0 12px 32px rgba(0,0,0,.25),inset 0 1px 0 #ffffff0f;}
+        .cp-root.cp-light .cp-count-selector,.cp-root.cp-light .cp-matrix,.cp-root.cp-light .cp-analysis,.cp-root.cp-light .cp-selector{background:linear-gradient(160deg,#fffffff5,#f1f5f9f5);border-color:#cbd5e1;box-shadow:0 8px 24px #0f172a0d;}
+        .cp-count-selector{border-radius:14px;padding:8px 10px;flex:none;}.cp-count-label{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;margin-bottom:5px;}.cp-count-options{display:flex;gap:5px;}.cp-count-btn{border-radius:8px;padding:8px 17px;font-size:13px;font-weight:850;min-height:36px;}.cp-root .cp-count-active{background:linear-gradient(90deg,#1877f2,#2f6bff)!important;}
+        .cp-section-heading{margin-bottom:10px;}.cp-section-heading h2{font-size:19px;line-height:1.2;}.cp-section-heading p{margin-top:3px;}.cp-section-heading>div>div{margin-bottom:3px;}
+        .cp-reset{border-radius:9px;background:linear-gradient(90deg,#16a34a,#22c55e,#4ade80);color:#04130a;font-weight:900;font-size:11px;padding:9px 13px;box-shadow:0 6px 18px #22c55e33;}
+        .cp-selector-grid{position:relative;z-index:20;display:grid;grid-template-columns:repeat(var(--cp-count),minmax(0,1fr));gap:10px;margin-bottom:14px;}
+        .cp-root .cp-player-selector{position:relative;min-width:0;border-radius:14px;padding:10px;border-color:color-mix(in srgb,var(--accent) 38%,transparent);}.cp-root .cp-selector-active{z-index:60;}
+        .cp-player-selector > div:first-of-type {margin-bottom:7px;}.cp-player-selector .cp-input{padding-block:9px;background:rgba(255,255,255,.05);border-color:#7896ff40;min-width:0;}.cp-light .cp-player-selector .cp-input{background:#fff;}.cp-player-selector .cp-input:focus{border-color:#22c55e;box-shadow:0 0 0 3px #22c55e22;}
+        .cp-player-selector .cp-dropdown{background:#0c1731;border-color:#34558a;}.cp-light .cp-player-selector .cp-dropdown{background:white;}.cp-player-selector .cp-avatar{width:36px;height:36px;}.cp-player-selector > div:last-child{margin-top:7px;}
+        .cp-status{margin-bottom:8px;}.cp-status>div:last-child{padding:5px 9px;}
+        .cp-matrix{border-radius:20px;padding:12px;min-width:0;overflow:hidden;}.cp-matrix-grid{display:grid;grid-template-columns:minmax(112px,.8fr) repeat(var(--cp-count),minmax(0,1fr));gap:8px;align-items:stretch;min-width:0;}.cp-matrix-grid>*{min-width:0;}
+        .cp-matrix-header{margin-bottom:10px;}.cp-matrix-intro{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:5px;padding:8px;color:var(--cp-head);}.cp-matrix-intro>span{font-size:26px;}.cp-matrix-intro strong{font-size:15px;}.cp-matrix-intro small{font-size:10px;color:var(--cp-sub);}
+        .cp-portrait-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:10px 7px 8px;border-radius:15px;border:1px solid color-mix(in srgb,var(--accent) 60%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 17%,#07122b),#070e22e8);text-align:center;min-width:0;}.cp-light .cp-portrait-card{background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 12%,white),#f8fafc);}
+        .cp-slot-number{position:absolute;top:6px;left:6px;background:var(--accent);color:#fff;font-size:10px;font-weight:900;border-radius:5px;padding:2px 5px;z-index:1;}.cp-portrait-card .cp-avatar{width:clamp(50px,8vw,110px);height:auto;aspect-ratio:1;border-radius:14px;border:2px solid var(--accent);box-shadow:0 0 16px color-mix(in srgb,var(--accent) 30%,transparent);}.cp-portrait-card .cp-avatar img{object-fit:contain;object-position:center;}
+        .cp-portrait-card h3{font-size:clamp(11px,1.35vw,17px);font-weight:900;line-height:1.2;overflow-wrap:anywhere;}.cp-portrait-card>small{font-size:10px;overflow-wrap:anywhere;}.cp-portrait-role{color:var(--cp-sub);font-size:10px;line-height:1.25;overflow-wrap:anywhere;}.cp-portrait-points{margin-top:auto;padding-top:5px;display:flex;flex-direction:column;gap:2px;color:var(--cp-amber);}.cp-portrait-points strong{font-size:clamp(16px,2vw,27px);line-height:1;font-weight:950;font-variant-numeric:tabular-nums;}.cp-portrait-points small{font-size:9px;font-weight:800;letter-spacing:.04em;}.cp-await{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:100px;color:var(--cp-sub);font-size:11px;}.cp-await>span{font-size:28px;}
+        .cp-matrix-row{border-top:1px solid var(--cp-line);padding:3px 0;min-height:34px;}.cp-metric-label{display:flex;align-items:center;gap:6px;padding:4px 5px;color:var(--cp-sub);font-size:11px;font-weight:750;line-height:1.2;overflow-wrap:anywhere;}.cp-metric-label>span:first-child{flex:none;}.cp-metric-value{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:5px 3px;border-radius:7px;color:var(--cp-head);background:#ffffff03;text-align:center;}.cp-light .cp-metric-value{background:#0f172a04;}.cp-metric-value strong{font-size:13px;font-weight:850;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}.cp-metric-blue{color:var(--cp-blue);}.cp-metric-amber{color:var(--cp-amber);}.cp-metric-green{color:var(--cp-emerald);}.cp-metric-track{width:85%;height:2px;background:var(--cp-line);border-radius:10px;overflow:hidden;}.cp-metric-track i{display:block;height:100%;background:var(--accent);border-radius:10px;transition:width .4s ease;}.cp-root .cp-metric-best{color:var(--cp-emerald);background:#22c55e13;box-shadow:inset 0 0 0 1px #22c55e30;}.cp-metric-best .cp-metric-track i{background:#22c55e;}.cp-best-mark{font-size:.75em;}.cp-matrix-feature .cp-metric-value strong{font-size:16px;}.cp-matrix-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;color:var(--cp-sub);font-size:10px;font-weight:700;padding:9px 4px 0;border-top:1px solid var(--cp-line);}
+        .cp-root .cp-analysis{margin-top:16px;border-color:#f59e0b44;}.cp-analysis .cp-analysis-card{background:color-mix(in srgb,var(--accent) 7%,var(--cp-surface2));}.cp-analysis .cp-analysis-card .cp-head{white-space:normal;overflow-wrap:anywhere;}
+        @media(max-width:767px){
+          .cp-root{padding-top:calc(var(--fcl-navbar-height,56px) + 8px);padding-bottom:24px;}.cp-root .cp-shell{padding-inline:9px;}.cp-root .cp-stage-image{height:min(78svh,620px);background-size:auto 100%;background-position:center;opacity:.94;}.cp-root .cp-stage-shade{height:min(85svh,680px);background:linear-gradient(180deg,#02061729,#02061770 50%,var(--cp-bg));}.cp-root.cp-light .cp-stage-shade{background:linear-gradient(180deg,#ffffff44,#ffffff88 50%,#fff);}
+          .cp-root .cp-hero{flex-wrap:wrap;gap:8px;margin-bottom:10px;}.cp-hero-title{gap:8px;}.cp-emblem{width:38px;height:38px;font-size:19px;}.cp-hero h1{font-size:clamp(21px,6vw,28px);margin:2px 0;}.cp-breadcrumb{font-size:10px;}.cp-hero p{font-size:10px;}.cp-count-selector{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:5px 8px;}.cp-count-label{font-size:9px;margin:0;}.cp-count-options{gap:4px;}.cp-count-btn{min-height:32px;padding:6px 13px;font-size:11px;}
+          .cp-section-heading{margin-bottom:7px;}.cp-section-heading h2{font-size:16px;}.cp-section-heading p{font-size:10px;}.cp-section-heading>div>div{display:none;}.cp-reset{font-size:10px;padding:7px 9px;}.cp-selector-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:9px;}.cp-root .cp-player-selector{padding:7px;border-radius:11px;}.cp-player-selector .cp-input{font-size:12px;padding-block:7px;min-height:35px;}.cp-player-selector .cp-avatar{width:28px;height:28px;}.cp-player-selector > div:first-of-type{margin-bottom:4px;}.cp-player-selector > div:last-child{margin-top:4px;}.cp-player-selector .cp-dropdown{left:0;right:0;max-height:210px;}.cp-status{margin-bottom:6px;}.cp-status>div:last-child{padding:4px 6px;}.cp-status>div:first-child>span:last-child{font-size:9px;letter-spacing:.03em;}
+          .cp-matrix{padding:5px;border-radius:13px;}.cp-matrix-grid{grid-template-columns:repeat(var(--cp-count),minmax(0,1fr));gap:4px;}.cp-matrix-intro{display:none;}.cp-matrix-header{margin-bottom:6px;}.cp-portrait-card{padding:19px 3px 5px;gap:3px;border-radius:9px;}.cp-slot-number{font-size:9px;top:4px;left:4px;padding:1px 4px;}.cp-portrait-card .cp-avatar{width:min(100%,84px);border-radius:9px;}.cp-portrait-card h3{font-size:11px;line-height:1.2;}.cp-portrait-card>small,.cp-portrait-role{font-size:9px;}.cp-portrait-points strong{font-size:clamp(13px,4vw,20px);}.cp-portrait-points small{font-size:8px;}.cp-await{font-size:10px;min-height:80px;}.cp-await>span{font-size:22px;}
+          .cp-matrix-row{gap:3px;padding:4px 0;min-height:0;}.cp-metric-label{grid-column:1/-1;justify-content:center;font-size:10px;padding:0 2px;gap:4px;}.cp-metric-value{padding:4px 2px;gap:3px;min-height:24px;border-radius:5px;}.cp-metric-value strong{font-size:11px;}.cp-matrix-feature .cp-metric-value strong{font-size:12px;}.cp-matrix-footer{font-size:9px;padding:6px 2px 0;}.cp-root .cp-analysis{margin-top:10px;padding:12px;}.cp-analysis .cp-analysis-card{padding:12px;}.cp-analysis .cp-text2{line-height:1.65;}.cp-analysis .cp-analysis-note{margin-top:10px;padding:8px;}
+        }
+        @media(prefers-reduced-motion:reduce){.cp-root .cp-green-title,.cp-root .cp-flood{animation:none;}.cp-root .cp-metric-track i{transition:none;}}
+
       `}</style>
 
       {/* ============================================================
           PREMIUM HERO
       ============================================================ */}
 
-      <section className="cp-hero relative overflow-hidden border-b">
-        {/* Grid */}
-
-        <div className="cp-grid pointer-events-none absolute inset-0" />
-
-        {/* Glow */}
-
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_70%_30%,rgba(24,119,242,0.12),transparent_45%)]" />
-
-        {/* Orbs */}
-
-        <div className="cp-orb pointer-events-none absolute -right-32 -top-32 h-[420px] w-[420px] rounded-full bg-[#1877F2]/15 blur-[120px]" />
-
-        <div className="cp-orb cp-orb-delay pointer-events-none absolute -bottom-40 -left-28 h-[360px] w-[360px] rounded-full bg-purple-500/10 blur-[120px]" />
-
-        <div className="relative mx-auto max-w-7xl px-4 pb-9 pt-8 sm:px-6 sm:pb-12 sm:pt-12 lg:pb-14">
-          {/* Breadcrumb */}
-
-          <div className="mb-6 flex flex-wrap items-center gap-2">
-            <Link
-              href="/players"
-              className="cp-blue group inline-flex items-center gap-1.5 text-[11px] font-bold transition hover:opacity-70"
-            >
-              <span className="transition-transform group-hover:-translate-x-1">
-                ←
-              </span>
-
-              Player Directory
-            </Link>
-
-            <span className="cp-sub text-xs">
-              /
-            </span>
-
-            <span className="cp-sub text-[11px] font-semibold">
-              Comparison Hub
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
-            {/* Hero Text */}
-
-            <div className="max-w-[850px]">
-              {/* Eyebrow */}
-
-              <div className="cp-hero-badge mb-5 inline-flex items-center gap-2 rounded-full border px-4 py-2 backdrop-blur-xl">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-[#22c55e] shadow-[0_0_12px_rgba(34,197,94,0.8)]" />
-
-                <span className="text-[9px] font-black uppercase tracking-[0.22em] sm:text-[10px]">
-                  FCL PLAYER ANALYTICS HUB
-                </span>
-              </div>
-
-              {/* Title */}
-
-              <h1 className="cp-head text-[34px] font-black leading-[1.08] tracking-[-0.045em] sm:text-5xl lg:text-[60px]">
-                Player{" "}
-                <span className="cp-gradient-text">
-                  Comparison.
-                </span>
-              </h1>
-
-              {/* Description */}
-
-              <p className="cp-text2 mt-5 max-w-[750px] text-xs leading-7 sm:text-sm lg:text-base lg:leading-8">
-                FCL-এর সেরা ক্রিকেটারদের পারফরম্যান্স
-                পাশাপাশি তুলনা করুন। রান, উইকেট,
-                এভারেজ, চ্যাম্পিয়নশিপ ও FCL Points
-                বিশ্লেষণ করে অকশনের জন্য সেরা
-                প্লেয়ার নির্বাচন করুন।
-              </p>
-
-              {/* Feature Tags */}
-
-              <div className="mt-6 flex flex-wrap gap-2">
-                <span className="rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-1.5 text-[9px] font-bold text-blue-600 sm:text-[10px]">
-                  ⚔️ Head to Head
-                </span>
-
-                <span className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-[9px] font-bold text-amber-600 sm:text-[10px]">
-                  ⭐ FCL Points
-                </span>
-
-                <span className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-[9px] font-bold text-emerald-600 sm:text-[10px]">
-                  📊 Auction Analysis
-                </span>
-              </div>
-            </div>
-
-            {/* Compare Count Selector */}
-
-            <div className="cp-count-selector flex shrink-0 flex-col gap-3 self-start rounded-[20px] border p-3.5 lg:self-end">
-              <span className="cp-sub px-1 text-[10px] font-black uppercase tracking-wider">
-                Compare Players
-              </span>
-
-              <div className="flex items-center gap-1.5">
-                {[2, 3, 4].map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() =>
-                      handleCountChange(count)
-                    }
-                    aria-pressed={
-                      compareCount === count
-                    }
-                    className={`cp-count-btn min-w-[65px] rounded-xl px-3 py-2.5 text-xs font-black transition-all duration-300 ${
-                      compareCount === count
-                        ? "cp-count-active"
-                        : ""
-                    }`}
-                  >
-                    {count} জন
-                  </button>
-                ))}
-              </div>
-            </div>
+      <div className="cp-stage" aria-hidden="true"><div className="cp-stage-image"/><div className="cp-stage-shade"/><div className="cp-flood cp-flood-left"/><div className="cp-flood cp-flood-right"/></div>
+      <header className="cp-hero cp-shell">
+        <div className="cp-hero-title">
+          <div className="cp-emblem" aria-hidden="true">⚔️</div>
+          <div className="cp-title-copy">
+            <div className="cp-breadcrumb"><Link href="/rankings">← Rankings & MVP</Link><span> / </span><Link href="/players">Player Directory</Link></div>
+            <h1 className="cp-head">Player <span className="cp-green-title">Comparison</span></h1>
+            <p className="cp-sub">Head to Head · FCL Points · Auction Analysis</p>
           </div>
         </div>
-      </section>
+        <div className="cp-count-selector">
+          <span className="cp-sub cp-count-label">COMPARE PLAYERS</span>
+          <div className="cp-count-options">
+            {[2, 3, 4].map(count => <button key={count} type="button" aria-pressed={compareCount === count} onClick={() => handleCountChange(count)} className={`cp-count-btn ${compareCount === count ? "cp-count-active" : ""}`}>{count} জন</button>)}
+          </div>
+        </div>
+      </header>
 
       {/* ============================================================
           MAIN CONTENT
       ============================================================ */}
 
-      <main className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-11">
+      <main className="cp-main cp-shell">
         {/* ============================================================
             SECTION HEADING
         ============================================================ */}
 
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="cp-section-heading flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="mb-2 flex items-center gap-2">
               <span className="h-1.5 w-6 rounded-full bg-[#1877F2]" />
@@ -2434,7 +2060,7 @@ export default function PlayerComparePage() {
             <button
               type="button"
               onClick={resetComparison}
-              className="cp-blue rounded-xl border border-[#1877F2]/25 bg-[#1877F2]/10 px-4 py-2.5 text-[11px] font-black transition hover:bg-[#1877F2]/20"
+              className="cp-reset"
             >
               ↻ Reset Comparison
             </button>
@@ -2484,13 +2110,8 @@ export default function PlayerComparePage() {
 
             <div
               ref={searchAreaRef}
-              className="relative z-40 mb-8 grid grid-cols-2 gap-3 sm:gap-5"
-              style={{
-                gridTemplateColumns:
-                  compareCount === 2
-                    ? undefined
-                    : undefined,
-              }}
+              className="cp-selector-grid"
+              style={{ "--cp-count": compareCount } as React.CSSProperties}
             >
               {Array.from({
                 length: compareCount,
@@ -2523,7 +2144,7 @@ export default function PlayerComparePage() {
                 COMPARISON STATUS
             ======================================================== */}
 
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="cp-status flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="h-1.5 w-6 rounded-full bg-[#1877F2]" />
 
@@ -2543,56 +2164,7 @@ export default function PlayerComparePage() {
               </div>
             </div>
 
-            {/* ========================================================
-                MOBILE SCROLL INFO
-            ======================================================== */}
-
-            <div className="mb-4 flex items-center gap-2 rounded-xl border border-[#1877F2]/15 bg-[#1877F2]/5 px-4 py-3 lg:hidden">
-              <span className="text-sm">
-                ↔️
-              </span>
-
-              <p className="cp-sub text-[10px] font-semibold">
-                সব প্লেয়ারের পরিসংখ্যান দেখতে
-                ডানে-বামে স্ক্রল করুন।
-              </p>
-            </div>
-
-            {/* ========================================================
-                COMPARISON CARDS
-            ======================================================== */}
-
-            <div className="cp-scroll overflow-x-auto pb-4">
-              <div
-                className="grid gap-3 sm:gap-5"
-                style={{
-                  gridTemplateColumns: `repeat(${compareCount}, minmax(250px, 1fr))`,
-                  minWidth:
-                    compareCount === 2
-                      ? "510px"
-                      : compareCount === 3
-                      ? "780px"
-                      : "1040px",
-                }}
-              >
-                {Array.from({
-                  length: compareCount,
-                }).map((_, index) => (
-                  <ComparisonCard
-                    key={index}
-                    player={
-                      selectedPlayersBySlot[index] ||
-                      null
-                    }
-                    index={index}
-                    selectedPlayers={
-                      selectedPlayersList
-                    }
-                    maxValues={maxValues}
-                  />
-                ))}
-              </div>
-            </div>
+            <ComparisonBoard slots={selectedPlayersBySlot} maxValues={maxValues} selectedCount={selectedCount} />
 
             {/* ========================================================
                 BEST VALUE INFO
@@ -2630,7 +2202,7 @@ export default function PlayerComparePage() {
             ======================================================== */}
 
             {!canAnalyze && (
-              <div className="cp-selector mt-8 flex flex-col items-center justify-center rounded-[24px] border px-5 py-10 text-center">
+              <div className="cp-selector cp-waiting mt-4 flex flex-col items-center justify-center rounded-[20px] border px-4 py-5 text-center">
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-blue-500/20 bg-blue-500/10 text-3xl">
                   ⚔️
                 </div>
@@ -2652,7 +2224,7 @@ export default function PlayerComparePage() {
                 BOTTOM FOOTER
             ======================================================== */}
 
-            <div className="mt-12 flex flex-col items-center justify-center gap-3 text-center">
+            <div className="mt-6 flex flex-col items-center justify-center gap-2 text-center">
               <div className="flex items-center gap-3">
                 <div className="h-px w-12 bg-gradient-to-r from-transparent to-[#1877F2]/40" />
 

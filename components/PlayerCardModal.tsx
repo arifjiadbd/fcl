@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, ReactNode, useMemo } from "react";
 import { toPng } from "html-to-image";
+import { createPortal } from "react-dom";
 
 interface Player {
   id?: number;
@@ -79,18 +80,18 @@ interface Teammate {
 
 const THEMES = {
   dark: {
-    modal: "border-sky-400/30 bg-[#0B1220] text-slate-100",
-    header: "border-slate-700/60 bg-[#0B1220]/95 text-slate-100",
+    modal: "border-emerald-400/30 bg-[#07152a] text-slate-100",
+    header: "border-emerald-400/20 bg-[#091a30]/95 text-slate-100",
     footer: "border-slate-700/60 bg-[#0B1220]",
     body: "bg-[#060A14]",
-    card: "border-slate-700/70 bg-[#0F1729] text-slate-100",
-    surface: "border-slate-700/60 bg-[#162036]",
-    inset: "border-slate-700/50 bg-[#0A1020]",
+    card: "border-sky-400/25 bg-[#0F1729] text-slate-100",
+    surface: "border-sky-400/20 bg-[#13263d]",
+    inset: "border-sky-400/15 bg-[#0b1b30]",
     divider: "border-slate-700/60",
     rowLine: "border-slate-800",
     text: "text-slate-50",
     label: "text-slate-400",
-    title: "text-sky-200",
+    title: "text-emerald-300",
     blue: "text-sky-400",
     green: "text-emerald-400",
     amber: "text-amber-400",
@@ -102,7 +103,7 @@ const THEMES = {
     segIdle: "text-slate-300 hover:text-white",
     iconBtn: "border-slate-700 text-slate-300 hover:bg-slate-700/60",
     closeBtn: "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700",
-    themeOn: "bg-[#1877F2] text-white shadow",
+    themeOn: "bg-emerald-700 text-white shadow",
     themeOff: "text-slate-400 hover:text-white",
     heroBox: "border-amber-400/50 bg-gradient-to-br from-[#2A1D05] via-[#1D1404] to-[#120C02]",
     heroHead: "border-amber-400/25",
@@ -119,7 +120,7 @@ const THEMES = {
     lastLbl: "text-amber-300",
     lastPill: "bg-amber-400 text-slate-900 border-amber-400",
     tAward: "border-2 border-amber-400/80 bg-gradient-to-r from-[#241804] to-[#0B1220] text-slate-100",
-    tNormal: "border border-slate-700/70 bg-[#0F1729] text-slate-100",
+    tNormal: "border border-sky-400/25 bg-[#0F1729] text-slate-100",
     tStrip: "border-amber-400/40 bg-amber-400/10 text-amber-300",
     tDate: "bg-black/30 border-slate-700 text-slate-300",
     thead: "bg-[#162036] text-slate-300",
@@ -133,18 +134,18 @@ const THEMES = {
     cardBg: "#0F1729",
   },
   light: {
-    modal: "border-slate-300 bg-white text-slate-900",
-    header: "border-slate-200 bg-white/95 text-slate-900",
+    modal: "border-emerald-200 bg-white text-slate-900",
+    header: "border-emerald-200 bg-white/95 text-slate-900",
     footer: "border-slate-200 bg-white",
     body: "bg-slate-100",
-    card: "border-slate-200 bg-white text-slate-900",
-    surface: "border-slate-200 bg-slate-50",
+    card: "border-sky-200 bg-white text-slate-900",
+    surface: "border-sky-200 bg-[#f0f7fc]",
     inset: "border-slate-200 bg-white",
     divider: "border-slate-200",
     rowLine: "border-slate-200",
     text: "text-slate-900",
     label: "text-slate-500",
-    title: "text-[#0F4C9E]",
+    title: "text-emerald-800",
     blue: "text-sky-700",
     green: "text-emerald-700",
     amber: "text-amber-700",
@@ -156,7 +157,7 @@ const THEMES = {
     segIdle: "text-slate-600 hover:text-slate-900",
     iconBtn: "border-slate-300 text-slate-600 hover:bg-slate-100",
     closeBtn: "border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200",
-    themeOn: "bg-white text-[#1877F2] shadow border border-slate-200",
+    themeOn: "bg-white text-emerald-800 shadow border border-emerald-200",
     themeOff: "text-slate-500 hover:text-slate-900",
     heroBox: "border-amber-400 bg-gradient-to-br from-amber-50 via-orange-50 to-amber-50",
     heroHead: "border-amber-300",
@@ -619,6 +620,8 @@ function getPlayerEliteClub(p: Player, theme: "dark" | "light") {
 }
 
 export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsData, allPlayers }: Props) {
+  const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => { setPortalReady(true); }, []);
   const [cardTheme, setCardTheme] = useState<"dark" | "light">("dark");
   const [cardModalTab, setCardModalTab] = useState<"card" | "rankings" | "history" | "teammates" | "combined">("card");
   const [downloading, setDownloading] = useState(false);
@@ -752,7 +755,7 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
     return q ? tmSorted.filter((t) => t.name.toLowerCase().includes(q) || t.years.some((y) => y.includes(q)) || t.tours.some((x) => x.toLowerCase().includes(q))) : tmSorted;
   }, [tmSorted, tmQuery]);
 
-  if (!selectedPlayer) return null;
+  if (!selectedPlayer || !portalReady) return null;
 
   const T = THEMES[cardTheme];
   const FRT = FR[cardTheme];
@@ -1032,8 +1035,8 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
     `flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[11px] sm:text-xs font-bold transition ${
       active
         ? gradient
-          ? "bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow"
-          : "bg-[#1877F2] text-white shadow"
+          ? "bg-gradient-to-r from-emerald-700 to-teal-600 text-white shadow"
+          : "bg-gradient-to-r from-emerald-700 to-emerald-600 text-white shadow"
         : T.segIdle
     }`;
 
@@ -1069,11 +1072,31 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
 
   const hasBirthday = !!selectedPlayer.birthday && selectedPlayer.birthday !== "—";
 
+  // Stadium treatment is deliberately confined to paint, never card geometry.
+  const stadiumCardPaint = {
+    backgroundColor: T.cardBg,
+    backgroundImage: cardTheme === "dark"
+      ? "linear-gradient(180deg, rgba(5,18,35,.68) 0%, rgba(9,25,43,.90) 26%, #0F1729 100%), url('/fcl-header-stadium.webp')"
+      : "linear-gradient(180deg, rgba(240,249,255,.78) 0%, rgba(248,252,255,.94) 26%, #ffffff 100%), url('/fcl-header-stadium.webp')",
+    backgroundPosition: "center top",
+    backgroundSize: "100% 100%, 100% auto",
+    backgroundRepeat: "no-repeat",
+  };
+  const stadiumBodyPaint = {
+    backgroundColor: cardTheme === "dark" ? "#061224" : "#eaf3fa",
+    backgroundImage: cardTheme === "dark"
+      ? "linear-gradient(180deg, rgba(3,13,28,.65), #061224 420px), url('/fcl-header-stadium.webp')"
+      : "linear-gradient(180deg, rgba(233,245,252,.76), #eaf3fa 420px), url('/fcl-header-stadium.webp')",
+    backgroundPosition: "center top",
+    backgroundSize: "cover, 100% auto",
+    backgroundRepeat: "no-repeat",
+  };
+
   const mobileCard = (
     <div
       ref={mobileCardRef}
       className={`flex flex-col gap-2 overflow-hidden rounded-2xl border p-3 shadow-xl ${T.card}`}
-      style={{ width: M_W, height: M_H, transform: `scale(${mScale})`, transformOrigin: "top left" }}
+      style={{ ...stadiumCardPaint, width: M_W, height: M_H, transform: `scale(${mScale})`, transformOrigin: "top left" }}
     >
       <div className={`flex items-center justify-between border-b pb-2 ${T.divider}`}>
         <div className="flex items-center gap-2">
@@ -1161,12 +1184,12 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
         </div>
         <div className="mt-1.5 grid grid-cols-3 gap-1.5">
           {[
-            { id: "runs", label: "RUNS", icon: "🏏", color: "text-[#0d9488] dark:text-[#2dd4bf]" },
-            { id: "wickets", label: "WICKETS", icon: "🎯", color: "text-[#c2410c] dark:text-[#fb923c]" },
-            { id: "champions", label: "TITLES", icon: "🏆", color: "text-[#1d4ed8] dark:text-[#60a5fa]" },
-            { id: "matches", label: "MATCHES", icon: "⚡", color: "text-[#b45309] dark:text-[#facc15]" },
-            { id: "sixes", label: "SIXES", icon: "💥", color: "text-[#7e22ce] dark:text-[#c084fc]" },
-            { id: "fours", label: "FOURS", icon: "🔷", color: "text-[#0369a1] dark:text-[#38bdf8]" },
+            { id: "runs", label: "RUNS", icon: "🏏", color: cardTheme === "dark" ? "text-[#2dd4bf]" : "text-[#0d9488]" },
+            { id: "wickets", label: "WICKETS", icon: "🎯", color: cardTheme === "dark" ? "text-[#fb923c]" : "text-[#c2410c]" },
+            { id: "champions", label: "TITLES", icon: "🏆", color: cardTheme === "dark" ? "text-[#60a5fa]" : "text-[#1d4ed8]" },
+            { id: "matches", label: "MATCHES", icon: "⚡", color: cardTheme === "dark" ? "text-[#facc15]" : "text-[#b45309]" },
+            { id: "sixes", label: "SIXES", icon: "💥", color: cardTheme === "dark" ? "text-[#c084fc]" : "text-[#7e22ce]" },
+            { id: "fours", label: "FOURS", icon: "🔷", color: cardTheme === "dark" ? "text-[#38bdf8]" : "text-[#0369a1]" },
           ].map((box) => {
             const r = getRankWithNR(selectedPlayer, box.id);
             return (
@@ -1213,16 +1236,24 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
 
   const showDownloadFab = cardModalTab !== "rankings" && cardModalTab !== "history";
 
-  return (
+  return createPortal(
     <>
+      <style>{`
+        @media (min-width: 640px) {
+          .fcl-pcm-overlay { padding-top: max(76px, calc(env(safe-area-inset-top) + 76px)) !important; padding-left: 16px !important; padding-right: 16px !important; padding-bottom: 16px !important; }
+        }
+        .fcl-pcm-shell { scrollbar-color: #39758a transparent; }
+        .fcl-pcm-shell button:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
+      `}</style>
       <div
         onClick={onClose}
-        className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/80 p-2 pt-10 sm:items-center sm:p-4 backdrop-blur-md animate-in fade-in duration-200"
-        style={{ paddingTop: isMobile ? "max(44px, calc(env(safe-area-inset-top) + 16px))" : undefined }}
+        className="fcl-pcm-overlay fixed inset-0 flex items-start justify-center bg-black/75 backdrop-blur-md animate-in fade-in duration-200"
+        style={{ zIndex: 10050, height: "100dvh", boxSizing: "border-box", padding: "max(64px, calc(env(safe-area-inset-top) + 64px)) 8px max(12px, env(safe-area-inset-bottom))", overflow: "hidden" }}
       >
         <div
-          className={`relative flex h-[86vh] sm:h-auto sm:max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl sm:rounded-3xl border shadow-2xl transition-colors duration-200 ${T.modal}`}
-          style={isMobile ? { height: "86dvh" } : { maxHeight: "92dvh" }}
+          className={`fcl-pcm-shell relative flex w-full max-w-4xl min-h-0 flex-col overflow-hidden rounded-2xl sm:rounded-3xl border shadow-2xl transition-colors duration-200 ${T.modal}`}
+          role="dialog" aria-modal="true" aria-label="Player statistics and profile"
+          style={{ height: isMobile ? "100%" : "auto", maxHeight: "100%", boxShadow: cardTheme === "dark" ? "0 20px 80px #0009, 0 0 32px #10b98122" : "0 20px 70px #153c6030" }}
           onClick={(e) => e.stopPropagation()}
         >
           <div className={`sticky top-0 z-30 shrink-0 border-b px-3 py-2.5 sm:px-4 sm:py-3 backdrop-blur-md ${T.header}`}>
@@ -1273,7 +1304,7 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
             </div>
           </div>
 
-          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 pt-3 sm:pt-4 pb-20 sm:pb-24 ${T.body}`}>
+          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 pt-3 sm:pt-4 pb-20 sm:pb-24 ${T.body}`} style={stadiumBodyPaint}>
             {cardModalTab === "card" && isMobile && (
               <div ref={mWrapRef} className="mx-auto w-full" style={{ maxWidth: M_W, height: M_H * mScale }}>
                 {mobileCard}
@@ -1281,7 +1312,7 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
             )}
 
             {cardModalTab === "card" && !isMobile && (
-              <div ref={cardRef} className={`mx-auto w-full max-w-2xl space-y-4 rounded-2xl border p-5 sm:p-6 shadow-xl ${T.card}`}>
+              <div ref={cardRef} className={`mx-auto w-full max-w-2xl space-y-4 rounded-2xl border p-5 sm:p-6 shadow-xl ${T.card}`} style={stadiumCardPaint}>
                 <div className={`flex items-center justify-between border-b pb-3 ${T.divider}`}>
                   <div className="flex items-center gap-3">
                     <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1877F2]/15 p-1.5 overflow-hidden">
@@ -1381,12 +1412,12 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
 
                   <div className="mt-3 grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
                     {[
-                      { id: "runs", label: "MOST RUNS", icon: "🏏", color: "text-[#0d9488] dark:text-[#2dd4bf]" },
-                      { id: "wickets", label: "MOST WICKETS", icon: "🎯", color: "text-[#c2410c] dark:text-[#fb923c]" },
-                      { id: "champions", label: "TITLES WON", icon: "🏆", color: "text-[#1d4ed8] dark:text-[#60a5fa]" },
-                      { id: "matches", label: "MATCH CAPS", icon: "⚡", color: "text-[#b45309] dark:text-[#facc15]" },
-                      { id: "sixes", label: "SIXES HIT", icon: "💥", color: "text-[#7e22ce] dark:text-[#c084fc]" },
-                      { id: "fours", label: "FOURS HIT", icon: "🔷", color: "text-[#0369a1] dark:text-[#38bdf8]" },
+                      { id: "runs", label: "MOST RUNS", icon: "🏏", color: cardTheme === "dark" ? "text-[#2dd4bf]" : "text-[#0d9488]" },
+                      { id: "wickets", label: "MOST WICKETS", icon: "🎯", color: cardTheme === "dark" ? "text-[#fb923c]" : "text-[#c2410c]" },
+                      { id: "champions", label: "TITLES WON", icon: "🏆", color: cardTheme === "dark" ? "text-[#60a5fa]" : "text-[#1d4ed8]" },
+                      { id: "matches", label: "MATCH CAPS", icon: "⚡", color: cardTheme === "dark" ? "text-[#facc15]" : "text-[#b45309]" },
+                      { id: "sixes", label: "SIXES HIT", icon: "💥", color: cardTheme === "dark" ? "text-[#c084fc]" : "text-[#7e22ce]" },
+                      { id: "fours", label: "FOURS HIT", icon: "🔷", color: cardTheme === "dark" ? "text-[#38bdf8]" : "text-[#0369a1]" },
                     ].map((box) => {
                       const rVal = getRankWithNR(selectedPlayer, box.id);
                       const displayVal = rVal === "N/R" ? "N/R" : `#${rVal}`;
@@ -1398,7 +1429,7 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
                             </span>
                           </div>
                           <div className="mt-2 text-right">
-                            <span className="text-[9px] uppercase font-black text-slate-500 dark:text-slate-400 block tracking-wider">POSITION</span>
+                            <span className={`text-[9px] uppercase font-black ${T.label} block tracking-wider`}>POSITION</span>
                             <span className={`text-base sm:text-lg font-black leading-none block ${box.color}`}>{displayVal}</span>
                           </div>
                         </div>
@@ -1424,7 +1455,7 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
                     <Line k="MOM / CPOM:">🎖️ <span className={T.blue}>{selectedPlayer.mom ?? 0}</span> / {selectedPlayer.cpom ?? 0}</Line>
                     <div className="flex justify-between gap-2 border-b pb-1.5 border-slate-700/60">
                       <span className={`font-semibold ${T.label}`}>Total Teammates:</span>
-                      <strong className="font-black text-right text-emerald-400">{teammateHistory.count} Players</strong>
+                      <strong className={`font-black text-right ${T.green}`}>{teammateHistory.count} Players</strong>
                     </div>
                     <Line k="Top Scorer / Wicket Taker:" last><span className={T.gold}>{selectedPlayer.highestRunScorer ?? 0} / {selectedPlayer.topWicketTaker ?? 0}</span></Line>
                   </div>
@@ -1558,7 +1589,7 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
 
             {cardModalTab === "combined" && (
               <div className="w-full overflow-x-auto pb-2">
-                <div ref={combinedRef} className={`mx-auto w-[1100px] min-w-[1100px] rounded-2xl border p-6 shadow-2xl ${T.card}`}>
+                <div ref={combinedRef} className={`mx-auto w-[1100px] min-w-[1100px] rounded-2xl border p-6 shadow-2xl ${T.card}`} style={stadiumCardPaint}>
                   <div className={`flex items-center justify-between border-b pb-4 ${T.divider}`}>
                     <div>
                       <h3 className={`text-xl font-black uppercase tracking-wide ${T.title}`}>Player Complete Statistics</h3>
@@ -1724,7 +1755,8 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
           </div>
         </div>
       )}
-    </>
+    </>,
+    document.body
   );
 }
 

@@ -132,7 +132,7 @@ function getPhotoPath(player: Player) {
 
 function GallerySkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:gap-6">
+    <div className="gallery-photo-grid grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:gap-6">
       {Array.from({ length: 15 }).map((_, index) => (
         <div
           key={index}
@@ -217,14 +217,14 @@ function PhotoCard({
               setImageLoaded(true);
             }
           }}
-          className={`h-full w-full object-cover object-center transition-all duration-700 ease-out group-hover:scale-110 ${
+          className={`gallery-portrait h-full w-full object-contain object-center transition-opacity duration-500 ease-out ${
             imageLoaded ? "opacity-100" : "opacity-0"
           }`}
         />
 
         {/* Image Gradient */}
 
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#020617]/60 via-transparent to-transparent opacity-50 transition-opacity duration-500 group-hover:opacity-80" />
+        <div className="gallery-photo-overlay pointer-events-none absolute inset-0 bg-gradient-to-t from-[#020617]/60 via-transparent to-transparent opacity-50 transition-opacity duration-500 group-hover:opacity-80" />
 
         {/* FCL Badge */}
 
@@ -254,16 +254,16 @@ function PhotoCard({
 
       {/* Card Details */}
 
-      <div className="relative flex flex-1 flex-col justify-between p-3 sm:p-4">
+      <div className="gallery-card-details relative flex flex-1 flex-col justify-between p-3 sm:p-4">
         <div className="min-w-0">
           <h3
-            className="gallery-heading truncate text-[13px] font-black tracking-tight transition-colors duration-300 group-hover:text-[#1877F2] sm:text-[15px]"
+            className="gallery-player-name gallery-heading text-[13px] font-black tracking-tight transition-colors duration-300 group-hover:text-[#1877F2] sm:text-[15px]"
             title={player.name}
           >
             {player.name}
           </h3>
 
-          <p className="gallery-muted mt-1 truncate text-[10px] font-medium sm:text-[11px]">
+          <p className="gallery-player-meta gallery-muted mt-1 text-[10px] font-medium sm:text-[11px]">
             {player.nickName
               ? `@${player.nickName}`
               : player.role || "FCL Player"}
@@ -271,7 +271,7 @@ function PhotoCard({
         </div>
 
         {/* Download Buttons: Normal & HD */}
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="gallery-actions mt-4 grid grid-cols-2 gap-2">
           <button
             type="button"
             disabled={isDownloadingNormal || isDownloadingHd}
@@ -852,6 +852,109 @@ export default function PhotoGalleryPage() {
           }
         }
 
+
+        /* FCL Stadium / Photo Studio — scoped visual layer */
+        .gallery-root {
+          --gallery-bg:#f0f6fc; --gallery-bg-alt:#e8f2fa;
+          --gallery-card:#fff; --gallery-card-alt:#f3f8ff;
+          --gallery-border:#cbdced; --gallery-text:#334155; --gallery-muted:#52647c;
+          --studio-panel:linear-gradient(155deg,#ffffffef,#edf5ffeb);
+          --studio-green:#047857; --studio-lime:#4d7c0f;
+          --studio-border:#b6cde6; --studio-shadow:0 8px 24px #234d8120;
+          position:relative; isolation:isolate;
+          background:radial-gradient(ellipse at 50% 0%,#dbeafe 0,transparent 65%),var(--gallery-bg);
+        }
+        .gallery-root.gallery-dark {
+          --gallery-bg:#020617; --gallery-bg-alt:#071329;
+          --gallery-card:#101d39; --gallery-card-alt:#09162c;
+          --gallery-border:#274167; --gallery-text:#dbeafe; --gallery-muted:#b4c3db;
+          --gallery-input:#0b1931; --gallery-image-bg:#08142a;
+          --studio-panel:linear-gradient(155deg,rgba(17,35,68,.96),rgba(6,16,35,.98));
+          --studio-green:#4ade80; --studio-lime:#a3e635;
+          --studio-border:#315180; --studio-shadow:0 12px 32px #0005,inset 0 1px 0 #ffffff10;
+          background:radial-gradient(ellipse at 50% 0%,#10254b 0,transparent 65%),var(--gallery-bg);
+        }
+        .gallery-root .gallery-hero {
+          isolation:isolate; padding-top:64px; border-color:var(--studio-border);
+          background:linear-gradient(90deg,rgba(239,247,255,.94),rgba(239,247,255,.69)),linear-gradient(0deg,#f0f6fc,transparent 65%),url('/fcl-header-stadium.webp') center 42% / cover no-repeat;
+        }
+        .gallery-root.gallery-dark .gallery-hero {
+          background:linear-gradient(90deg,rgba(2,6,23,.88),rgba(5,19,42,.35)),linear-gradient(0deg,#071329,transparent 65%),url('/fcl-header-stadium.webp') center 42% / cover no-repeat;
+        }
+        .gallery-root .gallery-hero::before {
+          content:''; position:absolute; inset:0; pointer-events:none; z-index:-1;
+          background:radial-gradient(ellipse at 86% 0%,#60a5fa42,transparent 38%),radial-gradient(ellipse at 12% 0%,#34d39930,transparent 36%);
+          animation:galleryStudioLight 8s ease-in-out infinite alternate;
+        }
+        @keyframes galleryStudioLight { from {opacity:.45} to {opacity:1} }
+        .gallery-root .gallery-hero-inner,.gallery-root .gallery-main {width:100%;max-width:1800px;padding-left:clamp(12px,2.4vw,42px);padding-right:clamp(12px,2.4vw,42px);}
+        .gallery-root .gallery-hero-inner {padding-top:18px;padding-bottom:24px;}
+        .gallery-root .gallery-hero-badge {margin-bottom:12px;background:#fff;border-color:#93b7ea;}
+        .gallery-root.gallery-dark .gallery-hero-badge {background:#071329f2;border-color:#60a5fa80;}
+        .gallery-root .gallery-hero-badge .gallery-blue {font-size:11px;color:#1d4ed8;letter-spacing:.13em;}
+        .gallery-root.gallery-dark .gallery-hero-badge .gallery-blue {color:#e0f2fe;}
+        .gallery-root .gallery-hero h1 {font-size:clamp(32px,4vw,60px);line-height:1.14;}
+        .gallery-root .gallery-hero .gallery-gradient-text {background-image:linear-gradient(90deg,var(--studio-green),var(--studio-lime),var(--studio-green));background-size:250% auto;background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;}
+        .gallery-root .gallery-hero p {font-size:15px;line-height:1.65;font-weight:600;margin-top:10px;}
+        .gallery-root.gallery-dark .gallery-hero p {color:#f1f5f9;text-shadow:0 2px 8px #000;}
+        .gallery-root.gallery-dark .gallery-hero h1 {text-shadow:0 2px 12px #0008;}
+        .gallery-root .gallery-hero-features {margin-top:12px;}
+        .gallery-root .gallery-hero-features > span {font-size:11px;background:#f8fafcf0;}
+        .gallery-root.gallery-dark .gallery-hero-features > span {background:#071329eb;}
+        .gallery-root.gallery-dark .gallery-hero-features > span:nth-child(1) {color:#93c5fd;}
+        .gallery-root.gallery-dark .gallery-hero-features > span:nth-child(2) {color:#86efac;}
+        .gallery-root.gallery-dark .gallery-hero-features > span:nth-child(3) {color:#fde68a;}
+        .gallery-root .gallery-main {padding-top:18px;}
+        .gallery-root .gallery-toolbar {padding:16px;gap:16px;border:1px solid var(--studio-border);border-radius:20px;background:var(--studio-panel);box-shadow:var(--studio-shadow);margin-bottom:16px;}
+        .gallery-root .gallery-toolbar label {font-size:11px;margin-bottom:6px;}
+        .gallery-root .gallery-toolbar p {font-size:13px;line-height:1.5;}
+        .gallery-root .gallery-search,.gallery-root .gallery-select {font-size:14px;min-height:44px;}
+        .gallery-root.gallery-dark .gallery-select {color-scheme:dark;}
+        .gallery-root .gallery-search:focus,.gallery-root .gallery-select:focus {border-color:#22c55e;box-shadow:0 0 0 3px #22c55e30;}
+        .gallery-root .gallery-stat,.gallery-root .gallery-empty,.gallery-root .gallery-skeleton,.gallery-root .gallery-card {background:var(--studio-panel);border-color:var(--studio-border);box-shadow:var(--studio-shadow);}
+        .gallery-root .gallery-stat > span {font-size:13px;}
+        .gallery-root .gallery-photo-grid {gap:clamp(10px,1.3vw,22px);}
+        .gallery-root .gallery-card {min-width:0;border-radius:19px;animation-fill-mode:backwards;transition:transform .3s,border-color .3s,box-shadow .3s;}
+        .gallery-root .gallery-card:hover {border-color:#22c55e99;box-shadow:0 16px 32px #0b476c33,0 0 18px #22c55e20;}
+        .gallery-root .gallery-image-bg {isolation:isolate;border-bottom:1px solid var(--studio-border);background:radial-gradient(ellipse at 50% 32%,#ffffff 0,#e2edf9 55%,#c8d9ed 100%);}
+        .gallery-root.gallery-dark .gallery-image-bg {background:radial-gradient(ellipse at 50% 32%,#34527b 0,#152b4c 50%,#071329 100%);}
+        .gallery-root .gallery-image-bg::before {content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(128deg,#60a5fa30,transparent 40%),linear-gradient(232deg,#34d39924,transparent 45%);}
+        .gallery-root .gallery-portrait {position:relative;object-fit:contain;object-position:center;}
+        .gallery-root .gallery-photo-overlay {opacity:.22;}
+        .gallery-root .gallery-card:hover .gallery-photo-overlay {opacity:.38;}
+        .gallery-root .gallery-card-details {padding:13px;gap:4px;}
+        .gallery-root .gallery-player-name {font-size:16px;line-height:1.35;overflow-wrap:anywhere;}
+        .gallery-root .gallery-player-meta {font-size:12px;line-height:1.45;overflow-wrap:anywhere;}
+        .gallery-root .gallery-actions {margin-top:11px;gap:7px;}
+        .gallery-root .gallery-download,.gallery-root .gallery-download-hd {min-width:0;min-height:38px;font-size:12px;line-height:1.2;}
+        .gallery-root .gallery-download-hd {background:linear-gradient(135deg,#047857,#166534);border-color:#22c55e80;color:#fff;box-shadow:0 4px 12px #16a34a30;}
+        .gallery-root .gallery-download-hd:hover:not(:disabled) {background:linear-gradient(135deg,#059669,#15803d);}
+        .gallery-root :is(button,a):focus-visible {outline:2px solid #22c55e;outline-offset:3px;}
+        @media(max-width:639px) {
+          .gallery-root .gallery-hero {padding-top:60px;background-position:center,center,center;}
+          .gallery-root .gallery-hero-inner {padding-top:12px;padding-bottom:16px;}
+          .gallery-root .gallery-hero h1 {font-size:clamp(29px,7vw,39px);}
+          .gallery-root .gallery-hero p {font-size:13px;line-height:1.65;}
+          .gallery-root .gallery-hero-inner > div:last-child {gap:12px;}
+          .gallery-root .gallery-hero-badge .gallery-blue {font-size:10px;}
+          .gallery-root .gallery-hero-features > span {font-size:10px;padding:5px 8px;}
+          .gallery-root .gallery-main {padding-top:12px;}
+          .gallery-root .gallery-toolbar {padding:12px;gap:12px;border-radius:16px;}
+          .gallery-root .gallery-toolbar h2 {font-size:22px;}
+          .gallery-root .gallery-card {border-radius:15px;}
+          .gallery-root .gallery-card-details {padding:9px;}
+          .gallery-root .gallery-player-name {font-size:14px;}
+          .gallery-root .gallery-player-meta {font-size:11px;}
+          .gallery-root .gallery-actions {gap:4px;margin-top:9px;}
+          .gallery-root .gallery-download,.gallery-root .gallery-download-hd {font-size:11px;min-height:36px;padding:5px 3px;gap:3px;}
+        }
+        @media(max-width:350px) {
+          .gallery-root .gallery-actions {grid-template-columns:1fr;}
+          .gallery-root .gallery-player-name {font-size:13px;}
+        }
+        @media(hover:none) { .gallery-root .gallery-card:hover {transform:none;} }
+        @media(prefers-reduced-motion:reduce) { .gallery-root .gallery-hero::before,.gallery-root .gallery-card {animation:none!important;} }
+
       `}</style>
 
       {/* ============================================================
@@ -864,8 +967,8 @@ export default function PhotoGalleryPage() {
         <div className="gallery-orb gallery-orb-delay pointer-events-none absolute -bottom-36 -left-24 h-72 w-72 rounded-full bg-purple-500/10 blur-[110px]" />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(24,119,242,0.08),transparent_65%)]" />
 
-        <div className="relative mx-auto max-w-7xl px-4 pb-8 pt-8 sm:px-6 sm:pb-12 sm:pt-12 lg:pb-14 lg:pt-14">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#1877F2]/25 bg-[#1877F2]/10 px-3.5 py-2 backdrop-blur-xl">
+        <div className="gallery-hero-inner relative mx-auto max-w-7xl px-4 pb-8 pt-8 sm:px-6 sm:pb-12 sm:pt-12 lg:pb-14 lg:pt-14">
+          <div className="gallery-hero-badge mb-5 inline-flex items-center gap-2 rounded-full border border-[#1877F2]/25 bg-[#1877F2]/10 px-3.5 py-2 backdrop-blur-xl">
             <span className="h-2 w-2 animate-pulse rounded-full bg-[#22c55e] shadow-[0_0_12px_rgba(34,197,94,0.8)]" />
             <span className="gallery-blue text-[9px] font-black uppercase tracking-[0.22em] sm:text-[10px]">
               FCL OFFICIAL MEDIA HUB
@@ -889,7 +992,7 @@ export default function PhotoGalleryPage() {
                 হাই-কোয়ালিটি প্লেয়ার ফটো।
               </p>
 
-              <div className="mt-5 flex flex-wrap items-center gap-2">
+              <div className="gallery-hero-features mt-5 flex flex-wrap items-center gap-2">
                 <span className="rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-1.5 text-[9px] font-bold text-blue-600 sm:text-[10px]">
                   📸 Official Photos
                 </span>
@@ -921,8 +1024,8 @@ export default function PhotoGalleryPage() {
           MAIN CONTENT
       ============================================================ */}
 
-      <main className="relative mx-auto max-w-7xl px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
-        <div className="mb-7 flex flex-col gap-5 sm:mb-9 lg:flex-row lg:items-end lg:justify-between">
+      <main className="gallery-main relative mx-auto max-w-7xl px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
+        <div className="gallery-toolbar mb-7 flex flex-col gap-5 sm:mb-9 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <div className="mb-2 flex items-center gap-2">
               <span className="h-1.5 w-6 rounded-full bg-[#1877F2]" />
@@ -1089,7 +1192,7 @@ export default function PhotoGalleryPage() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:gap-6">
+          <div className="gallery-photo-grid grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:gap-6">
             {filteredPlayers.map((player, index) => (
               <PhotoCard
                 key={`${player.id ?? player.name}-${index}`}

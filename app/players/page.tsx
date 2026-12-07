@@ -564,7 +564,7 @@ function PremiumPlayerCard({
     <button
       type="button"
       onClick={() => onOpen(player)}
-      onMouseMove={handleMouseMove}
+      onPointerMove={handleMouseMove}
       className="fcl-premium-card group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] border p-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 sm:p-4"
       style={
         {
@@ -648,7 +648,7 @@ function PremiumPlayerCard({
           {
             label: "RUNS",
             value: Number(player.runs) || 0,
-            color: "#3b82f6",
+            color: "var(--directory-runs)",
           },
           {
             label: "WICKETS",
@@ -783,7 +783,7 @@ function MobilePlayerCard({
             M {Number(player.matches) || 0}
           </span>
 
-          <span className="rounded-md bg-blue-500/10 px-1.5 py-1 text-[9px] font-black text-blue-500">
+          <span className="fcl-run-chip rounded-md bg-emerald-500/10 px-1.5 py-1 text-[9px] font-black">
             R {Number(player.runs) || 0}
           </span>
 
@@ -1441,13 +1441,13 @@ function PlayersPageContent() {
       label: "MATCHES",
       value: totals.matches,
       icon: "⚡",
-      color: "#22c55e",
+      color: "#a855f7",
     },
     {
       label: "RUNS",
       value: totals.runs,
       icon: "🏏",
-      color: "#38bdf8",
+      color: "#22c55e",
     },
     {
       label: "WICKETS",
@@ -1518,7 +1518,7 @@ function PlayersPageContent() {
       <>
         {/* MOBILE APP CARDS */}
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:hidden">
+        <div className="fcl-directory-mobile-grid grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:hidden">
           {visiblePlayers.map((player, index) => (
             <MobilePlayerCard
               key={`${player.id ?? player.name}-${index}`}
@@ -1530,7 +1530,7 @@ function PlayersPageContent() {
         {/* DESKTOP PREMIUM GRID */}
 
         {view === "grid" ? (
-          <div className="hidden grid-cols-3 gap-3 lg:grid xl:grid-cols-4">
+          <div className="fcl-directory-desktop-grid hidden grid-cols-3 gap-3 lg:grid xl:grid-cols-4">
             {visiblePlayers.map((player, index) => (
               <PremiumPlayerCard
                 key={`${player.id ?? player.name}-${index}`}
@@ -2208,6 +2208,118 @@ function PlayersPageContent() {
           }
         }
 
+      
+/* FCL shared Stadium identity — scoped to Player Directory. */
+.fcl-directory {
+  --directory-panel:linear-gradient(160deg,rgba(255,255,255,.96),rgba(241,245,249,.96));
+  --directory-border:#cbd5e1;
+  --directory-shadow:0 8px 24px #0f172a0d;
+  --directory-runs:#047857;
+  --directory-mvp:#a16207;
+  padding-top:var(--fcl-navbar-height,64px);
+  isolation:isolate;
+}
+.fcl-directory.fcl-dark {
+  --fcl-card:#101d39;--fcl-card-alt:#0c172d;--fcl-border:rgba(99,143,235,.23);
+  --fcl-muted:#b4c3db;--directory-runs:#4ade80;--directory-mvp:#fbbf24;
+  --directory-panel:linear-gradient(160deg,rgba(14,28,64,.88),rgba(6,14,36,.92));
+  --directory-border:rgba(70,120,255,.28);
+  --directory-shadow:0 12px 32px rgba(0,0,0,.25),inset 0 1px 0 #ffffff0f;
+}
+.fcl-directory::before,.fcl-directory::after {content:"";position:absolute;inset:0 0 auto;pointer-events:none;z-index:-1;}
+.fcl-directory::before {height:100vh;background:url('/fcl-header-stadium.webp') center 42% / cover no-repeat;opacity:.88;}
+.fcl-directory::after {height:110vh;background:linear-gradient(180deg,rgba(2,6,23,.32),rgba(2,6,23,.53) 35%,var(--fcl-bg) 100%);}
+.fcl-directory.fcl-light::after {background:linear-gradient(180deg,#ffffffb0,#fff);}
+.fcl-directory .fcl-hero {background:transparent;border:0;padding-top:0;}
+.fcl-directory .fcl-directory-hero-inner,.fcl-directory .fcl-directory-main {max-width:1800px;width:100%;box-sizing:border-box;}
+.fcl-directory .fcl-directory-hero-inner {padding:12px clamp(14px,2.2vw,42px) 8px;}
+.fcl-directory .fcl-directory-main {padding:10px clamp(14px,2.2vw,42px) 12px;}
+.fcl-directory .fcl-directory-hero-row {padding-bottom:0;gap:16px;}
+.fcl-directory .fcl-hero h1 {font-size:clamp(32px,3vw,52px);line-height:1.12;}
+.fcl-directory .fcl-hero-badge {color:#fff;background:#071329ed;border-color:#60a5fa70;padding:5px 12px;}
+.fcl-directory .fcl-hero-badge span:last-child {font-size:11px;}
+.fcl-directory.fcl-light .fcl-hero-badge {color:#1d4ed8;background:#fffffff5;}
+.fcl-directory .fcl-hero p.fcl-text {font-size:14px;font-weight:600;line-height:1.5;}
+.fcl-directory.fcl-dark .fcl-hero p.fcl-text,.fcl-directory.fcl-dark .fcl-hero h1 {color:#fff;text-shadow:0 2px 8px #000b;}
+.fcl-directory .fcl-hero .fcl-gradient-text {background:linear-gradient(90deg,#22c55e,#a3e635,#22c55e);background-size:200% auto;background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;}
+.fcl-directory.fcl-light .fcl-hero .fcl-gradient-text {background-image:linear-gradient(90deg,#047857,#4d7c0f,#047857);}
+.fcl-directory :is(.fcl-toolbar,.fcl-table,.fcl-sheet,.fcl-empty,.fcl-skeleton,.fcl-premium-card,.fcl-mobile-card) {background:var(--directory-panel);border-color:var(--directory-border);box-shadow:var(--directory-shadow);}
+.fcl-directory .fcl-stat-strip {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:none;margin-top:12px;background:none;border:0;box-shadow:none;overflow:visible;border-radius:0;}
+.fcl-directory .fcl-stat-strip > div {border:1px solid color-mix(in srgb,var(--tile) 40%,transparent);border-radius:15px;padding:12px 8px;background:linear-gradient(145deg,color-mix(in srgb,var(--tile) 18%,#07122b),#071023ee);box-shadow:var(--directory-shadow);}
+.fcl-directory.fcl-light .fcl-stat-strip > div {background:color-mix(in srgb,var(--tile) 8%,white);}
+.fcl-directory.fcl-light .fcl-stat-strip p:first-child {color:#1e293b!important;}
+.fcl-directory .fcl-stat-strip p:first-child {font-size:clamp(20px,2vw,32px);font-variant-numeric:tabular-nums;}
+.fcl-directory .fcl-stat-strip p:last-child {font-size:11px;}
+.fcl-directory .fcl-compare {background:linear-gradient(135deg,#10254b,#10213b);border-color:#4385fa80;box-shadow:0 6px 20px #1877f22a;}
+.fcl-directory.fcl-light .fcl-compare {background:linear-gradient(135deg,#e0edff,#f8fafc);}
+.fcl-directory .fcl-compare h2 {font-size:16px;}
+.fcl-directory .fcl-compare p.fcl-muted {font-size:12px;}
+.fcl-directory .fcl-primary,.fcl-directory .fcl-role-chip-active {background:linear-gradient(90deg,#1877f2,#2f6bff)!important;box-shadow:0 5px 15px #1877f23d;}
+.fcl-directory .fcl-role-chip {font-size:12px;min-height:36px;}
+.fcl-directory .fcl-search {font-size:14px;}
+.fcl-directory .fcl-search:focus {border-color:#22c55e;box-shadow:0 0 0 3px #22c55e22;}
+.fcl-directory .fcl-directory-results h2 {font-size:24px;}
+.fcl-directory .fcl-directory-results button {color:#052e16;background:linear-gradient(90deg,#16a34a,#4ade80);border-color:#22c55e;}
+.fcl-directory .fcl-premium-card {border-color:color-mix(in srgb,var(--accent) 32%,var(--directory-border));padding:14px;}
+.fcl-directory .fcl-premium-card h3 {font-size:16px;line-height:1.3;}
+.fcl-directory .fcl-premium-card .fcl-avatar {width:82px;height:82px;}
+.fcl-directory :is(.fcl-premium-card,.fcl-mobile-card) .fcl-avatar img {object-fit:contain;transform:none!important;}
+.fcl-directory .fcl-role-badge {font-size:10px;line-height:1.25;}
+.fcl-directory .fcl-role-badge span:last-child {white-space:normal;overflow:visible;}
+.fcl-directory .fcl-stat-box {padding:9px 3px;background:var(--fcl-card-alt);}
+.fcl-directory .fcl-stat-box p:first-child {font-size:19px;}
+.fcl-directory .fcl-stat-box p:last-child {font-size:10px;}
+.fcl-directory .fcl-premium-card .fcl-blue:not(.fcl-card-footer .fcl-blue),.fcl-directory .fcl-mobile-card .fcl-blue {color:var(--directory-mvp);}
+.fcl-directory .fcl-run-chip {color:var(--directory-runs);}
+.fcl-directory .fcl-card-footer {margin-top:auto;padding-top:9px;}
+.fcl-directory .fcl-table-head {background:var(--fcl-card-alt);}
+.fcl-directory .fcl-table-head,.fcl-directory .fcl-list-row {grid-template-columns:40px minmax(145px,2fr) minmax(125px,1.4fr) repeat(4,minmax(55px,.7fr));gap:10px;}
+.fcl-directory .fcl-table-head {font-size:11px;}
+.fcl-directory .fcl-list-row :is(p,span) {font-size:12px;}
+.fcl-directory .fcl-table > div {min-width:760px;}
+.fcl-directory .fcl-directory-desktop-grid {display:none;}
+.fcl-directory .fcl-directory-mobile-grid {display:grid;grid-template-columns:minmax(0,1fr);}
+@media(min-width:640px) and (max-width:1023px){.fcl-directory .fcl-directory-mobile-grid {grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(min-width:1024px){
+ .fcl-directory .fcl-directory-desktop-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+ .fcl-directory .fcl-directory-mobile-grid {display:none;}
+ .fcl-directory .fcl-hero .fcl-compare {width:340px;}
+}
+@media(min-width:1450px){.fcl-directory .fcl-directory-desktop-grid {grid-template-columns:repeat(4,minmax(0,1fr));}}
+@media(max-width:767px){
+ .fcl-directory {padding-top:var(--fcl-navbar-height,60px);}
+ .fcl-directory::before {height:min(78svh,620px);background-size:auto 100%;background-position:center;}
+ .fcl-directory::after {height:min(85svh,680px);}
+ .fcl-directory .fcl-directory-hero-inner,.fcl-directory .fcl-directory-main {padding:8px 10px;}
+ .fcl-directory .fcl-directory-hero-row {gap:9px;}
+ .fcl-directory .fcl-hero h1 {font-size:30px;}
+ .fcl-directory .fcl-hero p.fcl-text {font-size:12px;line-height:1.5;}
+ .fcl-directory .fcl-hero-badge {margin-bottom:6px;}
+ .fcl-directory .fcl-hero-badge span:last-child {font-size:9px;}
+ .fcl-directory .fcl-compare {padding:8px;gap:9px;border-radius:13px;}
+ .fcl-directory .fcl-compare-icon {width:36px;height:36px;font-size:19px;}
+ .fcl-directory .fcl-compare h2 {font-size:14px;}
+ .fcl-directory .fcl-compare p.fcl-muted {font-size:11px;}
+ .fcl-directory .fcl-stat-strip {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;}
+ .fcl-directory .fcl-stat-strip > div {flex-direction:row;gap:8px;justify-content:flex-start;padding:7px 10px;border-radius:11px;}
+ .fcl-directory .fcl-stat-strip > div > div {text-align:left;margin:0;}
+ .fcl-directory .fcl-stat-strip p:first-child {font-size:20px;}
+ .fcl-directory .fcl-stat-strip p:last-child {font-size:9px;}
+ .fcl-directory .fcl-toolbar {padding:8px;border-radius:14px;}
+ .fcl-directory .fcl-role-chip {font-size:11px;padding:6px 9px;min-height:32px;}
+ .fcl-directory .fcl-directory-results {margin:10px 0 8px;}
+ .fcl-directory .fcl-directory-results h2 {font-size:19px;}
+ .fcl-directory .fcl-mobile-card {padding:8px;gap:8px;min-height:92px;border-radius:14px;}
+ .fcl-directory .fcl-mobile-card .fcl-avatar {width:clamp(52px,17vw,74px);height:auto;aspect-ratio:1;}
+ .fcl-directory .fcl-mobile-card h3 {font-size:13px;white-space:normal;overflow-wrap:anywhere;}
+ .fcl-directory .fcl-mobile-card .fcl-role-badge {font-size:9px;padding:3px 5px;}
+ .fcl-directory .fcl-mobile-card .fcl-mini-stat {white-space:nowrap;}
+ .fcl-directory .fcl-mobile-card [class~="gap-1.5"] {flex-wrap:wrap;gap:3px;}
+ .fcl-directory .fcl-mobile-arrow {width:23px;height:23px;font-size:13px;}
+ .fcl-directory .fcl-mobile-card .fcl-blue {font-size:14px;}
+}
+@media(prefers-reduced-motion:reduce){.fcl-directory .fcl-gradient-text{animation:none;}}
+
       `}</style>
 
       {/* ========================================================
@@ -2223,7 +2335,7 @@ function PlayersPageContent() {
 
         <div className="fcl-orb fcl-orb-delay pointer-events-none absolute -bottom-36 -left-24 h-72 w-72 rounded-full bg-purple-500/10 blur-[110px]" />
 
-        <div className="relative mx-auto max-w-[1500px] px-3.5 pb-8 pt-8 sm:px-6 sm:pb-12 sm:pt-12 lg:px-8 lg:pb-14 lg:pt-14">
+        <div className="fcl-directory-hero-inner relative mx-auto max-w-[1500px] px-3.5 pb-8 pt-8 sm:px-6 sm:pb-12 sm:pt-12 lg:px-8 lg:pb-14 lg:pt-14">
           {/* Breadcrumb */}
 
           <div className="mb-3 flex items-center gap-2">
@@ -2245,7 +2357,7 @@ function PlayersPageContent() {
 
           {/* Hero Main */}
 
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between pb-6 sm:pb-8">
+          <div className="fcl-directory-hero-row flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between pb-6 sm:pb-8">
             <div className="min-w-0">
               <div className="fcl-hero-badge mb-2.5 inline-flex items-center gap-2 rounded-full border px-3 py-1.5">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_10px_#22c55e]" />
@@ -2307,6 +2419,7 @@ function PlayersPageContent() {
             {headerStats.map((stat, index) => (
               <div
                 key={stat.label}
+                style={{ "--tile": stat.color } as CSSProperties}
                 className={`relative flex min-w-0 flex-col items-center justify-center px-1 py-3 sm:flex-row sm:gap-3 sm:px-4 sm:py-3.5 ${
                   index !== 0
                     ? "fcl-stat-divider border-l"
@@ -2344,7 +2457,7 @@ function PlayersPageContent() {
           MAIN
       ======================================================== */}
 
-      <main className="relative mx-auto max-w-[1500px] px-3.5 pt-4 sm:px-6 sm:pt-5 lg:px-8">
+      <main className="fcl-directory-main relative mx-auto max-w-[1500px] px-3.5 pt-4 sm:px-6 sm:pt-5 lg:px-8">
         {/* ======================================================
             SEARCH TOOLBAR
         ====================================================== */}
@@ -2512,7 +2625,7 @@ function PlayersPageContent() {
             RESULTS HEADER
         ====================================================== */}
 
-        <div className="mb-3 mt-4 flex items-center justify-between gap-3">
+        <div className="fcl-directory-results mb-3 mt-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="fcl-blue text-[8px] font-black uppercase tracking-[0.16em]">
               OFFICIAL FCL COLLECTION

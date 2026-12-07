@@ -3768,4 +3768,144 @@ const HIGH_VOLTAGE_STYLES = `
   }
 }
 
+
+/* FCL PREMIUM STADIUM — ELECTRIC THRILLER ZONE */
+.fcl-hv-page {
+ --hv-sticky-top:72px;
+ --hv-accent:#047857;
+ --hv-panel:linear-gradient(145deg,#fff,#edf5fc);
+ --hv-grad:linear-gradient(135deg,#047857,#15803d);
+ --hv-bg:#f0f6fc!important;
+ --hv-border:#cbd5e1!important;
+ --hv-muted:#475569!important;
+ --hv-subtle:#64748b!important;
+ --hv-purple:#1d4ed8!important;
+ --hv-accent-soft:rgba(37,99,235,.09)!important;
+ --hv-glass:rgba(255,255,255,.95)!important;
+ --hv-shadow:0 12px 30px rgba(15,23,42,.08)!important;
+}
+.fcl-hv-page.fcl-hv-dark {
+ --hv-accent:#86efac;
+ --hv-panel:linear-gradient(145deg,#132746,#09162b 75%);
+ --hv-bg:#050d1c!important;
+ --hv-card:#0d1d35!important;
+ --hv-secondary:#0b1930!important;
+ --hv-raised:#162d49!important;
+ --hv-border:#29415e!important;
+ --hv-muted:#afc3db!important;
+ --hv-subtle:#9db3cc!important;
+ --hv-purple:#93c5fd!important;
+ --hv-accent-soft:rgba(96,165,250,.12)!important;
+ --hv-glass:rgba(9,23,44,.95)!important;
+ --hv-shadow:0 12px 32px rgba(0,0,0,.24)!important;
+}
+.fcl-hv-page .fcl-hv-container {width:min(100% - 64px,1720px);}
+.fcl-hv-page .fcl-hv-hero {padding-top:72px;isolation:isolate;background:linear-gradient(90deg,rgba(241,248,255,.96),rgba(241,248,255,.77)),linear-gradient(0deg,#f0f6fc,transparent 75%),url('/fcl-header-stadium.webp') center 42% / cover no-repeat;}
+.fcl-hv-page.fcl-hv-dark .fcl-hv-hero {background:linear-gradient(90deg,rgba(2,8,23,.91),rgba(4,18,37,.55)),linear-gradient(0deg,#050d1c,transparent 75%),url('/fcl-header-stadium.webp') center 42% / cover no-repeat;}
+.fcl-hv-hero::after {content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 84% 0%,rgba(96,165,250,.25),transparent 45%),radial-gradient(ellipse at 48% 100%,rgba(34,197,94,.17),transparent 60%);animation:fclHvArenaGlow 7s ease-in-out infinite alternate;}
+@keyframes fclHvArenaGlow {from{opacity:.4}to{opacity:1}}
+.fcl-hv-page .fcl-hv-hero-inner {grid-template-columns:minmax(0,1fr) minmax(340px,.65fr);gap:32px;padding:28px 0 24px;}
+.fcl-hv-page .fcl-hv-hero-label {padding:8px 14px;border:1px solid var(--hv-border);border-radius:99px;background:var(--hv-glass);color:var(--hv-heading);font-size:11px;letter-spacing:.13em;}
+.fcl-hv-page .fcl-hv-hero-label>span {background:#22c55e;box-shadow:0 0 12px #22c55e;}
+.fcl-hv-page .fcl-hv-hero-content h1 {font-size:clamp(34px,4.2vw,68px);line-height:1.12;overflow-wrap:anywhere;}
+.fcl-hv-page .fcl-hv-hero-content h1 em {background-image:linear-gradient(90deg,#047857,#4d7c0f,#047857);background-size:200% auto;animation:fclHvGreenTitle 5s linear infinite;}
+.fcl-hv-dark .fcl-hv-hero-content h1 em {background-image:linear-gradient(90deg,#4ade80,#bef264,#4ade80);}
+@keyframes fclHvGreenTitle {to{background-position:200% center}}
+.fcl-hv-page .fcl-hv-hero-content>p {max-width:680px;font-size:15px;font-weight:600;line-height:1.85;color:var(--hv-text);}
+.fcl-hv-dark .fcl-hv-hero-content>p {color:#f1f5f9;text-shadow:0 2px 8px #020617;}
+.fcl-hv-page :is(.fcl-hv-primary-button,.fcl-hv-outline-button) {min-height:44px;font-size:13px;}
+.fcl-hv-page .fcl-hv-primary-button {box-shadow:0 9px 24px #05966940;}
+.fcl-hv-page .fcl-hv-hero-stats {gap:12px;background:none;border:0;backdrop-filter:none;}
+.fcl-hv-page .fcl-hv-hero-stat {min-width:0;flex-wrap:wrap;border:1px solid var(--hv-border);border-radius:16px;background:var(--hv-panel);box-shadow:var(--hv-shadow);padding:16px 20px;}
+.fcl-hv-page .fcl-hv-hero-stat strong {font-size:30px;color:var(--stat-ink);}
+.fcl-hv-page .fcl-hv-hero-stat span {font-size:11px;letter-spacing:.05em;}
+.fcl-hv-hero-stat:nth-child(1){--stat-ink:#047857;}
+.fcl-hv-hero-stat:nth-child(2){--stat-ink:#1d4ed8;}
+.fcl-hv-hero-stat:nth-child(3){--stat-ink:#92400e;}
+.fcl-hv-dark .fcl-hv-hero-stat:nth-child(1){--stat-ink:#86efac;}
+.fcl-hv-dark .fcl-hv-hero-stat:nth-child(2){--stat-ink:#93c5fd;}
+.fcl-hv-dark .fcl-hv-hero-stat:nth-child(3){--stat-ink:#fcd34d;}
+.fcl-hv-page :is(.fcl-hv-spot,.fcl-hv-card,.fcl-hv-modal,.fcl-hv-empty,.fcl-hv-skeleton-card) {background:var(--hv-panel);box-shadow:var(--hv-shadow);}
+.fcl-hv-page .fcl-hv-spot {padding:20px;min-width:0;border-color:color-mix(in srgb,var(--hv-accent) 45%,var(--hv-border));}
+.fcl-hv-page .fcl-hv-live {font-size:11px;color:var(--hv-accent);}
+.fcl-hv-page .fcl-hv-spot-date {font-size:11px;}
+.fcl-hv-page .fcl-hv-spot-text strong {font-size:18px;white-space:normal;overflow-wrap:anywhere;}
+.fcl-hv-page .fcl-hv-spot-text em {font-size:14px;white-space:normal;overflow-wrap:anywhere;}
+.fcl-hv-page .fcl-hv-spot-text small {font-size:12px;}
+.fcl-hv-page .fcl-hv-spot-dots button {height:8px;}
+.fcl-hv-page :is(.fcl-hv-spot-dots button span,.fcl-hv-modal-progress span) {background:linear-gradient(90deg,#22c55e,#a3e635);}
+.fcl-hv-page .fcl-hv-collection {background:linear-gradient(180deg,var(--hv-bg),var(--hv-secondary));scroll-margin-top:76px;padding:20px 0 36px;}
+.fcl-hv-page .fcl-hv-toolbar {padding:12px;}
+.fcl-hv-page .fcl-hv-search input {font-size:14px;}
+.fcl-hv-page :is(.fcl-hv-sort-btn,.fcl-hv-sort-menu button) {font-size:13px;}
+.fcl-hv-page .fcl-hv-chips {mask-image:none;-webkit-mask-image:none;padding-right:2px;padding-bottom:4px;}
+.fcl-hv-page .fcl-hv-chips .chip {font-size:13px;min-height:34px;max-width:none;}
+.fcl-hv-page :is(.fcl-hv-chips .chip.active,.fcl-hv-view-toggle button.active,.fcl-hv-pager-controls button.active,.fcl-hv-top) {background:linear-gradient(135deg,#1d4ed8,#2563eb);color:white;border-color:#2563eb;box-shadow:0 6px 16px #2563eb40;}
+.fcl-hv-page .fcl-hv-count {font-size:11px;color:var(--hv-accent);}
+.fcl-hv-page .fcl-hv-grid {gap:16px;}
+.fcl-hv-page .fcl-hv-card {padding:20px;gap:14px;animation-fill-mode:backwards;}
+.fcl-hv-page .fcl-hv-card::before {background:linear-gradient(90deg,#22c55e,#38bdf8,#fbbf24);opacity:.8;}
+.fcl-hv-page .fcl-hv-card::after {background:radial-gradient(320px circle at var(--mx,50%) var(--my,0%),rgba(34,197,94,.14),transparent 70%);}
+@media(hover:hover){.fcl-hv-page .fcl-hv-card:hover {border-color:#22c55e;box-shadow:0 16px 36px rgba(5,150,105,.18);}}
+.fcl-hv-page .fcl-hv-badge {font-size:11px;height:auto;min-height:28px;padding-block:5px;background:rgba(245,158,11,.10);border-color:rgba(245,158,11,.3);color:#92400e;}
+.fcl-hv-dark .fcl-hv-badge {color:#fcd34d;}
+.fcl-hv-page .fcl-hv-badge b {white-space:normal;overflow-wrap:anywhere;}
+.fcl-hv-page .fcl-hv-thumb {width:72px!important;height:72px!important;background:radial-gradient(ellipse at 50% 35%,var(--hv-raised),var(--hv-secondary));border-color:var(--hv-border);}
+.fcl-hv-page .fcl-hv-thumb img {object-fit:contain;}
+.fcl-hv-page .fcl-hv-card-main h3 {font-size:18px;line-height:1.45;overflow-wrap:anywhere;}
+.fcl-hv-page .fcl-hv-date {font-size:12px;}
+.fcl-hv-page .fcl-hv-preview {font-size:14px;line-height:1.8;}
+.fcl-hv-page .fcl-hv-grid.list .fcl-hv-card {padding:14px 18px;}
+.fcl-hv-page .fcl-hv-grid.list .fcl-hv-card-main h3 {-webkit-line-clamp:2;}
+.fcl-hv-page .fcl-hv-pager-meta {font-size:13px;}
+.fcl-hv-page .fcl-hv-modal-backdrop {z-index:10050;}
+.fcl-hv-page .fcl-hv-modal {width:min(100%,940px);max-height:90dvh;box-shadow:0 35px 110px rgba(0,0,0,.35);}
+.fcl-hv-page .fcl-hv-modal-content h2 {font-size:clamp(23px,3vw,34px);}
+.fcl-hv-page .fcl-hv-banner {background:radial-gradient(ellipse at center,var(--hv-raised),var(--hv-secondary));}
+.fcl-hv-page .fcl-hv-banner img {max-height:320px;object-fit:contain;}
+.fcl-hv-page .fcl-hv-story-heading span {font-size:11px;}
+.fcl-hv-page .fcl-hv-story-content {font-size:16px;line-height:1.95;}
+.fcl-hv-page .fcl-hv-dialogue {border-left-color:#22c55e;}
+.fcl-hv-page .fcl-hv-highlight {color:#92400e;}
+.fcl-hv-dark .fcl-hv-highlight {color:#fcd34d;}
+.fcl-hv-page .fcl-hv-facebook-button {background:linear-gradient(135deg,#1d4ed8,#2563eb);font-size:13px;}
+@media(max-width:1050px){
+ .fcl-hv-page .fcl-hv-container {width:calc(100% - 36px);}
+ .fcl-hv-page .fcl-hv-hero-inner {grid-template-columns:minmax(0,1fr) minmax(280px,.7fr);gap:20px;}
+ .fcl-hv-page .fcl-hv-hero-stat {flex-direction:column;align-items:flex-start;}
+}
+@media(max-width:760px){
+ .fcl-hv-page {--hv-sticky-top:64px;}
+ .fcl-hv-page .fcl-hv-container {width:calc(100% - 24px);}
+ .fcl-hv-page .fcl-hv-hero {padding-top:64px;background-position:center,center,center top;}
+ .fcl-hv-page .fcl-hv-hero-inner {grid-template-columns:minmax(0,1fr);gap:14px;padding:16px 0;}
+ .fcl-hv-page .fcl-hv-hero-content h1 {font-size:clamp(29px,8.3vw,42px);}
+ .fcl-hv-page .fcl-hv-hero-content>p {font-size:13.5px;}
+ .fcl-hv-page .fcl-hv-hero-stats {gap:7px;}
+ .fcl-hv-page .fcl-hv-hero-stat {align-items:center;padding:12px 4px;gap:4px;}
+ .fcl-hv-page .fcl-hv-hero-stat strong {font-size:23px;}
+ .fcl-hv-page .fcl-hv-hero-stat span {font-size:9px;letter-spacing:0;overflow-wrap:anywhere;}
+ .fcl-hv-page .fcl-hv-spot {padding:13px;}
+ .fcl-hv-page .fcl-hv-spot-text strong {font-size:16px;}
+ .fcl-hv-page .fcl-hv-spot-text em {font-size:13px;}
+ .fcl-hv-page .fcl-hv-collection {padding:12px 0 28px;scroll-margin-top:68px;}
+ .fcl-hv-page .fcl-hv-toolbar {padding:8px;}
+ .fcl-hv-page .fcl-hv-search input {font-size:14px;padding-left:34px;}
+ .fcl-hv-page .fcl-hv-search>svg {left:9px;}
+ .fcl-hv-page .fcl-hv-grid {gap:11px;}
+ .fcl-hv-page .fcl-hv-card {padding:14px;gap:10px;}
+ .fcl-hv-page .fcl-hv-thumb {width:58px!important;height:58px!important;}
+ .fcl-hv-page .fcl-hv-card-main h3 {font-size:16px;}
+ .fcl-hv-page .fcl-hv-grid.list .fcl-hv-card {padding:12px;}
+ .fcl-hv-page .fcl-hv-grid.list .fcl-hv-thumb {width:46px!important;height:46px!important;}
+ .fcl-hv-page .fcl-hv-modal {width:100%;max-height:92dvh;}
+ .fcl-hv-page .fcl-hv-modal-content h2 {font-size:22px;}
+ .fcl-hv-page .fcl-hv-banner img {max-height:220px;}
+ .fcl-hv-page .fcl-hv-story-content {font-size:15px;padding:14px;line-height:1.95;}
+ .fcl-hv-page .fcl-hv-story-heading {padding:12px;gap:6px;}
+ .fcl-hv-page .fcl-hv-story-heading span {font-size:10px;}
+ .fcl-hv-page .fcl-hv-facebook-button {min-width:0;padding:0 9px;font-size:12px;}
+ .fcl-hv-page .fcl-hv-top {bottom:calc(76px + env(safe-area-inset-bottom));}
+}
+@media(max-width:360px){.fcl-hv-page .fcl-hv-hero-actions>* {font-size:12px;padding-inline:8px;} .fcl-hv-page .fcl-hv-hero-stat span {font-size:8px;}}
 `;

@@ -1854,6 +1854,19 @@ const PRELOADER_STYLES = `
   }
   .pl-letter { opacity: 1 !important; }
 }
+
+/* Stadium identity: preloader palette only. */
+.pl-root.pl-dark { background: radial-gradient(ellipse at 50% 70%,#092c29 0%,#081731 42%,#020617 80%); }
+.pl-root.pl-light { background: radial-gradient(ellipse at 50% 70%,#dcfce7,#eff6ff 55%,#f8fafc 90%); }
+.pl-root .pl-glow-b { background: radial-gradient(circle,rgba(34,197,94,.24),transparent 68%); }
+.pl-root .pl-ring { background: conic-gradient(from 0deg,transparent,#1877f2,#22d3ee,#22c55e,#a3e635,transparent); }
+.pl-root .pl-orbit i { background:#4ade80;box-shadow:0 0 14px #4ade80; }
+.pl-root.pl-dark .pl-letter.is-amber { color:#a3e635; }
+.pl-root.pl-light .pl-letter.is-amber { color:#15803d; }
+.pl-root .pl-bar > div { background:linear-gradient(90deg,#1877f2,#22c55e,#a3e635); }
+.pl-root.pl-dark .pl-skip {color:#b4c3db;}
+.pl-root.pl-light .pl-skip {color:#475569;}
+
 `;
 
 /* ================================================================
@@ -2322,6 +2335,59 @@ const MOBILE_STYLES = `
   }
   .fu-spark-layer { display: none; }
 }
+
+/* Shared FCL stadium identity — mobile only, orbit geometry unchanged. */
+.fcl-universe.fu-dark {
+  --fu-bg:#020617;--fu-text:#f8fafc;--fu-muted:#c0cde0;
+  --fu-line:rgba(96,145,235,.27);--fu-panel:rgba(9,22,49,.89);
+  --fu-petal:#101f3b;--fu-core:#0a1c32;--fu-field:rgba(8,20,41,.9);
+  --fu-frame:#08142b;--fu-pill:rgba(6,16,37,.94);
+  --fu-shadow:0 12px 32px rgba(0,0,0,.27),inset 0 1px 0 #ffffff12;
+}
+.fcl-universe.fu-light {
+  --fu-bg:#f4f8fc;--fu-text:#14213b;--fu-muted:#475569;
+  --fu-line:rgba(65,115,185,.24);--fu-panel:rgba(255,255,255,.94);
+  --fu-petal:#f8fbff;--fu-core:#fff;--fu-frame:#f8fafc;
+}
+.fcl-universe .fu-background::before {
+  content:"";position:absolute;inset:0 0 auto;height:clamp(580px,100svh,880px);
+  background:linear-gradient(180deg,rgba(2,6,23,.62),rgba(2,6,23,.42) 38%,var(--fu-bg) 100%),url('/fcl-header-stadium.webp') center top / cover no-repeat;
+}
+.fcl-universe.fu-light .fu-background::before {
+  background:linear-gradient(180deg,rgba(248,250,252,.83),rgba(248,250,252,.76) 40%,var(--fu-bg) 100%),url('/fcl-header-stadium.webp') center top / cover no-repeat;
+}
+.fcl-universe .fu-glow-b {background:radial-gradient(circle,#16a34a,transparent 68%);}
+.fcl-universe .fu-square {background:linear-gradient(135deg,#3b82f626,#22c55e16);}
+.fcl-universe .fh-grad {background:linear-gradient(100deg,#a3e635,#4ade80,#22c55e);background-clip:text;-webkit-background-clip:text;}
+.fcl-universe.fu-light .fh-grad {background:linear-gradient(100deg,#3f6212,#15803d,#047857);background-clip:text;-webkit-background-clip:text;}
+.fcl-universe .fh-title {font-size:clamp(26px,7.8vw,34px);line-height:1.06;}
+.fcl-universe.fu-dark .fh-title {filter:drop-shadow(0 2px 7px #020617b0);}
+.fcl-universe .fh-badge {font-size:9px;letter-spacing:.14em;}
+.fcl-universe.fu-dark .fh-badge {background:#071329ed;color:#f0f9ff;border-color:#60a5fa70;}
+.fcl-universe.fu-light .fh-badge {background:#fffffff2;color:#1d4ed8;}
+.fcl-universe .fh-frame {border-color:rgba(96,145,235,.4);box-shadow:0 10px 25px #02061735,inset 0 1px 0 #ffffff18;}
+.fcl-universe .fh-chip {backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
+.fcl-universe .fh-btn-primary {background:linear-gradient(135deg,#1877f2,#2563eb);}
+.fcl-universe.fu-dark .fh-btn-play {background:linear-gradient(135deg,#064e3b,#14532d);color:#dcfce7;border-color:#4ade8066;}
+.fcl-universe.fu-light .fh-btn-play {background:#dcfce7;color:#14532d;border-color:#16a34a66;}
+.fcl-universe.fu-dark .fh-btn-language {background:#0b1c38e8;color:#dbeafe;}
+.fcl-universe.fu-light .fh-btn-language {background:#eff6ff;color:#1e40af;}
+.fcl-universe .fu-console,.fcl-universe .fu-dock {backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
+.fcl-universe .fu-console {background:radial-gradient(ellipse at 50% 50%,#22c55e0b,transparent 65%),var(--fu-panel);}
+.fcl-universe .fu-orbit-outer {border-color:#22c55e45;}
+.fcl-universe .fu-orbit-inner {border-color:#60a5fa45;}
+.fcl-universe .fu-petal {box-shadow:0 8px 18px -12px color-mix(in srgb,var(--item-color) 75%,transparent),inset 0 1px 0 #ffffff14;}
+.fcl-universe .fu-mode-label,.fcl-universe .fu-step {font-size:8px;}
+.fcl-universe .fu-instruction {font-size:10px;}
+.fcl-universe .fu-petal small {font-size:8px;}
+.fcl-universe .fu-dock button > span:last-child {font-size:10px;}
+.fcl-universe .fu-dock button.is-active {box-shadow:inset 0 1px 0 #ffffff15,0 4px 12px #1877f21a;}
+@media(max-width:350px){
+  .fcl-universe .fu-petal small{font-size:7px;}
+  .fcl-universe .fu-dock button > span:last-child{font-size:9px;}
+  .fcl-universe .fh-badge{font-size:8px;}
+}
+
 `;
 
 /* ================================================================
@@ -2636,4 +2702,56 @@ const DESKTOP_STYLES = `
   }
   .fcl-wd { opacity: 1; }
 }
+
+/* Shared FCL stadium identity — desktop only. Existing motion and grid retained. */
+.fcl-root.fcl-dark {
+  --bg:#020617;--bg-alt:#08142b;--text:#d1dbea;--muted:#b5c3da;
+  --line:rgba(96,145,235,.26);--eyebrow:#86efac;
+  --frame-bg:rgba(8,20,43,.87);--frame-line:rgba(96,145,235,.32);
+  --frame-shadow:0 28px 80px #02061799,inset 0 1px 0 #ffffff12;
+  --card-a:rgba(14,28,64,.92);--card-b:rgba(6,14,36,.94);
+  --card-shadow:0 12px 32px #00000030,inset 0 1px 0 #ffffff0d;
+  --pill-bg:rgba(7,19,41,.92);--pill-line:rgba(96,145,235,.3);--pill-sub:#c0cde0;
+}
+.fcl-root.fcl-light {
+  --bg:#f8fafc;--bg-alt:#eff6ff;--line:#cbd9e9;--eyebrow:#166534;
+  --frame-bg:rgba(255,255,255,.93);--frame-line:#bfdbfe;
+  --card-a:rgba(255,255,255,.97);--card-b:rgba(241,247,252,.95);
+  --pill-bg:rgba(255,255,255,.96);--text:#334155;
+}
+.fcl-root .fcl-hero {
+  background:linear-gradient(90deg,rgba(2,6,23,.82),rgba(5,18,43,.48) 48%,rgba(2,6,23,.43)),linear-gradient(180deg,rgba(2,6,23,.14),rgba(2,6,23,.10) 60%,#020617 100%),url('/fcl-header-stadium.webp') center 42% / cover no-repeat;
+}
+.fcl-root.fcl-light .fcl-hero {
+  background:linear-gradient(90deg,rgba(248,250,252,.95),rgba(248,250,252,.79) 55%,rgba(248,250,252,.68)),linear-gradient(180deg,transparent 50%,#f8fafc 100%),url('/fcl-header-stadium.webp') center 42% / cover no-repeat;
+}
+.fcl-root .fcl-grad {background:linear-gradient(90deg,#a3e635,#4ade80,#22c55e,#bef264,#a3e635);background-size:250% 100%;background-clip:text;-webkit-background-clip:text;}
+.fcl-root.fcl-light .fcl-grad {background:linear-gradient(90deg,#3f6212,#15803d,#047857,#3f6212);background-size:250% 100%;background-clip:text;-webkit-background-clip:text;}
+.fcl-root .fcl-zoom-text {background:linear-gradient(90deg,#60a5fa,#22d3ee,#4ade80,#a3e635,#60a5fa);background-size:300% auto;background-clip:text;-webkit-background-clip:text;}
+.fcl-root.fcl-light .fcl-zoom-text {background:linear-gradient(90deg,#1d4ed8,#047857,#15803d,#3f6212,#1d4ed8);background-size:300% auto;background-clip:text;-webkit-background-clip:text;}
+.fcl-root.fcl-dark .fcl-hero .fcl-head {text-shadow:0 3px 20px #02061770;}
+/* Avoid opaque text shadow on clipped gradient lettering. */
+.fcl-root .fcl-grad,.fcl-root .fcl-zoom-text {text-shadow:none;}
+.fcl-root.fcl-dark .fcl-hero .fcl-wd.rounded-full {background:#071329ed;border-color:#60a5fa70;}
+.fcl-root.fcl-dark .fcl-hero .fcl-wd.rounded-full .fcl-blue1 {color:#f0f9ff;}
+.fcl-root.fcl-light .fcl-hero .fcl-wd.rounded-full {background:#fffffff2;border-color:#93c5fd;}
+.fcl-root .fcl-frame {backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+.fcl-root .fcl-hero .fcl-orb-a {background:rgba(34,197,94,.14);}
+.fcl-root .sq {background:linear-gradient(135deg,#1877f233,#22c55e29);}
+.fcl-root .btn-primary,.fcl-root .fchip.on {background:linear-gradient(135deg,#1877f2,#2563eb);}
+.fcl-root.fcl-dark .btn-play {background:linear-gradient(135deg,#064e3b,#14532d);border-color:#4ade8066;color:#dcfce7;}
+.fcl-root.fcl-light .btn-play {background:#dcfce7;border-color:#16a34a66;color:#14532d;}
+.fcl-root .btn-play:hover {filter:brightness(1.12);}
+.fcl-root.fcl-dark .btn-ghost {background:#0b1c38e8;}
+.fcl-root .fcl-section {background:radial-gradient(ellipse at 10% 0%,#1877f212,transparent 42%),radial-gradient(ellipse at 90% 40%,#22c55e0b,transparent 48%),var(--bg);}
+.fcl-root .pc {background:linear-gradient(160deg,color-mix(in srgb,var(--c) 9%,var(--card-a)),var(--card-b));}
+.fcl-root .pc-xl {background:radial-gradient(ellipse at 90% 12%,#22c55e17,transparent 65%),linear-gradient(160deg,var(--card-a),var(--card-b));}
+.fcl-root.fcl-dark .fcl-ink {color:color-mix(in srgb,var(--c) 74%,white);}
+.fcl-root .pc-cta {background:linear-gradient(135deg,#1877f2,#2563eb);}
+.fcl-root .pc-badge {letter-spacing:.05em;}
+/* Tablet uses the original single-column hero; reserve fixed navbar space. */
+@media (min-width:761px) and (max-width:1023px){
+  .fcl-root .fcl-hero > .relative.mx-auto {padding-top:16px;}
+}
+
 `;

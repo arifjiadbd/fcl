@@ -3152,7 +3152,7 @@ function TournamentHistoryView({
             )}
           </div>
 
-          <div className="hidden grid-cols-[310px_minmax(0,1fr)] items-start gap-5 lg:grid xl:grid-cols-[350px_minmax(0,1fr)]">
+          <div className="fcl-tour-desktop-grid hidden grid-cols-[310px_minmax(0,1fr)] items-start gap-5 lg:grid xl:grid-cols-[350px_minmax(0,1fr)]">
             <div className="fcl-tour-sidebar max-h-[650px] space-y-2 overflow-y-auto rounded-3xl p-3">
               {state.list.map(
                 (tour) => {
@@ -3714,7 +3714,7 @@ export default function RecordsPage() {
         )}
       </header>
       {/* মূল কন্টেইনার যাতে overflow-x সমস্যা না করে এবং স্ক্রিন অনুযায়ী ফিক্সড থাকে */}
-      <div className="relative z-10 mx-auto max-w-[1450px] w-full box-border px-3 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pt-12">
+      <div className="fcl-records-shell relative z-10 mx-auto max-w-[1450px] w-full box-border px-3 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pt-12">
         {/* DESKTOP HEADER */}
 
         <header className="fcl-page-header mb-8 hidden items-end justify-between gap-6 lg:flex">
@@ -3724,7 +3724,7 @@ export default function RecordsPage() {
                 🏏
               </span>
 
-              <span className="text-[10px] font-black uppercase tracking-[0.17em] text-[#1877F2]">
+              <span className="text-[11px] font-black uppercase tracking-[0.15em] text-[#e0f2fe]">
                 FCL OFFICIAL ARCHIVE
               </span>
             </div>
@@ -3958,7 +3958,7 @@ export default function RecordsPage() {
 
         {/* DESKTOP SIDEBAR + CONTENT */}
 
-        <div className="grid gap-8 lg:grid-cols-[255px_minmax(0,1fr)] xl:grid-cols-[275px_minmax(0,1fr)]">
+        <div className="fcl-records-dashboard grid gap-8 lg:grid-cols-[255px_minmax(0,1fr)] xl:grid-cols-[275px_minmax(0,1fr)]">
           <aside className="hidden self-start lg:block">
             <nav className="fcl-sidebar sticky top-6 max-h-[calc(100vh-3rem)] space-y-5 overflow-y-auto rounded-3xl p-4">
               <div className="px-3 pt-1">
@@ -4235,7 +4235,29 @@ const RECORDS_STYLES = `
 
   color-scheme: light;
 }
+  .fcl-records .fcl-page-header .rounded-full {
+  background: rgba(5, 15, 35, .85);
+  border-color: rgba(96, 165, 250, .45);
+}
 
+.fcl-records[data-fcl-theme="light"] .fcl-page-header p {
+  color: #1e293b;
+  text-shadow: none;
+}
+
+.fcl-records[data-fcl-theme="light"] .fcl-page-header .rounded-full {
+  background: rgba(255,255,255,.95);
+  border-color: #93c5fd;
+}
+
+.fcl-records[data-fcl-theme="light"] .fcl-page-header .rounded-full span {
+  color: #1d4ed8;
+}
+.fcl-records[data-fcl-theme="dark"] .fcl-page-header .rounded-full {
+  background: rgba(5, 15, 35, .95);
+  border-color: rgba(96, 165, 250, .5);
+  box-shadow: 0 0 15px rgba(24,119,242,.15);
+}
 /* ===================== ANIMATIONS ===================== */
 
 @keyframes fclRecordReveal {
@@ -5005,7 +5027,7 @@ const RECORDS_STYLES = `
 
 @media (max-width: 639px) {
   .fcl-podium-grid {
-    gap: 7px.
+    gap: 7px;
   }
 
   .fcl-podium {
@@ -5071,6 +5093,172 @@ const RECORDS_STYLES = `
     scroll-behavior: auto !important;
     transition-duration: .01ms !important;
   }
+}
+
+
+/* Rankings / Compare shared stadium visual identity — records only. */
+.fcl-records {
+  --fcl-card: #101d39;
+  --fcl-card-secondary: #0c172d;
+  --fcl-surface: #08132b;
+  --fcl-border: rgba(99,143,235,.23);
+  --fcl-input: #111e36;
+  --fcl-hover: rgba(24,119,242,.13);
+  --fcl-header: rgba(8,19,43,.94);
+  --fcl-nav: rgba(8,19,43,.96);
+  --record-panel: linear-gradient(160deg,rgba(14,28,64,.78),rgba(6,14,36,.84));
+  --record-panel-border: rgba(70,120,255,.28);
+  --record-shadow: 0 12px 32px rgba(0,0,0,.25),inset 0 1px 0 #ffffff0f;
+}
+.fcl-records[data-fcl-theme="light"] {
+  --record-panel: linear-gradient(160deg,#fffffff5,#f1f5f9f5);
+  --record-panel-border: #cbd5e1;
+  --record-shadow: 0 8px 24px #0f172a0d;
+}
+.fcl-records .fcl-page-background::before,
+.fcl-records .fcl-page-background::after {
+  content: "";position:absolute;inset:0 0 auto;pointer-events:none;
+}
+.fcl-records .fcl-page-background::before {
+  height:100vh;background:url('/fcl-header-stadium.webp') center 42% / cover no-repeat;opacity:.88;
+}
+.fcl-records .fcl-page-background::after {
+  height:110vh;background:linear-gradient(180deg,rgba(2,6,23,.25),rgba(2,6,23,.48) 35%,var(--fcl-bg) 100%);
+}
+.fcl-records[data-fcl-theme="light"] .fcl-page-background::after {
+  background:linear-gradient(180deg,#ffffff55,#fff);
+}
+.fcl-records .fcl-page-background .fcl-grid,
+.fcl-records .fcl-page-background .fcl-orb {z-index:1;}
+.fcl-records .fcl-orb-blue {background:rgba(24,119,242,.19);}
+.fcl-records .fcl-orb-purple {background:rgba(34,197,94,.09);}
+.fcl-records .fcl-gradient-text {
+  background:linear-gradient(90deg,#22c55e,#a3e635,#22c55e);background-size:200% auto;
+  background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  animation:fclRecordsGreenShine 5s linear infinite;
+}
+@keyframes fclRecordsGreenShine {to{background-position:200% center;}}
+.fcl-records[data-fcl-theme="light"] .fcl-gradient-text {background-image:linear-gradient(90deg,#047857,#4d7c0f,#047857);}
+.fcl-records :is(.fcl-sidebar,.fcl-mobile-categories,.fcl-ranking-list,.fcl-holder-card,.fcl-tier-card,.fcl-tour-summary,.fcl-tour-sidebar,.fcl-tour-desktop-detail,.fcl-tour-card,.fcl-empty) {
+  background:var(--record-panel);border-color:var(--record-panel-border);box-shadow:var(--record-shadow);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+.fcl-records .fcl-holder-featured {background:linear-gradient(145deg,rgba(245,158,11,.09),transparent 65%),var(--record-panel);}
+.fcl-records .fcl-summary-card {--tile:#1877f2;--tile-ink:#60a5fa;background:linear-gradient(150deg,color-mix(in srgb,var(--tile) 20%,#07122b),rgba(6,12,30,.88));border:1px solid color-mix(in srgb,var(--tile) 40%,transparent);box-shadow:var(--record-shadow);}
+.fcl-records .fcl-summary-card:nth-child(2){--tile:#22c55e;--tile-ink:#4ade80;}
+.fcl-records .fcl-summary-card:nth-child(3){--tile:#f59e0b;--tile-ink:#fbbf24;}
+.fcl-records .fcl-summary-card:nth-child(4){--tile:#a855f7;--tile-ink:#c084fc;}
+.fcl-records .fcl-summary-card p:nth-child(2){color:var(--tile-ink)!important;}
+.fcl-records .fcl-stat-icon{background:color-mix(in srgb,var(--tile) 13%,var(--fcl-card-secondary));border-color:color-mix(in srgb,var(--tile) 30%,transparent);}
+.fcl-records[data-fcl-theme="light"] .fcl-summary-card {background:color-mix(in srgb,var(--tile) 8%,white);--tile-ink:#1d4ed8;}
+.fcl-records[data-fcl-theme="light"] .fcl-summary-card:nth-child(2){--tile-ink:#047857;}
+.fcl-records[data-fcl-theme="light"] .fcl-summary-card:nth-child(3){--tile-ink:#92400e;}
+.fcl-records[data-fcl-theme="light"] .fcl-summary-card:nth-child(4){--tile-ink:#6d28d9;}
+.fcl-records .fcl-sidebar-item{color:var(--fcl-secondary-text);border:1px solid transparent;}
+.fcl-records .fcl-sidebar-item:hover{border-color:var(--record-panel-border);background:var(--fcl-hover);}
+.fcl-records :is(.fcl-sidebar-active,.fcl-mobile-category-active,.fcl-count-active,.fcl-letter-active,.fcl-rankings-link){background:linear-gradient(90deg,#1877f2,#2f6bff)!important;color:#fff!important;box-shadow:0 6px 18px #1877f23b;border-color:#60a5fa66;}
+.fcl-records .fcl-search-input:focus,.fcl-records .fcl-select:focus{border-color:#22c55e;box-shadow:0 0 0 3px #22c55e22;}
+.fcl-records .fcl-section-heading .fcl-heading-icon{box-shadow:0 0 20px #1877f215;}
+.fcl-records .fcl-list-header{background:var(--fcl-surface);}
+.fcl-records .fcl-ranking-row:hover,.fcl-records .fcl-tour-list-item:hover{background:var(--fcl-hover);}
+.fcl-records .fcl-tour-list-active{background:linear-gradient(90deg,#1877f225,#2563eb12);border-color:#60a5fa66;box-shadow:inset 3px 0 #1877f2;}
+.fcl-records .fcl-podium{box-shadow:var(--record-shadow);}
+.fcl-records .fcl-award-cell,.fcl-records .fcl-squad-panel{background:var(--fcl-card-secondary);border-color:var(--fcl-border);}
+.fcl-records .fcl-award-cell:nth-child(1){background:linear-gradient(145deg,#22c55e12,var(--fcl-card-secondary));border-color:#22c55e40;}
+.fcl-records .fcl-award-cell:nth-child(2){background:linear-gradient(145deg,#f59e0b12,var(--fcl-card-secondary));border-color:#f59e0b40;}
+.fcl-records .fcl-award-cell:nth-child(3){background:linear-gradient(145deg,#a855f712,var(--fcl-card-secondary));border-color:#a855f740;}
+.fcl-records .fcl-award-cell:nth-child(4){background:linear-gradient(145deg,#22d3ee12,var(--fcl-card-secondary));border-color:#22d3ee40;}
+.fcl-records .fcl-load-more{background:linear-gradient(90deg,#16a34a,#22c55e,#4ade80);color:#04130a;border-color:#22c55e80;box-shadow:0 6px 18px #22c55e22;}
+.fcl-records .fcl-load-more:hover{background:linear-gradient(90deg,#15803d,#16a34a);color:#fff;}
+.fcl-records .fcl-bottom-active{color:var(--fcl-text);background:#1877f225;}
+.fcl-records button:focus-visible,.fcl-records a:focus-visible {outline:2px solid #60a5fa;outline-offset:2px;}
+@media(max-width:767px){
+  .fcl-records .fcl-page-background::before{height:min(78svh,620px);background-size:auto 100%;background-position:center;opacity:.94;}
+  .fcl-records .fcl-page-background::after{height:min(85svh,680px);background:linear-gradient(180deg,rgba(2,6,23,.16),rgba(2,6,23,.44) 50%,var(--fcl-bg) 100%);}
+  .fcl-records[data-fcl-theme="light"] .fcl-page-background::after{background:linear-gradient(180deg,#ffffff44,#ffffff88 50%,#fff);}
+}
+@media(prefers-reduced-motion:reduce){.fcl-records .fcl-gradient-text{animation:none;}}
+
+
+/* Desktop audit: fixed navigation clearance, expanded workspace, readable typography. */
+.fcl-records { --records-nav-clearance: 76px; }
+.fcl-records .fcl-records-shell { max-width: 1800px; }
+.fcl-records .fcl-sidebar, .fcl-records .fcl-tour-sidebar, .fcl-records .fcl-tour-index {
+  scrollbar-width: thin; scrollbar-color: #4165a0 transparent;
+}
+.fcl-records .fcl-tour-sidebar::-webkit-scrollbar, .fcl-records .fcl-sidebar::-webkit-scrollbar, .fcl-records .fcl-tour-index::-webkit-scrollbar { width: 6px; }
+.fcl-records .fcl-tour-sidebar::-webkit-scrollbar-thumb, .fcl-records .fcl-sidebar::-webkit-scrollbar-thumb, .fcl-records .fcl-tour-index::-webkit-scrollbar-thumb { background:#4165a0; border-radius:10px; }
+.fcl-records[data-fcl-theme="light"] { --fcl-card:#f8fafc; --fcl-card-secondary:#eef3fa; --fcl-surface:#fff; --fcl-border:#d5dfef; --fcl-input:#fff; --fcl-hover:#1877f210; --fcl-header:#fffffff5; --fcl-nav:#fffffff5; }
+.fcl-records[data-fcl-theme="light"] .fcl-award-cell [style*="color"] { filter:brightness(.72); }
+@media(min-width:1024px){
+  .fcl-records { padding-top:var(--records-nav-clearance); }
+  .fcl-records .fcl-records-shell { width:100%; padding:18px clamp(20px,2.2vw,42px) 0; }
+  .fcl-records .fcl-page-header { margin-bottom:24px; align-items:center; }
+  .fcl-records .fcl-page-header h1 { font-size:clamp(34px,2.7vw,52px); line-height:1.12; }
+  .fcl-records .fcl-page-header p {
+  font-size: 15px;
+  line-height: 1.65;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0,0,0,.95);
+}
+  .fcl-records .fcl-page-header .fcl-search-input { font-size:14px; }
+  .fcl-records .fcl-rankings-link { font-size:14px; }
+  .fcl-records .fcl-summary-grid { gap:16px; margin-bottom:26px; }
+  .fcl-records .fcl-summary-card { padding:20px; min-height:112px; }
+  .fcl-records .fcl-summary-card p:first-child { font-size:12px; letter-spacing:.09em; }
+  .fcl-records .fcl-summary-card p:nth-child(2) { font-size:clamp(28px,2.5vw,44px); line-height:1.15; }
+  .fcl-records .fcl-records-dashboard { display:grid; grid-template-columns:clamp(230px,17vw,300px) minmax(0,1fr); gap:22px; align-items:start; }
+  .fcl-records .fcl-sidebar { position:static; max-height:none; overflow:visible; padding:16px; }
+  .fcl-records .fcl-sidebar p { font-size:12px; }
+  .fcl-records .fcl-sidebar-item { font-size:14px; line-height:1.35; padding:11px 12px; min-height:44px; }
+  .fcl-records .fcl-records-dashboard > main { background:var(--record-panel); border:1px solid var(--record-panel-border); box-shadow:var(--record-shadow); border-radius:24px; padding:clamp(16px,1.5vw,26px); min-width:0; }
+  .fcl-records .fcl-section-heading h2 { font-size:clamp(24px,1.8vw,32px); line-height:1.25; }
+  .fcl-records .fcl-section-heading p { font-size:14px; }
+  .fcl-records .fcl-tour-stat p:nth-child(2) { font-size:36px; }
+  .fcl-records .fcl-tour-stat p:nth-child(3) { font-size:13px; }
+  .fcl-records :is(.fcl-tour-index-toggle,.fcl-index-chip,.fcl-select,.fcl-letter-filter,.fcl-count-chip,.fcl-load-more) { font-size:13px; }
+  .fcl-records .fcl-tour-desktop-grid { display:grid; grid-template-columns:minmax(210px, .72fr) minmax(0,1.55fr); gap:18px; }
+  .fcl-records .fcl-tour-sidebar { max-height:760px; padding:12px; }
+  .fcl-records .fcl-tour-list-item { padding:12px; min-height:78px; }
+  .fcl-records .fcl-tour-list-item .text-sm { font-size:15px; }
+  .fcl-records .fcl-tour-list-item .text-\\[11px\\] { font-size:12px; line-height:1.45; }
+  .fcl-records .fcl-tour-desktop-detail { position:static; padding:clamp(18px,1.5vw,28px); }
+  .fcl-records .fcl-tour-detail-heading h3 { font-size:30px; }
+  .fcl-records :is(.fcl-tour-detail-heading,.fcl-tour-desktop-detail) .text-\\[10px\\] { font-size:12px; line-height:1.5; }
+  .fcl-records .fcl-tour-desktop-detail .text-xs { font-size:14px; line-height:1.55; }
+  .fcl-records .fcl-tour-desktop-detail .text-sm { font-size:15px; line-height:1.5; }
+  .fcl-records .fcl-tour-desktop-detail .text-base { font-size:17px; }
+  .fcl-records .fcl-squad-chip { font-size:12px; line-height:1.45; }
+  .fcl-records .fcl-award-cell { padding:14px; }
+  .fcl-records .fcl-award-cell > p:first-child { font-size:12px; }
+  .fcl-records .fcl-ranking-row .fcl-player-name { font-size:16px; }
+  .fcl-records .fcl-ranking-row .text-xs { font-size:13px; }
+  .fcl-records .fcl-ranking-row .text-\\[10px\\] { font-size:12px; }
+  .fcl-records .fcl-list-header { font-size:12px; }
+  .fcl-records .fcl-holder-card .text-sm, .fcl-records .fcl-tier-player .text-sm { font-size:15px; }
+  .fcl-records .fcl-holder-card .text-\\[10px\\], .fcl-records .fcl-tier-player .text-\\[10px\\] { font-size:12px; }
+}
+@media(min-width:1024px) and (max-width:1399px){
+  .fcl-records .fcl-page-header { flex-wrap:wrap; gap:14px; }
+  .fcl-records .fcl-tour-desktop-detail .grid.sm\\:grid-cols-4 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .fcl-records .fcl-tour-desktop-grid { grid-template-columns:minmax(180px,.65fr) minmax(0,1.35fr); gap:12px; }
+}
+@media(max-width:1023px){
+  .fcl-records .fcl-records-shell { padding-top:16px; }
+  .fcl-records .fcl-mobile-header { top:56px; }
+}
+@media(max-width:639px){
+  .fcl-records .fcl-mobile-header { padding:10px 12px; }
+  .fcl-records .fcl-mobile-header h1 { font-size:19px; }
+  .fcl-records .fcl-summary-card { min-height:88px; padding:12px; }
+  .fcl-records .fcl-summary-card p:nth-child(2) { font-size:24px; }
+  .fcl-records .fcl-mobile-category { min-height:60px; }
+  .fcl-records .fcl-award-cell { padding:10px; }
+  .fcl-records .fcl-award-cell > p:first-child { font-size:11px; }
+  .fcl-records .fcl-ranking-row .fcl-player-name { font-size:13px; }
+  .fcl-records .fcl-bottom-nav { padding-inline:8px; }
+  .fcl-records .fcl-bottom-item { padding-inline:5px; }
 }
 
 `;
