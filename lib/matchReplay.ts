@@ -116,7 +116,7 @@ export function powerplayAt(match: ReplayMatch, overIndex: number, inningsIndex?
   }
   return undefined;
 }
-function solveFclInnings(inn: ReplayInnings, match: ReplayMatch): Draft[] | null {
+function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false): Draft[] | null {
   const [o,b] = inn.overs.split('.').map(Number), length=o*6+b;
   if (!length || inn.batters.reduce((n,x)=>n+x.balls,0)!==length) return null;
   const figures=inn.bowlingFigures??[], checkpoints=inn.fallOfWickets??[];
@@ -126,7 +126,7 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch): Draft[] | null
   const fullFigures=figures.length===Math.ceil(length/6)&&figures.every((f,i)=>f.overs===(i===figures.length-1&&b?`0.${b}`:'1.0'));
   // An aggregated bowling table does not establish the individual over order.
   // Do not assign it a fictitious order unless an explicit schedule is provided.
-  if (figures.length && !fullFigures && inn.bowlers?.length !== Math.ceil(length/6)) return null;
+  if (!relaxed && figures.length && !fullFigures && inn.bowlers?.length !== Math.ceil(length/6)) return null;
   const modes=Array.from({length:Math.ceil(length/6)},(_,i)=>powerplayAt(match,i,match.innings.indexOf(inn)));
   const memo=new Set<string>(); let budget=240000;
   const path:Draft[]=[];
@@ -141,17 +141,17 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch): Draft[] | null
       if(nr>batter.runs||nf>batter.fours||ns>batter.sixes||total>inn.total||(mode==='bowl-pp'&&nb>3))continue;
       if(slot.last&&(nr!==batter.runs||nf!==batter.fours||ns!==batter.sixes))continue;
       const cp=slot.wicket?checkpoints[wk]:undefined;
-      if(cp&&(cp.score!==total||cp.over!==oversString(pos+1)))continue;
+      if(cp&&(cp.score!==total||Number(cp.over.split('.')[0])*6+Number(cp.over.split('.')[1])!==pos+1))continue;
       const end=(pos+1)%6===0||pos+1===length;
-      if(fullFigures&&(credited(raw+n)>figures[oi].runs||no>figures[oi].wickets||(end&&(credited(raw+n)!==figures[oi].runs||no!==figures[oi].wickets))))continue;
-      path.push({batter:batter.name,batterIndex:slot.i,runs:n,creditedRuns:r,wicket:slot.wicket,bowler:fullFigures?figures[oi].name:undefined});
+      if(!relaxed&&fullFigures&&(credited(raw+n)>figures[oi].runs||no>figures[oi].wickets||(end&&(credited(raw+n)!==figures[oi].runs||no!==figures[oi].wickets))))continue;
+      path.push({batter:batter.name,batterIndex:slot.i,runs:n,creditedRuns:r,wicket:slot.wicket,bowler:fullFigures?figures[oi].name:relaxed?'Bowler (unverified)':undefined});
       if(visit(pos+1,slot.last?0:nr,slot.last?0:nf,slot.last?0:ns,end?0:raw+n,end?0:no,total,nw,end?0:nb))return true;
       path.pop();
     }
     memo.add(key);return false;
   }
   if (!visit(0,0,0,0,0,0,0,0,0)) return null;
-  if (figures.length && !fullFigures) {
+  if (!relaxed && figures.length && !fullFigures) {
     const actual = new Map<string,{runs:number;balls:number;wickets:number}>();
     path.forEach((d,pos)=>{const name=inn.bowlers![Math.floor(pos/6)];d.bowler=name;const a=actual.get(name)??{runs:0,balls:0,wickets:0};a.runs+=d.creditedRuns??d.runs;a.balls++;a.wickets+=d.wicket?1:0;actual.set(name,a);});
     const recorded = new Map<string,{runs:number;balls:number;wickets:number}>();
@@ -162,7 +162,7 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch): Draft[] | null
 }
 
 export function buildReplayBalls(match: ReplayMatch): ReplayBall[] {
-  const reconstructed = match.innings.map(inn => inn.deliveries?.length ? null : solveFclInnings(inn, match));
+  const reconstructed = match.innings.map(inn => inn.deliveries?.length ? null : (solveFclInnings(inn, match) ?? solveFclInnings(inn, match, true)));
   // No invented extras or impossible balls: keep the recorded scorecard accessible.
   if (match.innings.some((inn,i)=>!inn.deliveries?.length && !reconstructed[i])) return [];
   return match.innings.flatMap((inn, inningsIndex) => {
@@ -366,6 +366,29 @@ export function computeReplayState(
 
   const finished = played.length > 0 && !next;
   if (finished) inn.batters.forEach((b,i)=>{Object.assign(batters[i],{runs:b.runs,balls:b.balls,fours:b.fours,sixes:b.sixes,sr:b.balls?100*b.runs/b.balls:0,status:b.out===true?'out':'batting'});});
+  // Summary rows can represent separate spells by the same bowler.
+  // Keep the final delivery's bowler active and aggregate recorded spells.
+  const finalBowlers = new Map<string, LiveBowler>();
+  if (finished && inn.bowlingFigures?.length) {
+    for (const f of inn.bowlingFigures) {
+      const [o, b = 0] = f.overs.split('.').map(Number);
+      const row = finalBowlers.get(f.name) ?? {name:f.name, legalBalls:0, runs:0, wickets:0, overs:'0.0', economy:0, active:false};
+      row.legalBalls += o * 6 + b;
+      row.runs += f.runs;
+      row.wickets += f.wickets;
+      row.overs = oversString(row.legalBalls);
+      row.economy = row.legalBalls ? row.runs * 6 / row.legalBalls : 0;
+      row.active = row.name === bowlerName;
+      finalBowlers.set(f.name, row);
+    }
+  }
+  // If a recorded name cannot be matched, retain the simulated active row
+  // rather than silently resetting its figure to zero.
+  const displayBowlers = finalBowlers.size ? [...finalBowlers.values()] : bowlers;
+  if (finalBowlers.size && !displayBowlers.some(b => b.active)) {
+    const last = bowlers.find(b => b.active);
+    if (last && !/unverified/i.test(last.name)) displayBowlers.push(last);
+  }
   const score = finished ? inn.total : current?.score ?? 0;
   const legalBalls = finished ? inn.overs.split('.').map(Number).reduce((a,b)=>a*6+b) : current?.legalBalls ?? 0;
   const chasing = idx === 1;
@@ -387,7 +410,7 @@ export function computeReplayState(
     ballsLeft,
     rrr: need !== null && ballsLeft ? (need / ballsLeft) * 6 : null,
     batters,
-    bowlers: finished && inn.bowlingFigures?.length ? inn.bowlingFigures.map(f=>{const [o,b]=f.overs.split('.').map(Number); const legalBalls=o*6+b;return {...f,legalBalls,economy:legalBalls?f.runs*6/legalBalls:0,active:false};}) : bowlers,
+    bowlers: displayBowlers,
     overList,
     fow: finished && inn.fallOfWickets?.length ? inn.fallOfWickets.map((f,i)=>({...f,wicketNo:i+1})) : fow,
     current,

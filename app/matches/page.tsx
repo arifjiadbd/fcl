@@ -739,6 +739,24 @@ function MatchModal({
 
   const modalRef = useRef<HTMLDivElement>(null);
 
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
+
+  useEffect(() => {
+    if (copyStatus === "idle") return;
+    const timer = window.setTimeout(() => setCopyStatus("idle"), 2500);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus]);
+
+  const copySummary = async () => {
+    if (!match.summary?.trim()) return;
+    try {
+      await navigator.clipboard.writeText(match.summary);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("error");
+    }
+  };
+
   useEffect(() => {
     const previousOverflow =
       document.body.style.overflow;
@@ -882,9 +900,21 @@ function MatchModal({
         <div className="shrink-0 px-5 pb-3 sm:px-8">
           <h2 id="match-modal-title" className="match-heading text-xl font-black leading-tight sm:text-2xl">{match.title}</h2>
           <MatchMeta match={match} />
-          {(match.link || replay) && <div className="mt-3 grid grid-cols-2 gap-2">
+          {(match.link || replay || match.summary?.trim()) && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {match.link && <a href={match.link} target="_blank" rel="noopener noreferrer" className="match-action match-facebook-btn">↗ Facebook Post</a>}
             {replay && <button type="button" onClick={() => onOpenHighlights(replay)} className="match-action match-replay-action">▶ Match Highlights</button>}
+            {match.summary?.trim() && (
+              <button
+                type="button"
+                onClick={copySummary}
+                className="match-action match-copy-action col-span-2 sm:col-span-1"
+                aria-label="Copy full match summary"
+              >
+                <span role="status" aria-live="polite">
+                  {copyStatus === "copied" ? "✓ Copied!" : copyStatus === "error" ? "Copy failed · Retry" : "▣ Copy Summary"}
+                </span>
+              </button>
+            )}
           </div>}
           {replay && <p className="match-muted mt-2 text-[10px]">Virtual replay from match summary · Not actual footage</p>}
         </div>
@@ -2051,6 +2081,7 @@ export default function MatchesPage() {
         .match-action:hover { transform:translateY(-2px); filter:brightness(1.08); }
         .match-action:focus-visible { outline:2px solid var(--match-blue); outline-offset:3px; }
         .match-replay-action { background:#047857; }
+        .match-copy-action { background:#6d28d9; }
         .match-card, .match-mobile-card { animation:matchCardEnter .32s ease-out; }
         @keyframes matchCardEnter { from {opacity:0; transform:translateY(6px);} to {opacity:1; transform:translateY(0);} }
         .match-card:hover .match-replay-chip { box-shadow:0 0 12px #10b98133; }
