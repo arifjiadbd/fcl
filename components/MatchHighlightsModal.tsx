@@ -185,17 +185,59 @@ function coinTossSound(ctx: AudioContext, volume: number, landing: boolean) {
 
 function SilverCoin({ playing, flipping, landed, face }: { playing: boolean; flipping: boolean; landed: boolean; face: "HEADS" | "TAILS" }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  return <div className={`fcl-coin-flight ${flipping?"fcl-flipping":landed?"fcl-still fcl-landed":"fcl-still"}`} style={{animationPlayState:playing?'running':'paused'}}><div className={`fcl-coin ${face==="TAILS"?"fcl-land-tails":""}`} style={{animationPlayState:playing?'running':'paused'}}>
-    {['HEADS','TAILS'].map((face,i)=><div key={face} className={`fcl-silver-face fcl-face-${i}`}><svg viewBox="0 0 200 200" aria-label={face}>
-      <defs><linearGradient id={`${id}metal${i}`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#f9fcff"/><stop offset=".28" stopColor="#8d98a5"/><stop offset=".48" stopColor="#eef2f6"/><stop offset=".76" stopColor="#89939f"/><stop offset="1" stopColor="#dfe5eb"/></linearGradient><path id={`${id}top${i}`} d="M 19,100 A 81,81 0 0,1 181,100"/><path id={`${id}bottom${i}`} d="M 19,100 A 81,81 0 0,0 181,100"/></defs>
-      <circle cx="100" cy="100" r="97" fill={`url(#${id}metal${i})`} stroke="#eaf0f5" strokeWidth="3"/><circle cx="100" cy="100" r="91" fill="none" stroke="#535e6b" strokeWidth="3" strokeDasharray="1.5 2"/><circle cx="100" cy="100" r="69" fill="none" stroke="#67717c" strokeWidth="1.8"/>
-      <g fill="#35414d" fontSize="10" fontWeight="900" letterSpacing=".8"><text><textPath href={`#${id}top${i}`} startOffset="50%" textAnchor="middle">FACEBOOK CRICKET LEAGUE</textPath></text><text><textPath href={`#${id}bottom${i}`} startOffset="50%" textAnchor="middle">OFFICIAL FCL COIN</textPath></text></g>
-      <image href="/fcl-coin-logo.webp" x="66" y="37" width="68" height="68" style={{filter:'grayscale(1) contrast(1.2) drop-shadow(1px 1px 0 #fff) drop-shadow(-1px -1px 0 #46515d)'}}/>
-      {i===0?<path d="M91 108H109V117Q109 125 100 126Q91 125 91 117ZM91 110H84V114Q84 120 91 120M109 110H116V114Q116 120 109 120M100 126V131M92 132H108" fill="none" stroke="#46515d" strokeWidth="2.5"/>:<g stroke="#46515d" strokeWidth="4" strokeLinecap="round"><path d="M88 108L112 132M112 108L88 132"/><circle cx="100" cy="107" r="3" fill="#46515d"/></g>}
-      <text x="100" y="151" textAnchor="middle" fill="#35414d" stroke="#eff3f6" strokeWidth=".35" fontSize="20" fontWeight="900">{face}</text>
-    </svg></div>)}
+  const CoinFace = ({ side, index,  }: { side: "HEADS" | "TAILS"; index: number }) => <div className={`fcl-silver-face fcl-face-${index}`} style={{animationPlayState:playing?'running':'paused'}}><svg viewBox="0 0 200 200" aria-label={side}>
+      <defs>
+        <linearGradient id={`${id}metal${index}`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#efd8af"/><stop offset=".22" stopColor="#8b6a43"/><stop offset=".48" stopColor="#c2a276"/><stop offset=".75" stopColor="#5b432c"/><stop offset="1" stopColor="#d2b187"/></linearGradient>
+        <radialGradient id={`${id}field${index}`} cx="34%" cy="24%" r="84%"><stop stopColor="#bfa177"/><stop offset=".58" stopColor="#836646"/><stop offset="1" stopColor="#4a3727"/></radialGradient>
+        <filter id={`${id}grain${index}`}><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="2" seed="8"/><feColorMatrix type="saturate" values="0"/></filter>
+        <filter id={`${id}relief${index}`} x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="-.7" dy="-.85" stdDeviation=".35" floodColor="#f8e6be" floodOpacity=".85"/><feDropShadow dx="1.25" dy="1.5" stdDeviation=".7" floodColor="#1f150d" floodOpacity=".96"/></filter>
+        <clipPath id={`${id}clip${index}`}><circle cx="100" cy="100" r="91"/></clipPath>
+        <path id={`${id}top${index}`} d="M 25,100 A 75,75 0 0,1 175,100"/>
+        <path id={`${id}bottom${index}`} d="M 18,101 A 82,82 0 0,0 182,101"/>
+      </defs>
+      <circle cx="100" cy="100" r="97" fill={`url(#${id}metal${index})`} stroke="#3c2c1d" strokeWidth="2.2"/>
+      <circle cx="100" cy="100" r="94.5" fill="none" stroke="#f0d9ae" strokeWidth="2"/>
+      <circle cx="100" cy="100" r="91" fill={`url(#${id}field${index})`} stroke="#342518" strokeWidth="2"/>
+      <rect width="200" height="200" clipPath={`url(#${id}clip${index})`} filter={`url(#${id}grain${index})`} opacity=".14" style={{mixBlendMode:'soft-light'}}/>
+      <circle cx="100" cy="100" r="88.7" fill="none" stroke="#dcb98a" strokeWidth="1.9" strokeDasharray="1.1 2.2"/>
+      <circle cx="100" cy="100" r="67" fill="none" stroke="#432f21" strokeWidth="2.1"/>
+      <circle cx="100" cy="100" r="65.2" fill="none" stroke="#cbab80" strokeWidth=".9"/>
+      <g fill="#e6cca2" fontFamily="Georgia,serif" fontWeight="700" letterSpacing=".28" filter={`url(#${id}relief${index})`}>
+        <text fontSize="12.8"><textPath href={`#${id}top${index}`} startOffset="50%" textAnchor="middle" textLength="220" lengthAdjust="spacingAndGlyphs">FACEBOOK CRICKET LEAGUE</textPath></text>
+        <text fontSize="10.5"><textPath href={`#${id}bottom${index}`} startOffset="50%" textAnchor="middle" textLength="180" lengthAdjust="spacingAndGlyphs">OFFICIAL FCL COIN</textPath></text>
+      </g>
+      <image href="/fcl-coin-logo.webp" x="78" y="40" width="44" height="44" style={{filter:'grayscale(1) sepia(.9) contrast(1.25) brightness(1.04) drop-shadow(.8px .8px 1px #1f150d)'}}/>
+      <g transform="translate(14 20) scale(.86)" fill="#d5ba90" stroke="#ecd6ac" strokeWidth=".75" filter={`url(#${id}relief${index})`}>
+      {side==='HEADS' ? <>
+        <circle cx="92" cy="79" r="6.4"/>
+        <path d="M89 88 Q98 84 102 91 L107 106 L100 111 L95 99 L90 113 L78 129 L71 126 L82 108 L83 95 Z"/>
+        <path d="M95 93 L110 87 L119 74 L124 77 L114 92 L101 99 Z"/>
+        <path d="M115 80 L127 66 Q131 63 134 66 L137 69 L121 84 Z"/>
+        <path d="M96 106 L105 120 L118 126 L115 132 L101 127 L92 114 Z"/>
+      </> : <>
+        <rect x="82" y="79" width="5.5" height="51" rx="2"/>
+        <rect x="96" y="79" width="5.5" height="51" rx="2"/>
+        <rect x="110" y="79" width="5.5" height="51" rx="2"/>
+        <rect x="80" y="75" width="21" height="3.8" rx="1.9"/>
+        <rect x="101" y="75" width="18" height="3.8" rx="1.9"/>
+        <path d="M78 126 L108 93 L113 88 L117 91 L112 97 L86 132 Z"/>
+        <circle cx="122" cy="113" r="11.8"/>
+        <path d="M116 103 Q128 111 126 122 M119 102 Q131 110 129 120" fill="none" stroke="#664d32" strokeWidth="1.6"/>
+      </>}
+      </g>
+      <text x="100" y="151" textAnchor="middle" fill="#efd8ac" fontFamily="Georgia,serif" fontSize="17" fontWeight="700" letterSpacing="1.35" filter={`url(#${id}relief${index})`}>{side}</text>
+    </svg></div>;
+
+  if (!flipping) {
+    return <div className={`fcl-coin-flight ${landed ? 'fcl-still fcl-landed' : 'fcl-still'} fcl-static-coin`} style={{animationPlayState:playing?'running':'paused'}}><div className={`fcl-coin ${face==='TAILS'?'fcl-land-tails':''}`} style={{animationPlayState:playing?'running':'paused'}}><CoinFace side={face} index={0} /></div></div>;
+  }
+
+  return <div className="fcl-coin-flight fcl-flipping" style={{animationPlayState:playing?'running':'paused'}}><div className={`fcl-coin ${face==='TAILS'?'fcl-land-tails':''}`} style={{animationPlayState:playing?'running':'paused'}}>
+    <CoinFace side="HEADS" index={0} />
+    <CoinFace side="TAILS" index={1} />
   </div></div>;
 }
+
 
 /* ---------- Premium 4:5 PNG scorecard (canvas, deterministic auto-fit layout) ---------- */
 type ScFig = { name: string; overs: string; runs: number; wickets: number; remark?: string };
@@ -298,8 +340,8 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
   rr(7, 7, W - 14, H - 14, 26); c.stroke(); c.restore();
 
   /* ---------- sizing plan (auto-fit for any match size) ---------- */
-  const n0 = Math.max(m.innings[0].batters.length, d.bowling[1].length);
-  const n1 = Math.max(m.innings[1].batters.length, d.bowling[0].length);
+  const n0 = Math.max(m.innings[0].batters.length, d.bowling[0].length);
+  const n1 = Math.max(m.innings[1].batters.length, d.bowling[1].length);
   const rows = Math.max(2, n0 + n1);
   const hasPP = !!d.meta.powerplay;
   const base = { hdr: 84, kick: 44, teams: 70, meta: 58, pp: 30, toss: 40, innHdr: 52, th: 26, fowW: 78, fow0: 36, target: 36, result: 66, bottom: 186, foot: 26, gap: 9, bodyPad: 8 };
@@ -504,8 +546,9 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
       const b = bat[k];
       if (b) {
         if (k === topIdx) { c.fillStyle = P.rowTop; c.fillRect(bxL, ry, bw, rowH); }
-        const dismissal = b.out === false ? 'Not Out' : d.dismissals[i].get(k);
-        const nm = b.name.replace(/\*$/, '') + (b.out === false ? '*' : '');
+        const notOut = b.out === false || (b.out === undefined && /\*\s*$/.test(b.name));
+        const dismissal = notOut ? 'Not Out' : d.dismissals[i].get(k);
+        const nm = b.name.replace(/\*\s*$/, '') + (notOut ? '*' : '');
         const nameX = bxL + 10;
         const nameRoom = bE[0] - bCols[0].w - nameX - 8;
         const nameSize = Math.min(23, Math.max(12, rowH * .70));
@@ -522,7 +565,7 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
           const naturalName = c.measureText(nm).width;
           const available = nameRoom - gap * 2 - sepW;
           const nameBudget = Math.min(naturalName, Math.max(available * .48, available - detailW));
-          const nw = b.out === false ? (() => {
+          const nw = notOut ? (() => {
             c.font = font(nameSize, nameWeight);
             const starW = c.measureText('*').width;
             const fitted = T(nm.slice(0, -1), nameX, tb, { size: nameSize, w: nameWeight, color: P.text, max: Math.max(1, nameBudget - starW), min: 9 });
@@ -623,22 +666,37 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
     const leg = (col: string, t: string) => { c.fillStyle = col; c.beginPath(); c.arc(lx + 4, ly - ls * .35, 4, 0, 7); c.fill(); lx += 13; lx += T(t, lx, ly, { size: ls, w: 800, color: col, max: 190, min: 8 }) + 14; };
     leg(cols[0], d.match.innings[0].team.toUpperCase()); leg(cols[1], d.match.innings[1].team.toUpperCase()); leg('#ef4444', 'WICKET');
     // awards
-    const gapA = 8, ah = (h - gapA) / 2;
+    const gapA = 12, ah = (h - gapA) / 2;
     const award = (ay: number, kind: 'gold' | 'cyan', label: string, a?: { name: string; impact?: string }) => {
       const tone = kind === 'gold' ? P.gold : P.cyan, bd = kind === 'gold' ? (dark ? '#e7b53a' : '#b78526') : (dark ? '#37c9e6' : '#2189a8');
       const g0 = kind === 'gold' ? (dark ? 'rgba(72,52,8,.90)' : 'rgba(255,246,222,.96)') : (dark ? 'rgba(6,52,72,.90)' : 'rgba(228,247,253,.96)');
       c.save(); c.shadowColor = bd; c.shadowBlur = 14; c.fillStyle = lin(ax, ay, ax + aw, ay, [[0, g0], [1, P.panel]]); rr(ax, ay, aw, ah, 12); c.fill(); c.restore();
       c.lineWidth = 2.2; c.strokeStyle = bd; rr(ax, ay, aw, ah, 12); c.stroke();
-      // icon
-      const ix = ax + 14 + ah * .26, iy = ay + ah / 2, ir = ah * .26;
+      // Center the existing award icon, larger player name and bracketed points on one baseline.
+      const name = a?.name || 'Not provided';
+      const points = a?.impact?.trim();
+      const pointText = points ? `(${points.replace(/^\((.*)\)$/, '$1')})` : '';
+      const titleY = ay + ah * .29;
+      const lineY = ay + ah * .76;
+      const ir = Math.min(17, ah * .21), iconW = ir * 2.75, gap = 9;
+      const available = aw - 24 - iconW - gap;
+      let nameSize = Math.min(42, ah * .42), pointSize = Math.min(26, ah * .26);
+      const measure = (text: string, size: number, weight: number, italic = false) => { c.font = font(size, weight, italic); return c.measureText(text).width; };
+      const pointGap = pointText ? gap : 0;
+      while (measure(name, nameSize, 900, true) + measure(pointText, pointSize, 800) + pointGap > available && nameSize > 14) { nameSize -= .5; pointSize = Math.max(10, pointSize - .18); }
+      const pointW = pointText ? Math.min(available * .45, measure(pointText, pointSize, 800)) : 0;
+      const nameW = Math.min(available - pointW - pointGap, measure(name, nameSize, 900, true));
+      const groupW = iconW + gap + nameW + pointGap + pointW;
+      const groupX = ax + (aw - groupW) / 2;
+      const ix = groupX + iconW / 2, iy = lineY - nameSize * .36;
+      T(label, ax + aw / 2, titleY, { size: Math.max(10, Math.min(ah * .20, 22)), w: 900, color: tone, align: 'center', max: aw - 24, min: 9 });
       c.save(); c.fillStyle = tone; c.strokeStyle = tone; c.lineWidth = 2; c.shadowColor = tone; c.shadowBlur = dark ? 10 : 0;
       if (kind === 'gold') { c.beginPath(); c.moveTo(ix - ir * .8, iy - ir); c.lineTo(ix + ir * .8, iy - ir); c.quadraticCurveTo(ix + ir * .8, iy + ir * .35, ix, iy + ir * .4); c.quadraticCurveTo(ix - ir * .8, iy + ir * .35, ix - ir * .8, iy - ir); c.closePath(); c.fill(); c.beginPath(); c.arc(ix - ir * .95, iy - ir * .45, ir * .38, Math.PI * .5, Math.PI * 1.5); c.stroke(); c.beginPath(); c.arc(ix + ir * .95, iy - ir * .45, ir * .38, -Math.PI * .5, Math.PI * .5); c.stroke(); c.fillRect(ix - ir * .12, iy + ir * .35, ir * .24, ir * .5); c.fillRect(ix - ir * .55, iy + ir * .85, ir * 1.1, ir * .2); }
       else { c.beginPath(); for (let q = 0; q < 10; q++) { const rad = q % 2 ? ir * .45 : ir * 1.05, an = -Math.PI / 2 + q * Math.PI / 5; c.lineTo(ix + Math.cos(an) * rad, iy + Math.sin(an) * rad); } c.closePath(); c.fill(); }
       c.restore();
-      const leftText = ix + ir + 12, tw = ax + aw - leftText - 12, tx = leftText + tw / 2;
-      T(label, tx, ay + ah * .30, { size: Math.max(12, Math.min(ah * .22, 22)), w: 900, color: tone, align: 'center', max: tw, min: 9 });
-      T(a?.name || 'Not provided', tx, ay + ah * .64, { size: Math.min(ah * .32, 34), w: 900, italic: true, color: P.text, align: 'center', max: tw, min: 11 });
-      if (a?.impact) T(a.impact, tx, ay + ah * .88, { size: Math.max(11, Math.min(ah * .23, 23)), w: 800, color: P.muted, align: 'center', max: tw, min: 8 });
+      const nameX = groupX + iconW + gap;
+      const drawnNameW = T(name, nameX, lineY, { size: nameSize, w: 900, italic: true, color: P.text, max: nameW, min: 11 });
+      if (pointText) T(pointText, nameX + drawnNameW + pointGap, lineY, { size: pointSize, w: 800, color: P.muted, max: pointW, min: 8 });
     };
     award(y, 'gold', 'MAN OF THE MATCH', d.match.mom);
     award(y + ah + gapA, 'cyan', 'COOL PLAYER OF THE MATCH', d.match.cpom);
@@ -657,6 +715,36 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
   return blob;
 }
 
+// Preview and export deliberately share the same Canvas renderer and data.
+function ScorecardPreview({ input, children }: { input: ScorecardInput; children: ReactNode }) {
+  const [image, setImage] = useState<{ url: string; match: ReplayMatch; theme: ScorecardInput['theme'] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const latestInput = useRef(input);
+  useEffect(() => { latestInput.current = input; }, [input]);
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl: string | undefined;
+    const snapshot = latestInput.current;
+    setFailed(false);
+    (async () => {
+      try {
+        if (document.fonts) await document.fonts.ready;
+        if (cancelled) return;
+        const blob = await renderScorecardPng(snapshot);
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setImage({ url: objectUrl, match: snapshot.match, theme: snapshot.theme });
+      } catch (error) {
+        if (!cancelled) { console.error('FCL scorecard preview:', error); setFailed(true); }
+      }
+    })();
+    return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [input.match, input.theme]);
+  if (failed) return <><p className="fcl-shared-loading" role="status">PNG preview unavailable. Showing the recorded scorecard instead.</p>{children}</>;
+  if (!image || image.match !== input.match || image.theme !== input.theme) return <p className="fcl-shared-loading" role="status">Preparing scorecard…</p>;
+  return <img className="fcl-shared-preview" src={image.url} onError={() => setFailed(true)} width={2160} height={2700} alt={`Final scorecard: ${input.match.innings[0].team} vs ${input.match.innings[1].team}. ${input.result}`} />;
+}
+
 export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const balls = useMemo(() => buildReplayBalls(match), [match]);
   const firstLength = useMemo(() => balls.filter(b => b.inningsIndex === 0).length, [balls]);
@@ -673,6 +761,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [restartEpoch, setRestartEpoch] = useState(0);
   const [ppSeen,setPpSeen]=useState('');
   const [startCountdown,setStartCountdown]=useState({boundary:-1,tick:3});
   const [tossPhase, setTossPhase] = useState(0); // 0 ready, 1 intro, 2 coin, 3 call, 4 flip, 5 result, 6 splash, 7 complete
@@ -693,6 +782,10 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [skipResult, setSkipResult] = useState(false);
   const [speed, setSpeed] = useState(DEFAULT_SPEED);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  // TV mode: scales the whole broadcast layout (type, spacing, motion) for big screens. Presentation only.
+  const [tvMode, setTvMode] = useState(false);
+  useEffect(() => { try { if (window.localStorage.getItem('fcl-tv-mode') === '1') setTvMode(true); } catch { /* storage unavailable */ } }, []);
+  useEffect(() => { try { window.localStorage.setItem('fcl-tv-mode', tvMode ? '1' : '0'); } catch { /* storage unavailable */ } }, [tvMode]);
   const [mode, setMode] = useState<PlayMode>('full');
   const [lang, setLang] = useState<CommentaryLang>('en');
   const [volume, setVolume] = useState(45);
@@ -703,6 +796,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [comparisonLayout,setComparisonLayout]=useState<FloatLayout>({});
   const [stageControlsVisible,setStageControlsVisible]=useState(false);
   const [dashboardOptions,setDashboardOptions]=useState(false);
+  const [squadOpen,setSquadOpen]=useState(true);
+  const [commentaryOpen,setCommentaryOpen]=useState(true);
+  const layoutId=useId();
   const [stageOptions,setStageOptions]=useState(false);
   const [stageMode, setStageMode] = useState<'normal'|'focus'|'full'>('normal');
   const [stageOrigin, setStageOrigin] = useState<'mobile'|'desktop'>('desktop');
@@ -881,11 +977,30 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     setPlaying(p => !p);
   }, [balls.length, ensureAudio, position, tossPhase]);
 
-  const endMatch = () => { go(balls.length, false, true); setTossPhase(7); setSkipResult(true); setSummaryClosed(false); };
+  const restartMatch = () => {
+    if (!balls.length) return;
+    ensureAudio();
+    go(0, false, true);
+    setRestartEpoch(v => v + 1);
+    randomCall();
+    setTossPhase(1);
+    setPlaying(true);
+    setManualSummary(false); setCopyStatus('');
+    setStageControlsVisible(false); setStageOptions(false);
+  };
+  const endMatch = () => {
+    go(balls.length, false, true);
+    setTossPhase(7); setSkipResult(true); setSummaryClosed(false);
+    setStageControlsVisible(false); setStageOptions(false);
+  };
   const endInnings = () => {
-    if (!balls.length || position >= balls.length) return;
-    if (position < firstLength) { go(firstLength,false,true); }
-    else endMatch();
+    if (!balls.length) return;
+    // Jump to the final delivery of this innings, but keep the normal presentation running.
+    // In the chase, this must NOT set skipResult (that is reserved for End).
+    ensureAudio();
+    go(position < firstLength ? firstLength : balls.length, false, true);
+    setPlaying(true);
+    setStageControlsVisible(false); setStageOptions(false);
   };
   const nextOver = () => { const e = overEnds.find(v => v > position); go(e ?? balls.length); };
   const prevOver = () => { const e = [...overEnds].reverse().find(v => v < position); go(e ?? 0); };
@@ -940,7 +1055,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     if (!open || !playing || position !== 0 || tossPhase < 1 || tossPhase > 6) return;
     const timer = window.setTimeout(() => setTossPhase(p => p + 1), [0,9000,2000,2600,3200,3800,1500][tossPhase]);
     return () => window.clearTimeout(timer);
-  }, [open, playing, position, tossPhase]);
+  }, [open, playing, position, tossPhase, restartEpoch]);
 
   useEffect(() => {
     if (!open || !playing || !balls.length || breakWaiting || openingWaiting || ppActive || countdownActive || milestoneActive || eventPending || hypeActive || (position === 0 && tossPhase !== 7)) return;
@@ -1016,9 +1131,44 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       const exact=directory.filter(p=>variants(full).some(v=>variants(p.name).includes(v)));const pool=exact.length?exact:directory;const ranked=pool.map(p=>({p,s:Math.max(score(full,p.name),score(full,p.nickName||''),score(name,p.name)*.96,score(name,p.nickName||'')*.96)})).sort((a,b)=>b.s-a.s);const best=ranked[0];let result=placeholder;if(best&&best.s>=.70&&(!ranked[1]||best.s-ranked[1].s>=.06)){const raw=(best.p.photo||best.p.photoUrl||'').trim();if(raw&&raw!=='—')result=/^(\/|https?:\/\/|data:)/i.test(raw)?raw:`/players/${raw}`;}cache.set(key,result);return result;};
   },[directory,match.squads]);
   const naturalEnd=balls.length>0&&position>=balls.length&&!skipResult&&!eventPending&&!milestoneActive&&!selectedMoment;
+  const presentationActive = naturalEnd && finishPhase > 0 && finishPhase < 5;
+  const presentationSequenceActive = !selectedMoment && (naturalEnd || (skipResult && summaryClosed));
   useEffect(()=>{if(open&&naturalEnd&&!muted&&audioRef.current&&volume>0)roar(audioRef.current,.25*volume/100,2.6,850);},[open,naturalEnd]);
-  useEffect(()=>{setFinishPhase(0);if(!open||!naturalEnd)return;const timers=[window.setTimeout(()=>setFinishPhase(1),3300),window.setTimeout(()=>setFinishPhase(2),6500),window.setTimeout(()=>setFinishPhase(3),9800)];return()=>timers.forEach(t=>window.clearTimeout(t));},[open,naturalEnd,match.id]);
-  useEffect(()=>{if(!open||!naturalEnd||!voice||muted||!('speechSynthesis' in window))return;const a=finishPhase===1?match.mom:finishPhase===2?match.cpom:undefined;const message=finishPhase===0?(match.result||'Match complete'):a?`${finishPhase===1?'Man of the match':'Cool player of the match'}: ${a.name}. Congratulations!`:'';if(!message)return;const u=new SpeechSynthesisUtterance(message);u.lang=lang==='bn'?'bn-BD':'en-IN';u.volume=volume/100;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);return()=>window.speechSynthesis.cancel();},[open,naturalEnd,finishPhase,voice,muted,match,lang,volume]);
+  useEffect(()=>{
+    setFinishPhase(0);
+  },[open,naturalEnd,match.id]);
+  // Each presentation card gets its own full viewing interval. In particular,
+  // phase 5 is the visual match summary, not the downloadable preview.
+  useEffect(()=>{
+    if(!open || !naturalEnd || finishPhase >= 6) return;
+    const durations = [2400,2300,3200,3200,4400,4400];
+    const timer = window.setTimeout(()=>setFinishPhase(p=>Math.min(6,p+1)),durations[finishPhase]);
+    return()=>window.clearTimeout(timer);
+  },[open,naturalEnd,match.id,finishPhase]);
+  useEffect(()=>{
+    if(!open||!naturalEnd||!voice||muted||!('speechSynthesis' in window)) return;
+    const a=finishPhase===2?match.mom:finishPhase===3?match.cpom:undefined;
+    const message = finishPhase===0
+      ? (match.result||'Match complete')
+      : finishPhase===1
+        ? "Let's start the presentation area."
+        : a
+          ? `${finishPhase===2?'Man of the match':'Cool player of the match'}: ${a.name}. Congratulations!`
+          : finishPhase===4
+            ? 'Short match summary.'
+            : '';
+    if(!message) return;
+    const u=new SpeechSynthesisUtterance(message);
+    u.lang=lang==='bn'?'bn-BD':'en-IN';
+    u.volume=volume/100;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+    return()=>window.speechSynthesis.cancel();
+  },[open,naturalEnd,finishPhase,voice,muted,match,lang,volume]);
+  const summaryReady = summaryOnly || skipResult || (naturalEnd && finishPhase >= 6);
+  useEffect(() => {
+    if (open && summaryReady && !summaryClosed && !selectedMoment && stageMode !== 'normal') void restoreStage();
+  }, [open, summaryReady, summaryClosed, selectedMoment, stageMode, restoreStage]);
   if (!open) return null;
 
   /* ---------------- derived view data ---------------- */
@@ -1039,8 +1189,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const tag = cur ? ballTag(cur) : undefined;
   const milestones=currentMilestones;
   const situation=cur?chaseMessage(cur,match,lang,limit):'';
-  const award=finishPhase===1?match.mom:finishPhase===2?match.cpom:undefined;
-  const celebration=selectedMoment?.event ?? (milestoneActive?currentMilestones[milestoneIndex]:ended && award?{title:finishPhase===1?'MAN OF THE MATCH':'COOL PLAYER OF THE MATCH',name:award.name,stat:award.impact||'',detailEn:'Congratulations on an outstanding performance!',detailBn:'অসাধারণ পারফরম্যান্সের জন্য অভিনন্দন!',estimated:false}:undefined);
+  const award=finishPhase===2?match.mom:finishPhase===3?match.cpom:undefined;
+  const celebration=selectedMoment?.event ?? (milestoneActive?currentMilestones[milestoneIndex]:ended && award?{title:finishPhase===2?'MAN OF THE MATCH':'COOL PLAYER OF THE MATCH',name:award.name,stat:award.impact||'',detailEn:'Congratulations on an outstanding performance!',detailBn:'অসাধারণ পারফরম্যান্সের জন্য অভিনন্দন!',estimated:false}:undefined);
 
   const striker: LiveBatter | undefined = live.batters[live.strikerIndex];
   const activeBowler = live.bowlers.find(b => b.active);
@@ -1152,12 +1302,10 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     const inn=match.innings[i], balls=inn.overs.split('.').map(Number), legal=(balls[0]||0)*6+(balls[1]||0);
     return [['FOURS',String(inn.batters.reduce((n,b)=>n+b.fours,0))],['SIXES',String(inn.batters.reduce((n,b)=>n+b.sixes,0))],['RUN RATE',legal?(inn.total*6/legal).toFixed(2):'—']];
   };
-  const downloadSummary = async () => {
-    try {
-      if (document.fonts) await document.fonts.ready;
+  const scorecardInput = (): ScorecardInput => {
       const formatSub = match.maxOvers && match.maxWickets ? `${match.maxOvers} Over & ${match.maxWickets} Wickets` : match.maxOvers ? `${match.maxOvers} Over` : match.maxWickets ? `${match.maxWickets} Wickets` : '';
       const powerplayText = showPpCards ? ppCards.map(pp => `Over ${pp.over}: ${ppLabel(pp.mode)}`).join('  ·  ') : (match.powerplay || '').trim();
-      const blob = await renderScorecardPng({
+      return {
         theme, match, shortTeams, specialTitle, target,
         meta: { date: dateText(match.date), start: match.startTime || '—', venue: match.venue || 'Not provided', format: match.format || 'CRICKET', formatSub, duration: match.duration || '—', powerplay: powerplayText || undefined },
         toss: recordedToss || 'Not recorded',
@@ -1169,7 +1317,12 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         dismissals: [dismissalByInnings[0], dismissalByInnings[1]],
         footer: `© FCL ONLINE${dismissalByInnings.some(m => m.size) ? ' · Dismissals estimated' : ''}${match.inferredBalls ? ' · Some balls faced inferred' : ''}`,
         assets: { logo: '/fcl-logo.png', stadium: '/fcl-summary-stadium.webp' },
-      });
+      };
+  };
+  const downloadSummary = async () => {
+    try {
+      if (document.fonts) await document.fonts.ready;
+      const blob = await renderScorecardPng(scorecardInput());
       const url = URL.createObjectURL(blob); const a = document.createElement('a');
       a.href = url; a.download = scorecardFilename(match);
       document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -1202,35 +1355,36 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <button type="button" data-tone="nav" onClick={nextOver} disabled={preToss} title="Next over" aria-label="Next over"><span>Over</span> ⏭</button>
         <button type="button" data-tone="innings" onClick={endInnings} disabled={!balls.length||ended} title={position<firstLength?'Finish first innings':'Finish second innings'}>⏩ Innings</button>
         <button type="button" data-tone="end" onClick={endMatch} title="End match and view result">■ End</button>
-        {ended&&<button type="button" data-tone="nav" onClick={()=>{if(inStage)void restoreStage();setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}{ended&&<button type="button" data-tone="nav" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}<button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':'More'}</button>
+        <button type="button" data-tone="restart" onClick={restartMatch} disabled={!balls.length} title="Restart match replay from the beginning">↺ Restart</button>
+        {ended&&<button type="button" data-tone="nav" onClick={()=>{if(inStage)void restoreStage();setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}{ended&&<button type="button" data-tone="nav" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}<button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':inStage?'Settings':'More'}</button>
       </div>
       {expanded&&<div className={styles.dockOptions}>
-        <div className={styles.dockGroup}><small>NAVIGATION</small><div><button type="button" onClick={()=>go(0,false)}>↺ Restart</button><button type="button" disabled={preToss} onClick={prevKey} title="Previous highlight">⭐ ◀</button><button type="button" disabled={preToss} onClick={nextKey} title="Next highlight">⭐ ▶</button></div></div>
+        <div className={styles.dockGroup}><small>NAVIGATION</small><div><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button type="button" disabled={preToss} onClick={prevKey} title="Previous highlight">⭐ ◀</button><button type="button" disabled={preToss} onClick={nextKey} title="Next highlight">⭐ ▶</button></div></div>
         <div className={styles.dockGroup}><small>PLAYBACK</small><div><button type="button" aria-pressed={hypeEnabled} onClick={()=>setHypeEnabled(v=>!v)}>⚡ HVM {hypeEnabled?"ON":"OFF"}</button><label>Speed <select aria-label="Replay speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{SPEEDS.map(v=><option key={v} value={v}>{v===DEFAULT_SPEED?v.toFixed(2):v}×</option>)}</select></label><button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full</button><button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button></div></div>
         <div className={styles.dockGroup}><small>AUDIO</small><div><button type="button" aria-pressed={voice} onClick={()=>setVoice(v=>!v)}>🎙 Voice</button><button type="button" onClick={()=>{ensureAudio();setMuted(m=>!m);}} aria-label="Toggle sound">{muted||volume===0?'🔇':'🔊'}</button><input type="range" min={0} max={100} value={volume} onChange={e=>{ensureAudio();setVolume(Number(e.target.value));setMuted(false);}} aria-label="Volume"/></div></div>
-        <div className={styles.dockGroup}><small>DISPLAY</small><div><button type="button" onClick={()=>setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button><button type="button" onClick={inStage?()=>void restoreStage():toggleFullScreen}>{inStage?'Restore dashboard':fullScreen?'⤢ Exit':'⛶ Full'}</button></div></div>
+        <div className={styles.dockGroup}><small>DISPLAY</small><div><button type="button" onClick={()=>setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={()=>setTvMode(v=>!v)}>📺 TV {tvMode?'ON':'OFF'}</button><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button><button type="button" onClick={inStage?()=>void restoreStage():toggleFullScreen}>{inStage?'Restore dashboard':fullScreen?'⤢ Exit':'⛶ Full'}</button></div></div>
       </div>}
     </div>;
   };
 
   const stadiumView = (
-    <div className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
+    <div data-presentation={presentationSequenceActive} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
             <div className={styles.stageWindowActions}>
-              {(stageMode!=='normal'||fullScreen) && <button type="button" className={styles.dockToggle} onClick={()=>setStageControlsVisible(v=>!v)} aria-expanded={stageControlsVisible} title={stageControlsVisible?'Hide replay controls':'Show replay controls'}>{stageControlsVisible?'⌄ Hide':'⚙ Controls'}</button>}
-              {stageMode !== 'normal' && <button type="button" onClick={togglePlay} disabled={!balls.length} aria-label={playing?'Pause':'Play'} title={playing?'Pause':'Play'}>{playing?'Ⅱ':'▶'}</button>}
-              {stageMode !== 'normal' && <button type="button" onClick={()=>setMuted(m=>!m)} aria-label="Toggle sound" title="Toggle sound">{muted?'🔇':'🔊'}</button>}
-              {stageMode === 'normal' && <button type="button" onClick={e=>{setStageOrigin(e.currentTarget.closest(`.${styles.mobileStage}`)?'mobile':'desktop');setStageMode('focus');}} title="Theater mode — screen only" aria-label="Theater mode">▣</button>}
-              {stageMode !== 'full' && <button type="button" onClick={e=>{const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} title="Fullscreen screen only" aria-label="Fullscreen screen only">⛶</button>}
-              {stageMode !== 'normal' && <button type="button" onClick={()=>void restoreStage()} title="Minimize / restore dashboard" aria-label="Minimize / restore dashboard">▁</button>}
+              {!(presentationSequenceActive) && (stageMode!=='normal'||fullScreen) && <button type="button" className={styles.dockToggle} onClick={()=>{const next=!stageControlsVisible;setStageControlsVisible(next);setStageOptions(next);}} aria-expanded={stageControlsVisible} title={stageControlsVisible?'Hide replay settings':'Open replay settings and controls'}>{stageControlsVisible?'⌄ Hide':'⚙ Settings'}</button>}
+              {!presentationSequenceActive && stageMode !== 'normal' && <button type="button" onClick={togglePlay} disabled={!balls.length} aria-label={playing?'Pause':'Play'} title={playing?'Pause':'Play'}>{playing?'Ⅱ':'▶'}</button>}
+              {!presentationSequenceActive && stageMode !== 'normal' && <button type="button" onClick={()=>setMuted(m=>!m)} aria-label="Toggle sound" title="Toggle sound">{muted?'🔇':'🔊'}</button>}
+              {!presentationSequenceActive && stageMode === 'normal' && <button type="button" onClick={e=>{setStageOrigin(e.currentTarget.closest(`.${styles.mobileStage}`)?'mobile':'desktop');setStageMode('focus');}} title="Theater mode — screen only" aria-label="Theater mode">▣</button>}
+              {!presentationSequenceActive && stageMode !== 'full' && <button type="button" onClick={e=>{const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} title="Fullscreen screen only" aria-label="Fullscreen screen only">⛶</button>}
+              {!presentationSequenceActive && stageMode !== 'normal' && <button type="button" onClick={()=>void restoreStage()} title="Minimize / restore dashboard" aria-label="Minimize / restore dashboard">▁</button>}
             </div>
-            {(stageMode!=='normal'||fullScreen)&&stageControlsVisible&&<div className={styles.stageDock}>{replayControls(true)}</div>}
+            {!(presentationSequenceActive) && (stageMode!=='normal'||fullScreen)&&stageControlsVisible&&<div className={styles.stageDock}>{replayControls(true)}</div>}
             <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />
             <div className={styles.stadiumShade} />
             <div className={styles.stadiumScan} />
             {ppActive && ppIntro && nextPpBall && <div key={ppKey} className={`${styles.ppSplash} ${nextPpMode?.startsWith('bat')?styles.ppBat:styles.ppBowl} ${nextPpMode?.endsWith('spp')?styles.ppSuper:''}`} role="status"><div className={styles.ppSweep}/><small>FCL LIVE TV · OVER {nextPpBall.overIndex+1}</small><b>{ppIntro.hype}</b><strong>{ppIntro.label}</strong><span>{ppIntro.rule}</span><em>{ppIntro.outro}</em><i className={styles.ppTimer}/></div>}
             {burstClass && <div key={`burst-${position}`} className={`${styles.burst} ${burstClass}`} />}
-            <span className={styles.replayLabel}><span className={styles.liveDot} /> REPLAY · FCL LIVE TV</span>
-            <span className={styles.simulatedLabel}>VIRTUAL BROADCAST · NOT LIVE FOOTAGE</span>
+            {!presentationSequenceActive && <span className={styles.replayLabel}><span className={styles.liveDot} /> REPLAY · FCL LIVE TV</span>}
+            {!presentationSequenceActive && <span className={styles.simulatedLabel}>VIRTUAL BROADCAST · NOT LIVE FOOTAGE</span>}
             {position === 0 && !ended && tossPhase === 0 && <div className={styles.introCard}>
               <span>FCL NATIONAL CRICKET GROUND</span>
               <strong>{match.innings[0].team} VS {match.innings[1].team}</strong>
@@ -1262,9 +1416,12 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             {chasing && !ended && !ppActive && !celebration && !hypeActive && <FloatingStagePanel title="AT THE SAME STAGE" className={styles.sameStageBox} layout={comparisonLayout} update={setComparisonLayout}><small>{comparable?(simulated?'EST.':'LIVE'):'FINAL REF.'}</small><div className={styles.sameStageGrid}><div><span>1ST · {shortTeams[0]}</span><b>{comparable?`${previousScore}/${previousWickets}`:`${match.innings[0].total}/${match.innings[0].wickets}`}</b><em>{comparable?`${live.oversText} OV`:`${match.innings[0].overs} OV · FINAL`}</em></div><div><span>2ND · {shortTeams[1]}</span><b>{live.score}/{live.wickets}</b><em>{live.oversText} OV</em></div></div><p className={comparable?(delta>0?styles.ahead:delta<0?styles.behind:''):''}>{comparable?(delta===0?'LEVEL ON RUNS':`${Math.abs(delta)} RUNS ${delta>0?'AHEAD':'BEHIND'}`):'FINAL SCORE REFERENCE'}</p></FloatingStagePanel>}
             {stageMode!=='normal' && !preToss && !ended && !celebration && !atBreak && !ppActive && !hypeActive && <FloatingStagePanel title={`🎙 COMMENTARY · ${simulated?'REPLAY':'LIVE'}`} className={styles.stageCommentary} layout={commentaryLayout} update={setCommentaryLayout}>{stageFeed.length ? stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit);return <button type="button" key={b.ballInInnings} className={styles.stageCommentaryRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead}<strong className={styles.floatEvent} data-event={c.tag}>{c.headline}</strong>{c.detail}{c.telemetry&&<span className={styles.floatTelemetry}>{c.telemetry}</span>}{c.humor&&<span className={styles.floatHumor}>😄 {c.humor}</span>}{c.verdict&&<span className={c.verdictTone==='funny'?styles.floatHumor:styles.floatVerdict}>{c.verdictTitle} · {c.verdict}</span>}</span></button>;}):<p className={styles.stageCommentaryEmpty}>Commentary will appear here.</p>}</FloatingStagePanel>}
 
-            {naturalEnd && !celebration && finishPhase<3 && <div className="v8-fireworks" aria-hidden="true">{Array.from({length:5},(_,j)=><div key={j} className="v8-fire-center" style={{left:`${[12,82,48,25,70][j]}%`,top:`${[22,30,12,62,55][j]}%`,animationDelay:`${j*.35}s`}}>{Array.from({length:16},(_,i)=><i key={i} style={{background:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],color:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],transform:`rotate(${i*22.5}deg)`,animationDelay:`${j*.35}s`}}/>)}</div>)}</div>}
+            {presentationSequenceActive && <div className="v8-fireworks" aria-hidden="true">{Array.from({length:5},(_,j)=><div key={j} className="v8-fire-center" style={{left:`${[12,82,48,25,70][j]}%`,top:`${[22,30,12,62,55][j]}%`,animationDelay:`${j*.35}s`}}>{Array.from({length:16},(_,i)=><i key={i} style={{background:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],color:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],transform:`rotate(${i*22.5}deg)`,animationDelay:`${j*.35}s`}}/>)}</div>)}</div>}
+            {presentationSequenceActive && <div className={styles.presentationBackdrop} aria-hidden="true"><div className={styles.presentationBackdropInner}>{Array.from({length:18},(_,i)=><i key={i} style={{left:`${4+(i*11)%92}%`,top:`${8+(i*17)%76}%`,animationDelay:`${i*.18}s`,animationDuration:`${3.8+(i%4)*.7}s`}} />)}</div></div>}
+            {naturalEnd && !selectedMoment && finishPhase===1 && <div className={styles.presentationCue} role="status"><small>FCL LIVE TV</small><strong>LET’S START THE PRESENTATION AREA</strong><p>{lang==='bn'?'এখন শুরু হচ্ছে অফিসিয়াল প্রেজেন্টেশন সেগমেন্ট।':'Now the official presentation segment begins.'}</p></div>}
             {celebration && (!skipResult || selectedMoment) && <div key={`${position}-${finishPhase}-${milestoneIndex}-${celebration.title}`} className="v8-celebration"><img src={photoFor(celebration.name,selectedMoment?.team ?? (ended&&award?undefined:celebration.name===cur?.bowler?match.innings[1-idx].team:innings.team))} alt={celebration.name} onError={e=>{if(!e.currentTarget.src.includes('Placeholder'))e.currentTarget.src='/FCL Cricket Avatar Placeholder.jpg';}}/><div><small>{celebration.estimated?'ESTIMATED REPLAY · ':''}FCL LIVE TV</small><strong>{celebration.title}</strong><b>{celebration.name}</b><em>{celebration.stat}</em><p>{lang==='bn'?celebration.detailBn:celebration.detailEn}</p></div></div>}
-            {ended && !celebration && <div className={`${styles.endOverlay} ${styles.premiumResult}`}>
+            {naturalEnd && !selectedMoment && !celebration && finishPhase===4 && <div className={styles.presentationSummaryCard} role="status"><small>FCL LIVE TV · SHORT MATCH SUMMARY</small><strong>{match.result || 'MATCH COMPLETE'}</strong><p>{shortSummary}</p></div>}
+            {ended && !celebration && (!presentationActive && finishPhase!==4) && <div className={`${styles.endOverlay} ${styles.premiumResult}`}>
               <div className={styles.victoryFx} aria-hidden="true">{Array.from({length:24},(_,n)=><i key={n} style={{left:`${(n*43)%100}%`,animationDelay:`${(n%9)*.16}s`,background:['#f9d56e','#55eaff','#ffffff'][n%3]}}/>)}</div><div className={styles.resultKicker}><span className={styles.victoryTrophy}>🏆</span><div>MATCH COMPLETE <span>FINAL RESULT</span></div></div>
               <strong className={styles.resultWinner}>{match.result || 'Match finished'}</strong>
               <div className={styles.resultScores}>{([0,1] as const).map(i=>{const inn=match.innings[i],t=top(i);return <div key={i} className={styles.resultTeam} data-team={i} data-winner={norm(match.winner||'')===norm(inn.team)}><span>{inn.team}</span><strong>{inn.total}/{inn.wickets} <small>({inn.overs} OV)</small></strong>{t.bat&&<p>🏏 {t.bat.name} <b>{t.bat.runs} ({t.bat.balls})</b></p>}{t.bowl&&<p>🎯 {t.bowl.name} <b>{t.bowl.wickets}/{t.bowl.runs} ({t.bowl.overs})</b></p>}</div>;})}</div>
@@ -1272,8 +1429,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <div className={styles.resultBrand}><img src="/fcl-logo.png" alt=""/> ©️ FCL ONLINE</div>
             </div>}
 
-            <div className={`fcl-tv-strip fcl-premium-strip fcl-event-${tag||'idle'} ${cur&&powerplayAt(match,cur.overIndex,cur.inningsIndex)?'fcl-strip-pp':''}`} aria-label="Replay broadcast score" style={preToss||atBreak?{display:"none"}:undefined}>
-              <div className={`fcl-tv-team fcl-tv-team-${idx}`} title={innings.team}><div className={styles.teamIdentity}><span className={styles.teamFlag}>{shortTeams[idx]}</span><small>BATTING</small></div><strong>{innings.team}</strong><small>{idx===0?'1ST INN':'2ND INN'}</small></div>
+            <div className={`fcl-tv-strip fcl-premium-strip fcl-event-${tag||'idle'} ${cur&&powerplayAt(match,cur.overIndex,cur.inningsIndex)?'fcl-strip-pp':''}`} aria-label="Replay broadcast score" style={preToss||atBreak||presentationSequenceActive?{display:"none"}:undefined}>
+              <div className={`fcl-tv-team fcl-tv-team-${idx}`} title={innings.team}><small className="fcl-role">BATTING</small><strong className="fcl-short">{shortTeams[idx]}</strong><small className="fcl-full-name">{innings.team}</small><small>{idx===0?'1ST INN':'2ND INN'}</small></div>
               <div className="fcl-tv-score"><strong>{live.score}/{live.wickets}</strong><small>{live.oversText} OV</small><small className="fcl-strip-rate">CRR {two(live.crr)}</small></div>
               <div className="fcl-tv-bat">
                 <small className="fcl-pro-label">{cur?.wicket ? "DISMISSED BATTER" : "CURRENT BATTER"}</small>
@@ -1281,7 +1438,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                 <div className="fcl-tv-line">{cur?.wicket ? <span className={styles.stripDismissal} title={dismissalByInnings[idx].get(cur.batterIndex)||'Dismissal details not recorded'}>{dismissalByInnings[idx].get(cur.batterIndex)?`${dismissalByInnings[idx].get(cur.batterIndex)} · Est.`:'Dismissal details not recorded'}</span> : <><small>NEXT</small><span title={nextBatter?.name}>{nextBatter?.name.replace(/\*$/, '') || '—'}</span></>}</div>
               </div>
               <div className="fcl-tv-format"><strong>FCL</strong><small>{match.format || 'CRICKET'}</small></div>
-              <div className={`fcl-tv-team fcl-tv-team-${1 - idx}`} title={match.innings[1 - idx].team}><div className={styles.teamIdentity}><span className={styles.teamFlag}>{shortTeams[1-idx]}</span><small>BOWLING</small></div><strong>{match.innings[1 - idx].team}</strong></div>
+              <div className={`fcl-tv-team fcl-tv-team-${1 - idx}`} title={match.innings[1 - idx].team}><small className="fcl-role">BOWLING</small><strong className="fcl-short">{shortTeams[1-idx]}</strong><small className="fcl-full-name">{match.innings[1 - idx].team}</small></div>
               <div className="fcl-tv-bowl">
                 <small className="fcl-pro-label">CURRENT BOWLER</small>
                 <div className="fcl-tv-line"><span title={live.bowlerName}>{/unverified/i.test(live.bowlerName)?"Bowler not recorded":live.bowlerName}</span><strong>{/unverified/i.test(live.bowlerName)?"—":activeBowler ? `${activeBowler.wickets}-${activeBowler.runs} (${activeBowler.overs})` : '0-0 (0.0)'}</strong></div>
@@ -1312,11 +1469,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   );
 
   return <div className={styles.overlay} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-    <section ref={boxRef} className={`${styles.modal} ${theme === 'light' ? styles.light : ''} ${stageMode!=='normal'?styles.stageOnly:''}`} role="dialog" aria-modal="true" aria-label={`${match.title || 'Cricket'} Virtual TV`}>
+    <section ref={boxRef} className={`${styles.modal} ${theme === 'light' ? styles.light : ''} ${tvMode ? styles.tvOn : ''} ${stageMode!=='normal'?styles.stageOnly:''}`} role="dialog" aria-modal="true" aria-label={`${match.title || 'Cricket'} Virtual TV`}>
       <header className={styles.head}>
         <div className={styles.brand}><img src="/fcl-logo.png" alt="FCL official logo" /><span>FCL <em>LIVE TV</em></span></div>
         <div className={styles.matchHeading}><span className={styles.ribbon}>SPECIAL CRICKET MATCH</span><strong>{match.title || `${match.innings[0].team} vs ${match.innings[1].team}`}</strong></div>
-        <div className={styles.headActions}><button type="button" className={styles.iconBtn} onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')}>{theme === 'light' ? '☾ Dark' : '☀ Light'}</button><span className={styles.live}><span className={styles.dot} /> VIRTUAL LIVE</span><button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close TV">✕</button></div>
+        <div className={styles.headActions}><button type="button" className={`${styles.iconBtn} ${tvMode?styles.tvBtnOn:''}`} aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={() => setTvMode(v => !v)}>📺 TV</button><button type="button" className={styles.iconBtn} onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')}>{theme === 'light' ? '☾ Dark' : '☀ Light'}</button><span className={styles.live}><span className={styles.dot} /> VIRTUAL LIVE</span><button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close TV">✕</button></div>
       </header>
 
       <div className={styles.scoreHero} style={preToss?{display:"none"}:undefined}>
@@ -1346,8 +1503,13 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <button type="button" onClick={() => jumpToPanel(scorecardRef.current)}>▤ Scorecard</button>
         <button type="button" onClick={() => jumpToPanel(squadsRef.current)}>🏏 Squads</button>
       </nav>
-      <div className={styles.mainGrid}>
-        <aside ref={squadsRef} className={styles.squads}>
+      {(!presentationSequenceActive || summaryClosed) && stageMode==='normal' && <nav className={styles.dashboardPanelControls} aria-label="Dashboard panel layout">
+        <button type="button" aria-expanded={squadOpen} aria-controls={`${layoutId}-squads`} onClick={()=>setSquadOpen(v=>!v)} title={squadOpen?'Collapse squads':'Expand squads'}>{squadOpen?'«':'»'} <span>{squadOpen?'Hide Squad':'Show Squad'}</span></button>
+        {(!squadOpen || !commentaryOpen) && <button type="button" className={styles.restorePanelLayout} onClick={()=>{setSquadOpen(true);setCommentaryOpen(true);}}>↺ Restore Layout</button>}
+        {!preToss && <button type="button" aria-expanded={commentaryOpen} aria-controls={`${layoutId}-commentary`} onClick={()=>setCommentaryOpen(v=>!v)} title={commentaryOpen?'Collapse commentary':'Expand commentary'}><span>{commentaryOpen?'Hide Commentary':'Show Commentary'}</span> {commentaryOpen?'»':'«'}</button>}
+      </nav>}
+      <div className={styles.mainGrid} data-squad-open={squadOpen} data-commentary-open={commentaryOpen && !preToss}>
+        <aside id={`${layoutId}-squads`} ref={squadsRef} className={styles.squads}>
           {match.innings.map((inn, i) => <section className={styles.panel} key={inn.team}>
             <h3>🏏 {inn.team} SQUAD</h3>
             <ol>{squadOf(inn.team, i).map((name, j) => {
@@ -1403,7 +1565,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
         </main>
 
-        <aside className={styles.right} style={preToss?{display:"none"}:undefined}>
+        <aside id={`${layoutId}-commentary`} className={styles.right} style={preToss?{display:"none"}:undefined}>
           <section ref={commentaryRef} className={`${styles.panel} ${styles.feedPanel}`}>
             <h3>
               <span>🎙️ BALL-BY-BALL COMMENTARY</span>
@@ -1467,10 +1629,13 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       </div>
 
       <footer className={styles.controls}>{replayControls(false)}</footer>
-      {ended && !summaryClosed && !selectedMoment && !milestoneActive && (summaryOnly || skipResult || finishPhase>=3) && <div className={`fcl-final-sheet fcl-final-${theme} fcl-final-instant`} role="region" aria-label="Final match scorecard">
+      {ended && !summaryClosed && !selectedMoment && !milestoneActive && (summaryOnly || skipResult || finishPhase>=6) && stageMode==='normal' && <div className={`fcl-final-sheet fcl-final-${theme} fcl-final-instant`} role="region" aria-label="Final match scorecard">
         <div className="fcl-final-inner">
-          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● LIVE TV</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={() => setSummaryClosed(true)}>✕ Close</button></div></div>
+          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● LIVE TV</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button className="fcl-preview-close" type="button" aria-label="Close scorecard preview and return to match summary" onClick={() => {setManualSummary(false);setSummaryClosed(true);}}>✕ Close</button></div></div>
           {manualSummary&&<textarea className={styles.resultText} readOnly value={shortSummary} onFocus={e=>e.currentTarget.select()} aria-label="Short match summary"/>}
+          {summaryOnly && <p className="fcl-validation">Replay unavailable: the recorded batting, ball count, powerplay or wicket checkpoints could not be reconciled. This is not a completed playback. Recorded figures are shown unchanged.</p>}
+          {!!match.warnings?.length && <p className="fcl-validation">Data check: {match.warnings.join(" · ")}</p>}
+          <ScorecardPreview input={scorecardInput()}>
           <div className="fcl-final-hero">
             
             {specialTitle && <div className="fcl-special-title">{specialTitle}</div>}
@@ -1485,16 +1650,15 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           <div className="fcl-fow fcl-inline-fow"><h4>FALL OF WICKETS</h4><div className="fcl-fow-list">{fowEntries(i).map(e=><span key={e.wicket} className="fcl-fow-chip" style={{['--wicket-tone' as string]:wicketTone(e.wicket)}}><span>{e.wicket}-{e.scoreText.split('/')[0]}</span><strong>{e.batter}</strong><small>{e.over} Ov</small></span>)}{!fowEntries(i).length&&<p>{fowText(i)}</p>}</div></div>{i===0&&<div className="fcl-target-band">TARGET ~&gt; {target}</div>}
           </section>; })}</div>
 
-          {summaryOnly && <p className="fcl-validation">Replay unavailable: the recorded batting, ball count, powerplay or wicket checkpoints could not be reconciled. This is not a completed playback. Recorded figures are shown unchanged.</p>}
-          {!!match.warnings?.length && <p className="fcl-validation">Data check: {match.warnings.join(" · ")}</p>}
           <div className="fcl-final-result">🏆 {match.result || 'MATCH COMPLETE'}</div>
           <div className="fcl-final-bottom"><div className="fcl-final-chart"><h4>RUN PROGRESSION · {chartLabel}</h4><svg viewBox={`0 0 ${finalWorm.W} ${finalWorm.H}`} role="img" aria-label="Full match run progression">
             {finalWorm.yTicks.map(t=><g key={t}><line x1={finalWorm.L} x2={finalWorm.W-finalWorm.R} y1={finalWorm.y(t)} y2={finalWorm.y(t)} stroke="var(--border)" opacity=".6"/><text x={finalWorm.L-4} y={finalWorm.y(t)+3} fill="var(--fg)" fontSize="8" textAnchor="end">{t}</text></g>)}
             {finalWorm.xTicks.filter((_,i)=>i%Math.max(1,Math.ceil(finalWorm.xTicks.length/9))===0).map(o=><text key={o} x={finalWorm.x(o*6)} y={finalWorm.H-6} fontSize="8" fill="var(--fg)" textAnchor="middle">{o}</text>)}
             <line x1={finalWorm.L} x2={finalWorm.W-finalWorm.R} y1={finalWorm.targetY} y2={finalWorm.targetY} stroke="var(--accent)" strokeDasharray="4 3"/><text x={finalWorm.W-finalWorm.R} y={finalWorm.targetY-3} textAnchor="end" fontSize="8" fill="var(--accent)">TARGET {finalWorm.target}</text>
             {finalWorm.lines.map((points,i)=><polyline key={i} points={points} fill="none" stroke={theme==='light'?(i?'#a86b00':'#007c9c'):(i?'#ffc74b':'#2de9ff')} strokeWidth="2.3"/>)}{finalWorm.wk.map((w,i)=><circle key={i} cx={w.cx} cy={w.cy} r="2.7" fill="#ef4444" stroke="white" strokeWidth=".7"/>)}
-          </svg><p><span style={{color:theme==='light'?'#007c9c':'#2de9ff'}}>● {shortTeams[0]}</span> · <span style={{color:theme==='light'?'#a86b00':'#ffc74b'}}>● {shortTeams[1]}</span> · <span style={{color:'#ef4444'}}>●</span> Wicket · Overs</p></div><div className="fcl-final-awards"><div><small>MAN OF THE MATCH</small><b>{match.mom?.name || 'Not provided'}</b>{match.mom?.impact && <span>{match.mom.impact}</span>}</div><div><small>COOL PLAYER OF THE MATCH</small><b>{match.cpom?.name || 'Not provided'}</b>{match.cpom?.impact && <span>{match.cpom.impact}</span>}</div></div>
+          </svg><p><span style={{color:theme==='light'?'#007c9c':'#2de9ff'}}>● {shortTeams[0]}</span> · <span style={{color:theme==='light'?'#a86b00':'#ffc74b'}}>● {shortTeams[1]}</span> · <span style={{color:'#ef4444'}}>●</span> Wicket · Overs</p></div><div className="fcl-final-awards fcl-inline-awards"><div><small>MAN OF THE MATCH</small><b>🏆 {match.mom?.name || 'Not provided'} {match.mom?.impact && <span>({match.mom.impact.replace(/^\((.*)\)$/, '$1')})</span>}</b></div><div><small>COOL PLAYER OF THE MATCH</small><b>★ {match.cpom?.name || 'Not provided'} {match.cpom?.impact && <span>({match.cpom.impact.replace(/^\((.*)\)$/, '$1')})</span>}</b></div></div>
           </div><>{dismissalByInnings.some(m=>m.size>0)&&<p className="fcl-dismissal-note">Dismissal details are simulated, not official records.</p>}</><p className="fcl-final-meta fcl-premium-footer">©️ FCL ONLINE{match.inferredBalls ? ' · Some balls faced inferred.' : ''}</p>
+          </ScorecardPreview>
         </div>
       </div>}
       {ended && summaryClosed && <button type="button" className="fcl-reopen" onClick={() => {setSelectedMoment(null);setSummaryClosed(false);}}>VIEW FINAL SCORECARD</button>}
@@ -1575,6 +1739,70 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 .fcl-final-sheet .fcl-final-teams{gap:10px}.fcl-final-sheet .fcl-final-team{border-radius:12px;box-shadow:0 0 9px #37bbec38;overflow:hidden}.fcl-final-sheet .fcl-final-team header{padding:12px 16px;gap:10px;box-shadow:inset 0 1px 2px #c9f7ff99,0 3px 8px #00172c55}.fcl-final-sheet .fcl-final-team header b,.fcl-final-sheet .fcl-final-team header strong{line-height:1.25;overflow-wrap:anywhere;white-space:normal;text-overflow:clip}.fcl-final-sheet .v8-innings-tables{gap:8px;padding:7px}.fcl-final-sheet .v8-innings-tables>div{min-width:0}.fcl-final-sheet .fcl-final-team h4{padding:7px 9px;border-radius:5px;font-size:11px;line-height:1.3}.fcl-final-sheet .fcl-final-team td,.fcl-final-sheet .fcl-final-team th{padding:5px 8px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}.fcl-final-sheet .fcl-final-team td:first-child span{font-size:.83em;line-height:1.35;color:var(--muted)}.fcl-innings-highlights{margin-top:9px;border:1px solid var(--border);border-radius:8px;padding:6px;background:var(--surface)}.fcl-innings-highlights>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:8px 3px}.fcl-innings-highlights span{text-align:center;min-width:0}.fcl-innings-highlights small{display:block;color:var(--muted);font-size:9px}.fcl-innings-highlights b{display:block;font-size:17px;color:var(--accent);margin-top:4px}
 .fcl-final-sheet .fcl-inline-fow{padding:7px 9px 10px}.fcl-final-sheet .fcl-fow-chip{padding:8px 6px;line-height:1.25;box-shadow:inset 0 1px 1px #ffffff44,0 0 5px #41cfff33}.fcl-final-sheet .fcl-fow-chip span{font-size:14px;line-height:1.25}.fcl-final-sheet .fcl-target-band{margin:4px auto 9px;width:fit-content;padding:8px 24px;border:1px solid #45cfee;border-radius:999px;background:var(--surface);box-shadow:0 0 10px #35c9ea55}.fcl-final-sheet .fcl-final-result{padding:12px 16px;line-height:1.3;border:1px solid #d9b34f;border-radius:9px;background:linear-gradient(110deg,var(--surface),var(--sub),var(--surface));box-shadow:0 0 10px #dcb44b44;text-shadow:none}.fcl-final-sheet .fcl-final-chart{padding:9px;border-radius:10px;box-shadow:0 0 9px #2ac9ef33}.fcl-final-sheet .fcl-final-bottom{gap:8px}.fcl-final-sheet .fcl-final-bottom .fcl-final-awards>div{padding:9px 12px;border-radius:10px;box-shadow:inset 0 1px 2px #ffffff66,0 0 9px #3dcaff33}.fcl-final-sheet .fcl-final-awards small{padding:5px 10px;line-height:1.3}.fcl-final-sheet .fcl-final-awards b{padding:3px 0;line-height:1.25;overflow-wrap:anywhere}.fcl-final-sheet .fcl-premium-footer{padding:10px 14px;margin:7px 0 0;border:1px solid var(--border);border-radius:8px;text-align:center;font-size:13px;font-weight:900;letter-spacing:.05em}.fcl-dismissal-note{font-size:10px;line-height:1.4;text-align:center;color:var(--fg);margin:8px 5px}
 @media(max-width:700px){.fcl-final-sheet .fcl-final-inner{padding:9px}.fcl-final-sheet .fcl-final-info>div{padding:6px 8px}.fcl-final-sheet .fcl-final-team header{padding:8px 9px}.fcl-final-sheet .v8-innings-tables{padding:4px;gap:4px}.fcl-final-sheet .fcl-final-team td,.fcl-final-sheet .fcl-final-team th{padding:4px 3px}.fcl-final-sheet .fcl-final-team h4{padding:5px;font-size:9px}.fcl-final-sheet .fcl-final-bottom .fcl-final-awards>div{padding:6px}.fcl-final-sheet .fcl-final-awards small{padding:4px}.fcl-final-sheet .fcl-final-head{padding:7px}.fcl-final-sheet .fcl-final-info{gap:4px}.fcl-pp-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.fcl-final-sheet .fcl-final-inner h2{padding:8px}.fcl-final-sheet .fcl-fow-chip{padding:6px 4px}}
+
+/* ===== PREMIUM v11 · final scorecard sheet & reopen button (presentation only) ===== */
+.fcl-final-sheet{background:radial-gradient(900px 520px at 14% 0,rgba(46,230,255,.18),transparent 60%),radial-gradient(800px 520px at 100% 100%,rgba(157,130,255,.16),transparent 60%),rgba(1,8,20,.9);backdrop-filter:blur(14px) saturate(1.2);padding:clamp(8px,2vh,24px);font-family:var(--f-ui,"Inter","Segoe UI","Noto Sans Bengali","Hind Siliguri",system-ui,sans-serif)}
+.fcl-final-sheet .fcl-final-inner{width:min(100%,1180px);max-height:calc(94dvh / var(--tv,1));border-radius:26px;border:1px solid rgba(120,225,255,.55);box-shadow:0 50px 120px -30px #000,0 0 80px -24px rgba(46,230,255,.55),inset 0 1px 0 rgba(255,255,255,.16);animation:fclSheetPop .8s cubic-bezier(.22,1,.36,1) both;scrollbar-width:thin;scrollbar-color:rgba(120,225,255,.5) transparent}
+@keyframes fclSheetPop{from{opacity:0;transform:translateY(30px) scale(.965)}to{opacity:1;transform:none}}
+.fcl-final-sheet .fcl-final-head{border-radius:18px;padding:12px 18px;background:linear-gradient(120deg,rgba(3,18,40,.94),rgba(10,70,112,.9));border:1px solid rgba(120,225,255,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 14px 34px -16px #000}
+.fcl-final-sheet .fcl-final-brand img{border-radius:50%;box-shadow:0 0 0 2px rgba(46,230,255,.6),0 0 24px rgba(46,230,255,.55)}
+.fcl-final-sheet .fcl-final-actions{gap:8px}
+.fcl-final-sheet .fcl-final-actions button{position:relative;overflow:hidden;min-height:38px;padding:8px 14px;border-radius:12px;font-size:12px;font-weight:800;letter-spacing:.02em;color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04));border:1px solid rgba(130,225,255,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);cursor:pointer;transition:transform .3s cubic-bezier(.22,1,.36,1),box-shadow .3s,border-color .3s}
+.fcl-final-sheet .fcl-final-actions button:hover{transform:translateY(-2px);border-color:#2ee6ff;box-shadow:0 12px 26px -12px rgba(46,230,255,.8)}
+.fcl-final-sheet .fcl-final-actions button:active{transform:scale(.95)}
+.fcl-final-sheet .fcl-final-actions button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+.fcl-final-sheet .fcl-final-actions button:nth-child(3){background:linear-gradient(135deg,#8bfff0,#1fe0c9 50%,#08a9c4);color:#02222a;border-color:rgba(190,255,245,.8)}
+.fcl-final-sheet .fcl-export-live{border-radius:999px;padding:6px 12px;letter-spacing:.08em;background:linear-gradient(180deg,rgba(130,18,46,.9),rgba(70,10,30,.95));border-color:rgba(255,96,122,.75)}
+.fcl-final-sheet .fcl-final-inner h2{border-radius:18px;border:1px solid var(--border);letter-spacing:.01em}
+.fcl-final-sheet .fcl-special-title{letter-spacing:.14em}
+.fcl-final-sheet .fcl-final-info>div{border-radius:14px;transition:transform .3s cubic-bezier(.22,1,.36,1),border-color .3s}
+.fcl-final-sheet .fcl-final-info>div:hover{transform:translateY(-2px);border-color:rgba(46,230,255,.6)}
+.fcl-final-sheet .fcl-final-info small{letter-spacing:.1em;color:var(--muted)}
+.fcl-final-sheet .fcl-final-team{border-radius:20px;box-shadow:0 24px 50px -26px #000,0 0 0 1px var(--border)}
+.fcl-final-sheet .fcl-final-team table{font-variant-numeric:tabular-nums}
+.fcl-final-sheet .fcl-final-team tbody tr{transition:background .25s}
+.fcl-final-sheet .fcl-final-team tbody tr:hover{background:rgba(46,230,255,.10)}
+.fcl-final-sheet .fcl-final-result{border-radius:18px;padding:14px 22px;text-align:center;font-size:clamp(17px,2vw,30px);font-weight:900;letter-spacing:.04em;color:#fff3c4;background:linear-gradient(120deg,rgba(54,36,4,.92),rgba(142,94,16,.92),rgba(54,36,4,.92));border:1px solid rgba(255,209,102,.75);box-shadow:0 0 44px -10px rgba(255,190,70,.65),inset 0 1px 0 rgba(255,240,190,.35);position:relative;overflow:hidden}
+.fcl-final-sheet .fcl-final-result::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.3) 50%,transparent 62%);transform:translateX(-120%);animation:fclSheen 4.5s 1s ease-in-out infinite}
+.fcl-final-light.fcl-final-sheet .fcl-final-result{color:#4d3000;background:linear-gradient(120deg,#fff3cc,#ffe193,#fff3cc);border-color:#c99524;box-shadow:0 14px 34px -16px rgba(180,120,10,.55)}
+@keyframes fclSheen{0%,55%{transform:translateX(-120%)}85%,100%{transform:translateX(120%)}}
+.fcl-final-sheet .fcl-final-awards>div{border-radius:18px}
+.fcl-final-sheet .fcl-fow-chip{border-radius:12px}
+.fcl-reopen{border-radius:999px;padding:12px 24px;font-weight:850;letter-spacing:.06em;color:#02222a;background:linear-gradient(135deg,#8bfff0,#1fe0c9 50%,#08a9c4);border:1px solid rgba(190,255,245,.8);box-shadow:0 16px 36px -12px rgba(31,224,201,.8);cursor:pointer;transition:transform .3s cubic-bezier(.22,1,.36,1),box-shadow .3s}
+.fcl-reopen:hover{transform:translateY(-2px) scale(1.02)}
+.fcl-reopen:active{transform:scale(.96)}
+@media(max-width:700px){.fcl-final-sheet .fcl-final-inner{border-radius:16px}.fcl-final-sheet .fcl-final-head{border-radius:12px;padding:6px 8px}.fcl-final-sheet .fcl-final-actions button{min-height:28px;padding:4px 8px;font-size:9px;border-radius:8px}}
+@media(prefers-reduced-motion:reduce){.fcl-final-sheet .fcl-final-inner,.fcl-final-sheet .fcl-final-result::after{animation:none!important}}
+/* Shared PNG preview and export: preserve the exact 4:5 scorecard design. */
+.fcl-final-sheet .fcl-shared-preview{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:4/5;object-fit:contain;margin:8px auto 0;border-radius:10px}
+.fcl-shared-loading{min-height:110px;display:grid;place-items:center;font-weight:800;color:var(--fg);text-align:center}
+.fcl-final-sheet:has(.fcl-shared-preview) .fcl-final-inner{width:min(100%,1000px)}
+.fcl-final-sheet .fcl-inline-awards b{font-size:clamp(16px,2.25vw,30px);font-weight:900;font-style:italic;line-height:1.15}
+.fcl-final-sheet .fcl-inline-awards b span{font-size:.65em;font-weight:800;white-space:nowrap}
+.fcl-final-sheet .fcl-inline-awards small::before{content:none!important}
+.fcl-final-sheet .fcl-final-actions button:disabled{opacity:.45;cursor:not-allowed}
+
+.fcl-toss .fcl-coin-flight{margin-bottom:8px;perspective:760px}
+.fcl-toss .fcl-static-coin,.fcl-toss .fcl-static-coin .fcl-coin{animation:none!important;transform:none!important}
+.fcl-toss .fcl-static-coin .fcl-silver-face{transform:none!important;animation:none!important}
+.fcl-toss .fcl-flipping .fcl-coin{animation:none!important;transform:none!important}
+.fcl-toss .fcl-flipping .fcl-face-0{animation:fclFaceHeads 3.2s linear both;backface-visibility:visible;transform:none}
+.fcl-toss .fcl-flipping .fcl-face-1{animation:fclFaceTails 3.2s linear both;backface-visibility:visible;transform:none}
+@keyframes fclFaceHeads{0%,25%,50%,75%,100%{transform:scaleX(1);visibility:visible}6.25%,18.75%,31.25%,43.75%,56.25%,68.75%,81.25%,93.75%{transform:scaleX(0)}12.5%,37.5%,62.5%,87.5%{transform:scaleX(0);visibility:hidden}}
+@keyframes fclFaceTails{0%,25%,50%,75%,100%{transform:scaleX(0);visibility:hidden}6.25%,18.75%,31.25%,43.75%,56.25%,68.75%,81.25%,93.75%{transform:scaleX(0)}12.5%,37.5%,62.5%,87.5%{transform:scaleX(1);visibility:visible}}
+.fcl-final-sheet .fcl-final-head{align-items:center;gap:12px}
+.fcl-final-sheet .fcl-final-head>.fcl-final-brand{flex:1 1 auto;min-width:0}
+.fcl-final-sheet .fcl-final-brand>span{white-space:nowrap;font-size:clamp(16px,2.2vw,30px)}
+.fcl-final-sheet .fcl-final-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:0 0 52%;gap:6px;max-width:490px}
+.fcl-final-sheet .fcl-final-actions .fcl-export-live{grid-column:1/-1;justify-self:end}
+.fcl-final-sheet .fcl-final-actions button{white-space:normal;padding:6px 8px;min-height:34px}
+@media(max-width:650px){.fcl-final-sheet .fcl-final-head{flex-direction:column;align-items:stretch}.fcl-final-sheet .fcl-final-actions{width:100%;max-width:none;flex:auto}.fcl-final-sheet .fcl-final-brand>span{white-space:normal}}
+@media(prefers-reduced-motion:reduce){.fcl-toss .fcl-flipping .fcl-face-0{animation:none!important}.fcl-toss .fcl-flipping .fcl-face-1{display:none}}
+/* Keep Close reachable even while scrolling a long PNG preview. */
+.fcl-final-sheet .fcl-final-head{position:sticky;top:0;z-index:5;flex-shrink:0;overflow:visible;background:linear-gradient(125deg,#041b36,#10557c)}
+.fcl-final-sheet .fcl-final-actions .fcl-preview-close{display:inline-flex;align-items:center;justify-content:center;visibility:visible;opacity:1;min-width:0;color:#fff;background:linear-gradient(135deg,#a92943,#742039);border-color:#ff91a5;font-weight:900;white-space:nowrap}
+@media(max-width:650px){.fcl-final-sheet .fcl-final-head{position:sticky;top:0;padding-top:42px}.fcl-final-sheet .fcl-final-actions .fcl-preview-close{position:absolute;top:5px;right:8px;min-height:30px;padding:5px 12px;font-size:11px}.fcl-final-sheet .fcl-final-brand>span{white-space:normal;overflow-wrap:anywhere}}
+
 `}</style>
       <p className={`${styles.disclaimer} ${styles.desktopDisclaimer}`}>ⓘ Virtual reconstruction using the match summary: delivery order, bowling allocation and shot descriptions are generated and may differ from recorded figures. Crowd sound is synthesised, background is illustrative photography, no real player footage. Shortcuts: Space play/pause · ←/→ ball · Shift+←/→ over · F fullscreen · M mute.</p>
     </section>

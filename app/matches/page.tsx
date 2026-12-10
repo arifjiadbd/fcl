@@ -643,6 +643,38 @@ function matchMeta(match: MatchItem) {
   const result = summary.match(/\bresults?\s*(?:[:：]|[~=>-]+)\s*([^\r\n]+)/i)?.[1]?.trim();
   return {format, duration, result};
 }
+/* ---------- extra sort / filter helpers (read-only analysis of the summary text) ---------- */
+type SortKey = "newest" | "oldest" | "highest" | "title";
+const SORT_LABEL: Record<SortKey, string> = {
+  newest: "Newest first",
+  oldest: "Oldest first",
+  highest: "Highest team total",
+  title: "Title A → Z",
+};
+const RESULT_TYPES = ["Chasing win", "Defending win", "Tie / Draw", "No result", "Not recorded"] as const;
+
+function formatKeyOf(match: MatchItem): string {
+  const raw = matchMeta(match).format || "";
+  const token = raw.match(/\b(ODI|T\s?\d+\+?|Test|\d{1,2}\s*-?\s*overs?)\b/i)?.[1];
+  if (!token) return raw ? "Other" : "Not recorded";
+  const t = token.replace(/\s+/g, "").toUpperCase();
+  const overs = t.match(/^(\d+)-?OVERS?$/);
+  return overs ? `${overs[1]} Overs` : t === "TEST" ? "Test" : t;
+}
+function resultTypeOf(match: MatchItem): (typeof RESULT_TYPES)[number] {
+  const r = (matchMeta(match).result || "").toLowerCase();
+  if (!r) return "Not recorded";
+  if (/\b(tie|tied|draw|drawn|super over)\b/.test(r)) return "Tie / Draw";
+  if (/no result|abandon|cancel/.test(r)) return "No result";
+  if (/\bwon by\s+\d+\s+wickets?\b/.test(r)) return "Chasing win";
+  if (/\bwon by\s+\d+\s+runs?\b/.test(r)) return "Defending win";
+  return "Not recorded";
+}
+function topTotalOf(match: MatchItem): number {
+  let best = 0;
+  for (const m of (match.summary || "").matchAll(/(\d{1,3})\s*\/\s*\d{1,2}\s*\(\s*\d{1,2}\.\d/g)) best = Math.max(best, Number(m[1]));
+  return best;
+}
 function MatchMeta({match}: {match: MatchItem}) {
   const {format, duration, result} = matchMeta(match);
   const replay = getReplay(match);
@@ -1019,6 +1051,11 @@ export default function MatchesPage() {
   const [searchQuery, setSearchQuery] =
     useState("");
 
+  const [selectedFormat, setSelectedFormat] = useState("All");
+  const [selectedResult, setSelectedResult] = useState("All");
+  const [replayOnly, setReplayOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<SortKey>("newest");
+
   const [page, setPage] = useState(1);
 
   const [showAll, setShowAll] = useState(false);
@@ -1161,6 +1198,10 @@ export default function MatchesPage() {
     selectedYear,
     selectedMonth,
     searchQuery,
+    selectedFormat,
+    selectedResult,
+    replayOnly,
+    sortBy,
   ]);
 
   /* ================================================================
@@ -1227,6 +1268,15 @@ export default function MatchesPage() {
     );
 
     return ["All", ...list];
+  }, [matches]);
+
+  const formats = useMemo(() => {
+    const counts = new Map<string, number>();
+    matches.forEach((m) => {
+      const k = formatKeyOf(m);
+      counts.set(k, (counts.get(k) || 0) + 1);
+    });
+    return ["All", ...Array.from(counts.keys()).sort((a, b) => (counts.get(b)! - counts.get(a)!) || a.localeCompare(b))];
   }, [matches]);
 
   /* ================================================================
@@ -1316,19 +1366,34 @@ export default function MatchesPage() {
           .toLowerCase()
           .includes(query);
 
+      const formatMatches =
+        selectedFormat === "All" ||
+        formatKeyOf(match) === selectedFormat;
+
+      const resultMatches =
+        selectedResult === "All" ||
+        resultTypeOf(match) === selectedResult;
+
+      const replayMatches = !replayOnly || !!getReplay(match);
+
       return (
         categoryMatches &&
         yearMatches &&
         monthMatches &&
-        searchMatches
+        searchMatches &&
+        formatMatches &&
+        resultMatches &&
+        replayMatches
       );
     });
 
-    list.sort(
-      (a, b) =>
-        parseMatchDate(b.date, b.year) -
-        parseMatchDate(a.date, a.year)
-    );
+    const when = (m: MatchItem) => parseMatchDate(m.date, m.year);
+    list.sort((a, b) => {
+      if (sortBy === "oldest") return when(a) - when(b);
+      if (sortBy === "highest") return topTotalOf(b) - topTotalOf(a) || when(b) - when(a);
+      if (sortBy === "title") return (a.title || "").localeCompare(b.title || "") || when(b) - when(a);
+      return when(b) - when(a);
+    });
 
     return list;
   }, [
@@ -1337,6 +1402,10 @@ export default function MatchesPage() {
     selectedYear,
     selectedMonth,
     searchQuery,
+    selectedFormat,
+    selectedResult,
+    replayOnly,
+    sortBy,
   ]);
 
   /* ================================================================
@@ -1405,6 +1474,22 @@ export default function MatchesPage() {
     });
   }
 
+  if (selectedFormat !== "All") {
+    activeFilters.push({ label: `🏏 ${selectedFormat}`, clear: () => setSelectedFormat("All") });
+  }
+
+  if (selectedResult !== "All") {
+    activeFilters.push({ label: `🏁 ${selectedResult}`, clear: () => setSelectedResult("All") });
+  }
+
+  if (replayOnly) {
+    activeFilters.push({ label: "▶ Highlights only", clear: () => setReplayOnly(false) });
+  }
+
+  if (sortBy !== "newest") {
+    activeFilters.push({ label: `⇅ ${SORT_LABEL[sortBy]}`, clear: () => setSortBy("newest") });
+  }
+
   if (searchQuery.trim()) {
     activeFilters.push({
       label: `"${searchQuery.trim()}"`,
@@ -1423,6 +1508,10 @@ export default function MatchesPage() {
     setSelectedYear("All");
     setSelectedMonth("All");
     setSearchQuery("");
+    setSelectedFormat("All");
+    setSelectedResult("All");
+    setReplayOnly(false);
+    setSortBy("newest");
   };
 
   /* ================================================================
@@ -2695,6 +2784,60 @@ export default function MatchesPage() {
 
         .mx-root-skeleton-fix .match-skeleton { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.08); }
 
+
+        /* ============================================================
+           PREMIUM v11 — filters, details popup, replay buttons
+        ============================================================ */
+        .mx-select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 28px;
+          background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%), linear-gradient(135deg, #94a3b8 50%, transparent 50%);
+          background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+        .mx-select:hover { border-color: rgba(34, 197, 94, .5); }
+        .mx-toggle { display: flex; width: 100%; align-items: center; gap: 10px; border-radius: 12px; padding: 10px 12px; font-size: 12px; font-weight: 800;
+          color: #cbd5e1; background: rgba(255,255,255,.05); border: 1px solid rgba(120,150,255,.25); transition: background .3s, border-color .3s, color .3s, transform .2s; }
+        .mx-toggle:hover { border-color: rgba(34,197,94,.55); transform: translateY(-1px); }
+        .mx-toggle-dot { width: 30px; height: 17px; border-radius: 999px; background: rgba(148,163,184,.35); position: relative; transition: background .3s; flex: none; }
+        .mx-toggle-dot::after { content: ''; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+        .mx-toggle[aria-pressed="true"] { color: #bbf7d0; background: rgba(34,197,94,.14); border-color: rgba(34,197,94,.6); }
+        .mx-toggle[aria-pressed="true"] .mx-toggle-dot { background: #22c55e; }
+        .mx-toggle[aria-pressed="true"] .mx-toggle-dot::after { transform: translateX(13px); }
+
+        .match-modal-overlay > button { background: radial-gradient(900px 500px at 20% 10%, rgba(24,119,242,.18), transparent 60%), radial-gradient(800px 500px at 90% 90%, rgba(168,85,247,.16), transparent 60%), rgba(2,6,23,.82) !important; backdrop-filter: blur(16px) saturate(1.2) !important; }
+        .match-modal { position: relative; border-radius: 28px; border: 1px solid transparent !important;
+          background: linear-gradient(var(--match-modal-bg), var(--match-modal-bg)) padding-box, linear-gradient(140deg, rgba(56,189,248,.7), rgba(24,119,242,.25) 40%, rgba(168,85,247,.55)) border-box;
+          box-shadow: 0 40px 120px -30px rgba(0,0,0,.7), 0 0 70px -26px rgba(56,189,248,.5);
+          animation: matchModalEnter .55s cubic-bezier(.22,1,.36,1) both; }
+        @media (min-width: 640px) { .match-modal { max-width: 820px; } }
+        .match-modal-header::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(500px 160px at 0 0, rgba(56,189,248,.12), transparent 70%); }
+        .match-close { width: 40px; height: 40px; border-radius: 14px; border: 1px solid var(--match-border); transition: transform .35s cubic-bezier(.22,1,.36,1), background .25s, color .25s; }
+        .match-modal .match-heading { letter-spacing: -.01em; }
+        .match-summary { border-radius: 22px; background-image: linear-gradient(180deg, rgba(56,189,248,.05), transparent 120px); }
+        .match-modal-body { scroll-behavior: smooth; }
+
+        .match-action { position: relative; overflow: hidden; min-height: 50px; padding: 10px 14px; border-radius: 15px; font-size: 13px; letter-spacing: .02em; gap: 8px;
+          border: 1px solid rgba(255,255,255,.22); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 14px 28px -14px rgba(0,0,0,.55);
+          transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s, filter .25s; }
+        .match-action::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.35) 50%, transparent 62%); transform: translateX(-130%); transition: transform .8s cubic-bezier(.22,1,.36,1); }
+        .match-action:hover { transform: translateY(-3px); filter: none; }
+        .match-action:hover::after { transform: translateX(130%); }
+        .match-action:active { transform: scale(.96); transition-duration: .1s; }
+        .match-facebook-btn { background: linear-gradient(135deg, #3b9bff, #1877F2 55%, #0f56c4); }
+        .match-replay-action { background: linear-gradient(135deg, #34e8b0, #0fb98a 50%, #047857); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 16px 34px -12px rgba(16,185,129,.8); }
+        .match-copy-action { background: linear-gradient(135deg, #9a6bff, #6d28d9 55%, #4c1d95); }
+        @keyframes mxReplayPulse { 0%,100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 16px 34px -12px rgba(16,185,129,.8), 0 0 0 0 rgba(16,185,129,.45); } 50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 16px 34px -12px rgba(16,185,129,.8), 0 0 0 9px rgba(16,185,129,0); } }
+        @media (min-width: 1800px) { .match-modal { max-width: 1040px; } .match-action { min-height: 60px; font-size: 16px; } }
+        @media (prefers-reduced-motion: reduce) { .match-replay-action, .match-modal { animation: none !important; } .match-action::after { display: none; } }
+
+        /* ============================================================
+           PERFORMANCE — no live blur, no always-running paint animations
+        ============================================================ */
+        .mx-glass, .mx-tile { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+        .mx-glass { background: linear-gradient(160deg, rgba(14, 28, 64, 0.94), rgba(6, 14, 36, 0.96)); }
+        .mx-stage-img, .mx-flood, .mx-emblem, .mx-emblem::after, .mx-title-grad, .match-gradient-text, .match-orb,
+        .mx-card .match-replay-chip, .mx-dot { animation: none !important; }
+        .mx-flood { filter: none; }
+        .mx-card::before { filter: none; background: radial-gradient(circle, var(--accent), transparent 70%); }
+        .mx-card, .mx-tile { contain: layout paint; }
+        .match-modal-overlay > button { backdrop-filter: none !important; background: rgba(2, 6, 23, .9) !important; }
       `}</style>
 
       {/* ============================================================
@@ -2842,6 +2985,57 @@ export default function MatchesPage() {
                     ))}
                   </select>
                 </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <select
+                    id="match-format"
+                    aria-label="Match format"
+                    value={selectedFormat}
+                    onChange={(event) => setSelectedFormat(event.target.value)}
+                    className="mx-select w-full rounded-xl px-3 py-2.5 text-xs font-bold outline-none"
+                  >
+                    {formats.map((f) => (
+                      <option key={f} value={f}>
+                        {f === "All" ? "All Formats" : f}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    id="match-result"
+                    aria-label="Result type"
+                    value={selectedResult}
+                    onChange={(event) => setSelectedResult(event.target.value)}
+                    className="mx-select w-full rounded-xl px-3 py-2.5 text-xs font-bold outline-none"
+                  >
+                    <option value="All">All Results</option>
+                    {RESULT_TYPES.map((r) => (
+                      <option key={r} value={r}>{r}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <select
+                  id="match-sort"
+                  aria-label="Sort matches"
+                  value={sortBy}
+                  onChange={(event) => setSortBy(event.target.value as SortKey)}
+                  className="mx-select w-full rounded-xl px-3 py-2.5 text-xs font-bold outline-none"
+                >
+                  {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
+                    <option key={k} value={k}>⇅ {SORT_LABEL[k]}</option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  aria-pressed={replayOnly}
+                  onClick={() => setReplayOnly((v) => !v)}
+                  className="mx-toggle"
+                >
+                  <span className="mx-toggle-dot" />
+                  ▶ Virtual replay available
+                </button>
 
                 <button
                   type="button"
