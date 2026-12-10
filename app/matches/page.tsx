@@ -25,6 +25,7 @@ interface MatchItem {
   category: string;
   summary: string;
   link: string;
+  format?: string; // Manual archive format (Google Sheet)
   rawDateVal?: number | string;
 }
 
@@ -638,7 +639,7 @@ function getReplay(match: MatchItem): ReplayMatch | null {
 }
 function matchMeta(match: MatchItem) {
   const summary = match.summary || "";
-  const format = summary.match(/(?:match\s+)?format\s*[:：]\s*([^\r\n]+)/i)?.[1]?.trim();
+  const format = match.format?.trim() || summary.match(/(?:match\s+)?format\s*[:：]\s*([^\r\n]+)/i)?.[1]?.trim();
   const duration = summary.match(/(?:match\s+)?duration\s*[:：]\s*([^\r\n]+)/i)?.[1]?.trim();
   const result = summary.match(/\bresults?\s*(?:[:：]|[~=>-]+)\s*([^\r\n]+)/i)?.[1]?.trim();
   return {format, duration, result};
@@ -654,13 +655,21 @@ const SORT_LABEL: Record<SortKey, string> = {
 const RESULT_TYPES = ["Chasing win", "Defending win", "Tie / Draw", "No result", "Not recorded"] as const;
 
 function formatKeyOf(match: MatchItem): string {
+  const manual = match.format?.trim();
   const raw = matchMeta(match).format || "";
-  const token = raw.match(/\b(ODI|T\s?\d+\+?|Test|\d{1,2}\s*-?\s*overs?)\b/i)?.[1];
+  const normalize = (value: string) => {
+    const compact = value.replace(/\s+/g, "").toUpperCase();
+    if (/^(?:ODI|T\d+)\+?$/.test(compact)) return compact;
+    if (/^(test|tournament|series)$/i.test(value)) return value[0].toUpperCase() + value.slice(1).toLowerCase();
+    return value;
+  };
+  if (manual) return normalize(manual);
+  const token = raw.match(/\b(?:ODI|T\s?\d+)\s*\+?(?![\w+])|\b(?:Test|\d{1,2}\s*-?\s*overs?)\b/i)?.[0]?.trim();
   if (!token) return raw ? "Other" : "Not recorded";
-  const t = token.replace(/\s+/g, "").toUpperCase();
-  const overs = t.match(/^(\d+)-?OVERS?$/);
-  return overs ? `${overs[1]} Overs` : t === "TEST" ? "Test" : t;
+  const overs = token.replace(/\s+/g, "").match(/^(\d+)-?overs?$/i);
+  return overs ? `${overs[1]} Overs` : normalize(token);
 }
+
 function resultTypeOf(match: MatchItem): (typeof RESULT_TYPES)[number] {
   const r = (matchMeta(match).result || "").toLowerCase();
   if (!r) return "Not recorded";
@@ -677,10 +686,11 @@ function topTotalOf(match: MatchItem): number {
 }
 function MatchMeta({match}: {match: MatchItem}) {
   const {format, duration, result} = matchMeta(match);
+  const displayFormat = match.format?.trim() ? formatKeyOf(match) : format;
   const replay = getReplay(match);
   return <div className="mt-2 min-w-0">
     <div className="flex flex-wrap items-center gap-1.5">
-      {format && <span className="match-meta-chip">🏏 {format}</span>}
+      {displayFormat && <span className="match-meta-chip">🏏 {displayFormat}</span>}
       {duration && <span className="match-meta-chip">◷ {duration}</span>}
       {replay && <span className="match-replay-chip" title="Virtual replay available">▶ Highlights</span>}
     </div>
@@ -1083,6 +1093,7 @@ export default function MatchesPage() {
 
         const response = await fetch("/api/matches", {
           signal: controller.signal,
+          cache: "no-store",
         });
 
         if (!response.ok) {

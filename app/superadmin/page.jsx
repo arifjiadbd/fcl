@@ -153,6 +153,7 @@ export default function SuperAdminHub() {
     month: '',
     matchTitle: '',
     category: 'Friendly Match', // ডিফল্ট ফিক্সড ক্যাটাগরি
+    format: '', // Blank = automatic detection
     summary: '',
     link: ''
   });
@@ -188,6 +189,17 @@ export default function SuperAdminHub() {
         .catch(err => console.error("Error fetching sheet data:", err));
     }
   }, [isAuthenticated, selectedForm, message]);
+
+  const matchFormatOptions = Array.from(new Set([
+    'ODI', 'ODI+', 'T10', 'T10+', 'T20', 'T20+', 'Test', 'Tournament', 'Series',
+    ...(selectedForm === 'fcl_matches' ? existingRecords.map(r => String(r.Format ?? r.format ?? r['Match Format'] ?? '').trim()).filter(Boolean) : [])
+  ])).filter(f => f.toLowerCase() !== 'all');
+  const normalizeManualFormat = (value) => {
+    const v = String(value || '').trim().replace(/\s+/g, ' ');
+    const compact = v.replace(/\s+/g, '').toUpperCase();
+    if (/^(?:ODI|T\d+)\+?$/.test(compact)) return compact;
+    return matchFormatOptions.find(f => f.toLowerCase() === v.toLowerCase()) || v;
+  };
 
   // 🌟 ফিল্টার করা রেকর্ডস (সার্চ কুয়েরির জন্য)
   const filteredRecords = existingRecords.filter((rec) => {
@@ -303,6 +315,7 @@ export default function SuperAdminHub() {
           month: record['month'] || '',
           matchTitle: record['matchTitle'] || '',
           category: record['category'] || matchCategoriesList[0],
+          format: String(record.Format ?? record.format ?? record['Match Format'] ?? '').trim(),
           summary: record['summary'] || '',
           link: record['link'] || ''
         });
@@ -320,7 +333,7 @@ export default function SuperAdminHub() {
     setFclTourData({
       sheetType: 'Tournaments', 'Name': '', 'PLAYERS': '', 'TOURNAMENT': '', 'Team Name Of The Player': '', 'M': '', 'RUN': '', 'W': '', 'IN': '', 'NO': '', "4's": '', "6's": '', 'Hat-Trick': '', 'MOM': '', 'CPOM/SAPOM': '', 'MOT/CPOT': '', 'Cham/RU': '', 'TOURNAMENT TIME (Month-Year)': '', 'TOP SCORER': '', 'TOP WICKET': ''
     });
-    setFclMatchesData({ date: '', year: '', month: '', matchTitle: '', category: matchCategoriesList[0], summary: '', link: '' });
+    setFclMatchesData({ date: '', year: '', month: '', matchTitle: '', category: matchCategoriesList[0], format: '', summary: '', link: '' });
   };
 
   const getTargetUrl = () => {
@@ -338,6 +351,14 @@ export default function SuperAdminHub() {
 
     const targetUrl = getTargetUrl();
     const bodyData = { ...payload, action: mode, rowIndex: selectedRowIndex };
+    if (selectedForm === 'fcl_matches') {
+      bodyData.format = normalizeManualFormat(payload.format);
+      if (bodyData.format.toLowerCase() === 'all' || /^[=+@-]/.test(bodyData.format)) {
+        setMessage('এই Format নামটি গ্রহণযোগ্য নয়। অন্য নাম লিখুন।');
+        setLoading(false);
+        return;
+      }
+    }
 
     try {
       await fetch(targetUrl, {
@@ -347,6 +368,29 @@ export default function SuperAdminHub() {
         body: JSON.stringify(bodyData),
       });
 
+      // no-cors returns an opaque response; confirm the saved format by reading it back.
+      if (selectedForm === 'fcl_matches' && (bodyData.format || mode === 'edit')) {
+        const previousRows = new Set(existingRecords.map(r => String(r.rowIndex)));
+        let confirmed = false;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          try {
+            const res = await fetch('/api/matches', { cache: 'no-store' });
+            const data = await res.json();
+            confirmed = res.ok && (data.matches || []).some(r =>
+              (mode === 'edit' ? String(r.rowIndex) === String(selectedRowIndex) : !previousRows.has(String(r.rowIndex))) &&
+              r.title === String(payload.matchTitle).trim() &&
+              String(r.format || '').trim() === bodyData.format &&
+              String(r.summary || '').trim() === String(payload.summary || '').trim()
+            );
+          } catch { /* retry read-back */ }
+          if (confirmed) break;
+          await new Promise(resolve => setTimeout(resolve, 900));
+        }
+        if (!confirmed) {
+          setMessage('সেভ নিশ্চিত করা যায়নি। Google Sheet / Apps Script যাচাই করুন; পুনরায় সাবমিটের আগে রেকর্ডটি দেখে নিন।');
+          return;
+        }
+      }
       setMessage(mode === 'edit' ? 'সফলভাবে আপডেট হয়েছে!' : 'সফলভাবে নতুন ডাটা যোগ হয়েছে!');
       setMode('add');
       setSelectedRowIndex(null);
@@ -864,6 +908,17 @@ export default function SuperAdminHub() {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div style={{ padding: '12px', border: '1px solid #bfdbfe', borderRadius: '8px', background: '#eff6ff' }}>
+            <label htmlFor="archive-format" style={{ display: 'block', marginBottom: '6px', fontWeight: '700', fontSize: '13px', color: '#1e40af' }}>🏏 Match Format (Manual)</label>
+            <select aria-label="Choose existing match format" value={matchFormatOptions.includes(fclMatchesData.format) ? fclMatchesData.format : ''} onChange={e => setFclMatchesData(prev => ({ ...prev, format: e.target.value }))} style={{ width: '100%', padding: '10px', background: '#fff', color: '#000', border: '1px solid #cbd5e1', borderRadius: '6px', marginBottom: '8px' }}>
+              <option value="">Auto Detect / Choose Format</option>
+              {matchFormatOptions.map(f => <option key={f} value={f}>{f}</option>)}
+            </select>
+            <input id="archive-format" type="text" maxLength={80} placeholder="নতুন ফরম্যাট লিখুন / Existing format edit করুন" value={fclMatchesData.format} onChange={e => setFclMatchesData(prev => ({ ...prev, format: e.target.value }))} style={{ width: '100%', padding: '10px', background: '#fff', color: '#000', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box', fontSize: '16px' }} />
+            <button type="button" onClick={() => setFclMatchesData(prev => ({ ...prev, format: '' }))} style={{ marginTop: '8px', color: '#1d4ed8', fontSize: '12px', fontWeight: 'bold' }}>↺ Reset to Auto Detect</button>
+            <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#475569' }}>ফাঁকা রাখলে Summary থেকে ফরম্যাট নির্ধারণ হবে। নতুন নাম লিখে ম্যাচ সেভ করলে Directory-এর Filter-এ যুক্ত হবে। Category ও Summary অপরিবর্তিত থাকবে।</p>
           </div>
 
           <div>

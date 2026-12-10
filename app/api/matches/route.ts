@@ -27,6 +27,7 @@ export async function GET() {
       matchTitle: String(item["Match Title"] || item.matchTitle || "").trim(),
       title: String(item["Match Title"] || item.matchTitle || "").trim(), // ব্যাকওয়ার্ড কম্প্যাটিবিলিটির জন্য
       category: String(item.Category || item.category || "").trim(),
+      format: String(item.Format ?? item.format ?? item["Match Format"] ?? "").trim(),
       summary: String(item.Summary || item.summary || "").trim(),
       link: String(item.Link || item.link || "").trim(),
     })).filter((m: any) => m.matchTitle !== "");
