@@ -277,3 +277,27 @@ html.light .dark\:bg-\[\#0b1220\] {
     transition-duration: 0.01ms !important;
   }
 }
+/* FCL Global Adaptive V01 — additive; avoid replay/dialog/export styles. */
+.fcl-performance-panel { position: relative; flex: none; }
+.fcl-performance-panel > summary { list-style: none; cursor: pointer; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--fcl-border); border-radius: 8px; background: var(--fcl-card); color: var(--foreground); }
+.fcl-performance-panel > summary::-webkit-details-marker { display: none; }
+.fcl-performance-content { position: fixed; top: 56px; right: 8px; width: min(300px, calc(100vw - 16px)); max-height: 75vh; overflow: auto; display: grid; gap: 9px; padding: 14px; background: var(--fcl-card); color: var(--foreground); border: 1px solid var(--fcl-border); border-radius: 12px; box-shadow: 0 8px 24px #0003; font-size: 13px; }
+.fcl-performance-content small { color: var(--fcl-muted); }
+.fcl-performance-content label { display: grid; gap: 4px; }
+.fcl-performance-content select, .fcl-performance-content button { min-height: 36px; padding: 5px 8px; border: 1px solid var(--fcl-border); border-radius: 6px; background: var(--fcl-card-light); color: var(--foreground); }
+html[data-fcl-global-remote="on"] :is(a,button,input,select,textarea,summary,[tabindex]):focus:not([data-performance] *) { outline: 3px solid #22c55e !important; outline-offset: 3px; }
+html[data-fcl-global-remote="on"], html[data-fcl-global-performance="lite"] { scroll-behavior: auto; }
+/* Only named decorative loops; never globally disable animations (some reveal content). */
+html:is([data-fcl-global-performance="lite"],[data-fcl-global-performance="balanced"]) :is(.fcl-root,.fcl-universe) :is(.fcl-orb-a,.fcl-orb-b,.fcl-chip,.fh-chip,.btn-shine,.pc-cta-shine,.pc-water,.fcl-live):not([data-performance] *):not([role="dialog"] *) { animation: none !important; }
+html:is([data-fcl-global-performance="lite"],[data-fcl-global-performance="balanced"]) :is(.fcl-root,.fcl-universe) :is(.fcl-frame,.fh-chip,.fu-console,.fu-dock,.fcl-chip):not([data-performance] *):not([role="dialog"] *) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html[data-fcl-global-performance="lite"] :is(.fcl-root,.fcl-universe) :is(.fcl-orb-a,.fcl-orb-b,.btn-shine,.pc-cta-shine):not([data-performance] *):not([role="dialog"] *) { visibility: hidden; }
+html[data-fcl-global-performance="lite"] :is(.match-root,.fcl-records,header,footer) :is([class*="backdrop-blur"],.mx-glass,.mx-tile):not([data-performance] *):not([role="dialog"] *) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* Reserve room for the added settings control on narrow screens. */
+@media (max-width: 400px) {
+  .fcl-global-navbar > div:first-child { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .fcl-global-navbar > div:first-child > a { gap: 5px; min-width: 0; flex-shrink: 1; }
+  .fcl-global-navbar > div:first-child > div:last-child { gap: 4px; flex-shrink: 0; }
+  .fcl-global-navbar > div:first-child > a > div:last-child { min-width: 0; }
+}
+html:is([data-fcl-global-performance="lite"],[data-fcl-global-performance="balanced"]) .pl-root :is(.pl-orbit,.pl-logo) { animation: none !important; }
+html[data-fcl-global-performance="lite"] .pl-root .pl-letter { animation: none !important; opacity: 1 !important; }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import AdaptivePerformanceProvider from "@/components/AdaptivePerformanceProvider";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -74,6 +75,7 @@ export default function RootLayout({
         className="min-h-full flex flex-col justify-between bg-white dark:bg-[#020617] text-slate-900 dark:text-white transition-colors duration-300"
       >
         <ThemeProvider>
+          <AdaptivePerformanceProvider>
           
           {/* ১. সেন্ট্রাল হেডার */}
           <Navbar />
@@ -86,6 +88,7 @@ export default function RootLayout({
           {/* ৩. সেন্ট্রাল ফুটার */}
           <Footer />
 
+        </AdaptivePerformanceProvider>
         </ThemeProvider>
       </body>
     </html>

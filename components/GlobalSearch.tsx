@@ -741,13 +741,15 @@ export default function GlobalSearch({
   }, []);
 
   useEffect(() => {
-    if (!detailEntry) return;
+    if (!detailEntry && !popupPlayer) return;
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDetailEntry(null);
+      if (e.key !== "Escape" || fullModalPlayer) return;
+      if (detailEntry) setDetailEntry(null);
+      else if (popupPlayer) setPopupPlayer(null);
     };
     window.addEventListener("keydown", onEsc);
     return () => window.removeEventListener("keydown", onEsc);
-  }, [detailEntry]);
+  }, [detailEntry, popupPlayer, fullModalPlayer]);
 
   const hits = useMemo(() => runSearch(entries, query), [entries, query]);
 
@@ -1138,6 +1140,7 @@ export default function GlobalSearch({
 
       {popupPlayer && !fullModalPlayer && (
         <div
+          role="dialog" aria-modal="true" aria-label="Player preview"
           className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-in fade-in duration-200"
           onClick={() => setPopupPlayer(null)}
         >
@@ -1242,6 +1245,7 @@ export default function GlobalSearch({
         createPortal(
           <div
             data-fcl-search
+            role="dialog" aria-modal="true" aria-label="Search record details"
             className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-in fade-in duration-300"
             onClick={() => setDetailEntry(null)}
           >

@@ -1,5 +1,7 @@
 "use client";
 
+import { useFclGraphicsLevel } from "@/components/AdaptivePerformanceProvider";
+
 import {
   useCallback,
   useEffect,
@@ -1037,7 +1039,7 @@ const ROT_WORDS = [
 
 const FX_COLORS = ["#60a5fa", "#22d3ee", "#f59e0b", "#a855f7", "#f472b6", "#22c55e", "#fde047"];
 
-function FxCanvas({ isDark }: { isDark: boolean }) {
+function FxCanvas({ isDark, high }: { isDark: boolean; high: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const darkRef = useRef(isDark);
 
@@ -1068,7 +1070,7 @@ function FxCanvas({ isDark }: { isDark: boolean }) {
     const pick = () => FX_COLORS[(Math.random() * FX_COLORS.length) | 0];
 
     const makeEmbers = () => {
-      const n = w < 640 ? 14 : 30;
+      const n = high ? (w < 640 ? 7 : 15) : (w < 640 ? 14 : 30);
       embers = Array.from({ length: n }, () => ({
         x: rand(0, w),
         y: rand(0, h),
@@ -1081,7 +1083,7 @@ function FxCanvas({ isDark }: { isDark: boolean }) {
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, high ? 1 : 2);
       w = window.innerWidth;
       h = window.innerHeight;
       canvas.width = w * dpr;
@@ -1089,13 +1091,13 @@ function FxCanvas({ isDark }: { isDark: boolean }) {
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (embers.length !== (w < 640 ? 14 : 30)) makeEmbers();
+      if (embers.length !== (high ? (w < 640 ? 7 : 15) : (w < 640 ? 14 : 30))) makeEmbers();
     };
 
     const burst = (x: number, y: number, color?: string) => {
-      const n = w < 640 ? 22 : 32;
+      const n = high ? (w < 640 ? 11 : 16) : (w < 640 ? 22 : 32);
       for (let k = 0; k < n; k++) {
-        if (sparks.length > 450) break;
+        if (sparks.length > (high ? 150 : 450)) break;
         const a = Math.random() * Math.PI * 2;
         const s = rand(1.5, 7.5);
         sparks.push({
@@ -1212,7 +1214,7 @@ function FxCanvas({ isDark }: { isDark: boolean }) {
       }
       const dx = e.clientX - mouse.lx;
       const dy = e.clientY - mouse.ly;
-      if (dx * dx + dy * dy > 180 && sparks.length < 450) {
+      if (dx * dx + dy * dy > 180 && sparks.length < (high ? 150 : 450)) {
         mouse.lx = e.clientX;
         mouse.ly = e.clientY;
         sparks.push({
@@ -1241,7 +1243,7 @@ function FxCanvas({ isDark }: { isDark: boolean }) {
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("mouseleave", onLeave);
     };
-  }, []);
+  }, [high]);
 
   return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-[45]" />;
 }
@@ -1287,7 +1289,7 @@ function SparkLink({
     rest.onClick?.(e);
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (rest.target === "_blank") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || /^(lite|balanced)$/.test(document.documentElement.dataset.fclGlobalPerformance || "")) return;
     e.preventDefault();
     window.setTimeout(() => router.push(href), 260);
   };
@@ -1306,7 +1308,7 @@ function Magnetic({ children, className = "" }: { children: ReactNode; className
       className={className}
       style={{ transition: "transform .25s cubic-bezier(.2,.8,.2,1)" }}
       onPointerMove={(e) => {
-        if (e.pointerType !== "mouse" || !ref.current) return;
+        if (e.pointerType !== "mouse" || !ref.current || /^(lite|balanced)$/.test(document.documentElement.dataset.fclGlobalPerformance || "")) return;
         const r = ref.current.getBoundingClientRect();
         const x = (e.clientX - r.left - r.width / 2) * 0.25;
         const y = (e.clientY - r.top - r.height / 2) * 0.35;
@@ -1541,6 +1543,7 @@ function PortalCard({ p, index, forceStd }: { p: DeskPortal; index: number; forc
 }
 
 function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
+  const level = useFclGraphicsLevel();
   const [filter, setFilter] = useState<"all" | Cat>("all");
   const sectionHead = useReveal<HTMLDivElement>(0.2);
 
@@ -1555,7 +1558,7 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: DESKTOP_STYLES }} />
-      {ready && <FxCanvas isDark={isDark} />}
+      {ready && (level === "high" || level === "ultra") && <FxCanvas isDark={isDark} high={level === "high"} />}
       {ready && <ScrollBar />}
 
       <main
@@ -1566,7 +1569,7 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
         <section
           className="fcl-hero relative overflow-hidden border-b"
           onPointerMove={(e) => {
-            if (e.pointerType !== "mouse") return;
+            if (e.pointerType !== "mouse" || level === "lite" || level === "balanced") return;
             const r = e.currentTarget.getBoundingClientRect();
             e.currentTarget.style.setProperty("--px", String((e.clientX - r.left) / r.width - 0.5));
             e.currentTarget.style.setProperty("--py", String((e.clientY - r.top) / r.height - 0.5));
@@ -1716,7 +1719,9 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
 ================================================================ */
 export default function Home() {
   const isDark = useIsDark();
-  const reducedMotion = useReducedMotion();
+  const userReducedMotion = useReducedMotion();
+  const level = useFclGraphicsLevel();
+  const reducedMotion = userReducedMotion || level === "lite" || level === "balanced";
   const isMobile = useIsMobile();
 
   const [phase, setPhase] = useState<"check" | "loading" | "done">("check");

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import GlobalSearch from "./GlobalSearch";
+import PerformanceSettings from "./PerformanceSettings";
 
 export default function Navbar() {
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
@@ -32,6 +33,18 @@ export default function Navbar() {
     setActiveDropdown(null);
     setSearchOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (activeDropdown || mobileMenuOpen || searchOpen) {
+        const trigger = dropdownRef.current?.querySelector<HTMLElement>('[aria-expanded="true"]');
+        setActiveDropdown(null); setMobileMenuOpen(false); setSearchOpen(false); trigger?.focus();
+      }
+    };
+    window.addEventListener('keydown', onEscape);
+    return () => window.removeEventListener('keydown', onEscape);
+  }, [activeDropdown, mobileMenuOpen, searchOpen]);
 
   const isDark = mounted && resolvedTheme === "dark";
 
@@ -106,7 +119,7 @@ export default function Navbar() {
   return (
     <header
       ref={dropdownRef}
-      className={`fixed top-0 left-0 right-0 z-[9999] w-full border-b shadow-sm transition-colors duration-300 ${t.header}`}
+      className={`fcl-global-navbar fixed top-0 left-0 right-0 z-[9999] w-full border-b shadow-sm transition-colors duration-300 ${t.header}`}
     >
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
         {/* লোগো ও ব্র্যান্ড নাম */}
@@ -142,6 +155,7 @@ export default function Navbar() {
               <div key={cat.name} className="relative">
                 <button
                   onClick={() => setActiveDropdown(isOpen ? null : cat.name)}
+                  aria-expanded={isOpen}
                   className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
                     isOpen ? `${t.navOpen} font-extrabold` : t.navIdle
                   }`}
@@ -215,6 +229,8 @@ export default function Navbar() {
             {searchOpen ? "✕" : "🔍"}
           </button>
 
+          <PerformanceSettings />
+
           {/* থিম টগল */}
           {mounted && (
             <button
@@ -235,6 +251,7 @@ export default function Navbar() {
             }}
             className={`flex h-8 w-8 items-center justify-center rounded-lg border lg:hidden text-sm transition ${t.iconBtn} ${t.text}`}
             aria-label="Toggle Menu"
+            aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? "✕" : "☰"}
           </button>
