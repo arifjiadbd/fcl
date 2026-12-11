@@ -848,6 +848,34 @@ function ShelfPreview({ book, rect }: { book: ShelfBook; rect: ShelfRect }) {
 
 /* ───────────────────────── Open-book: left page ───────────────────────── */
 
+export function ContentCopyButton({ item }: { item: DReaderItem }) {
+  const [status, setStatus] = useState<"idle" | "copied" | "error">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const copy = async () => {
+    if (timer.current) clearTimeout(timer.current);
+    const text = [item.title, item.author, item.content].filter(Boolean).join("\n\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("copied");
+    } catch {
+      const field = document.createElement("textarea");
+      field.value = text;
+      field.style.cssText = "position:fixed;left:-9999px;top:0;";
+      document.body.appendChild(field);
+      field.select();
+      try { setStatus(document.execCommand("copy") ? "copied" : "error"); }
+      catch { setStatus("error"); }
+      finally { field.remove(); }
+    }
+    timer.current = setTimeout(() => setStatus("idle"), 2200);
+  };
+  return <button type="button" className="mem-content-copy" onClick={copy} disabled={!item.content.trim()} aria-label={status === "copied" ? "লেখা কপি হয়েছে" : status === "error" ? "কপি হয়নি, আবার চেষ্টা করুন" : "সম্পূর্ণ লেখা কপি করুন"} title="সম্পূর্ণ লেখা কপি করুন">
+    <Icon name={status === "copied" ? "check" : "copy"} size={15} />
+    <span aria-live="polite">{status === "copied" ? "কপি হয়েছে" : status === "error" ? "আবার চেষ্টা" : "লেখা কপি"}</span>
+  </button>;
+}
+
 function LeftPage({
   item, pageNo, minutes, prev, next, copied, speech, onPrev, onNext, onCopy,
 }: {
@@ -878,6 +906,22 @@ function LeftPage({
           <span>✦ {item.author || "অজানা লেখক"}</span>
           {item.date && <span>{formatDate(item.date)}</span>}
         </div>
+      </div>
+
+      <div className="pc-left-actions">
+        {validUrl(item.url) ? (
+          <>
+            <button type="button" className="pc-action mem-link-copy" onClick={onCopy}>
+              <Icon name={copied ? "check" : "copy"} size={14} />
+              {copied ? "কপি হয়েছে" : "লিংক কপি"}
+            </button>
+            <a className="pc-action primary mem-facebook-link" href={item.url} target="_blank" rel="noopener noreferrer">
+              Facebook পোস্ট <Icon name="external" size={14} />
+            </a>
+          </>
+        ) : (
+          <span className="pc-archive-label">সংরক্ষিত আর্কাইভ</span>
+        )}
       </div>
 
       <div className="pc-ornament"><span /><strong>✦</strong><span /></div>
@@ -928,21 +972,7 @@ function LeftPage({
         </button>
       </div>
 
-      <div className="pc-left-actions">
-        {validUrl(item.url) ? (
-          <>
-            <button type="button" className="pc-action" onClick={onCopy}>
-              <Icon name={copied ? "check" : "copy"} size={14} />
-              {copied ? "কপি হয়েছে" : "লিংক কপি"}
-            </button>
-            <a className="pc-action primary" href={item.url} target="_blank" rel="noopener noreferrer">
-              মূল পোস্ট <Icon name="external" size={14} />
-            </a>
-          </>
-        ) : (
-          <span className="pc-archive-label">সংরক্ষিত আর্কাইভ</span>
-        )}
-      </div>
+
     </div>
   );
 }
@@ -1075,6 +1105,7 @@ function BookOverlay({
               <span className="pc-right-brand"><Icon name="book" size={14} /> FCL MEMORY BOOK</span>
               <div className="pc-right-tools">
                 <span className="pc-right-count">{pageNo}<small> / {total}</small></span>
+                <ContentCopyButton key={item.key} item={item} />
                 <button type="button" onClick={() => onFontChange(-1)} disabled={fontSize <= 13} aria-label="লেখা ছোট করুন" title="লেখা ছোট করুন">
                   <Icon name="minus" size={15} />
                 </button>

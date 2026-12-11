@@ -16,6 +16,7 @@ import { useSearchParams } from "next/navigation";
 
 import {
   LibraryDesktop,
+  ContentCopyButton,
   SPEECH_STYLES,
   SpeechBar,
   useIsDesktop,
@@ -78,6 +79,7 @@ type ReaderItem = {
   number?: string;
   seriesName?: string;
   audioUrl?: string;
+  kind?: "memory" | "series" | "episode";
 };
 
 const LIST_PAGE_SIZE = 30;
@@ -129,6 +131,20 @@ function excerpt(text: string, length = 95): string {
   const cleaned = normalize(text).replace(/[*#_]/g, "").replace(/\s+/g, " ");
   if (cleaned.length <= length) return cleaned;
   return `${cleaned.slice(0, length).trim()}…`;
+}
+
+function compactCategoryLabel(category: string): string {
+  const value = normalize(category);
+  if (!value) return "আর্কাইভ";
+  return value.replace(/\s*\([^)]*\)\s*/g, "").trim();
+}
+
+function compactAuthorName(author: string, maxWords = 3): string {
+  const value = normalize(author);
+  if (!value) return "অজানা লেখক";
+  const words = value.split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return value;
+  return words.slice(0, maxWords).join(" ");
 }
 
 function getTone(category: string): string {
@@ -527,6 +543,29 @@ function MobileCarousel({ children, count, resetKey, selectedIndex }: { children
   </div>;
 }
 
+function CompactBook({title, author, category, detail, onClick, active = false, seriesMode = false}: {title:string; author:string; category:string; detail?:string; onClick:()=>void; active?:boolean; seriesMode?: boolean}) {
+  const compactCategory = compactCategoryLabel(category);
+  const shortAuthor = compactAuthorName(author);
+  return <button type="button" className={`mem-mini-book mem-cover-${getTone(category)} ${active ? "active" : ""}`} onClick={onClick} aria-label={`${title} — ${author}`} aria-pressed={active}>
+    <span className={`mem-mini-cover ${seriesMode ? "series-only" : ""}`}>
+      <span className="mem-mini-type">{compactCategory}</span>
+      <Icon name="book" size={22}/>
+      {seriesMode ? (
+        <b className="mem-mini-focus series">{title}</b>
+      ) : (
+        <>
+          <b className="mem-mini-focus">{shortAuthor}</b>
+          <strong>{title}</strong>
+        </>
+      )}
+      <small>FCL • 2013</small>
+    </span>
+    {!seriesMode && <span className="mem-mini-author">{author || "অজানা লেখক"}</span>}
+    {!seriesMode && detail && <span className="mem-mini-detail">{detail}</span>}
+    {seriesMode && author && <span className="mem-mini-detail">{shortAuthor}</span>}
+  </button>;
+}
+
 function LibraryItem({
   item,
   index,
@@ -538,6 +577,7 @@ function LibraryItem({
   active: boolean;
   onClick: () => void;
 }) {
+  const isSeriesPackage = item.kind === "series";
   return (
     <button
       type="button"
@@ -547,20 +587,143 @@ function LibraryItem({
     >
       <span className="fcl-library-item-number"><Icon name="book" size={25} />{String(index + 1).padStart(2, "0")}</span>
       <span className="fcl-library-item-main">
-        <span className="fcl-library-item-category">{item.category}</span>
+        <span className="fcl-library-item-category">{compactCategoryLabel(item.category)}</span>
         <strong>{item.title}</strong>
         <small>
           {item.author || "অজানা লেখক"}
           {item.date ? ` · ${formatDate(item.date)}` : ""}
         </small>
-        <span className="fcl-library-item-preview">{excerpt(item.summary || item.content, 150)}</span>
+        {!isSeriesPackage && <span className="fcl-library-item-preview">{excerpt(item.summary || item.content, 150)}</span>}
       </span>
       <span className="fcl-library-item-arrow">
-        <span>বই খুলুন</span><Icon name="right" size={16} />
+        <span>{isSeriesPackage ? "সিরিজ খুলুন" : "বই খুলুন"}</span><Icon name="right" size={16} />
       </span>
     </button>
   );
 }
+
+// Mobile book entrance: a front cover moves into view, then opens to reveal paper.
+function MobileBookOpening({ item }: { item: ReaderItem }) {
+  const [visible, setVisible] = useState(true);
+  const [cover] = useState(() => ({ title: item.title, author: item.author, category: item.category }));
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisible(false), 1650);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <div className="mem-opening-overlay" aria-hidden="true" onClick={() => setVisible(false)}>
+      <div className={`mem-opening-book mem-cover-${getTone(cover.category)}`}>
+        <div className="mem-opening-paper"><span>FCL MEMORY BOOK</span><b>{cover.title}</b><small>{cover.author}</small><i/><i/><i/><i/></div>
+        <div className="mem-opening-cover">
+          <div className="mem-opening-front"><span>THE FCL ARCHIVE</span><Icon name="book" size={32}/><small>{compactCategoryLabel(cover.category)}</small><b>{cover.title}</b><em>{cover.author || "অজানা লেখক"}</em><span>FCL • 2013</span></div>
+          <div className="mem-opening-back"><Icon name="book" size={30}/><span>একটি স্মৃতি, একটি ইতিহাস।</span></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const BN_STOP = new Set(
+  (
+    "এবং কিন্তু আমি আমার আমাকে আমরা আমাদের তুমি তোমার তোমাকে তুই তোর সে তার তাকে তারা তাদের এই ওই এটা ওটা এটি সেটা " +
+    "যে যা যার কি কী না নি নেই হয় হয়ে হয়েছে হলো হল হবে হচ্ছে ছিল ছিলো আছে আছি থাকে থেকে করে করা করি করেছে করেছি " +
+    "করতে করবে দিয়ে দিয়েছে নিয়ে জন্য মধ্যে মাঝে পর পরে আগে সব সেই তাই তো ও আর বা তবে তখন যখন এখন কোন কোনো " +
+    "একটি একটা এক দুই কেউ কিছু আরও আরো খুব শুধু যেন তবু অথচ বলে বলল বলেন বলেছে সাথে সঙ্গে হতে হলে পারে পারি " +
+    "পেরে গেল গিয়ে গেছে যায় যাই যাবে এসে এল এলো আসে আসি দেখে দেখি দেখা তাহলে তাহলেও এমন এমনই ওকে ওর ওদের"
+  ).split(/\s+/)
+);
+
+type Sarmom = {
+  lead: string;
+  text: string;
+  themes: string[];
+  fromSummary: boolean;
+};
+
+function sarmomLead(item: ReaderItem): string {
+  switch (getTone(item.category)) {
+    case "cyan":
+      return "এই কবিতায় ফুটে উঠেছে";
+    case "pink":
+      return "এই গানে ফুটে উঠেছে";
+    case "green":
+      return "এই গল্পে উঠে এসেছে";
+    case "purple":
+      return item.number ? "এই পর্বে উঠে এসেছে" : "এই সিরিজে উঠে এসেছে";
+    case "gold":
+      return "এই স্মৃতিতে ধরা আছে";
+    default:
+      return "এই লেখায় ফুটে উঠেছে";
+  }
+}
+
+function buildSarmom(item: ReaderItem): Sarmom | null {
+  const lead = sarmomLead(item);
+  const tone = getTone(item.category);
+  const lineStyle = tone === "cyan" || tone === "pink";
+
+  const body = normalize(item.content)
+    .replace(/\r\n?/g, "\n")
+    .replace(/^সারসংক্ষেপ:\s*[^\n]*(?:\n|$)/i, "")
+    .replace(/[*#_]/g, "");
+
+  const sentences = (body.match(/[^।!?\n]+[।!?]?/g) || [])
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 12);
+
+  // শব্দ গুনে "মূল ভাব" শব্দ
+  const freq = new Map<string, number>();
+  const tokenize = (s: string) =>
+    s
+      .split(/[\s,;:"'“”‘’()[\]{}\-–—…।!?./\\|]+/)
+      .map((w) => w.trim())
+      .filter((w) => w.length >= 3 && !BN_STOP.has(w) && !/^[0-9০-৯]+$/.test(w));
+
+  sentences.forEach((s) => tokenize(s).forEach((w) => freq.set(w, (freq.get(w) || 0) + 1)));
+
+  const themes = Array.from(freq.entries())
+    .filter(([, count]) => count >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([word]) => word);
+
+  const written = normalize(item.summary).replace(/^সারসংক্ষেপ:\s*/i, "").replace(/[*#_]/g, "");
+  if (written) return { lead, text: written, themes, fromSummary: true };
+
+  if (!sentences.length) return null;
+
+  let picked: string[];
+  if (sentences.length <= 3) {
+    picked = sentences;
+  } else {
+    const avgLen = sentences.reduce((sum, s) => sum + s.length, 0) / sentences.length;
+    const count = lineStyle || avgLen < 45 ? 3 : 2;
+
+    const scored = sentences.map((s, index) => {
+      const tokens = tokenize(s);
+      const total = tokens.reduce((sum, w) => sum + (freq.get(w) || 0), 0);
+      const base = total / Math.pow(tokens.length || 1, 0.5);
+      return { index, s, score: index === 0 ? base * 1.3 : base };
+    });
+
+    picked = scored
+      .sort((a, b) => b.score - a.score)
+      .slice(0, count)
+      .sort((a, b) => a.index - b.index)
+      .map((x) => x.s);
+  }
+
+  let text = picked.join(lineStyle ? " / " : " ");
+  if (text.length > 320) text = `${text.slice(0, 320).trim()}…`;
+
+  return { lead, text, themes, fromSummary: false };
+}
+
 
 function BookReader({
   item,
@@ -599,6 +762,8 @@ function BookReader({
   // 🔊 পড়ে শোনানো — রেকর্ড করা অডিও (audioUrl) থাকলে সেটা, নইলে ব্রাউজারের বাংলা ভয়েস
   const speech = useStorySpeech(item);
   const speaking = speech.state === "playing";
+  const sarmom = useMemo(() => buildSarmom(item), [item]);
+  const minutes = Math.max(1, Math.round(normalize(item.content).split(/\s+/).filter(Boolean).length / 180));
 
   // মোবাইলে রিডার বন্ধ করলে পড়াও থামবে
   useEffect(() => {
@@ -627,6 +792,7 @@ function BookReader({
 
   return (
     <section className={`fcl-book-reader ${mobileOpen ? "mobile-open" : ""}`} aria-label="Memory reader">
+      {mobileOpen && <MobileBookOpening item={item} />}
       <div className="fcl-reader-toolbar">
         <div className="fcl-reader-toolbar-left">
           <button
@@ -703,6 +869,7 @@ function BookReader({
         <div key={item.key} className="fcl-reader-page-motion">
           <div className="fcl-reader-scroll" ref={scrollRef} onScroll={handleScroll}>
             <div className="fcl-reader-paper">
+              <div className="mem-reader-intro">
               <div className="fcl-reader-paper-top">
                 <CategoryBadge category={item.category} />
                 <span>FCL / {pageNumber}</span>
@@ -719,24 +886,42 @@ function BookReader({
                 </div>
               </div>
 
-              {/* 🔊 কার্ডের ভেতরের প্লে / পজ প্লেয়ার */}
-              <div className="fcl-reader-speech">
-                <SpeechBar speech={speech} />
+        <div className="fcl-reader-actions">
+          {validUrl(item.url) ? (
+            <>
+              <button
+                type="button"
+                onClick={onCopy}
+                className="fcl-reader-action-button mem-link-copy"
+              >
+                <Icon name={copied ? "check" : "copy"} size={15} />
+                <span>{copied ? "কপি হয়েছে" : "লিংক কপি"}</span>
+              </button>
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="fcl-reader-original-link mem-facebook-link"
+              >
+                Facebook পোস্ট
+                <Icon name="external" size={15} />
+              </a>
+            </>
+          ) : (
+            <span className="fcl-reader-archive-label">সংরক্ষিত আর্কাইভ</span>
+          )}
+        </div>
+              <div className="fcl-reader-ornament"><span /><strong>✦</strong><span /></div>
+              {sarmom && <div className="fcl-reader-summary">
+                <span>✧ সারমর্ম</span>
+                <p>{sarmom.fromSummary ? renderInline(sarmom.text) : <><b className="mem-summary-lead">{sarmom.lead} — </b>“{sarmom.text}”</>}</p>
+                {sarmom.themes.length > 0 && <div className="mem-reader-themes"><small>মূল ভাব:</small>{sarmom.themes.map(theme => <span key={theme}>{theme}</span>)}</div>}
+              </div>}
+              <div className="mem-reader-minutes"><Icon name="book" size={14} /> পড়তে প্রায় {String(minutes).replace(/\d/g, n => "০১২৩৪৫৬৭৮৯"[Number(n)])} মিনিট</div>
+              <div className="fcl-reader-speech"><SpeechBar speech={speech} /></div>
               </div>
-
-              <div className="fcl-reader-ornament">
-                <span />
-                <strong>✦</strong>
-                <span />
-              </div>
-
-              {item.summary && (
-                <div className="fcl-reader-summary">
-                  <span>✧ সারসংক্ষেপ</span>
-                  <p>{renderInline(item.summary)}</p>
-                </div>
-              )}
-
+              <div className="mem-reader-text-page">
+                <div className="mem-reader-text-label"><Icon name="book" size={15} /> FCL MEMORY BOOK <span>{pageNumber} / {total}</span><ContentCopyButton key={item.key} item={item} /></div>
               <div
                 className="fcl-reader-story-content"
                 style={{ "--reader-font-size": `${fontSize}px` } as CSSProperties}
@@ -748,6 +933,7 @@ function BookReader({
                 <span>✦</span>
                 <p>একটি স্মৃতি, একটি ইতিহাস।</p>
                 <small>FACEBOOK CRICKET LEAGUE</small>
+              </div>
               </div>
             </div>
           </div>
@@ -783,31 +969,7 @@ function BookReader({
           </button>
         </div>
 
-        <div className="fcl-reader-actions">
-          {validUrl(item.url) ? (
-            <>
-              <button
-                type="button"
-                onClick={onCopy}
-                className="fcl-reader-action-button"
-              >
-                <Icon name={copied ? "check" : "copy"} size={15} />
-                <span>{copied ? "কপি হয়েছে" : "লিংক কপি"}</span>
-              </button>
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="fcl-reader-original-link"
-              >
-                মূল পোস্ট
-                <Icon name="external" size={15} />
-              </a>
-            </>
-          ) : (
-            <span className="fcl-reader-archive-label">সংরক্ষিত আর্কাইভ</span>
-          )}
-        </div>
+
       </div>
     </section>
   );
@@ -833,7 +995,7 @@ function MemoriesPageInner() {
   const [fontSize, setFontSize] = useState(16);
   const [readingProgress, setReadingProgress] = useState(0);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [listExpanded, setListExpanded] = useState(false);
+  const [mobileView, setMobileView] = useState<"carousel" | "grid" | "list">("carousel");
 
   // Desktop library reader state
   const [pcOpen, setPcOpen] = useState(false);
@@ -997,7 +1159,7 @@ function MemoriesPageInner() {
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    counts.set("All", memories.length + seriesData.length);
+    counts.set("All", memories.length + seriesGroups.length);
     categories.forEach((category) => {
       if (category === "All") return;
       if (category === "ধারাবাহিক সিরিজ") {
@@ -1042,21 +1204,18 @@ function MemoriesPageInner() {
 
     const extraSeries: Memory[] =
       selectedCategory === "All"
-        ? seriesData.map((item, index) => ({
+        ? seriesGroups.map((series, index) => ({
             id: 900000 + index,
             category: "ধারাবাহিক সিরিজ",
-            title: `${item.series_name || "সিরিজ"} — ${
-              item.episode_title || `পর্ব ${item.episode_no || 1}`
-            }`,
-            author: item.Author || "Unknown",
-            date: item.publish_date || "",
-            fbPostUrl: item.facebook_link || "",
-            content: item.Content || "",
-            summary: item.summary || "",
+            title: series.name,
+            author: series.author || "Unknown",
+            date: series.latestDate || "",
+            fbPostUrl: "",
+            content: "",
+            summary: "",
             isSeries: true,
-            seriesName: normalize(item.series_name) || "ধারাবাহিক গল্প",
-            episodeNo: item.episode_no,
-            audioUrl: normalize(item.audioUrl),
+            seriesName: series.name,
+            audioUrl: "",
           }))
         : [];
 
@@ -1066,8 +1225,6 @@ function MemoriesPageInner() {
         item.title,
         item.author,
         item.category,
-        item.content,
-        item.summary,
         item.seriesName,
       ].some((value) => normalize(value).toLowerCase().includes(query));
     });
@@ -1080,7 +1237,7 @@ function MemoriesPageInner() {
       if (sortMode === "az") return a.title.localeCompare(b.title, "bn");
       return b.title.localeCompare(a.title, "bn");
     });
-  }, [memories, seriesData, selectedCategory, query, sortMode]);
+  }, [memories, seriesGroups, selectedCategory, query, sortMode]);
 
   const filteredSeries = useMemo(() => {
     const filtered = seriesGroups.filter((series) => {
@@ -1122,13 +1279,14 @@ function MemoriesPageInner() {
         number: normalize(episode.episode_no || index + 1),
         seriesName: currentSeries?.name,
         audioUrl: normalize(episode.audioUrl),
+        kind: "episode" as const,
       }));
     }
 
     if (mode === "series") return [];
 
     return filteredMemories.map((memory, index) => ({
-      key: `memory-${memory.id}-${index}`,
+      key: `${memory.isSeries ? "series" : "memory"}-${memory.id}-${index}`,
       title: memory.title || "শিরোনামহীন স্মৃতি",
       author: memory.author || "Unknown",
       date: memory.date,
@@ -1136,9 +1294,10 @@ function MemoriesPageInner() {
       content: memory.content,
       summary: memory.summary || "",
       url: memory.fbPostUrl,
-      number: memory.isSeries ? normalize(memory.episodeNo) : undefined,
+      number: memory.isSeries && memory.episodeNo ? normalize(memory.episodeNo) : undefined,
       seriesName: memory.seriesName || undefined,
       audioUrl: memory.audioUrl || undefined,
+      kind: (memory.isSeries ? "series" : "memory") as const,
     }));
   }, [mode, currentSeries, filteredMemories]);
 
@@ -1295,6 +1454,11 @@ function MemoriesPageInner() {
   };
 
   const selectItem = (key: string) => {
+    const target = readerItems.find((item) => item.key === key);
+    if (target?.kind === "series" && target.seriesName) {
+      openSeries(target.seriesName);
+      return;
+    }
     setSelectedItemKey(key);
     setReadingProgress(0);
     setMobileReaderOpen(true);
@@ -1637,6 +1801,10 @@ function MemoriesPageInner() {
                 </div>
               </div>
 
+              <div className="mem-view-switch" role="group" aria-label="বই দেখার ধরন">
+                {([['carousel','book','ক্যারোসেল'],['grid','layers','বুকশেলফ'],['list','list','তালিকা']] as const).map(([view,icon,label]) => <button key={view} type="button" aria-pressed={mobileView === view} className={mobileView === view ? 'active' : ''} onClick={() => setMobileView(view)}><Icon name={icon} size={16}/>{label}</button>)}
+              </div>
+
               {error && !loading && (
                 <div className="fcl-book-error" role="alert">
                   <div>
@@ -1668,6 +1836,10 @@ function MemoriesPageInner() {
                       description="অন্য শব্দ দিয়ে খুঁজুন অথবা ফিল্টার পরিবর্তন করুন।"
                       onReset={resetFilters}
                     />
+                  ) : mobileView !== "carousel" ? (
+                    <div className={mobileView === "grid" ? "mem-mini-grid" : "mem-mini-grid mem-mini-list"}>
+                      {filteredSeries.map(series => <CompactBook key={series.name} title={series.name} author={series.author} category="ধারাবাহিক সিরিজ" seriesMode onClick={() => openSeries(series.name)}/>)}
+                    </div>
                   ) : (
                     <MobileCarousel count={filteredSeries.length} resetKey={`${selectedCategory}|${searchQuery}|${sortMode}`}>
                       {filteredSeries.map((series, index) => {
@@ -1741,9 +1913,9 @@ function MemoriesPageInner() {
 
                         <div
                           ref={listRef}
-                          className={`fcl-library-list ${listExpanded ? "expanded" : ""}`}
+                          className={`fcl-library-list ${mobileView === "list" ? "expanded" : ""}`}
                         >
-                          {listExpanded ? <>{visibleItems.map((item, index) => (
+                          {mobileView === "grid" ? <div className="mem-mini-grid">{readerItems.map((item,index) => <CompactBook key={item.key} title={item.title} author={item.author} category={item.category} detail={item.number ? `পর্ব ${item.number}` : formatDate(item.date)} active={selectedItemKey === item.key} seriesMode={item.kind === "series"} onClick={() => selectItem(item.key)}/>)}</div> : mobileView === "list" ? <>{visibleItems.map((item, index) => (
                             <LibraryItem
                               key={item.key}
                               item={item}
@@ -1778,9 +1950,9 @@ function MemoriesPageInner() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => setListExpanded((previous) => !previous)}
+                            onClick={() => setMobileView(mobileView === "grid" ? "carousel" : "grid")}
                           >
-                            {listExpanded ? "ক্যারোসেল দেখুন" : "সব বইয়ের তালিকা"}
+                            {mobileView === "grid" ? "ক্যারোসেল দেখুন" : "বুকশেলফ দেখুন"}
                           </button>
                         </div>
                       </aside>
@@ -1830,18 +2002,20 @@ function MemoriesPageInner() {
         </>
       )}
 
-      <style jsx global>
-        {PAGE_STYLES}
-      </style>
+
     </div>
   );
 }
 
 export default function MemoriesPage() {
   return (
-    <Suspense fallback={null}>
-      <MemoriesPageInner />
-    </Suspense>
+    <>
+      {/* Render the archive CSS before the suspended content, including on reload. */}
+      <style id="fcl-memory-page-styles">{PAGE_STYLES}</style>
+      <Suspense fallback={<div aria-busy="true" aria-label="আর্কাইভ লোড হচ্ছে" style={{ minHeight: "100dvh", background: "#071426" }} />}>
+        <MemoriesPageInner />
+      </Suspense>
+    </>
   );
 }
 
@@ -4356,4 +4530,111 @@ const STADIUM_MOBILE_STYLES = `
  .fcl-book-series-area,.fcl-book-library,.fcl-book-workspace,.fcl-book-main-area { min-width:0; }
 }
 `;
-const PAGE_STYLES = MEMORY_BOOK_STYLES + SPEECH_STYLES + STADIUM_MOBILE_STYLES;
+
+const MINI_SHELF_STYLES = `
+.mem-view-switch {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:5px;margin:12px 0 16px;border:1px solid var(--mem-border);border-radius:14px;background:var(--mem-card);}
+.mem-view-switch button {display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:44px;padding:5px 2px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--mem-muted);font-size:12px;font-weight:800;}
+.mem-view-switch button.active {background:linear-gradient(135deg,#047857,#15803d);border-color:#34d399;color:white;box-shadow:0 4px 12px #05966933;}
+.mem-mini-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:12px 7px;padding:12px 8px;background:var(--mem-secondary);border-radius:12px;min-width:0;}
+.mem-mini-book {display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;width:100%;padding:0;border:0;background:transparent;color:var(--mem-heading);text-align:center;}
+.mem-mini-cover {display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:6px;min-height:132px;padding:10px 6px 9px 9px;border:1px solid #c7ab70;border-radius:3px 7px 7px 3px;background:linear-gradient(90deg,#0005 0 4px,#fff3 5px,transparent 8px),linear-gradient(145deg,var(--cover-b),var(--cover-a) 75%);color:#fff;box-shadow:inset 0 0 0 3px #ffffff16,2px 4px 0 #c7ab70aa,0 6px 12px #0003;overflow-wrap:anywhere;}
+.mem-mini-cover.series-only {justify-content:center;min-height:136px;}
+.mem-mini-cover strong {font-size:clamp(9px,2.55vw,11px);line-height:1.38;font-weight:700;display:block;max-width:100%;overflow-wrap:anywhere;word-break:break-word;text-wrap:balance;}
+.mem-mini-focus {font-size:clamp(10px,2.85vw,12px);line-height:1.35;font-weight:900;color:#ffffff;display:block;max-width:100%;overflow-wrap:anywhere;word-break:break-word;text-wrap:balance;}
+.mem-mini-focus.series {font-size:clamp(11px,3vw,13px);}
+.mem-mini-type {font-size:8.5px;line-height:1.3;color:#fff1c8;overflow-wrap:anywhere;font-weight:800;letter-spacing:.02em;}
+.mem-mini-cover svg {color:#f7dda1;flex-shrink:0;}
+.mem-mini-cover small {font-size:8px;font-weight:800;color:#f7dda1;}
+.mem-mini-author,.mem-mini-detail {font-size:10px;line-height:1.38;overflow-wrap:anywhere;color:var(--mem-muted);word-break:break-word;}
+.mem-mini-author {font-weight:900;color:var(--mem-heading);}
+.mem-mini-book.active .mem-mini-cover {outline:2px solid #34d399;outline-offset:2px;}
+.mem-mini-grid.mem-mini-list {grid-template-columns:minmax(0,1fr);}
+.mem-mini-list .mem-mini-book {display:grid;grid-template-columns:85px minmax(0,1fr);align-items:center;text-align:left;gap:6px 12px;}
+.mem-mini-list .mem-mini-cover {grid-row:span 2;}
+@media(max-width:380px) {.mem-mini-grid {grid-template-columns:repeat(3,minmax(0,1fr));}.mem-mini-grid.mem-mini-list {grid-template-columns:minmax(0,1fr);}}
+@media(min-width:520px) {.mem-mini-cover {min-height:160px;}.mem-mini-cover strong {font-size:14px;}.mem-mini-focus {font-size:15px;}.mem-mini-focus.series {font-size:16px;}.mem-mini-author,.mem-mini-detail {font-size:12px;}}
+`;
+
+
+const MOBILE_BOOK_OPENING_STYLES = `
+@media (max-width:767px) {
+ .mem-opening-overlay {position:absolute;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#204943,#061326 75%);perspective:1100px;animation:memOpeningFade 1.65s linear both;cursor:pointer;}
+ .mem-opening-book {position:relative;width:min(62vw,260px);height:min(44dvh,350px);min-height:180px;transform-style:preserve-3d;animation:memBookApproach 1.65s cubic-bezier(.2,.75,.22,1) both;}
+ .mem-opening-paper,.mem-opening-cover,.mem-opening-front,.mem-opening-back {position:absolute;inset:0;border-radius:5px 13px 13px 5px;box-sizing:border-box;}
+ .mem-opening-paper {display:flex;flex-direction:column;justify-content:center;gap:12px;padding:20px;background:linear-gradient(90deg,#d6cbb5,#fffdf4 12%,#fff9e9);color:#183c32;border:1px solid #d7c9a8;box-shadow:5px 5px 0 #c9bb9b,8px 14px 35px #0008;overflow:hidden;}
+ .mem-opening-paper span,.mem-opening-paper small {font-size:10px;font-weight:800;overflow-wrap:anywhere;}.mem-opening-paper b {font-size:clamp(13px,4vw,20px);overflow-wrap:anywhere;}.mem-opening-paper i {height:2px;background:#b5bda9;display:block;width:85%;}.mem-opening-paper i:nth-child(even){width:65%;}
+ .mem-opening-cover {transform-origin:left center;transform-style:preserve-3d;animation:memCoverTurn 1.65s cubic-bezier(.35,.05,.22,1) both;}
+ .mem-opening-front,.mem-opening-back {backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;gap:5px;padding:14px;text-align:center;overflow:hidden;overflow-wrap:anywhere;}
+ .mem-opening-front {background:linear-gradient(90deg,#0006 0 5px,#fff3 6px,transparent 11px),linear-gradient(145deg,var(--cover-b,#14734c),var(--cover-a,#063c32));border:1px solid #d9bd79;box-shadow:inset 0 0 0 6px #ffffff16,0 15px 38px #0006;color:#fff;}
+ .mem-opening-front span,.mem-opening-front small {font-size:10px;font-weight:900;color:#ffe5a9;}.mem-opening-front svg {color:#ffe5a9;flex-shrink:0;}.mem-opening-front b {font-size:clamp(12px,4vw,20px);line-height:1.4;}.mem-opening-front em {font-size:11px;font-style:normal;color:#fff;}
+ .mem-opening-back {transform:rotateY(180deg);background:linear-gradient(100deg,#e9ddc2,#fffbef);color:#315849;border:1px solid #cfbf98;font-size:13px;font-weight:800;}
+ @keyframes memBookApproach {0%{transform:translateY(22vh) scale(.35) rotate(-9deg);opacity:0} 28%,43%{transform:translateY(0) scale(1) rotate(0);opacity:1} 82%,100%{transform:translateX(16%) scale(.98);opacity:1}}
+ @keyframes memCoverTurn {0%,43%{transform:rotateY(0deg)} 82%,100%{transform:rotateY(-165deg)}}
+ @keyframes memOpeningFade {0%{opacity:0} 15%,82%{opacity:1} 100%{opacity:0;visibility:hidden}}
+}
+@media(prefers-reduced-motion:reduce){.mem-opening-overlay{display:none!important}.fcl-book-reader.mobile-open{animation:none!important}}
+`;
+
+
+const READER_HERITAGE_STYLES = `
+@media(max-width:767px) {
+ .fcl-book-reader.mobile-open {inset:0; width:100%; height:100dvh; max-height:100dvh; background:var(--mem-secondary); border:0;}
+ .fcl-reader-toolbar {flex-shrink:0; min-height:54px; background:var(--mem-card); border-bottom:1px solid var(--mem-border); padding:8px 10px; padding-top:max(8px,env(safe-area-inset-top));}
+ .fcl-reader-toolbar-left,.fcl-reader-toolbar-right {min-width:0;}
+ .fcl-reader-toolbar-brand strong {font-size:11px; letter-spacing:.035em;}
+ .fcl-reader-book-shell {padding:8px; background:var(--mem-secondary);}
+ .fcl-reader-book-spine {display:none;}
+ .fcl-reader-scroll {border:0; border-radius:0; background:transparent;}
+ .fcl-reader-paper {padding:0 1px 12px; background:none;}
+ .mem-reader-intro,.mem-reader-text-page {min-width:0; padding:clamp(13px,4vw,22px); border:1px solid var(--mem-book-line); border-radius:14px; background:var(--mem-book-paper); box-shadow:0 4px 14px #0001; overflow-wrap:anywhere;}
+ .mem-reader-intro {border-top:2px solid #ad9158;}
+ .fcl-reader-paper-top {gap:8px; flex-wrap:wrap;}
+ .fcl-reader-paper-top > span:last-child {font-size:10px;}
+ .fcl-reader-title-section {margin-top:20px; text-align:center;}
+ .fcl-reader-chapter {font-size:10px; letter-spacing:.13em; color:#ad8030;}
+ .fcl-memory-dark .fcl-reader-chapter {color:#e6bb68;}
+ .fcl-reader-title-section h2 {font-size:clamp(22px,6vw,30px); line-height:1.48; overflow-wrap:anywhere; letter-spacing:0;}
+ .fcl-reader-author-row {justify-content:center; gap:8px 12px; font-size:12px; flex-wrap:wrap;}
+ .fcl-reader-ornament {margin:17px 0;}
+ .fcl-reader-summary {margin:0 0 12px; padding:13px; background:rgba(180,135,48,.09); border-left:3px solid #c5a15d;}
+ .fcl-reader-summary > span,.mem-summary-lead {color:#946619; font-weight:850; font-size:13px;}
+ .fcl-memory-dark .fcl-reader-summary > span,.fcl-memory-dark .mem-summary-lead {color:#e6bb68;}
+ .fcl-reader-summary p {font-size:14px; line-height:1.85;}
+ .mem-reader-themes {display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin-top:10px; font-size:11px;}
+ .mem-reader-themes span {padding:3px 8px; border:1px solid #b38c4966; border-radius:20px; color:var(--mem-heading); background:#b38c4915;}
+ .mem-reader-minutes {display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--mem-muted); padding:7px 9px; border:1px solid var(--mem-border); border-radius:8px;}
+ .fcl-reader-speech .sp-bar {padding:9px; gap:7px; margin-top:10px;}
+ .fcl-reader-speech .sp-main {min-height:40px; font-size:13px;}
+ .fcl-reader-speech .sp-source {font-size:10px; flex-wrap:wrap; margin-left:0;}
+ .mem-reader-text-page {margin-top:10px; padding-bottom:24px;}
+ .mem-reader-text-label {display:flex; align-items:center; gap:7px; border-bottom:1px solid var(--mem-book-line); padding-bottom:12px; margin-bottom:16px; font-size:10px; font-weight:850; letter-spacing:.06em; color:var(--mem-muted);}
+ .mem-reader-text-label span {margin-left:auto; white-space:nowrap;}
+ .fcl-reader-story-content {line-height:1.95; min-width:0;}
+ .fcl-book-paragraph + .fcl-book-paragraph {margin-top:12px;}
+ .fcl-reader-footer {background:var(--mem-card); border-top:1px solid var(--mem-border); padding:7px 10px max(8px,env(safe-area-inset-bottom)); gap:6px;}
+ .fcl-reader-navigation {display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:6px;}
+ .fcl-reader-nav-button {justify-content:center; font-size:12px; min-width:0; min-height:40px;}
+ .fcl-reader-nav-button.next {background:linear-gradient(135deg,#047857,#15803d);color:white;border-color:#34d399;}
+ .fcl-reader-actions {display:flex; justify-content:center; flex-wrap:wrap; gap:8px;}
+ .fcl-reader-action-button,.fcl-reader-original-link {min-height:36px; font-size:12px;}
+}
+@media(max-width:359px){.fcl-reader-toolbar-brand {display:none;} .fcl-reader-toolbar-left {flex:0 0 auto;} .fcl-reader-toolbar-right {flex:1; justify-content:flex-end;} }
+@media(prefers-reduced-motion:reduce){.fcl-reader-page-motion{animation:none!important;}}
+`;
+
+const READER_COPY_STYLES = `
+/* Reader actions: independent content and URL copy controls. */
+.fcl-memory-book-page .mem-content-copy {display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;height:auto;min-height:32px;padding:5px 9px;border:1px solid #15803d;border-radius:8px;background:#065f46;color:#fff;font:inherit;font-size:11px;font-weight:800;white-space:nowrap;flex-shrink:0;}
+.fcl-memory-book-page .mem-content-copy span {margin:0;white-space:nowrap;}
+.fcl-memory-book-page .mem-content-copy:disabled {opacity:.45;}
+.fcl-memory-book-page .mem-content-copy:hover:not(:disabled) {background:#047857;color:#fff;border-color:#4ade80;}
+.fcl-memory-book-page .mem-link-copy {display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#92400e;color:#fff;border:1px solid #d97706;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;min-height:34px;}
+.fcl-memory-book-page .mem-facebook-link {display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#0866dc;color:#fff;border:1px solid #3b82f6;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;min-height:34px;text-decoration:none;}
+.fcl-memory-book-page .pc-left-actions,.fcl-memory-book-page .mem-reader-intro .fcl-reader-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0 0;}
+.fcl-memory-book-page .pc-right-tools {flex-wrap:wrap;justify-content:flex-end;}
+.fcl-memory-book-page .mem-reader-text-label {flex-wrap:wrap;gap:6px;letter-spacing:0;}
+.fcl-memory-book-page .mem-reader-text-label > span {margin-left:auto;}
+@media(max-width:359px){.fcl-memory-book-page .mem-content-copy {padding:5px 7px;font-size:10px;}.fcl-memory-book-page .mem-reader-intro .fcl-reader-actions {gap:5px;}}
+`;
+
+const PAGE_STYLES = MEMORY_BOOK_STYLES + SPEECH_STYLES + STADIUM_MOBILE_STYLES + MINI_SHELF_STYLES + MOBILE_BOOK_OPENING_STYLES + READER_HERITAGE_STYLES + READER_COPY_STYLES;
