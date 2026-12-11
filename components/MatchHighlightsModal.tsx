@@ -14,6 +14,83 @@ type ScoreTab = 'all' | 'bat' | 'bowl' | 'fow';
 type ViewInnings = 'live' | 0 | 1;
 type FeedFilter = 'all' | 'key' | 'special';
 
+// Adaptive graphics only: never change replay timing, recorded data or export resolution.
+type PerformanceLevel = 'lite' | 'balanced' | 'high' | 'ultra';
+type PerformanceMode = 'auto' | PerformanceLevel;
+type TVPreference = 'auto' | 'on' | 'off';
+type DeviceInfo = { kind: 'Smart TV' | 'Phone' | 'Tablet' | 'PC / Laptop' | 'Unknown'; ram?: number; cores?: number; storage?: number; initial: PerformanceLevel; };
+const LEVELS: PerformanceLevel[] = ['lite', 'balanced', 'high', 'ultra'];
+function detectReplayDevice(): DeviceInfo {
+  const nav = navigator as Navigator & { deviceMemory?: number; userAgentData?: { mobile?: boolean; platform?: string } };
+  const ua = nav.userAgent || '';
+  const tv = /smart[- ]?tv|smarttv|hbbtv|tizen|webos|web0s|netcast|viera|bravia|android tv|google tv|googletv|aft[a-z0-9]+\b|fire tv|roku|appletv|shield android tv|tv safari|vidaa|hisense|inettv|opera tv|vizio|ce-html|(?:^|[; (])tv(?:[; )]|$)/i.test(ua);
+  const tablet = /ipad|tablet|kindle|silk/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua)) || (/macintosh/i.test(ua) && nav.maxTouchPoints > 1);
+  const phone = /mobi|iphone|ipod|windows phone/i.test(ua) || nav.userAgentData?.mobile;
+  const kind = tv ? 'Smart TV' : tablet ? 'Tablet' : phone ? 'Phone' : /windows|macintosh|linux|cros/i.test(ua) ? 'PC / Laptop' : 'Unknown';
+  const ram = typeof nav.deviceMemory === 'number' && nav.deviceMemory > 0 ? nav.deviceMemory : undefined;
+  const cores = nav.hardwareConcurrency > 0 ? nav.hardwareConcurrency : undefined;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pixels = screen.width * screen.height * Math.pow(window.devicePixelRatio || 1, 2);
+  let initial: PerformanceLevel = 'high';
+  if (tv || reduced || (ram !== undefined && ram <= 2) || (cores !== undefined && cores <= 2)) initial = 'lite';
+  else if (kind === 'Unknown' || kind === 'Phone' || kind === 'Tablet' || (ram !== undefined && ram <= 4) || (cores !== undefined && cores <= 4) || pixels >= 8000000) initial = 'balanced';
+  else if (ram !== undefined && ram >= 8 && cores !== undefined && cores >= 8) initial = 'ultra';
+  return { kind, ram, cores, initial };
+}
+function useAdaptiveReplay(open: boolean, playing: boolean) {
+  const [device, setDevice] = useState<DeviceInfo>({kind:'Unknown', initial:'high'});
+  const [profile, setProfile] = useState<PerformanceMode>('auto');
+  const [tvPreference, setTVPreference] = useState<TVPreference>('auto');
+  const [autoLevel, setAutoLevel] = useState<PerformanceLevel>('high');
+  const [fps, setFps] = useState<number | null>(null);
+  const [ready, setReady] = useState(false);
+  const [reason, setReason] = useState('Device assessment');
+  const cap = useRef<PerformanceLevel>('high');
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    const info = detectReplayDevice();
+    cap.current = info.initial; setDevice(info); setAutoLevel(info.initial); setFps(null); setReason('Device assessment');
+    try {
+      const p = localStorage.getItem('fcl-replay-performance-v1');
+      const t = localStorage.getItem('fcl-replay-tv-v1');
+      setProfile(p === 'auto' || LEVELS.includes(p as PerformanceLevel) ? p as PerformanceMode : 'auto');
+      setTVPreference(t === 'auto' || t === 'on' || t === 'off' ? t : 'auto');
+    } catch { /* privacy mode */ }
+    setReady(true);
+    // This is an origin quota estimate, NOT the device's physical ROM capacity.
+    try { navigator.storage?.estimate?.().then(e => { if (alive && typeof e.quota === 'number') setDevice(d => ({...d,storage:e.quota})); }).catch(()=>{}); } catch { /* unsupported */ }
+    return () => { alive = false; };
+  }, [open]);
+  useEffect(() => { if (ready && open) try { localStorage.setItem('fcl-replay-performance-v1',profile); localStorage.setItem('fcl-replay-tv-v1',tvPreference); } catch {} }, [ready,open,profile,tvPreference]);
+  // Sample real frames in short windows; no per-frame React state updates.
+  useEffect(() => {
+    if (!open || !ready || !playing || profile !== 'auto' || typeof requestAnimationFrame !== 'function') return;
+    let raf = 0, timer = 0, start = 0, prev = 0, frames = 0, slow = 0, bad = 0, good = 0;
+    let cancelled = false;
+    const sample = () => { if (cancelled || document.hidden) return; start=0; prev=0; frames=0; slow=0; raf=requestAnimationFrame(frame); };
+    const frame = (now: number) => {
+      if (cancelled || document.hidden) return;
+      if (!start) { start=now; prev=now; } else { frames++; if(now-prev>70) slow++; prev=now; }
+      if (now-start < 2200) { raf=requestAnimationFrame(frame); return; }
+      const measured = Math.round(frames*1000/Math.max(1,now-start));
+      setFps(measured);
+      const poor = measured < 27 || (frames>0 && slow/frames > .18);
+      const healthy = measured >= 50 && slow/Math.max(1,frames)<.03;
+      bad = poor ? bad+1 : 0; good = healthy ? good+1 : 0;
+      if (bad>=2) { bad=0; good=0; setAutoLevel(l=>LEVELS[Math.max(0,LEVELS.indexOf(l)-1)]); setReason('Sustained slow rendering'); }
+      else if (good>=5) { good=0; setAutoLevel(l=>LEVELS[Math.min(LEVELS.indexOf(cap.current),LEVELS.indexOf(l)+1)]); setReason('Stable rendering'); }
+      timer=window.setTimeout(sample,3500);
+    };
+    const visibility=()=>{cancelAnimationFrame(raf);window.clearTimeout(timer);bad=0;good=0;if(!document.hidden)timer=window.setTimeout(sample,1500);};
+    document.addEventListener('visibilitychange',visibility); visibility();
+    return()=>{cancelled=true;cancelAnimationFrame(raf);window.clearTimeout(timer);document.removeEventListener('visibilitychange',visibility);};
+  },[open,ready,playing,profile]);
+  const level=profile==='auto'?autoLevel:profile;
+  const tvMode=tvPreference==='on'||(tvPreference==='auto'&&device.kind==='Smart TV');
+  return {device,profile,setProfile,tvPreference,setTVPreference,level,tvMode,fps,reason};
+}
+
 const DEFAULT_SPEED = 0.20;
 const SPEEDS = [DEFAULT_SPEED, 0.5, 1, 2, 4];
 const isKey = (b: ReplayBall) => !!b.wicket || b.runs >= 4;
@@ -51,7 +128,7 @@ function FloatingStagePanel({ title, className, layout, update, children }: { ti
   useEffect(() => {
     const body=bodyRef.current, el=panel.current; if(!isCommentary||!body||!el||layout.collapsed||layout.h!==undefined)return;
     const measure=()=>{const phone=window.matchMedia("(pointer: coarse), (max-width:700px)").matches; const count=phone?(layout.size=== "L"?3:2):(layout.size==="S"?2:layout.size==="L"?4:3); const rows=Array.from(body.children).slice(0,count) as HTMLElement[]; const height=rows.reduce((sum,row)=>sum+row.getBoundingClientRect().height,0); /* offsetHeight also works when the stage is rotated */ const natural=rows.reduce((sum,row)=>sum+row.offsetHeight,0); body.style.setProperty("--comment-height",`${Math.max(28,natural||height)+2}px`);};
-    measure(); const observer=new ResizeObserver(measure); observer.observe(el); Array.from(body.children).slice(0,4).forEach(row=>observer.observe(row)); return()=>observer.disconnect();
+    measure(); if(typeof ResizeObserver==='undefined')return; const observer=new ResizeObserver(measure); observer.observe(el); Array.from(body.children).slice(0,4).forEach(row=>observer.observe(row)); return()=>observer.disconnect();
   },[children,isCommentary,layout.collapsed,layout.h,layout.size]);
   const drag = useRef<{ id:number; x:number; y:number; left:number; top:number; w:number; h:number; pw:number; ph:number; rotated:boolean; resize:boolean } | null>(null);
   const clamp = (v:number,min:number,max:number) => Math.min(Math.max(min,max),Math.max(min,v));
@@ -160,12 +237,13 @@ function thump(ctx: AudioContext, level: number) {
   o.connect(g).connect(ctx.destination);
   o.start(t); o.stop(t + 0.42);
 }
-function playSfx(ctx: AudioContext, tag: CommentaryTag, v: number) {
+function playSfx(ctx: AudioContext, tag: CommentaryTag, v: number, lightweight = false) {
+  if (lightweight) { if (tag === 'wicket') thump(ctx, .35*v); else if (tag !== 'dot') click(ctx,.25*v); return; }
   if (tag === 'dot') return;
   if (tag === 'wicket') { thump(ctx, 0.5 * v); roar(ctx, 0.16 * v, 1.5, 320); return; }
   click(ctx, 0.35 * v);
   if (tag === 'four') roar(ctx, 0.22 * v, 1.7, 900);
-  if (tag === 'six') { roar(ctx, 0.38 * v, 2.8, 750); window.setTimeout(() => roar(ctx, 0.2 * v, 1.6, 1200), 450); }
+  if (tag === 'six') { roar(ctx, 0.38 * v, 2.8, 750); window.setTimeout(() => { if (ctx.state === 'running') roar(ctx, 0.2 * v, 1.6, 1200); }, 450); }
 }
 
 function coinTossSound(ctx: AudioContext, volume: number, landing: boolean) {
@@ -782,10 +860,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [skipResult, setSkipResult] = useState(false);
   const [speed, setSpeed] = useState(DEFAULT_SPEED);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  // TV mode: scales the whole broadcast layout (type, spacing, motion) for big screens. Presentation only.
-  const [tvMode, setTvMode] = useState(false);
-  useEffect(() => { try { if (window.localStorage.getItem('fcl-tv-mode') === '1') setTvMode(true); } catch { /* storage unavailable */ } }, []);
-  useEffect(() => { try { window.localStorage.setItem('fcl-tv-mode', tvMode ? '1' : '0'); } catch { /* storage unavailable */ } }, [tvMode]);
+  const adaptive = useAdaptiveReplay(open, playing);
+  const {tvMode, level: performanceLevel, profile: performanceProfile} = adaptive;
+  const lightweight = performanceLevel === 'lite' || performanceLevel === 'balanced';
+  const toggleOptimize = () => adaptive.setProfile(performanceProfile === 'lite' ? 'auto' : 'lite');
+  const toggleTV = () => adaptive.setTVPreference(tvMode ? 'off' : 'on');
   const [mode, setMode] = useState<PlayMode>('full');
   const [lang, setLang] = useState<CommentaryLang>('en');
   const [volume, setVolume] = useState(45);
@@ -926,8 +1005,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     const xTicks = Array.from({ length: Math.floor(maxBalls / 6) + 1 }, (_, o) => o);
     return { W, H, L, R, B, x, y, lines, wk, yTicks, xTicks, targetY: y(target), target };
   };
-  const worm = makeWorm(position);
-  const finalWorm = makeWorm(balls.length);
+  const worm = useMemo(() => makeWorm(position), [position, match, balls, limit, summaryOnly]);
+  const finalWorm = useMemo(() => makeWorm(balls.length), [match, balls, limit, summaryOnly]);
 
   /* ---------------- actions ---------------- */
   const ensureAudio = useCallback(() => {
@@ -1039,6 +1118,18 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       if (e.key === 'Escape') { if (stageMode !== 'normal') { void restoreStage(); return; } if (document.fullscreenElement) void document.exitFullscreen(); else onClose(); return; }
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if ((adaptive.device.kind === 'Smart TV' || tvMode) && /^Arrow(Left|Right|Up|Down)$/.test(e.key) && !e.shiftKey && tag === 'BUTTON') {
+        const root = document.fullscreenElement || boxRef.current;
+        const current = e.target as HTMLElement;
+        const a = current.getBoundingClientRect();
+        const x = a.left+a.width/2, y=a.top+a.height/2;
+        const candidates = Array.from(root?.querySelectorAll<HTMLElement>('button:not(:disabled), select, input:not(:disabled), a[href]') || []).filter(el=>el!==current && el.getClientRects().length>0 && getComputedStyle(el).visibility!=='hidden');
+        const horizontal = e.key==='ArrowLeft'||e.key==='ArrowRight';
+        const sign = e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1;
+        let best: HTMLElement | undefined, score=Infinity;
+        for(const el of candidates){const r=el.getBoundingClientRect();const dx=r.left+r.width/2-x,dy=r.top+r.height/2-y;const forward=(horizontal?dx:dy)*sign;const cross=Math.abs(horizontal?dy:dx);if(forward>2&&forward+cross*3<score){score=forward+cross*3;best=el;}}
+        e.preventDefault(); if(best)best.focus(); return;
+      }
       if (e.key === ' ') { if (tag === 'BUTTON') return; e.preventDefault(); act.current.toggle(); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); if (e.shiftKey) act.current.nOver(); else act.current.next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); if (e.shiftKey) act.current.pOver(); else act.current.prev(); }
@@ -1049,7 +1140,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     const fs = () => setFullScreen(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', fs);
     return () => { document.body.style.overflow = old; window.removeEventListener('keydown', key); document.removeEventListener('fullscreenchange', fs); };
-  }, [open, onClose, stageMode, restoreStage]);
+  }, [open, onClose, stageMode, restoreStage, adaptive.device.kind, tvMode]);
 
   useEffect(() => {
     if (!open || !playing || position !== 0 || tossPhase < 1 || tossPhase > 6) return;
@@ -1073,7 +1164,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     if(!open || position!==0 || tossPhase===0){lastCoinSound.current=0;return;}
     if(!playing || ![4,5].includes(tossPhase) || lastCoinSound.current===tossPhase)return;
     lastCoinSound.current=tossPhase;
-    if(!muted && volume>0 && audioRef.current)coinTossSound(audioRef.current,volume/100,tossPhase===5);
+    if(!muted && volume>0 && audioRef.current && !lightweight)coinTossSound(audioRef.current,volume/100,tossPhase===5);
   },[open,position,tossPhase,playing,muted,volume]);
 
   useEffect(() => {
@@ -1092,7 +1183,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     const fire = playing || manualRef.current;
     manualRef.current = false;
     if (!ball || !fire) return;
-    if (!muted && volume > 0 && audioRef.current) playSfx(audioRef.current, ballTag(ball), volume / 100);
+    if (!muted && volume > 0 && audioRef.current) playSfx(audioRef.current, ballTag(ball), volume / 100, lightweight);
     if (voice && typeof window !== 'undefined' && 'speechSynthesis' in window) {
       const u = new SpeechSynthesisUtterance(commentaryFor(ball, lang, match, balls, limit).speak);
       u.lang = lang === 'bn' ? 'bn-BD' : 'en-IN';
@@ -1133,7 +1224,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const naturalEnd=balls.length>0&&position>=balls.length&&!skipResult&&!eventPending&&!milestoneActive&&!selectedMoment;
   const presentationActive = naturalEnd && finishPhase > 0 && finishPhase < 5;
   const presentationSequenceActive = !selectedMoment && (naturalEnd || (skipResult && summaryClosed));
-  useEffect(()=>{if(open&&naturalEnd&&!muted&&audioRef.current&&volume>0)roar(audioRef.current,.25*volume/100,2.6,850);},[open,naturalEnd]);
+  useEffect(()=>{if(open&&naturalEnd&&!muted&&audioRef.current&&volume>0&&!lightweight)roar(audioRef.current,.25*volume/100,2.6,850);},[open,naturalEnd]);
   useEffect(()=>{
     setFinishPhase(0);
   },[open,naturalEnd,match.id]);
@@ -1356,20 +1447,22 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <button type="button" data-tone="innings" onClick={endInnings} disabled={!balls.length||ended} title={position<firstLength?'Finish first innings':'Finish second innings'}>⏩ Innings</button>
         <button type="button" data-tone="end" onClick={endMatch} title="End match and view result">■ End</button>
         <button type="button" data-tone="restart" onClick={restartMatch} disabled={!balls.length} title="Restart match replay from the beginning">↺ Restart</button>
-        {ended&&<button type="button" data-tone="nav" onClick={()=>{if(inStage)void restoreStage();setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}{ended&&<button type="button" data-tone="nav" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}<button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':inStage?'Settings':'More'}</button>
+        {ended&&<button type="button" data-tone="nav" onClick={()=>{if(inStage)void restoreStage();setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}{ended&&<button type="button" data-tone="nav" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}<button type="button" data-tone="optimize" aria-pressed={performanceProfile==='lite'} onClick={toggleOptimize} title="Optimize graphics: force Lite / return to Auto">⚡ {performanceLevel.toUpperCase()}</button><button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':inStage?'Settings':'More'}</button>
       </div>
       {expanded&&<div className={styles.dockOptions}>
         <div className={styles.dockGroup}><small>NAVIGATION</small><div><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button type="button" disabled={preToss} onClick={prevKey} title="Previous highlight">⭐ ◀</button><button type="button" disabled={preToss} onClick={nextKey} title="Next highlight">⭐ ▶</button></div></div>
         <div className={styles.dockGroup}><small>PLAYBACK</small><div><button type="button" aria-pressed={hypeEnabled} onClick={()=>setHypeEnabled(v=>!v)}>⚡ HVM {hypeEnabled?"ON":"OFF"}</button><label>Speed <select aria-label="Replay speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{SPEEDS.map(v=><option key={v} value={v}>{v===DEFAULT_SPEED?v.toFixed(2):v}×</option>)}</select></label><button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full</button><button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button></div></div>
         <div className={styles.dockGroup}><small>AUDIO</small><div><button type="button" aria-pressed={voice} onClick={()=>setVoice(v=>!v)}>🎙 Voice</button><button type="button" onClick={()=>{ensureAudio();setMuted(m=>!m);}} aria-label="Toggle sound">{muted||volume===0?'🔇':'🔊'}</button><input type="range" min={0} max={100} value={volume} onChange={e=>{ensureAudio();setVolume(Number(e.target.value));setMuted(false);}} aria-label="Volume"/></div></div>
-        <div className={styles.dockGroup}><small>DISPLAY</small><div><button type="button" onClick={()=>setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={()=>setTvMode(v=>!v)}>📺 TV {tvMode?'ON':'OFF'}</button><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button><button type="button" onClick={inStage?()=>void restoreStage():toggleFullScreen}>{inStage?'Restore dashboard':fullScreen?'⤢ Exit':'⛶ Full'}</button></div></div>
+        <div className={`${styles.dockGroup} ${styles.adaptiveSettings}`}><small>⚡ ADAPTIVE PERFORMANCE</small><div><label>Graphics <select aria-label="Performance profile" value={performanceProfile} onChange={e=>adaptive.setProfile(e.target.value as PerformanceMode)}><option value="auto">Auto</option><option value="ultra">Ultra</option><option value="high">High</option><option value="balanced">Balanced</option><option value="lite">Lite</option></select></label><label>TV layout <select aria-label="TV layout preference" value={adaptive.tvPreference} onChange={e=>adaptive.setTVPreference(e.target.value as TVPreference)}><option value="auto">Auto</option><option value="on">On</option><option value="off">Off</option></select></label></div><p>{adaptive.device.kind} · {adaptive.device.ram ? `~${adaptive.device.ram} GB RAM` : 'RAM unavailable'} · {adaptive.device.cores ? `${adaptive.device.cores} CPU threads` : 'CPU unavailable'}</p><p>{performanceLevel.toUpperCase()} · {adaptive.fps===null?'FPS sampling during Auto playback':`${adaptive.fps} FPS (last sample)`} · {performanceProfile==='auto'?adaptive.reason:'Manual profile'}</p><p>{adaptive.device.storage!==undefined?`Browser storage quota ~${(adaptive.device.storage/1073741824).toFixed(1)} GB (not ROM)`:'Physical ROM / GPU details unavailable'}</p><button type="button" onClick={()=>{adaptive.setProfile('auto');adaptive.setTVPreference('auto');}}>↺ Auto defaults</button></div>
+        <div className={styles.dockGroup}><small>DISPLAY</small><div><button type="button" onClick={()=>setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={toggleTV}>📺 TV {tvMode?'ON':'OFF'}</button><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button><button type="button" onClick={inStage?()=>void restoreStage():toggleFullScreen}>{inStage?'Restore dashboard':fullScreen?'⤢ Exit':'⛶ Full'}</button></div></div>
       </div>}
     </div>;
   };
 
   const stadiumView = (
-    <div data-presentation={presentationSequenceActive} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
+    <div data-performance={performanceLevel} data-presentation={presentationSequenceActive} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
             <div className={styles.stageWindowActions}>
+              <button type="button" className={styles.optimizeButton} aria-pressed={performanceProfile==='lite'} title="Optimize graphics: force Lite / return to Auto" onClick={toggleOptimize}>⚡ {performanceLevel.toUpperCase()}</button>
               {!(presentationSequenceActive) && (stageMode!=='normal'||fullScreen) && <button type="button" className={styles.dockToggle} onClick={()=>{const next=!stageControlsVisible;setStageControlsVisible(next);setStageOptions(next);}} aria-expanded={stageControlsVisible} title={stageControlsVisible?'Hide replay settings':'Open replay settings and controls'}>{stageControlsVisible?'⌄ Hide':'⚙ Settings'}</button>}
               {!presentationSequenceActive && stageMode !== 'normal' && <button type="button" onClick={togglePlay} disabled={!balls.length} aria-label={playing?'Pause':'Play'} title={playing?'Pause':'Play'}>{playing?'Ⅱ':'▶'}</button>}
               {!presentationSequenceActive && stageMode !== 'normal' && <button type="button" onClick={()=>setMuted(m=>!m)} aria-label="Toggle sound" title="Toggle sound">{muted?'🔇':'🔊'}</button>}
@@ -1382,7 +1475,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             <div className={styles.stadiumShade} />
             <div className={styles.stadiumScan} />
             {ppActive && ppIntro && nextPpBall && <div key={ppKey} className={`${styles.ppSplash} ${nextPpMode?.startsWith('bat')?styles.ppBat:styles.ppBowl} ${nextPpMode?.endsWith('spp')?styles.ppSuper:''}`} role="status"><div className={styles.ppSweep}/><small>FCL LIVE TV · OVER {nextPpBall.overIndex+1}</small><b>{ppIntro.hype}</b><strong>{ppIntro.label}</strong><span>{ppIntro.rule}</span><em>{ppIntro.outro}</em><i className={styles.ppTimer}/></div>}
-            {burstClass && <div key={`burst-${position}`} className={`${styles.burst} ${burstClass}`} />}
+            {!lightweight && burstClass && <div key={`burst-${position}`} className={`${styles.burst} ${burstClass}`} />}
             {!presentationSequenceActive && <span className={styles.replayLabel}><span className={styles.liveDot} /> REPLAY · FCL LIVE TV</span>}
             {!presentationSequenceActive && <span className={styles.simulatedLabel}>VIRTUAL BROADCAST · NOT LIVE FOOTAGE</span>}
             {position === 0 && !ended && tossPhase === 0 && <div className={styles.introCard}>
@@ -1391,10 +1484,10 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <small>PRESS PLAY TO START THE VIRTUAL REPLAY</small>
             </div>}
 
-            {position === 0 && !ended && tossPhase >= 1 && tossPhase <= 6 && <div className={`fcl-toss fcl-opening-${tossPhase}`} role="status"><div className={styles.tossEffects} aria-hidden="true">{Array.from({length:12},(_,i)=><i key={i} style={{left:`${8+(i*37)%85}%`,top:`${6+(i*23)%88}%`,animationDelay:`${i*.13}s`}}/>)}</div>
+            {position === 0 && !ended && tossPhase >= 1 && tossPhase <= 6 && <div className={`fcl-toss fcl-opening-${tossPhase}`} role="status"><div className={styles.tossEffects} aria-hidden="true">{Array.from({length:lightweight?0:performanceLevel==='high'?4:12},(_,i)=><i key={i} style={{left:`${8+(i*37)%85}%`,top:`${6+(i*23)%88}%`,animationDelay:`${i*.13}s`}}/>)}</div>
               {tossPhase === 1 ? <div className="v8-opening"><img src="/fcl-logo.png" alt="FCL"/><small>FCL LIVE TV · {specialTitle || 'MATCH PRESENTATION'}</small><div className="v8-faceoff"><b>{match.innings[0].team}</b><em>VS</em><b>{match.innings[1].team}</b></div><div className="v8-meta">{dateText(match.date)} · {match.startTime||'—'} · {match.format||'CRICKET'} · {limit} OVERS</div><small>{match.venue||'Venue not recorded'}</small><p>{lang==='bn'?'স্বাগতম! আজকের এই দুর্দান্ত ক্রিকেট লড়াইয়ের প্রতিটি বল উপভোগ করুন।':'Ladies and gentlemen, welcome! Two teams, one battlefield. Enjoy every thrilling moment!'}</p></div> : tossPhase <= 5 ? <>
               <small className="fcl-toss-kicker">OFFICIAL MATCH TOSS · FCL SILVER COIN</small>
-              <SilverCoin key={tossPhase===4?'flight':tossPhase===5?'landed':'still'} playing={playing} flipping={tossPhase===4} landed={tossPhase===5} face={tossPhase>=4?landingFace:'HEADS'}/>
+              {lightweight ? <div className={styles.simpleCoin} aria-label={tossPhase===4?'Coin in the air':tossPhase>=5?landingFace:'FCL coin'}>{tossPhase===4?'◈':tossPhase>=5?landingFace:'FCL'}</div> : <SilverCoin key={tossPhase===4?'flight':tossPhase===5?'landed':'still'} playing={playing} flipping={tossPhase===4} landed={tossPhase===5} face={tossPhase>=4?landingFace:'HEADS'}/>}
               {tossPhase===2?<strong>THE OFFICIAL FCL COIN</strong>:tossPhase===3?<strong>{match.innings[coinCall.caller].team} CALLS {coinCall.face}</strong>:tossPhase===4?<strong>COIN IN THE AIR...</strong>:<div className="fcl-toss-result"><strong>{tossWinner>=0?`${match.innings[tossWinner].team} WON THE TOSS`:'RECORDED TOSS RESULT'}</strong><p>{match.toss || 'Toss result not recorded'}</p></div>}
               <small>VIRTUAL CALL &amp; COIN · {tossPhase===5?'RECORDED RESULT':'REPLAY RECONSTRUCTION'}</small>
               </> : <><small>FCL LIVE TV</small><strong>LET THE MATCH BEGIN!</strong><small>{match.innings[0].team} BATS FIRST</small></>}
@@ -1416,13 +1509,13 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             {chasing && !ended && !ppActive && !celebration && !hypeActive && <FloatingStagePanel title="AT THE SAME STAGE" className={styles.sameStageBox} layout={comparisonLayout} update={setComparisonLayout}><small>{comparable?(simulated?'EST.':'LIVE'):'FINAL REF.'}</small><div className={styles.sameStageGrid}><div><span>1ST · {shortTeams[0]}</span><b>{comparable?`${previousScore}/${previousWickets}`:`${match.innings[0].total}/${match.innings[0].wickets}`}</b><em>{comparable?`${live.oversText} OV`:`${match.innings[0].overs} OV · FINAL`}</em></div><div><span>2ND · {shortTeams[1]}</span><b>{live.score}/{live.wickets}</b><em>{live.oversText} OV</em></div></div><p className={comparable?(delta>0?styles.ahead:delta<0?styles.behind:''):''}>{comparable?(delta===0?'LEVEL ON RUNS':`${Math.abs(delta)} RUNS ${delta>0?'AHEAD':'BEHIND'}`):'FINAL SCORE REFERENCE'}</p></FloatingStagePanel>}
             {stageMode!=='normal' && !preToss && !ended && !celebration && !atBreak && !ppActive && !hypeActive && <FloatingStagePanel title={`🎙 COMMENTARY · ${simulated?'REPLAY':'LIVE'}`} className={styles.stageCommentary} layout={commentaryLayout} update={setCommentaryLayout}>{stageFeed.length ? stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit);return <button type="button" key={b.ballInInnings} className={styles.stageCommentaryRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead}<strong className={styles.floatEvent} data-event={c.tag}>{c.headline}</strong>{c.detail}{c.telemetry&&<span className={styles.floatTelemetry}>{c.telemetry}</span>}{c.humor&&<span className={styles.floatHumor}>😄 {c.humor}</span>}{c.verdict&&<span className={c.verdictTone==='funny'?styles.floatHumor:styles.floatVerdict}>{c.verdictTitle} · {c.verdict}</span>}</span></button>;}):<p className={styles.stageCommentaryEmpty}>Commentary will appear here.</p>}</FloatingStagePanel>}
 
-            {presentationSequenceActive && <div className="v8-fireworks" aria-hidden="true">{Array.from({length:5},(_,j)=><div key={j} className="v8-fire-center" style={{left:`${[12,82,48,25,70][j]}%`,top:`${[22,30,12,62,55][j]}%`,animationDelay:`${j*.35}s`}}>{Array.from({length:16},(_,i)=><i key={i} style={{background:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],color:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],transform:`rotate(${i*22.5}deg)`,animationDelay:`${j*.35}s`}}/>)}</div>)}</div>}
-            {presentationSequenceActive && <div className={styles.presentationBackdrop} aria-hidden="true"><div className={styles.presentationBackdropInner}>{Array.from({length:18},(_,i)=><i key={i} style={{left:`${4+(i*11)%92}%`,top:`${8+(i*17)%76}%`,animationDelay:`${i*.18}s`,animationDuration:`${3.8+(i%4)*.7}s`}} />)}</div></div>}
+            {!lightweight && presentationSequenceActive && <div className="v8-fireworks" aria-hidden="true">{Array.from({length:performanceLevel==='high'?2:5},(_,j)=><div key={j} className="v8-fire-center" style={{left:`${[12,82,48,25,70][j]}%`,top:`${[22,30,12,62,55][j]}%`,animationDelay:`${j*.35}s`}}>{Array.from({length:16},(_,i)=><i key={i} style={{background:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],color:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],transform:`rotate(${i*22.5}deg)`,animationDelay:`${j*.35}s`}}/>)}</div>)}</div>}
+            {presentationSequenceActive && <div className={styles.presentationBackdrop} aria-hidden="true"><div className={styles.presentationBackdropInner}>{Array.from({length:lightweight?0:performanceLevel==='high'?6:18},(_,i)=><i key={i} style={{left:`${4+(i*11)%92}%`,top:`${8+(i*17)%76}%`,animationDelay:`${i*.18}s`,animationDuration:`${3.8+(i%4)*.7}s`}} />)}</div></div>}
             {naturalEnd && !selectedMoment && finishPhase===1 && <div className={styles.presentationCue} role="status"><small>FCL LIVE TV</small><strong>LET’S START THE PRESENTATION AREA</strong><p>{lang==='bn'?'এখন শুরু হচ্ছে অফিসিয়াল প্রেজেন্টেশন সেগমেন্ট।':'Now the official presentation segment begins.'}</p></div>}
             {celebration && (!skipResult || selectedMoment) && <div key={`${position}-${finishPhase}-${milestoneIndex}-${celebration.title}`} className="v8-celebration"><img src={photoFor(celebration.name,selectedMoment?.team ?? (ended&&award?undefined:celebration.name===cur?.bowler?match.innings[1-idx].team:innings.team))} alt={celebration.name} onError={e=>{if(!e.currentTarget.src.includes('Placeholder'))e.currentTarget.src='/FCL Cricket Avatar Placeholder.jpg';}}/><div><small>{celebration.estimated?'ESTIMATED REPLAY · ':''}FCL LIVE TV</small><strong>{celebration.title}</strong><b>{celebration.name}</b><em>{celebration.stat}</em><p>{lang==='bn'?celebration.detailBn:celebration.detailEn}</p></div></div>}
             {naturalEnd && !selectedMoment && !celebration && finishPhase===4 && <div className={styles.presentationSummaryCard} role="status"><small>FCL LIVE TV · SHORT MATCH SUMMARY</small><strong>{match.result || 'MATCH COMPLETE'}</strong><p>{shortSummary}</p></div>}
             {ended && !celebration && (!presentationActive && finishPhase!==4) && <div className={`${styles.endOverlay} ${styles.premiumResult}`}>
-              <div className={styles.victoryFx} aria-hidden="true">{Array.from({length:24},(_,n)=><i key={n} style={{left:`${(n*43)%100}%`,animationDelay:`${(n%9)*.16}s`,background:['#f9d56e','#55eaff','#ffffff'][n%3]}}/>)}</div><div className={styles.resultKicker}><span className={styles.victoryTrophy}>🏆</span><div>MATCH COMPLETE <span>FINAL RESULT</span></div></div>
+              <div className={styles.victoryFx} aria-hidden="true">{Array.from({length:lightweight?0:performanceLevel==='high'?8:24},(_,n)=><i key={n} style={{left:`${(n*43)%100}%`,animationDelay:`${(n%9)*.16}s`,background:['#f9d56e','#55eaff','#ffffff'][n%3]}}/>)}</div><div className={styles.resultKicker}><span className={styles.victoryTrophy}>🏆</span><div>MATCH COMPLETE <span>FINAL RESULT</span></div></div>
               <strong className={styles.resultWinner}>{match.result || 'Match finished'}</strong>
               <div className={styles.resultScores}>{([0,1] as const).map(i=>{const inn=match.innings[i],t=top(i);return <div key={i} className={styles.resultTeam} data-team={i} data-winner={norm(match.winner||'')===norm(inn.team)}><span>{inn.team}</span><strong>{inn.total}/{inn.wickets} <small>({inn.overs} OV)</small></strong>{t.bat&&<p>🏏 {t.bat.name} <b>{t.bat.runs} ({t.bat.balls})</b></p>}{t.bowl&&<p>🎯 {t.bowl.name} <b>{t.bowl.wickets}/{t.bowl.runs} ({t.bowl.overs})</b></p>}</div>;})}</div>
               <div className={styles.resultAwards}>{([['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const).map(([label,a],i)=><div key={label} data-award={i}><span>{i===0?'🏆':'★'} {label}</span><strong>{a?.name||'Not recorded'}</strong>{a?.impact&&<small>{a.impact}</small>}</div>)}</div>
@@ -1469,11 +1562,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   );
 
   return <div className={styles.overlay} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-    <section ref={boxRef} className={`${styles.modal} ${theme === 'light' ? styles.light : ''} ${tvMode ? styles.tvOn : ''} ${stageMode!=='normal'?styles.stageOnly:''}`} role="dialog" aria-modal="true" aria-label={`${match.title || 'Cricket'} Virtual TV`}>
+    <section ref={boxRef} data-performance={performanceLevel} data-device={adaptive.device.kind === 'Smart TV' || tvMode ? 'tv' : 'other'} className={`${styles.modal} ${theme === 'light' ? styles.light : ''} ${tvMode ? styles.tvOn : ''} ${stageMode!=='normal'?styles.stageOnly:''}`} role="dialog" aria-modal="true" aria-label={`${match.title || 'Cricket'} Virtual TV`}>
       <header className={styles.head}>
         <div className={styles.brand}><img src="/fcl-logo.png" alt="FCL official logo" /><span>FCL <em>LIVE TV</em></span></div>
         <div className={styles.matchHeading}><span className={styles.ribbon}>SPECIAL CRICKET MATCH</span><strong>{match.title || `${match.innings[0].team} vs ${match.innings[1].team}`}</strong></div>
-        <div className={styles.headActions}><button type="button" className={`${styles.iconBtn} ${tvMode?styles.tvBtnOn:''}`} aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={() => setTvMode(v => !v)}>📺 TV</button><button type="button" className={styles.iconBtn} onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')}>{theme === 'light' ? '☾ Dark' : '☀ Light'}</button><span className={styles.live}><span className={styles.dot} /> VIRTUAL LIVE</span><button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close TV">✕</button></div>
+        <div className={styles.headActions}><button type="button" className={`${styles.iconBtn} ${tvMode?styles.tvBtnOn:''}`} aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={toggleTV}>📺 TV</button><button type="button" className={styles.iconBtn} onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')}>{theme === 'light' ? '☾ Dark' : '☀ Light'}</button><span className={styles.live}><span className={styles.dot} /> VIRTUAL LIVE</span><button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close TV">✕</button></div>
       </header>
 
       <div className={styles.scoreHero} style={preToss?{display:"none"}:undefined}>

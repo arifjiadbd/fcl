@@ -1442,3 +1442,37 @@
     width:100%; max-width:none; height:auto; max-height:none; box-sizing:border-box;
   }
 }
+
+/* Adaptive performance — scoped to the replay UI, never the canvas PNG export. */
+.modal .adaptiveSettings p{margin:0;font-size:11px;line-height:1.4;overflow-wrap:anywhere;color:var(--text,#b7d3e7)}
+.modal .adaptiveSettings label{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.modal .adaptiveSettings select{max-width:100%;min-height:30px}
+.modal .replayDock button[data-tone='optimize'],.modal .optimizeButton{border-color:#56d6a2;color:#e2fff2;background:#124b3d;font-weight:800}
+.modal .replayDock button[data-tone='optimize'][aria-pressed='true'],.modal .optimizeButton[aria-pressed='true']{background:#81f3b9;color:#063426}
+.modal[data-device='tv'] button:focus,.modal[data-device='tv'] select:focus,.modal[data-device='tv'] input:focus{outline:3px solid #ffe071!important;outline-offset:3px}
+.modal .simpleCoin{display:grid;place-items:center;flex:none;width:clamp(44px,13cqh,105px);aspect-ratio:1;border-radius:50%;border:4px solid #f6d58f;background:#9a713b;color:#fff4c9;font-size:clamp(12px,2.7cqh,24px);font-weight:900;text-align:center}
+/* High reduces particles in JSX; Balanced and Lite remove expensive compositing. */
+.modal[data-performance='balanced'] .stadium *, .modal[data-performance='balanced'] .stadium *::before,.modal[data-performance='balanced'] .stadium *::after,
+.modal[data-performance='lite'] *, .modal[data-performance='lite'] *::before,.modal[data-performance='lite'] *::after{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;will-change:auto!important;
+}
+.modal[data-performance='balanced'] .tossEffects,.modal[data-performance='lite'] .tossEffects,
+.modal[data-performance='balanced'] .ppSweep,.modal[data-performance='lite'] .ppSweep,
+.modal[data-performance='balanced'] .stadiumScan,.modal[data-performance='lite'] .stadiumScan,
+.modal[data-performance='balanced'] .presentationBackdropInner,.modal[data-performance='lite'] .presentationBackdropInner,
+.modal[data-performance='balanced'] .victoryFx,.modal[data-performance='lite'] .victoryFx{display:none!important}
+.modal[data-performance='balanced'] .presentationBackdrop::before,.modal[data-performance='lite'] .presentationBackdrop::before,
+.modal[data-performance='balanced'] .stadium .eventFlash .eventHero::before,.modal[data-performance='lite'] .stadium .eventFlash .eventHero::before{display:none!important}
+.modal[data-performance='balanced'] .dot,.modal[data-performance='balanced'] .liveDot,.modal[data-performance='balanced'] .stadium .eventHero,.modal[data-performance='balanced'] .stadium .stadiumPhoto{animation:none!important}
+/* Keep the actual visibility duration driven by existing JS timers. Do not remove layout transforms. */
+.modal[data-performance='lite'] *, .modal[data-performance='lite'] *::before,.modal[data-performance='lite'] *::after{
+  animation:none!important;transition:none!important;box-shadow:none!important;text-shadow:none!important;
+}
+.modal[data-performance='lite'] .stadiumPhoto{transform:none!important}
+.modal[data-performance='lite'] .stadiumShade{background:linear-gradient(180deg,#04152b33,#021026c9)!important}
+.modal[data-performance='lite'] .eventFlash,.modal[data-performance='lite'] .eventHero,.modal[data-performance='lite'] .presentationCue,.modal[data-performance='lite'] .presentationSummaryCard{opacity:1!important}
+.modal[data-performance='lite'] .stadium :global(.v8-celebration),.modal[data-performance='lite'] .stadium :global(.fcl-toss),.modal[data-performance='lite'] :global(.fcl-final-sheet){opacity:1!important}
+.modal[data-performance='lite'] .stadium :global(.v8-fireworks){display:none!important}
+/* Keep the emergency graphics switch reachable even during end presentation. */
+.modal .stadium[data-presentation='true'] .stageWindowActions .optimizeButton{visibility:visible}
+.modal .stageWindowActions .optimizeButton{font-size:clamp(10px,1.2vw,15px);white-space:nowrap}
