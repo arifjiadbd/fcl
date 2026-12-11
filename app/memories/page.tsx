@@ -484,6 +484,49 @@ function LoadingState() {
   );
 }
 
+function MobileCarousel({ children, count, resetKey, selectedIndex }: { children: ReactNode; count: number; resetKey: string; selectedIndex?: number }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState(0);
+  const sync = () => {
+    const el = track.current;
+    if (el) setPosition(Math.max(0, Math.min(count - 1, Math.round(el.scrollLeft / Math.max(1, el.clientWidth)))));
+  };
+  useEffect(() => { if (track.current) track.current.scrollLeft = 0; setPosition(0); }, [resetKey]);
+  useEffect(() => {
+    if (selectedIndex === undefined || selectedIndex < 0 || !track.current) return;
+    const el = track.current;
+    el.scrollLeft = selectedIndex * el.clientWidth;
+    setPosition(selectedIndex);
+  }, [selectedIndex, resetKey]);
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    let previousWidth = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const nextWidth = el.clientWidth;
+      if (nextWidth && previousWidth && nextWidth !== previousWidth) {
+        el.scrollLeft = Math.round(el.scrollLeft / previousWidth) * nextWidth;
+      }
+      previousWidth = nextWidth;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const move = (delta: number) => {
+    const el = track.current;
+    if (!el) return;
+    el.scrollTo({ left: Math.max(0, Math.min(count - 1, position + delta)) * el.clientWidth, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  return <div className="mem-carousel" role="region" aria-label="বইয়ের ক্যারোসেল">
+    <div ref={track} className="mem-carousel-track" onScroll={sync}>{children}</div>
+    <div className="mem-carousel-nav">
+      <button type="button" onClick={() => move(-1)} disabled={position === 0} aria-label="আগের বই"><Icon name="left" /></button>
+      <div className="mem-carousel-meter"><span aria-live="polite">{position + 1} / {count}</span><div><i style={{width: `${(position + 1) / Math.max(count,1) * 100}%`}} /></div><small>সোয়াইপ করে বই দেখুন</small></div>
+      <button type="button" onClick={() => move(1)} disabled={position >= count - 1} aria-label="পরের বই"><Icon name="right" /></button>
+    </div>
+  </div>;
+}
+
 function LibraryItem({
   item,
   index,
@@ -498,11 +541,11 @@ function LibraryItem({
   return (
     <button
       type="button"
-      className={`fcl-library-item ${active ? "active" : ""}`}
+      className={`fcl-library-item mem-cover-${getTone(item.category)} ${active ? "active" : ""}`}
       onClick={onClick}
       aria-pressed={active}
     >
-      <span className="fcl-library-item-number">{String(index + 1).padStart(2, "0")}</span>
+      <span className="fcl-library-item-number"><Icon name="book" size={25} />{String(index + 1).padStart(2, "0")}</span>
       <span className="fcl-library-item-main">
         <span className="fcl-library-item-category">{item.category}</span>
         <strong>{item.title}</strong>
@@ -510,10 +553,10 @@ function LibraryItem({
           {item.author || "অজানা লেখক"}
           {item.date ? ` · ${formatDate(item.date)}` : ""}
         </small>
-        <span className="fcl-library-item-preview">{excerpt(item.summary || item.content, 85)}</span>
+        <span className="fcl-library-item-preview">{excerpt(item.summary || item.content, 150)}</span>
       </span>
       <span className="fcl-library-item-arrow">
-        <Icon name="right" size={16} />
+        <span>বই খুলুন</span><Icon name="right" size={16} />
       </span>
     </button>
   );
@@ -1243,6 +1286,7 @@ function MemoriesPageInner() {
     setPcOpen(false);
     setReadingProgress(0);
     if (listRef.current) listRef.current.scrollTop = 0;
+    scrollToContent();
   };
 
   const closeSeries = () => {
@@ -1333,17 +1377,25 @@ function MemoriesPageInner() {
     []
   );
 
+  const previousDesktopRef = useRef(isDesktop);
+  useEffect(() => {
+    if (previousDesktopRef.current === isDesktop) return;
+    previousDesktopRef.current = isDesktop;
+    if (isDesktop && mobileReaderOpen) { setMobileReaderOpen(false); setPcOpen(true); setPcRect(null); }
+    else if (!isDesktop && pcOpen) { setPcOpen(false); setMobileReaderOpen(true); }
+  }, [isDesktop, mobileReaderOpen, pcOpen]);
+
   const themeStyle = {
     colorScheme: isDark ? "dark" : "light",
-    "--mem-bg": isDark ? "#020617" : "#ffffff",
-    "--mem-secondary": isDark ? "#071020" : "#f8fafc",
-    "--mem-card": isDark ? "#0b1220" : "#ffffff",
-    "--mem-card-raised": isDark ? "#0f172a" : "#f1f5f9",
+    "--mem-bg": isDark ? "#061226" : "#f4f8f6",
+    "--mem-secondary": isDark ? "#0b1d33" : "#edf5f1",
+    "--mem-card": isDark ? "#10243b" : "#ffffff",
+    "--mem-card-raised": isDark ? "#152e46" : "#e8f3ed",
     "--mem-heading": isDark ? "#f8fafc" : "#0f172a",
     "--mem-text": isDark ? "#cbd5e1" : "#334155",
-    "--mem-muted": isDark ? "#94a3b8" : "#64748b",
-    "--mem-subtle": isDark ? "#64748b" : "#94a3b8",
-    "--mem-border": isDark ? "#1e293b" : "#e2e8f0",
+    "--mem-muted": isDark ? "#b5c8da" : "#43596a",
+    "--mem-subtle": isDark ? "#9aafc5" : "#526879",
+    "--mem-border": isDark ? "#2b485a" : "#cbded6",
     "--mem-blue": "#1877F2",
     "--mem-gold": "#f59e0b",
     "--mem-blue-soft": isDark ? "rgba(24,119,242,.12)" : "rgba(24,119,242,.07)",
@@ -1617,7 +1669,7 @@ function MemoriesPageInner() {
                       onReset={resetFilters}
                     />
                   ) : (
-                    <div className="fcl-book-series-grid">
+                    <MobileCarousel count={filteredSeries.length} resetKey={`${selectedCategory}|${searchQuery}|${sortMode}`}>
                       {filteredSeries.map((series, index) => {
                         const completed = /complete|completed|শেষ|সমাপ্ত/i.test(series.status);
                         return (
@@ -1653,7 +1705,7 @@ function MemoriesPageInner() {
                           </button>
                         );
                       })}
-                    </div>
+                    </MobileCarousel>
                   )}
                 </div>
               ) : (
@@ -1691,7 +1743,7 @@ function MemoriesPageInner() {
                           ref={listRef}
                           className={`fcl-library-list ${listExpanded ? "expanded" : ""}`}
                         >
-                          {visibleItems.map((item, index) => (
+                          {listExpanded ? <>{visibleItems.map((item, index) => (
                             <LibraryItem
                               key={item.key}
                               item={item}
@@ -1712,6 +1764,10 @@ function MemoriesPageInner() {
                               আরও স্মৃতি দেখুন
                               <Icon name="plus" size={16} />
                             </button>
+                          )}</> : (
+                            <MobileCarousel count={readerItems.length} selectedIndex={selectedItemKey ? activeIndex : undefined} resetKey={`${mode}|${selectedCategory}|${selectedSeriesName}|${searchQuery}|${sortMode}`}>
+                              {readerItems.map((item, index) => <LibraryItem key={item.key} item={item} index={index} active={activeIndex === index} onClick={() => selectItem(item.key)} />)}
+                            </MobileCarousel>
                           )}
                         </div>
 
@@ -1724,7 +1780,7 @@ function MemoriesPageInner() {
                             type="button"
                             onClick={() => setListExpanded((previous) => !previous)}
                           >
-                            {listExpanded ? "কমপ্যাক্ট" : "তালিকা বড় করুন"}
+                            {listExpanded ? "ক্যারোসেল দেখুন" : "সব বইয়ের তালিকা"}
                           </button>
                         </div>
                       </aside>
@@ -4208,4 +4264,96 @@ const MEMORY_BOOK_STYLES = `
 `;
 
 // মূল পেজের স্টাইল + পড়ে শোনানোর বারের স্টাইল (LibraryDesktop থেকে আসা)
-const PAGE_STYLES = MEMORY_BOOK_STYLES + SPEECH_STYLES;
+const STADIUM_MOBILE_STYLES = `
+/* FCL Stadium Archive — common palette + phone-first cover gallery */
+.fcl-memory-book-page { --mem-accent:#6ee7b7; --mem-accent-ink:#a7f3d0; }
+.fcl-memory-light { --mem-accent:#047857; --mem-accent-ink:#047857; }
+.fcl-book-hero { background:linear-gradient(110deg,rgba(3,15,32,.94),rgba(5,27,41,.73)),url('/fcl-header-stadium.webp') center 42%/cover no-repeat; }
+.fcl-book-hero-content h1,.fcl-book-hero-content > p { color:#f1f5f9; }
+.fcl-book-hero-eyebrow { color:#dcfce7; background:#071c2c; border:1px solid #3a795e; padding:6px 10px; border-radius:30px; }
+.fcl-book-hero-content h1 span { background-image:linear-gradient(95deg,#6ee7b7,#bef264,#34d399,#6ee7b7); background-size:220% 100%; animation:memTitleGlow 8s linear infinite; }
+@keyframes memTitleGlow { to { background-position:220% 0; } }
+.fcl-book-live-dot { background:#4ade80; }
+.fcl-book-primary,.fcl-book-category-tab.active { background:linear-gradient(120deg,#047857,#15803d); border-color:#34d399; color:white; }
+.fcl-book-section-eyebrow,.fcl-library-header > div > span { color:var(--mem-accent-ink); }
+.fcl-book-filter-panel,.fcl-book-library { border-color:var(--mem-border); box-shadow:var(--mem-shadow); }
+.mem-carousel { min-width:0; padding:12px; }
+.mem-carousel-track { display:flex; width:100%; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; overscroll-behavior-x:contain; scrollbar-width:none; border-radius:16px; }
+.mem-carousel-track::-webkit-scrollbar { display:none; }
+.mem-carousel-track > button { flex:0 0 100%; width:100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; }
+.mem-carousel-nav { display:flex; align-items:center; gap:14px; padding:14px 2px 2px; }
+.mem-carousel-nav > button { flex:0 0 44px; height:44px; display:grid; place-items:center; border:1px solid var(--mem-border); border-radius:14px; background:var(--mem-secondary); color:var(--mem-heading); }
+.mem-carousel-nav > button:disabled { opacity:.35; }
+.mem-carousel-meter { flex:1; min-width:0; text-align:center; color:var(--mem-heading); font-size:13px; font-weight:800; }
+.mem-carousel-meter > div { height:4px; border-radius:5px; margin:5px 0; background:var(--mem-border); overflow:hidden; }
+.mem-carousel-meter i { display:block; height:100%; background:linear-gradient(90deg,#16a34a,#84cc16); transition:width .2s; }
+.mem-carousel-meter small { font-size:11px; color:var(--mem-muted); }
+.mem-cover-gold { --cover-a:#533b16; --cover-b:#a87b24; }
+.mem-cover-green { --cover-a:#063c32; --cover-b:#14734c; }
+.mem-cover-cyan { --cover-a:#123b57; --cover-b:#1689a0; }
+.mem-cover-pink { --cover-a:#54213d; --cover-b:#a34775; }
+.mem-cover-purple { --cover-a:#34245c; --cover-b:#7654a1; }
+.mem-cover-blue { --cover-a:#12335d; --cover-b:#326ba3; }
+@media(max-width:767px) {
+ .fcl-book-container { width:calc(100% - 24px); }
+ .fcl-book-hero { padding-top:76px; }
+ .fcl-book-hero-layout { display:grid; grid-template-columns:minmax(0,1fr); padding:18px 0 22px; gap:0; }
+ .fcl-book-hero-content h1 { font-size:clamp(30px,8vw,44px); letter-spacing:0; }
+ .fcl-book-hero-content h1 span { font-size:clamp(20px,5.5vw,30px); }
+ .fcl-book-hero-content > p { font-size:14px; line-height:1.65; }
+ .fcl-book-hero-actions { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:8px; }
+ .fcl-book-primary,.fcl-book-secondary { font-size:12px; padding:10px 8px; min-height:44px; }
+ .fcl-book-stats-section { padding:12px 0 0; border:0; }
+ .fcl-book-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+ .fcl-book-stat,.fcl-book-stat:first-child,.fcl-book-stat + .fcl-book-stat { flex-direction:row; justify-content:flex-start; text-align:left; padding:12px 10px; border:1px solid var(--mem-border); border-radius:14px; background:var(--mem-card); gap:9px; }
+ .fcl-book-stat div > span { font-size:11px; line-height:1.4; }
+ .fcl-book-stat strong { font-size:22px; }
+ .fcl-book-stat-icon { color:var(--mem-accent-ink); width:32px; height:32px; }
+ .fcl-book-workspace-section { padding-top:22px; }
+ .fcl-book-section-heading { gap:8px; }
+ .fcl-book-section-heading h2 { font-size:clamp(19px,5.7vw,26px); }
+ .fcl-book-section-eyebrow { font-size:10px; }
+ .fcl-book-category-scroll { gap:7px; flex-wrap:wrap; }
+ .fcl-book-category-tab { min-height:38px; font-size:12px; }
+ .fcl-book-filter-panel { padding:10px; }
+ .fcl-book-filter-bottom { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+ .fcl-book-search input { font-size:13px; min-height:43px; }
+ .fcl-book-sort select { max-width:112px; min-height:43px; font-size:12px; }
+ .fcl-library-list { max-height:none; overflow:visible; }
+ .fcl-library-list.expanded { max-height:none; }
+ .mem-carousel-track .fcl-library-item,.mem-carousel-track .fcl-book-series-card { position:relative; display:flex; flex-direction:column; justify-content:center; align-items:stretch; gap:12px; padding:24px 22px 24px 30px; min-height:310px; border:1px solid #c7ab70; border-radius:5px 16px 16px 5px; color:#fff; background:linear-gradient(90deg,#0005 0 5px,#fff2 6px 8px,transparent 12px),linear-gradient(145deg,var(--cover-b,#7654a1),var(--cover-a,#34245c) 75%); box-shadow:inset 0 0 0 7px #0002,inset 0 0 0 8px #f5d58e55; text-align:left; overflow-wrap:anywhere; }
+ .mem-carousel-track .fcl-library-item:hover,.mem-carousel-track .fcl-library-item.active { background:linear-gradient(90deg,#0005 0 5px,#fff2 6px 8px,transparent 12px),linear-gradient(145deg,var(--cover-b),var(--cover-a) 75%); }
+ .mem-carousel-track .fcl-library-item-number,.mem-carousel-track .fcl-library-item.active .fcl-library-item-number { width:auto; height:auto; display:flex; justify-content:space-between; color:#f7dda1; background:transparent; border:0; font-size:14px; }
+ .mem-carousel-track .fcl-library-item-main { display:flex; flex-direction:column; gap:8px; min-width:0; }
+ .mem-carousel-track .fcl-library-item-category { color:#f7dda1; font-size:12px; }
+ .mem-carousel-track .fcl-library-item-main > strong { font-size:clamp(21px,6vw,30px); line-height:1.45; color:#fff; display:block; overflow:visible; white-space:normal; }
+ .mem-carousel-track .fcl-library-item-main > small { font-size:13px; color:#e8edf4; white-space:normal; }
+ .mem-carousel-track .fcl-library-item-preview { font-size:13px; color:#e8edf4; line-height:1.6; -webkit-line-clamp:3; }
+ .mem-carousel-track .fcl-library-item-arrow,.mem-carousel-track .fcl-library-item.active .fcl-library-item-arrow,.mem-carousel-track .fcl-library-item:hover .fcl-library-item-arrow { width:100%; height:auto; padding:9px 0 0; display:flex; justify-content:space-between; border-top:1px solid #ffffff50; background:transparent; color:#fff; border-radius:0; font-size:13px; }
+ .mem-carousel-track .fcl-book-series-card h3 { font-size:24px; color:#fff; overflow-wrap:anywhere; }
+ .mem-carousel-track .fcl-book-series-card p,.mem-carousel-track .fcl-book-series-top,.mem-carousel-track .fcl-book-series-footer { color:#f1e8ff; }
+ .mem-carousel-track .fcl-library-item.active::before { background:#86efac; }
+ .fcl-library-list.expanded .fcl-library-item-arrow > span { display:none; }
+ .fcl-library-list.expanded .fcl-library-item-number { height:auto; flex-direction:column; gap:4px; padding:5px; }
+ .fcl-library-list.expanded .fcl-library-item-main > strong { font-size:15px; white-space:normal; }
+ .fcl-reader-toolbar { flex-wrap:wrap; gap:6px; padding:8px 10px; padding-top:max(8px,env(safe-area-inset-top)); }
+ .fcl-reader-toolbar-left { min-width:0; flex:1 1 auto; }
+ .fcl-reader-toolbar-right { flex:0 1 auto; gap:5px; flex-wrap:wrap; }
+ .fcl-reader-toolbar-brand strong { font-size:10px; }
+ .fcl-reader-toolbar-brand small,.fcl-reader-brand-icon { display:none; }
+ .fcl-reader-icon-button,.fcl-reader-mobile-close,.fcl-reader-mobile-back { width:36px; height:36px; flex-shrink:0; }
+ .fcl-reader-paper { padding:18px 15px 28px; overflow-wrap:anywhere; }
+ .fcl-reader-title-section h2 { font-size:24px; line-height:1.45; }
+ .fcl-reader-author-row,.fcl-reader-summary p { font-size:13px; }
+ .fcl-reader-footer { flex-shrink:0; gap:6px; }
+ .fcl-reader-nav-button { padding:8px; min-height:42px; }
+ .fcl-reader-navigation-center { flex-shrink:0; }
+ .fcl-reader-progress > span { background:linear-gradient(90deg,#16a34a,#84cc16); }
+ .fcl-book-bottom-note { flex-wrap:wrap; gap:8px; }
+ .fcl-library-footer button { font-size:12px; color:var(--mem-accent-ink); min-height:40px; }
+ .fcl-reader-summary p { line-height:1.8; }
+ .fcl-book-reader.mobile-open { max-width:100vw; }
+ .fcl-book-series-area,.fcl-book-library,.fcl-book-workspace,.fcl-book-main-area { min-width:0; }
+}
+`;
+const PAGE_STYLES = MEMORY_BOOK_STYLES + SPEECH_STYLES + STADIUM_MOBILE_STYLES;

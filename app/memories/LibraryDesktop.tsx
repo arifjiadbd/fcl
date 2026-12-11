@@ -2289,4 +2289,34 @@ const PC_STYLES = `
     transition-delay: 0ms !important;
   }
 }
+
+/* FCL Stadium Library — preserve coloured leather spines and reading animation */
+.pc-container { width:min(100% - 48px,1720px); }
+.pc-hero { padding:92px 0 30px; background:linear-gradient(100deg,rgba(3,15,31,.94),rgba(6,32,43,.72)),url('/fcl-header-stadium.webp') center 40%/cover no-repeat; }
+.pc-hero-text h1,.pc-hero-text p { color:#f1f5f9; }
+.pc-eyebrow { color:#dcfce7; background:#081c2c; border:1px solid #347a5c; border-radius:30px; padding:7px 12px; }
+.pc-live-dot { background:#4ade80; }
+.pc-hero-text h1 span { background-image:linear-gradient(100deg,#6ee7b7,#bef264,#34d399,#6ee7b7); background-size:220% 100%; animation:memTitleGlow 8s linear infinite; }
+.pc-hero-text p { font-size:15px; }
+.pc-plate { background:linear-gradient(145deg,#102b42ed,#07172bed); border-color:#38705d; }
+.pc-plate strong { color:#eafff2; }
+.pc-plate span { color:#ccdde8; font-size:13px; }
+.pc-plate:nth-child(1) { color:#6ee7b7; }.pc-plate:nth-child(2) { color:#93c5fd; }.pc-plate:nth-child(3) { color:#c4b5fd; }
+.pc-room { background:linear-gradient(180deg,var(--mem-secondary),var(--mem-bg)); }
+.pc-section-eyebrow { color:var(--mem-accent-ink); }
+.pc-btn.primary,.pc-cat.active,.pc-sort button.active { background:linear-gradient(120deg,#047857,#15803d); border-color:#34d399; color:white; }
+.pc-controls { border-color:var(--mem-border); backdrop-filter:blur(16px); }
+.pc-cat { font-size:13px; }.pc-sort button { font-size:12px; }.pc-search input { font-size:14px; }
+.pc-case { background:linear-gradient(145deg,#173b42,#10243b 50%,#08192b); border:1px solid #497966; box-shadow:0 24px 60px #0004,inset 0 1px #b8e7cc55; }
+.pc-case-inner { background:radial-gradient(ellipse at 50% 0,#315b4d88,transparent 60%),linear-gradient(180deg,#0b2337,#071624); }
+.pc-shelf-board { background:linear-gradient(180deg,#c7ab70,#786443 22%,#2c5148 25%,#122c35); box-shadow:0 12px 20px #0007,inset 0 1px #fff5; }
+.pc-shelf-books { min-height:265px; }
+.pc-spine-title { font-size:14px; }.pc-spine.series .pc-spine-title { font-size:15px; }.pc-spine-author { font-size:11px; }
+.pc-shelf-books:has(.pc-skeleton) { overflow:hidden; }
+.pc-overlay { --bk-h:min(690px,calc(100dvh - 112px)); padding-top:36px; }
+.pc-overlay-close { top:12px; }
+.fcl-memory-light .pc-case { background:linear-gradient(145deg,#d5e9df,#b6cec5); }
+.fcl-memory-light .pc-case-top,.fcl-memory-light .pc-more { color:#173f32; text-shadow:none; }
+.fcl-memory-light .pc-more { background:#f4faf6; border-color:#7ca996; }
+@media(min-width:768px) and (max-width:1100px) { .pc-hero {padding-top:90px;} .pc-container {width:calc(100% - 28px);} .pc-controls {position:static;} .pc-sort {flex-wrap:wrap;max-width:100%;} }
 `;
