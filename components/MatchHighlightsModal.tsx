@@ -459,10 +459,11 @@ async function renderScorecardPng(d: ScorecardInput): Promise<Blob> {
     const tx = X0 + 4 + ls + 12;
     const w1 = T('FCL', tx, y + h * .56, { size: h * .56, w: 900, italic: true, color: P.text, glow: dark ? P.cyan : undefined, blur: 14 });
     const w2 = T('ONLINE', tx + w1 + 10, y + h * .56, { size: h * .50, w: 800, italic: true, color: P.cyan, glow: dark ? P.cyan : undefined, blur: 12 });
-    T('OFFICIAL FACEBOOK CRICKET LEAGUE APP', tx + 2, y + h * .80, { size: h * .15, w: 700, color: P.muted, max: 360 });
+    const brandW = w1 + 10 + w2;
+    const w3 = T('OFFICIAL FACEBOOK CRICKET LEAGUE APP', tx + 2, y + h * .80, { size: h * .15, w: 700, color: P.muted, max: Math.min(360, brandW - 2), min: 6 });
     // Two-line brand slogan, immediately beside FCL ONLINE.
     const pw = Math.min(190, h * 2.3), ph = Math.min(46, h * .56), px = X0 + IW - pw - 4, py = y + (h - ph) / 2;
-    const dx = tx + w1 + 10 + w2 + 16;
+    const dx = tx + Math.max(brandW, 2 + w3) + 16;
     c.save(); c.strokeStyle = dark ? '#4196c8' : '#237ca7'; c.lineWidth = 1.7;
     c.beginPath(); c.moveTo(dx, y + h * .22); c.lineTo(dx, y + h * .77); c.stroke(); c.restore();
     const sx = dx + 14, sloganMax = Math.max(30, px - sx - 16);
