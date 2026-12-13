@@ -1497,3 +1497,435 @@
 .modal[data-performance='lite'] .stadium :global(.fcl-flipping .fcl-face-0){animation:fclFaceHeads 3.2s linear both!important}
 .modal[data-performance='lite'] .stadium :global(.fcl-flipping .fcl-face-1){animation:fclFaceTails 3.2s linear both!important}
 .modal[data-performance='lite'] .stadium :global(.fcl-landed){animation:v81-land .75s cubic-bezier(.2,.7,.2,1) both!important}
+
+
+/* =====================================================================
+   V4 VISUAL POLISH: Toss layout, Layout 1 format fit, Opening 3D flags,
+   Innings Countdown HUD, Layout 2 floating-panel theme sync, Scoring emblem
+   ===================================================================== */
+
+/* 1. Toss Result: balanced lift above bottom, clean gap below coin, footnote bottom-right */
+.modal .stadium :global(.fcl-opening-5) {
+  grid-template-rows: auto minmax(0, 1fr) auto !important;
+  align-content: center;
+  gap: clamp(4px, 1.4cqh, 14px) !important;
+  padding: clamp(6px, 1.8cqh, 18px) clamp(8px, 2.4cqw, 28px) clamp(18px, 4.8cqh, 40px) !important;
+}
+.modal .stadium :global(.fcl-opening-5 > .fcl-coin-flight) {
+  max-height: 31cqh !important;
+  transform: none !important;
+}
+.modal .stadium :global(.fcl-opening-5 > .fcl-toss-result) {
+  width: min(86%, 720px) !important;
+  margin: 0 !important;
+  padding: clamp(6px, 1.5cqh, 16px) clamp(10px, 2.2cqw, 26px) !important;
+}
+.modal .stadium :global(.fcl-toss .fcl-toss-footnote) {
+  position: absolute !important;
+  right: clamp(8px, 1.8cqw, 18px);
+  bottom: clamp(4px, 1.1cqh, 10px);
+  font-size: clamp(6.5px, 1.45cqh, 12px) !important;
+  opacity: .76;
+  letter-spacing: .06em;
+  text-align: right;
+  margin: 0 !important;
+  pointer-events: none;
+}
+
+/* 2. Layout 1: prevent format box (T20+, ODI, etc.) from clipping/ellipsis */
+.modal .stadium :global(.fcl-tv-strip.fcl-premium-strip) {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 2.45fr) minmax(56px, .68fr) minmax(0, 1.2fr) minmax(0, 2.25fr);
+}
+.modal .stadium :global(.fcl-premium-strip .fcl-tv-format) {
+  padding: 4px 5px;
+}
+.modal .stadium :global(.fcl-premium-strip .fcl-tv-format strong) {
+  font-size: 1.32em;
+  line-height: 1.05;
+}
+.modal .stadium :global(.fcl-premium-strip .fcl-tv-format small) {
+  font-size: clamp(7.5px, .82em, 13px);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+  line-height: 1.1;
+  text-align: center;
+}
+
+/* 3. Match Opening Faceoff: 3D corner team flags matching each card */
+.stadium :global(.v8-face-card) {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.stadium :global(.v8-face-card span) {
+  position: relative;
+  z-index: 2;
+}
+.stadium :global(.v8-face-flag) {
+  position: absolute;
+  top: 50%;
+  width: clamp(46px, 9cqw, 118px);
+  height: clamp(46px, 9cqw, 118px);
+  object-fit: contain;
+  opacity: .34;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .55));
+}
+.stadium :global(.v8-face-l .v8-face-flag) {
+  left: -8px;
+  transform: translateY(-50%) rotate(-12deg) perspective(240px) rotateY(16deg);
+}
+.stadium :global(.v8-face-r .v8-face-flag) {
+  right: -8px;
+  transform: translateY(-50%) rotate(12deg) perspective(240px) rotateY(-16deg);
+}
+
+/* 4. Innings Start Countdown: clean, non-overlapping broadcast HUD */
+.inningsCountdown {
+  background: radial-gradient(ellipse at center, #0e4a78f2 0%, #051833fa 52%, #020918fc 90%);
+}
+.countdownRings {
+  width: min(36cqw, 60cqh) !important;
+  border: 2.5px solid rgba(83, 223, 255, .52) !important;
+  box-shadow: 0 0 50px rgba(0, 170, 255, .42), inset 0 0 30px rgba(0, 170, 255, .22) !important;
+}
+.countdownRings:before {
+  inset: 10% !important;
+  border: 2px dashed rgba(255, 219, 126, .62) !important;
+}
+.countdownRings:after {
+  inset: -9% !important;
+  border: 1.5px solid rgba(87, 226, 255, .3) !important;
+}
+.countdownContent {
+  height: 100%;
+  justify-content: space-between !important;
+  padding: clamp(10px, 5cqh, 38px) clamp(12px, 4cqw, 36px) !important;
+  gap: clamp(4px, 1.6cqh, 14px) !important;
+}
+.countdownContent small {
+  padding: clamp(3px, .8cqh, 7px) clamp(10px, 2cqw, 20px);
+  border-radius: 999px;
+  background: rgba(4, 22, 46, .78);
+  border: 1px solid rgba(110, 225, 255, .45);
+  font-size: clamp(9px, 2.7cqh, 20px) !important;
+  letter-spacing: .14em;
+}
+.countdownContent span {
+  font-size: clamp(12px, 4.2cqh, 32px) !important;
+  max-width: 88%;
+  line-height: 1.1;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, .85);
+}
+.countdownNumber {
+  font-size: clamp(42px, 28cqh, 210px) !important;
+  margin: auto 0;
+}
+.countdownStart {
+  font-size: clamp(24px, 13cqh, 102px) !important;
+  margin: auto 0;
+}
+.countdownContent em {
+  padding: clamp(3px, .8cqh, 7px) clamp(12px, 2.2cqw, 22px);
+  border-radius: 999px;
+  background: rgba(4, 22, 46, .72);
+  border: 1px solid rgba(255, 216, 120, .38);
+  font-size: clamp(8.5px, 2.5cqh, 17px) !important;
+  color: #ffe6a3 !important;
+}
+
+/* 5. Layout 2 Theme Sync for AT THE SAME STAGE & Floating Commentary */
+.modal .stadium[data-score-layout='layout2'] .sameStageBox.floatPanel,
+.modal .stadium[data-score-layout='layout2'] .stageCommentary.floatPanel {
+  border-color: var(--l2-border, #5cf09d) !important;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--l2-bg1, #006134) 88%, #020810), color-mix(in srgb, var(--l2-dark, #004222) 92%, #020810)) !important;
+  box-shadow: 0 18px 42px -16px rgba(0, 0, 0, .75), inset 0 1px 0 rgba(255, 255, 255, .18) !important;
+}
+.modal .stadium[data-score-layout='layout2'] .sameStageBox .floatHeader,
+.modal .stadium[data-score-layout='layout2'] .stageCommentary .floatHeader {
+  background: linear-gradient(90deg, var(--l2-bg0, #009652), var(--l2-bg1, #006134)) !important;
+  border-bottom-color: var(--l2-border, #5cf09d) !important;
+  color: #ffffff !important;
+}
+.modal .stadium[data-score-layout='layout2'] .sameStageBox .floatHeader button,
+.modal .stadium[data-score-layout='layout2'] .stageCommentary .floatHeader button,
+.modal .stadium[data-score-layout='layout2'] .sameStageBox .commentOptions button,
+.modal .stadium[data-score-layout='layout2'] .stageCommentary .commentOptions button {
+  background: color-mix(in srgb, var(--l2-dark, #004222) 85%, #000) !important;
+  border-color: var(--l2-border, #5cf09d) !important;
+  color: #ffffff !important;
+}
+.modal .stadium[data-score-layout='layout2'] .sameStageBox .commentOptions button[aria-pressed='true'],
+.modal .stadium[data-score-layout='layout2'] .stageCommentary .commentOptions button[aria-pressed='true'] {
+  background: var(--l2-accent, #f7d046) !important;
+  color: #0e1a12 !important;
+  border-color: #ffffff !important;
+}
+.modal .stadium[data-score-layout='layout2'] .sameStageGrid > div {
+  background: color-mix(in srgb, var(--l2-dark, #004222) 78%, #000) !important;
+  border-color: color-mix(in srgb, var(--l2-border, #5cf09d) 65%, transparent) !important;
+}
+.modal .stadium[data-score-layout='layout2'] .sameStageBox small,
+.modal .stadium[data-score-layout='layout2'] .sameStageGrid span {
+  color: var(--l2-accent, #f7d046) !important;
+}
+.modal .stadium[data-score-layout='layout2'] .stageCommentaryRow b {
+  color: var(--l2-accent, #f7d046) !important;
+}
+
+/* 6. Scoring Areas: larger highlighted emblem with team short name */
+.scoringEmblemBox {
+  position: relative;
+  width: clamp(46px, 9.2cqh, 92px);
+  height: clamp(46px, 9.2cqh, 92px);
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  z-index: 3;
+  margin-right: -12px;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .7));
+}
+.scoringEmblem {
+  width: 100% !important;
+  height: 100% !important;
+  margin-right: 0 !important;
+}
+.scoringEmblemCode {
+  position: absolute;
+  font-size: clamp(9px, 1.85cqh, 19px);
+  font-weight: 950;
+  color: #ffffff;
+  letter-spacing: .04em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .95);
+  pointer-events: none;
+  margin-top: 2px;
+}
+
+
+/* =====================================================================
+   V5: FCL SPORTS HD channel bug, top-left action buttons, 3D opening
+   flags with short names, and Layout 2 theme sync for HVM & Presentation
+   ===================================================================== */
+
+/* Top-left: REPLAY · FCL SPORTS + Window Action Buttons */
+.modal .stadium .replayLabel {
+  top: 10px;
+  left: 10px;
+  right: auto;
+}
+.modal .stadium .stageWindowActions {
+  top: 44px;
+  left: 10px;
+  right: auto !important;
+  flex-wrap: wrap;
+}
+.stageOnly .stadium .stageWindowActions {
+  top: max(46px, calc(env(safe-area-inset-top) + 38px));
+  left: max(10px, env(safe-area-inset-left));
+  right: auto !important;
+}
+@media (max-width: 700px) {
+  .modal .stadium .stageWindowActions {
+    top: 32px;
+    left: 6px;
+  }
+}
+
+/* Top-right: FCL SPORTS / HD Channel Bug */
+.channelBug {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, rgba(4, 18, 38, .82), rgba(10, 42, 74, .76));
+  border: 1px solid rgba(110, 225, 255, .42);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
+  pointer-events: none;
+  user-select: none;
+}
+.channelBug b {
+  font-size: clamp(10px, 1.25cqw, 18px);
+  font-weight: 950;
+  font-style: italic;
+  letter-spacing: .06em;
+  color: #ffffff;
+  text-shadow: 0 1px 6px rgba(46, 230, 255, .6);
+}
+.channelBug small {
+  margin-top: 2px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #ff3d57, #c91832);
+  color: #ffffff;
+  font-size: clamp(7px, .72cqw, 10px);
+  font-weight: 950;
+  letter-spacing: .12em;
+}
+.stadium[data-presentation='true'] .channelBug {
+  visibility: hidden;
+}
+
+/* Match Opening Faceoff: Prominent 3D flags with bold team short name */
+.stadium :global(.v8-face-flag-wrap) {
+  position: absolute;
+  top: 50%;
+  width: clamp(44px, 7.6cqw, 98px);
+  height: clamp(44px, 7.6cqw, 98px);
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  pointer-events: none;
+  font-style: normal;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, .6));
+}
+.stadium :global(.v8-face-l .v8-face-flag-wrap) {
+  left: 6px;
+  transform: translateY(-50%) perspective(260px) rotateY(14deg) rotate(-5deg);
+}
+.stadium :global(.v8-face-r .v8-face-flag-wrap) {
+  right: 6px;
+  transform: translateY(-50%) perspective(260px) rotateY(-14deg) rotate(5deg);
+}
+.stadium :global(.v8-face-flag-wrap .v8-face-flag) {
+  position: static !important;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: .92 !important;
+  transform: none !important;
+}
+.stadium :global(.v8-face-flag-wrap u) {
+  position: absolute;
+  text-decoration: none;
+  font-size: clamp(9px, 1.35cqw, 18px);
+  font-weight: 950;
+  color: #ffffff;
+  letter-spacing: .04em;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, .95);
+  margin-top: 2px;
+}
+
+/* Layout 2 Theme Sync for HVM (chaseHype) & Presentation Area */
+.modal .stadium[data-score-layout='layout2'] .chaseHype {
+  border-color: var(--l2-accent, #f7d046) !important;
+  background: radial-gradient(ellipse at top, var(--l2-bg0, #009652), var(--l2-dark, #004222) 72%) !important;
+  box-shadow: 0 0 34px color-mix(in srgb, var(--l2-accent, #f7d046) 45%, transparent) !important;
+}
+.modal .stadium[data-score-layout='layout2'] .chaseHype small,
+.modal .stadium[data-score-layout='layout2'] .hypeNumbers strong {
+  color: var(--l2-accent, #f7d046) !important;
+}
+.modal .stadium[data-score-layout='layout2'] .hypeProgress {
+  background: var(--l2-accent, #f7d046) !important;
+}
+.modal .stadium[data-score-layout='layout2'] .presentationCue,
+.modal .stadium[data-score-layout='layout2'] .presentationSummaryCard,
+.modal .stadium[data-score-layout='layout2'] .premiumResult {
+  border-color: var(--l2-accent, #f7d046) !important;
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--l2-bg0, #009652) 65%, #04101f), color-mix(in srgb, var(--l2-dark, #004222) 88%, #020812) 76%) !important;
+  box-shadow: 0 22px 55px rgba(0, 0, 0, .55), 0 0 30px color-mix(in srgb, var(--l2-border, #5cf09d) 35%, transparent) !important;
+}
+.modal .stadium[data-score-layout='layout2'] :global(.v8-celebration) {
+  border-color: var(--l2-accent, #f7d046) !important;
+  background: linear-gradient(125deg, var(--l2-dark, #004222), var(--l2-bg0, #009652)) !important;
+}
+
+
+/* =====================================================================
+   V6: Opening FCL Logo Hero Focus, Scoring Areas Big Flag + Short Name,
+   and AT THE SAME STAGE safe clearance below top-left action buttons
+   ===================================================================== */
+
+/* 1. Opening Screen: Larger FCL Logo with behind-logo rays/ring animation + larger team names */
+.stadium :global(.v8-logo-stage) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(58px, 12cqh, 118px);
+  height: clamp(58px, 12cqh, 118px);
+  margin-bottom: 2px;
+}
+.stadium :global(.v8-logo-rays) {
+  position: absolute;
+  inset: -42%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, transparent 0deg 18deg, rgba(66, 224, 255, .28) 20deg 26deg, transparent 28deg 45deg);
+  mask-image: radial-gradient(circle, #000 28%, transparent 72%);
+  -webkit-mask-image: radial-gradient(circle, #000 28%, transparent 72%);
+  animation: v6LogoSpin 14s linear infinite;
+  pointer-events: none;
+}
+.stadium :global(.v8-logo-ring) {
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
+  border: 2px solid rgba(112, 232, 255, .65);
+  box-shadow: 0 0 24px rgba(46, 230, 255, .55), inset 0 0 14px rgba(255, 214, 102, .35);
+  animation: v6LogoPulse 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.stadium :global(.v8-logo-hero) {
+  position: relative;
+  z-index: 2;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  object-fit: contain;
+  filter: drop-shadow(0 0 18px rgba(69, 223, 255, .85)) !important;
+}
+.stadium :global(.v8-faceoff b) {
+  font-size: clamp(14px, 3.6cqw, 58px) !important;
+  font-weight: 950 !important;
+  letter-spacing: .03em;
+}
+@keyframes v6LogoSpin { to { transform: rotate(360deg); } }
+@keyframes v6LogoPulse { 0%, 100% { transform: scale(1); opacity: .75; } 50% { transform: scale(1.09); opacity: 1; } }
+
+/* 2. Scoring Areas: Larger emblem half-overlapping the banner with bold team short name */
+.scoringBanner {
+  align-items: center;
+  overflow: visible !important;
+}
+.scoringEmblemBox {
+  width: clamp(64px, 12.8cqh, 122px) !important;
+  height: clamp(64px, 12.8cqh, 122px) !important;
+  margin-right: clamp(-34px, -4.2cqh, -20px) !important;
+  z-index: 5 !important;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .78)) !important;
+}
+.scoringTitleBar {
+  padding-left: clamp(32px, 5.2cqh, 54px) !important;
+}
+.scoringEmblemCode {
+  position: absolute !important;
+  z-index: 6 !important;
+  font-size: clamp(12px, 2.5cqh, 26px) !important;
+  font-weight: 950 !important;
+  color: #ffffff !important;
+  letter-spacing: .04em !important;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .98), 0 0 8px rgba(0, 0, 0, .7) !important;
+}
+
+/* 3. AT THE SAME STAGE: push below top-left REPLAY + action buttons in ALL views */
+.modal .stadium .sameStageBox.floatPanel {
+  top: 86px;
+}
+.stageOnly .stadium .sameStageBox.floatPanel {
+  top: 94px;
+}
+@media (max-width: 700px) {
+  .modal .stadium .sameStageBox.floatPanel {
+    top: 66px;
+  }
+  .stageOnly .stadium .sameStageBox.floatPanel {
+    top: 84px;
+  }
+}

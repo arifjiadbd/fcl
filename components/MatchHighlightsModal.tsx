@@ -173,7 +173,7 @@ function dismissalShort(ball: ReplayBall, match: ReplayMatch) {
 }
 
 type FloatLayout = { x?: number; y?: number; w?: number; h?: number; collapsed?: boolean; size?: "S" | "M" | "L"; glass?: boolean };
-function FloatingStagePanel({ title, className, layout, update, children }: { title: string; className: string; layout: FloatLayout; update: (v: FloatLayout) => void; children: ReactNode }) {
+function FloatingStagePanel({ title, className, layout, update, extraOptions, children }: { title: string; className: string; layout: FloatLayout; update: (v: FloatLayout) => void; extraOptions?: ReactNode; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const isCommentary = className === styles.stageCommentary;
@@ -208,7 +208,7 @@ function FloatingStagePanel({ title, className, layout, update, children }: { ti
     <div className={styles.floatHeader} onPointerDown={e=>start(e)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
       <span title="Drag to move">⠿ {title}</span><button type="button" onClick={()=>{const el=panel.current;const parent=el?.offsetParent as HTMLElement|null; if(el&&parent&&parent.clientWidth&&parent.clientHeight){const w=layout.collapsed?Math.max(el.offsetWidth,layout.w?layout.w*parent.clientWidth:parent.clientWidth*.28):el.offsetWidth;const h=layout.collapsed?Math.max(70,layout.h?layout.h*parent.clientHeight:parent.clientHeight*.35):32;update({...layout,x:clamp(el.offsetLeft,0,parent.clientWidth-w)/parent.clientWidth,y:clamp(el.offsetTop,0,parent.clientHeight-h)/parent.clientHeight,collapsed:!layout.collapsed});}else update({...layout,collapsed:!layout.collapsed});}} aria-expanded={!layout.collapsed} aria-label={`${layout.collapsed?'Restore':'Minimize'} ${title}`}>{layout.collapsed?'+':'−'}</button><button type="button" title="Reset position and size" aria-label={`Reset ${title}`} onClick={()=>update({collapsed:layout.collapsed,size:layout.size,glass:layout.glass})}>↺</button>
     </div>
-    {!layout.collapsed&&<>{(isCommentary||className===styles.sameStageBox)&&<div className={styles.commentOptions}><span>SIZE</span>{(["S","M","L"] as const).map(size=><button key={size} type="button" aria-pressed={(layout.size||"M")===size} onClick={()=>update({...layout,size,w:undefined,h:undefined})}>{size}</button>)}<button type="button" aria-pressed={!!layout.glass} onClick={()=>update({...layout,glass:!layout.glass})}>◇ Glass</button></div>}<div ref={bodyRef} className={styles.floatBody}>{children}</div><div className={styles.floatResize} role="presentation" title="Drag to resize" onPointerDown={e=>start(e,true)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>◢</div></>}
+    {!layout.collapsed&&<>{(isCommentary||className===styles.sameStageBox)&&<div className={styles.commentOptions}><span>SIZE</span>{(["S","M","L"] as const).map(size=><button key={size} type="button" aria-pressed={(layout.size||"M")===size} onClick={()=>update({...layout,size,w:undefined,h:undefined})}>{size}</button>)}<button type="button" aria-pressed={!!layout.glass} onClick={()=>update({...layout,glass:!layout.glass})}>◇ Glass</button>{extraOptions}</div>}<div ref={bodyRef} className={styles.floatBody}>{children}</div><div className={styles.floatResize} role="presentation" title="Drag to resize" onPointerDown={e=>start(e,true)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>◢</div></>}
   </div>;
 }
 
@@ -990,6 +990,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     return () => window.clearInterval(t);
   }, [open, scoreLayout]);
   const [scoringAreaDoneAt, setScoringAreaDoneAt] = useState(-1);
+  const [batterPopDoneAt, setBatterPopDoneAt] = useState(-1);
+  const [bowlCardDoneAt, setBowlCardDoneAt] = useState(-1);
   const [tab, setTab] = useState<ScoreTab>('all');
   const [viewInnings, setViewInnings] = useState<ViewInnings>('live');
   const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
@@ -1000,7 +1002,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [breakReady,setBreakReady]=useState(false);
   const [openingReady,setOpeningReady]=useState(false);
   const [hypeEnabled,setHypeEnabled]=useState(true);
-  useEffect(()=>{setEventDoneAt(-1);setHypeDoneAt(-1);setMilestoneProgress({position:-1,index:0});setScoringAreaDoneAt(-1);setBreakReady(false);setOpeningReady(false);},[position,match.id,open]);
+  useEffect(()=>{setEventDoneAt(-1);setHypeDoneAt(-1);setMilestoneProgress({position:-1,index:0});setScoringAreaDoneAt(-1);setBatterPopDoneAt(-1);setBowlCardDoneAt(-1);setBreakReady(false);setOpeningReady(false);},[position,match.id,open]);
   const eventPending=position>0 && !skipResult && eventDoneAt!==position;
   const currentMilestones=useMemo(()=>position>0&&balls[position-1]?milestoneAt(balls[position-1],balls,match):[],[position,balls,match]);
   const milestoneIndex=milestoneProgress.position===position?milestoneProgress.index:0;
@@ -1011,6 +1013,12 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const scoringAreaEligible = !!(scoringAreaBall && !skipResult && (scoringAreaBall.creditedRuns ?? scoringAreaBall.runs) > 0 && scoringAreaBall.batterRuns >= 30 && Math.floor((scoringAreaBall.batterRuns - (scoringAreaBall.creditedRuns ?? scoringAreaBall.runs)) / 10) < Math.floor(scoringAreaBall.batterRuns / 10));
   const scoringAreaActive = scoringAreaEligible && !eventPending && !milestoneActive && scoringAreaDoneAt !== position;
   useEffect(() => { if (!open || !playing || !scoringAreaActive) return; const t = window.setTimeout(() => setScoringAreaDoneAt(position), 4200); return () => window.clearTimeout(t); }, [open, playing, scoringAreaActive, position]);
+  const batterPopEligible = !!(scoringAreaBall && !skipResult && (scoringAreaBall.creditedRuns ?? scoringAreaBall.runs) > 0 && scoringAreaBall.batterRuns >= 15 && Math.floor((scoringAreaBall.batterRuns - (scoringAreaBall.creditedRuns ?? scoringAreaBall.runs)) / 15) < Math.floor(scoringAreaBall.batterRuns / 15));
+  const batterPopActive = batterPopEligible && !eventPending && !milestoneActive && !scoringAreaActive && batterPopDoneAt !== position;
+  useEffect(() => { if (!open || !playing || !batterPopActive) return; const t = window.setTimeout(() => setBatterPopDoneAt(position), 3600); return () => window.clearTimeout(t); }, [open, playing, batterPopActive, position]);
+  const bowlCardEligible = !!(scoringAreaBall && !skipResult && scoringAreaBall.legal && scoringAreaBall.legalBalls >= 12 && scoringAreaBall.legalBalls % 12 === 0 && !scoringAreaBall.wicket);
+  const bowlCardActive = bowlCardEligible && !eventPending && !milestoneActive && !scoringAreaActive && !batterPopActive && bowlCardDoneAt !== position;
+  useEffect(() => { if (!open || !playing || !bowlCardActive) return; const t = window.setTimeout(() => setBowlCardDoneAt(position), 3800); return () => window.clearTimeout(t); }, [open, playing, bowlCardActive, position]);
   const startBoundary=position===0?0:position===firstLength&&firstLength>0&&firstLength<balls.length?firstLength:-1;
   const breakWaiting=startBoundary===firstLength && firstLength>0 && !breakReady && !eventPending && !milestoneActive && !skipResult;
   useEffect(()=>{if(!open||!playing||!breakWaiting)return;const t=window.setTimeout(()=>setBreakReady(true),4600);return()=>window.clearTimeout(t);},[open,playing,breakWaiting]);
@@ -1561,7 +1569,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const activeTickerMode = l2TickerModes[tickerIdx % l2TickerModes.length];
 
   const stadiumView = (
-    <div data-performance={performanceLevel} data-presentation={presentationSequenceActive} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
+    <div data-performance={performanceLevel} data-presentation={presentationSequenceActive} data-score-layout={scoreLayout} style={scoreLayout === 'layout2' ? ({ '--l2-bg0': batShape.bg0, '--l2-bg1': batShape.bg1, '--l2-dark': batShape.dark, '--l2-accent': batShape.accent, '--l2-border': batShape.border, '--l2-bowl0': bowlShape.bg0, '--l2-bowl1': bowlShape.bg1 } as React.CSSProperties) : undefined} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
             <div className={styles.stageWindowActions}>
               <button type="button" className={styles.optimizeButton} aria-pressed={performanceProfile==='lite'} title="Optimize graphics: force Lite / return to Auto" onClick={toggleOptimize}>⚡ {performanceLevel.toUpperCase()}</button>
               {!(presentationSequenceActive) && (stageMode!=='normal'||fullScreen) && <button type="button" className={styles.dockToggle} onClick={()=>{const next=!stageControlsVisible;setStageControlsVisible(next);setStageOptions(next);}} aria-expanded={stageControlsVisible} title={stageControlsVisible?'Hide replay settings':'Open replay settings and controls'}>{stageControlsVisible?'⌄ Hide':'⚙ Settings'}</button>}
@@ -1577,8 +1585,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             <div className={styles.stadiumScan} />
             {ppActive && ppIntro && nextPpBall && <div key={ppKey} className={`${styles.ppSplash} ${nextPpMode?.startsWith('bat')?styles.ppBat:styles.ppBowl} ${nextPpMode?.endsWith('spp')?styles.ppSuper:''}`} role="status"><div className={styles.ppSweep}/><small>FCL LIVE TV · OVER {nextPpBall.overIndex+1}</small><b>{ppIntro.hype}</b><strong>{ppIntro.label}</strong><span>{ppIntro.rule}</span><em>{ppIntro.outro}</em><i className={styles.ppTimer}/></div>}
             {!lightweight && burstClass && <div key={`burst-${position}`} className={`${styles.burst} ${burstClass}`} />}
-            {!presentationSequenceActive && <span className={styles.replayLabel}><span className={styles.liveDot} /> REPLAY · FCL LIVE TV</span>}
-            {!presentationSequenceActive && <span className={styles.simulatedLabel}>VIRTUAL BROADCAST · NOT LIVE FOOTAGE</span>}
+            {!presentationSequenceActive && <span className={styles.replayLabel}><span className={styles.liveDot} /> REPLAY · FCL SPORTS</span>}
+            {!presentationSequenceActive && <span className={styles.channelBug} aria-label="FCL Sports HD"><b>FCL SPORTS</b><small>HD</small></span>}
             {position === 0 && !ended && tossPhase === 0 && <div className={styles.introCard}>
               <span>FCL NATIONAL CRICKET GROUND</span>
               <strong>{match.innings[0].team} VS {match.innings[1].team}</strong>
@@ -1586,11 +1594,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             </div>}
 
             {position === 0 && !ended && tossPhase >= 1 && tossPhase <= 6 && <div className={`fcl-toss fcl-opening-${tossPhase}`} role="status"><div className={styles.tossEffects} aria-hidden="true">{Array.from({length:lightweight?0:performanceLevel==='high'?4:12},(_,i)=><i key={i} style={{left:`${8+(i*37)%85}%`,top:`${6+(i*23)%88}%`,animationDelay:`${i*.13}s`}}/>)}</div>
-              {tossPhase === 1 ? <div className="v8-opening"><img src="/fcl-logo.png" alt="FCL"/><small>FCL LIVE TV · {specialTitle || 'MATCH PRESENTATION'}</small><div className="v8-faceoff"><b>{match.innings[0].team}</b><em>VS</em><b>{match.innings[1].team}</b></div><div className="v8-meta">{dateText(match.date)} · {match.startTime||'—'} · {match.format||'CRICKET'} · {limit} OVERS</div><small>{match.venue||'Venue not recorded'}</small><p>{lang==='bn'?'স্বাগতম! আজকের এই দুর্দান্ত ক্রিকেট লড়াইয়ের প্রতিটি বল উপভোগ করুন।':'Ladies and gentlemen, welcome! Two teams, one battlefield. Enjoy every thrilling moment!'}</p></div> : tossPhase <= 5 ? <>
-              <small className="fcl-toss-kicker">OFFICIAL MATCH TOSS · FCL SILVER COIN</small>
+              {tossPhase === 1 ? <div className="v8-opening"><div className="v8-logo-stage"><span className="v8-logo-rays" aria-hidden="true" /><span className="v8-logo-ring" aria-hidden="true" /><img src="/fcl-logo.png" alt="FCL" className="v8-logo-hero" /></div><small>FCL SPORTS · {specialTitle || 'MATCH PRESENTATION'}</small><div className="v8-faceoff"><b className="v8-face-card v8-face-l"><span>{match.innings[0].team}</span></b><em>VS</em><b className="v8-face-card v8-face-r"><span>{match.innings[1].team}</span></b></div><div className="v8-meta">{dateText(match.date)} · {match.startTime||'—'} · {match.format||'CRICKET'} · {limit} OVERS</div><small>{match.venue||'Venue not recorded'}</small><p>{lang==='bn'?'স্বাগতম! আজকের এই দুর্দান্ত ক্রিকেট লড়াইয়ের প্রতিটি বল উপভোগ করুন।':'Ladies and gentlemen, welcome! Two teams, one battlefield. Enjoy every thrilling moment!'}</p></div> : tossPhase <= 5 ? <>
+              <small className="fcl-toss-kicker">OFFICIAL MATCH TOSS · FCL GOLDEN COIN</small>
               <SilverCoin key={tossPhase===4?'flight':tossPhase===5?'landed':'still'} playing={playing} flipping={tossPhase===4} landed={tossPhase===5} face={tossPhase>=4?landingFace:'HEADS'}/>
               {tossPhase===2?<strong>THE OFFICIAL FCL COIN</strong>:tossPhase===3?<strong>{match.innings[coinCall.caller].team} CALLS {coinCall.face}</strong>:tossPhase===4?<strong>COIN IN THE AIR...</strong>:<div className="fcl-toss-result"><strong>{tossWinner>=0?`${match.innings[tossWinner].team} WON THE TOSS`:'RECORDED TOSS RESULT'}</strong><p>{match.toss || 'Toss result not recorded'}</p></div>}
-              <small>VIRTUAL CALL &amp; COIN · {tossPhase===5?'RECORDED RESULT':'REPLAY RECONSTRUCTION'}</small>
+              <small className="fcl-toss-footnote">VIRTUAL CALL &amp; COIN · {tossPhase===5?'RECORDED RESULT':'REPLAY RECONSTRUCTION'}</small>
               </> : <><small>FCL LIVE TV</small><strong>LET THE MATCH BEGIN!</strong><small>{match.innings[0].team} BATS FIRST</small></>}
             </div>}
 
@@ -1608,7 +1616,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
             {hypeActive && situation && !ended && !ppActive && !celebration && <div key={`hype-${position}`} className={styles.chaseHype} role="status"><small>FCL LIVE TV · HIGH VOLTAGE MOMENT</small><div className={styles.hypeNumbers}><div><strong>{live.need}</strong><span>RUNS NEEDED</span></div><i>FROM</i><div><strong>{live.ballsLeft}</strong><span>BALLS LEFT</span></div></div><b>{(()=>{const batter=nextPpBall?.batter||innings.team;const bowler=nextPpBall?.bowler&&!/unverified/i.test(nextPpBall.bowler)?nextPpBall.bowler:match.innings[0].team;const bn=lang==='bn';const options=cur?.wicket?(bn?[`${bowler} কি চাপ ধরে রাখতে পারবে?`,`${batter} কি ঘুরে দাঁড়াবে?`]:[`${bowler}: can the pressure continue?`, `Can ${batter} rebuild?`]):(bn?[`${batter} কি জয়ের পথ দেখাবে?`,`${bowler} কি ম্যাচ ঘুরিয়ে দেবে?`,`${innings.team} কি শেষ হাসি হাসবে?`]:[`Can ${batter} deliver the finish?`,`Can ${bowler} turn the game?`,`Will ${innings.team} hold their nerve?`]);return options[position%options.length];})()}</b><p>{nextPpBall?.batter && nextPpBall?.bowler && !/unverified/i.test(nextPpBall.bowler)?`${nextPpBall.batter} vs ${nextPpBall.bowler} · `:''}{situation}</p><div className={styles.hypeProgress}/></div>}
             {chasing && !ended && !ppActive && !celebration && !hypeActive && <FloatingStagePanel title="AT THE SAME STAGE" className={styles.sameStageBox} layout={comparisonLayout} update={setComparisonLayout}><small>{comparable?(simulated?'EST.':'LIVE'):'FINAL REF.'}</small><div className={styles.sameStageGrid}><div><span>1ST · {shortTeams[0]}</span><b>{comparable?`${previousScore}/${previousWickets}`:`${match.innings[0].total}/${match.innings[0].wickets}`}</b><em>{comparable?`${live.oversText} OV`:`${match.innings[0].overs} OV · FINAL`}</em></div><div><span>2ND · {shortTeams[1]}</span><b>{live.score}/{live.wickets}</b><em>{live.oversText} OV</em></div></div><p className={comparable?(delta>0?styles.ahead:delta<0?styles.behind:''):''}>{comparable?(delta===0?'LEVEL ON RUNS':`${Math.abs(delta)} RUNS ${delta>0?'AHEAD':'BEHIND'}`):'FINAL SCORE REFERENCE'}</p></FloatingStagePanel>}
-            {stageMode!=='normal' && !preToss && !ended && !celebration && !atBreak && !ppActive && !hypeActive && <FloatingStagePanel title={`🎙 COMMENTARY · ${simulated?'REPLAY':'LIVE'}`} className={styles.stageCommentary} layout={commentaryLayout} update={setCommentaryLayout}>{stageFeed.length ? stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit);return <button type="button" key={b.ballInInnings} className={styles.stageCommentaryRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead}<strong className={styles.floatEvent} data-event={c.tag}>{c.headline}</strong>{c.detail}{c.telemetry&&<span className={styles.floatTelemetry}>{c.telemetry}</span>}{c.humor&&<span className={styles.floatHumor}>😄 {c.humor}</span>}{c.verdict&&<span className={c.verdictTone==='funny'?styles.floatHumor:styles.floatVerdict}>{c.verdictTitle} · {c.verdict}</span>}</span></button>;}):<p className={styles.stageCommentaryEmpty}>Commentary will appear here.</p>}</FloatingStagePanel>}
+            {stageMode!=='normal' && !preToss && !ended && !celebration && !atBreak && !ppActive && !hypeActive && <FloatingStagePanel title={`🎙 COMMENTARY · ${simulated?'REPLAY':'LIVE'}`} className={styles.stageCommentary} layout={commentaryLayout} update={setCommentaryLayout} extraOptions={<><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button></>}>{stageFeed.length ? stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit);return <button type="button" key={b.ballInInnings} className={styles.stageCommentaryRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead}<strong className={styles.floatEvent} data-event={c.tag}>{c.headline}</strong>{c.detail}{c.telemetry&&<span className={styles.floatTelemetry}>{c.telemetry}</span>}{c.humor&&<span className={styles.floatHumor}>😄 {c.humor}</span>}{c.verdict&&<span className={c.verdictTone==='funny'?styles.floatHumor:styles.floatVerdict}>{c.verdictTitle} · {c.verdict}</span>}</span></button>;}):<p className={styles.stageCommentaryEmpty}>Commentary will appear here.</p>}</FloatingStagePanel>}
 
             {!lightweight && presentationSequenceActive && <div className="v8-fireworks" aria-hidden="true">{Array.from({length:performanceLevel==='high'?2:5},(_,j)=><div key={j} className="v8-fire-center" style={{left:`${[12,82,48,25,70][j]}%`,top:`${[22,30,12,62,55][j]}%`,animationDelay:`${j*.35}s`}}>{Array.from({length:16},(_,i)=><i key={i} style={{background:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],color:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],transform:`rotate(${i*22.5}deg)`,animationDelay:`${j*.35}s`}}/>)}</div>)}</div>}
             {presentationSequenceActive && <div className={styles.presentationBackdrop} aria-hidden="true"><div className={styles.presentationBackdropInner}>{Array.from({length:lightweight?0:performanceLevel==='high'?6:18},(_,i)=><i key={i} style={{left:`${4+(i*11)%92}%`,top:`${8+(i*17)%76}%`,animationDelay:`${i*.18}s`,animationDuration:`${3.8+(i%4)*.7}s`}} />)}</div></div>}
@@ -1688,7 +1696,10 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   <text x="965" y="425" textAnchor="middle" fill="#ffffff" fontWeight="900" fontSize="24" letterSpacing="2" style={{ filter: 'drop-shadow(0 2px 5px rgba(0,0,0,0.85))' }}>OFF-SIDE</text>
                 </svg>
                 <div className={styles.scoringBanner}>
-                  <img src={batShape.img} alt={innings.team} className={styles.scoringEmblem} />
+                  <div className={styles.scoringEmblemBox}>
+                    <img src={batShape.img} alt={innings.team} className={styles.scoringEmblem} />
+                    <span className={styles.scoringEmblemCode}>{shortTeams[idx]}</span>
+                  </div>
                   <div className={styles.scoringTitleBar}>
                     <strong>{scoringAreaBall.batter.replace(/\*$/, '').toUpperCase()}</strong>
                     <span>SCORING AREAS · {scoringAreaBall.batterRuns} ({scoringAreaBall.batterBalls})</span>
@@ -1712,12 +1723,83 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   '--l2-bowl1': bowlShape.bg1,
                 } as React.CSSProperties}
               >
-                {position > 0 && cur && curSpeedKph && !ended && (
+                {/* 1. Speed Pop-Up (only when no event banner or stat card is occupying the top rail) */}
+                {position > 0 && cur && curSpeedKph && !ended && !(eventPending && (tag === 'six' || tag === 'four' || tag === 'wicket')) && !batterPopActive && !bowlCardActive && (
                   <div key={`spd-${position}`} className="fcl-l2-speed-pop" aria-hidden="true">
                     <span className="fcl-l2-speed-val">SPEED <b>{curSpeedKph}</b> KPH</span>
                     <span className="fcl-l2-speed-brand">
-                      {tag === 'six' && curDeliveryInfo ? `${curDeliveryInfo.distance}m SIX` : 'FCL LIVE'}
+                      {tag === 'six' && curDeliveryInfo ? `${curDeliveryInfo.distance}m SIX` : 'FCL SPORTS'}
                     </span>
+                  </div>
+                )}
+
+                {/* 2. SIX / FOUR / WICKET Broadcast Banner — docked ABOVE the bar so score animations stay visible */}
+                {position > 0 && cur && eventPending && !ended && (tag === 'six' || tag === 'four' || tag === 'wicket') && (
+                  <div key={`ban-${position}`} className={`fcl-l2-banner fcl-l2-banner-${tag}`} aria-hidden="true">
+                    <div className="fcl-l2-banner-track">
+                      {Array.from({ length: 8 }, (_, k) => (
+                        <span key={k} className={k % 2 === 1 ? 'fcl-l2-outline' : ''}>
+                          {tag === 'six' ? 'SIX' : tag === 'four' ? 'FOUR' : 'WICKET'}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. Batter 15+ Milestone Pop-Up Card (with photo, 4s, 6s, SR) */}
+                {batterPopActive && striker && !ended && (
+                  <div key={`bp-${position}`} className="fcl-l2-batter-pop" onClick={() => setBatterPopDoneAt(position)} role="status">
+                    <img
+                      src={photoFor(striker.name, innings.team)}
+                      alt={striker.name}
+                      className="fcl-l2-bp-photo"
+                      onError={e => { if (!e.currentTarget.src.includes('Placeholder')) e.currentTarget.src = '/FCL Cricket Avatar Placeholder.jpg'; }}
+                    />
+                    <div className="fcl-l2-bp-info">
+                      <div className="fcl-l2-bp-head">
+                        <b>{striker.name.replace(/\*$/, '').toUpperCase()}</b>
+                        <span>{striker.runs} ({striker.balls})</span>
+                      </div>
+                      <div className="fcl-l2-bp-stats">
+                        <div><small>4s</small><b>{striker.fours}</b></div>
+                        <div><small>6s</small><b>{striker.sixes}</b></div>
+                        <div><small>SR</small><b>{striker.balls ? two(striker.sr) : '0.00'}</b></div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4. Bowling Summary Pop-Up Card (slanted broadcast card on bottom-left after 2+ overs) */}
+                {bowlCardActive && live.bowlers.length > 0 && !ended && (
+                  <div key={`bc-${position}`} className="fcl-l2-bowl-card" onClick={() => setBowlCardDoneAt(position)} role="status">
+                    <div className="fcl-l2-bc-flag">
+                      <img src={bowlShape.img} alt={match.innings[1 - idx].team} />
+                      <span>{shortTeams[1 - idx]}</span>
+                    </div>
+                    <div className="fcl-l2-bc-body">
+                      <div className="fcl-l2-bc-head">{match.innings[1 - idx].team.toUpperCase()}</div>
+                      <div className="fcl-l2-bc-cols">
+                        <span>BOWLER</span><span>W-R</span><span>OV</span><span>ECON</span>
+                      </div>
+                      <div className="fcl-l2-bc-rows">
+                        {live.bowlers.slice(0, 5).map((bw, bi) => (
+                          <div key={`${bw.name}-${bi}`} className={`fcl-l2-bc-row ${bw.active ? 'fcl-l2-bc-active' : ''}`}>
+                            <span className="fcl-l2-bc-who">
+                              <img
+                                src={photoFor(bw.name, match.innings[1 - idx].team)}
+                                alt=""
+                                className="fcl-l2-bc-avatar"
+                                onError={e => { if (!e.currentTarget.src.includes('Placeholder')) e.currentTarget.src = '/FCL Cricket Avatar Placeholder.jpg'; }}
+                              />
+                              <span className="fcl-l2-bc-name">{bw.name.toUpperCase()}</span>
+                            </span>
+                            <b className="fcl-l2-bc-fig">{bw.wickets}-{bw.runs}</b>
+                            <small className="fcl-l2-bc-ov">{bw.overs}</small>
+                            <small className="fcl-l2-bc-econ">{bw.legalBalls ? two(bw.economy) : '0.00'}</small>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -1731,12 +1813,12 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     <div className="fcl-l2-score-block">
                       <div className="fcl-l2-score-row">
                         <span className="fcl-l2-team-abbr">{shortTeams[idx]}</span>
-                        <strong key={`sc-${live.score}-${live.wickets}`} className="fcl-l2-main-score fcl-l2-num-pop">
+                        <span className="fcl-l2-roll-box"><strong key={`sc-${live.score}-${live.wickets}`} className="fcl-l2-main-score fcl-l2-num-roll">
                           {live.score}-{live.wickets}
-                        </strong>
+                        </strong></span>
                       </div>
                       <div className="fcl-l2-overs-row">
-                        OVERS <b key={`ov-${live.oversText}`} className="fcl-l2-num-pop">{live.oversText}</b>
+                        OVERS <span className="fcl-l2-roll-box"><b key={`ov-${live.oversText}`} className="fcl-l2-num-roll">{live.oversText}</b></span>
                       </div>
                     </div>
                     {chasing && (
@@ -1755,10 +1837,10 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                         <span className="fcl-l2-bname" title={striker?.name}>
                           {striker?.name.replace(/\*$/, '').toUpperCase() || '—'}
                         </span>
-                        <strong key={`br-${striker?.runs}-${striker?.balls}`} className="fcl-l2-bruns fcl-l2-num-pop">
+                        <span className="fcl-l2-roll-box"><strong key={`br-${striker?.runs}-${striker?.balls}`} className="fcl-l2-bruns fcl-l2-num-roll">
                           {striker ? striker.runs : 0}
                           <small>{striker ? striker.balls : 0}</small>
-                        </strong>
+                        </strong></span>
                       </div>
                       <span className="fcl-l2-slash" aria-hidden="true" />
                       <div className="fcl-l2-batter fcl-l2-partner">
@@ -1821,9 +1903,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                         <span className="fcl-l2-bowl-name" title={live.bowlerName}>
                           {/unverified/i.test(live.bowlerName) ? 'BOWLER' : live.bowlerName.toUpperCase()}
                         </span>
-                        <strong key={`bw-${activeBowler?.wickets}-${activeBowler?.runs}-${activeBowler?.overs}`} className="fcl-l2-bowl-fig fcl-l2-num-pop">
+                        <span className="fcl-l2-roll-box"><strong key={`bw-${activeBowler?.wickets}-${activeBowler?.runs}-${activeBowler?.overs}`} className="fcl-l2-bowl-fig fcl-l2-num-roll">
                           {/unverified/i.test(live.bowlerName) ? '—' : activeBowler ? <>{activeBowler.wickets}-{activeBowler.runs} <small>{activeBowler.overs}</small></> : <>0-0 <small>0.0</small></>}
-                        </strong>
+                        </strong></span>
                       </div>
                       <div className="fcl-l2-over-circles">
                         {(thisOver?.balls ?? []).map(b => {
@@ -1848,104 +1930,138 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     </div>
                   </div>
 
-                  {/* Full-bar SIX / FOUR / WICKET Broadcast Banner */}
-                  {position > 0 && cur && eventPending && !ended && (tag === 'six' || tag === 'four' || tag === 'wicket') && (
-                    <div key={`ban-${position}`} className={`fcl-l2-banner fcl-l2-banner-${tag}`} aria-hidden="true">
-                      <div className="fcl-l2-banner-track">
-                        {Array.from({ length: 8 }, (_, k) => (
-                          <span key={k} className={k % 2 === 1 ? 'fcl-l2-outline' : ''}>
-                            {tag === 'six' ? 'SIX' : tag === 'four' ? 'FOUR' : 'WICKET'}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+
                 </div>
 
                 <style>{`
-                  .fcl-l2-wrap{position:absolute;z-index:5;bottom:5px;left:5px;right:5px;font-family:"Segoe UI","Inter",Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff;user-select:none}
+                  .fcl-l2-wrap{position:absolute;z-index:5;bottom:5px;left:5px;right:5px;font-family:"Segoe UI","Inter",Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff;user-select:none;padding-top:clamp(7px,1.1cqw,14px)}
                   .fcl-l2-wrap *{box-sizing:border-box;min-width:0}
-                  .fcl-l2-bar{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(108px,1.25fr) minmax(0,2.55fr) minmax(118px,1.35fr);align-items:stretch;background:linear-gradient(180deg,var(--l2-bg0),var(--l2-bg1) 65%,var(--l2-dark));border-top:2px solid var(--l2-border);border-radius:8px;box-shadow:0 8px 26px rgba(0,0,0,.65);min-height:clamp(44px,6.4cqw,74px);font-size:clamp(8px,1.08cqw,16px)}
-                  .fcl-l2-left{display:flex;align-items:center;gap:.45em;padding:.22em .45em;position:relative;background:linear-gradient(125deg,rgba(0,0,0,.22),transparent 70%)}
-                  .fcl-l2-emblem-box{position:relative;width:clamp(26px,3.6cqw,48px);height:clamp(26px,3.6cqw,48px);flex:0 0 auto;display:grid;place-items:center}
-                  .fcl-l2-shape{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(0,0,0,.55))}
-                  .fcl-l2-shape-code{position:absolute;font-size:.54em;font-weight:900;color:#fff;letter-spacing:.03em;text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;margin-top:.12em}
+                  .fcl-l2-bar{position:relative;z-index:2;overflow:visible;display:grid;grid-template-columns:minmax(122px,1.3fr) minmax(0,2.45fr) minmax(134px,1.4fr);align-items:stretch;background:linear-gradient(180deg,var(--l2-bg0),var(--l2-bg1) 62%,var(--l2-dark));border-top:2.5px solid var(--l2-border);border-radius:8px;box-shadow:0 8px 26px rgba(0,0,0,.68);min-height:clamp(52px,7.4cqw,86px);font-size:clamp(9px,1.22cqw,18px)}
+                  .fcl-l2-bar::before,.fcl-l2-bar::after{content:'';position:absolute;top:0;bottom:0;width:16%;pointer-events:none;border-radius:8px;opacity:.45;filter:blur(10px);z-index:0}
+                  .fcl-l2-bar::before{left:0;background:radial-gradient(circle at 20% 50%,var(--l2-accent),transparent 72%)}
+                  .fcl-l2-bar::after{right:0;background:radial-gradient(circle at 80% 50%,var(--l2-bowl0),transparent 72%)}
+                  .fcl-l2-left,.fcl-l2-center,.fcl-l2-right{position:relative;z-index:1}
+                  .fcl-l2-left{display:flex;align-items:center;gap:.45em;padding:.24em .5em .24em .38em;background:linear-gradient(125deg,rgba(0,0,0,.24),transparent 70%);border-radius:8px 0 0 8px}
+                  .fcl-l2-emblem-box{position:relative;width:clamp(50px,7.2cqw,94px);height:clamp(50px,7.2cqw,94px);flex:0 0 auto;display:grid;place-items:center;margin-top:clamp(-28px,-3.2cqw,-16px);z-index:4;filter:drop-shadow(0 6px 14px rgba(0,0,0,.78));animation:fclFlagWave 4.5s ease-in-out infinite;overflow:hidden;border-radius:12px}
+                  .fcl-l2-emblem-box::after{content:'';position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.55) 50%,transparent 62%);transform:translateX(-140%);animation:fclFlagShine 3.6s ease-in-out infinite;pointer-events:none}
+                  .fcl-l2-shape{width:100%;height:100%;object-fit:contain}
+                  .fcl-l2-shape-code{position:absolute;font-size:1.05em;font-weight:950;color:#fff;letter-spacing:.04em;text-shadow:0 2px 6px rgba(0,0,0,.98),0 0 8px rgba(0,0,0,.6);pointer-events:none;margin-top:.12em;z-index:2}
                   .fcl-l2-score-block{display:flex;flex-direction:column;justify-content:center;line-height:1.05}
-                  .fcl-l2-score-row{display:flex;align-items:baseline;gap:.32em}
-                  .fcl-l2-team-abbr{font-weight:900;font-size:1.15em;letter-spacing:.03em;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
-                  .fcl-l2-main-score{font-size:1.95em;font-weight:950;letter-spacing:-.02em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.45);display:inline-block}
-                  .fcl-l2-overs-row{font-size:.76em;font-weight:800;color:rgba(255,255,255,.92);letter-spacing:.04em;margin-top:.1em}
-                  .fcl-l2-target-box{margin-left:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 .35em;border-left:1px solid rgba(255,255,255,.25);line-height:1.1}
-                  .fcl-l2-target-box small{font-size:.62em;font-weight:800;letter-spacing:.06em;opacity:.88}
-                  .fcl-l2-target-box b{font-size:.95em;font-weight:900;color:var(--l2-accent)}
+                  .fcl-l2-score-row{display:flex;align-items:baseline;gap:.3em}
+                  .fcl-l2-team-abbr{font-weight:950;font-size:1.22em;letter-spacing:.03em;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)}
+                  .fcl-l2-main-score{font-size:2.1em;font-weight:950;letter-spacing:-.02em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.5);display:inline-block}
+                  .fcl-l2-overs-row{font-size:.8em;font-weight:850;color:rgba(255,255,255,.94);letter-spacing:.04em;margin-top:.08em}
+                  .fcl-l2-target-box{margin-left:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 .38em;border-left:1px solid rgba(255,255,255,.28);line-height:1.1}
+                  .fcl-l2-target-box small{font-size:.66em;font-weight:850;letter-spacing:.06em;opacity:.9}
+                  .fcl-l2-target-box b{font-size:1.04em;font-weight:950;color:var(--l2-accent)}
 
                   .fcl-l2-center{display:grid;grid-template-rows:1.15fr .85fr;min-width:0}
-                  .fcl-l2-batters-slab{display:grid;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr);align-items:center;background:linear-gradient(180deg,#ffffff,#eef3f7);color:#142333;padding:.18em .75em;margin:0 .2em;clip-path:polygon(2.2% 0,100% 0,97.8% 100%,0 100%);box-shadow:0 3px 10px rgba(0,0,0,.28)}
+                  .fcl-l2-batters-slab{display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr);align-items:center;background:linear-gradient(180deg,#ffffff,#eaf1f6);color:#142333;padding:.22em .85em;margin:clamp(-10px,-1.05cqw,-5px) .22em 0;clip-path:polygon(2.4% 0,100% 0,97.6% 100%,0 100%);box-shadow:0 4px 14px rgba(0,0,0,.35);position:relative;z-index:2}
                   .fcl-l2-batter{display:flex;align-items:baseline;gap:.35em;min-width:0;padding:0 .25em}
-                  .fcl-l2-bat-ico{font-size:.9em;flex:none}
-                  .fcl-l2-bname{flex:1;min-width:0;font-weight:850;font-size:.96em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1b2c3d}
-                  .fcl-l2-bruns{flex:none;font-size:1.38em;font-weight:950;color:#111f2e;display:inline-flex;align-items:baseline;gap:.18em}
-                  .fcl-l2-bruns small{font-size:.58em;font-weight:800;color:#4a6075}
-                  .fcl-l2-slash{width:10px;height:78%;background:repeating-linear-gradient(-70deg,#cbd5e1 0 2px,transparent 2px 5px);justify-self:center}
-                  .fcl-l2-next-lbl{font-size:.66em;font-weight:900;color:#0a7c5c;background:#dff7ee;padding:.12em .4em;border-radius:4px;flex:none}
-                  .fcl-l2-out-tag{font-size:.76em;font-weight:900;color:#b91c35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+                  .fcl-l2-bat-ico{font-size:.95em;flex:none}
+                  .fcl-l2-bname{flex:1;min-width:0;font-weight:900;font-size:1.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#152536}
+                  .fcl-l2-bruns{flex:none;font-size:1.48em;font-weight:950;color:#0e1c2b;display:inline-flex;align-items:baseline;gap:.18em}
+                  .fcl-l2-bruns small{font-size:.6em;font-weight:850;color:#475d73}
+                  .fcl-l2-slash{width:9px;align-self:stretch;margin-block:-.24em;background:linear-gradient(90deg,var(--l2-bg0) 0 2.5px,transparent 2.5px 6px,var(--l2-accent) 6px 8.5px,transparent 8.5px);transform:skewX(-12deg);justify-self:center}
+                  .fcl-l2-next-lbl{font-size:.68em;font-weight:900;color:#0a7c5c;background:#daf7ec;padding:.12em .42em;border-radius:4px;flex:none}
+                  .fcl-l2-out-tag{font-size:.82em;font-weight:900;color:#b91c35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-                  .fcl-l2-ticker{display:flex;align-items:center;justify-content:center;padding:.12em .6em;overflow:hidden;font-size:.86em;font-weight:800;letter-spacing:.05em;color:#f3fff8;text-shadow:0 1px 2px rgba(0,0,0,.4)}
-                  .fcl-l2-ticker b{color:var(--l2-accent);font-weight:950;font-size:1.08em}
+                  .fcl-l2-ticker{display:flex;align-items:center;justify-content:center;padding:.14em .6em;overflow:hidden;font-size:.92em;font-weight:850;letter-spacing:.05em;color:#f3fff8;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+                  .fcl-l2-ticker b{color:var(--l2-accent);font-weight:950;font-size:1.1em}
                   .fcl-l2-ticker-slide{display:flex;align-items:center;justify-content:center;gap:.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;animation:fclL2Tick .42s cubic-bezier(.22,1,.36,1) both}
                   .fcl-l2-recent{display:inline-flex;align-items:center;gap:.45em;max-width:100%}
-                  .fcl-l2-recent small{font-size:.82em;font-weight:900;opacity:.92;flex:none}
-                  .fcl-l2-recent-balls{display:inline-flex;align-items:center;gap:.2em;overflow:hidden}
-                  .fcl-l2-recent-item{display:inline-flex;align-items:center;gap:.2em}
-                  .fcl-l2-ov-sep{font-style:normal;opacity:.75;font-weight:900;padding:0 .12em}
+                  .fcl-l2-recent small{font-size:.84em;font-weight:900;opacity:.94;flex:none}
+                  .fcl-l2-recent-balls{display:inline-flex;align-items:center;gap:.24em;overflow:hidden}
+                  .fcl-l2-recent-item{display:inline-flex;align-items:center;gap:.24em}
+                  .fcl-l2-ov-sep{font-style:normal;opacity:.78;font-weight:900;padding:0 .12em}
 
-                  .fcl-l2-right{display:flex;align-items:center;justify-content:space-between;gap:.45em;padding:.22em .45em;background:linear-gradient(235deg,rgba(0,0,0,.22),transparent 70%)}
-                  .fcl-l2-bowler-block{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.24em}
+                  .fcl-l2-right{display:flex;align-items:center;justify-content:space-between;gap:.45em;padding:.24em .38em .24em .5em;background:linear-gradient(235deg,rgba(0,0,0,.24),transparent 70%);border-radius:0 8px 8px 0}
+                  .fcl-l2-bowler-block{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.26em}
                   .fcl-l2-bowler-top{display:flex;align-items:baseline;justify-content:space-between;gap:.4em}
-                  .fcl-l2-bowl-name{font-weight:900;font-size:.94em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
-                  .fcl-l2-bowl-fig{font-weight:950;font-size:1.04em;white-space:nowrap;color:#fff}
-                  .fcl-l2-bowl-fig small{font-size:.74em;font-weight:800;opacity:.88}
-                  .fcl-l2-over-circles{display:flex;align-items:center;gap:.26em}
-                  .fcl-l2-dot{display:inline-grid;place-items:center;width:1.48em;height:1.48em;border-radius:50%;border:1.5px solid rgba(255,255,255,.78);font-style:normal;font-size:.76em;font-weight:900;color:#fff;background:rgba(0,0,0,.15);flex:none}
-                  .fcl-l2-dot-dot{font-size:.72em;color:#fff}
+                  .fcl-l2-bowl-name{font-weight:900;font-size:1.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
+                  .fcl-l2-bowl-fig{font-weight:950;font-size:1.12em;white-space:nowrap;color:#fff}
+                  .fcl-l2-bowl-fig small{font-size:.76em;font-weight:850;opacity:.9}
+                  .fcl-l2-over-circles{display:flex;align-items:center;gap:.3em}
+                  .fcl-l2-dot{display:inline-flex;align-items:center;justify-content:center;width:1.78em;height:1.78em;border-radius:50%;border:1.8px solid rgba(255,255,255,.84);font-style:normal;font-size:.78em;font-weight:950;line-height:1;color:#fff;background:rgba(0,0,0,.18);flex:0 0 auto;overflow:hidden;padding:0}
+                  .fcl-l2-dot-dot{font-size:.7em;color:#fff}
                   .fcl-l2-dot-four{background:#0f8c54;border-color:#98ffd0}
                   .fcl-l2-dot-six{background:#6f3be8;border-color:#d7c2ff}
                   .fcl-l2-dot-wicket{background:#d9263e;border-color:#ffb0bc}
                   .fcl-l2-dot-wide,.fcl-l2-dot-noball,.fcl-l2-dot-bye,.fcl-l2-dot-legbye{background:#e5a918;color:#1c1400;border-color:#fff0b0;font-size:.58em}
-                  .fcl-l2-dot-empty{background:transparent;border-color:rgba(255,255,255,.45)}
-                  .fcl-l2-bowl-team{display:flex;align-items:center;gap:.3em;flex:none}
+                  .fcl-l2-dot-empty{background:transparent;border-color:rgba(255,255,255,.48)}
+                  .fcl-l2-bowl-team{display:flex;align-items:center;gap:.32em;flex:none}
 
                   /* Speed Pop-up Tab rising smoothly above the bowler section */
-                  .fcl-l2-speed-pop{position:absolute;right:clamp(34px,4.5cqw,62px);bottom:calc(100% - 1px);display:inline-flex;align-items:stretch;overflow:hidden;border-radius:6px 6px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.4);font-size:clamp(7.5px,.92cqw,13px);font-weight:900;letter-spacing:.05em;clip-path:polygon(5% 0,96% 0,100% 100%,0 100%);animation:fclL2SpeedPop 2.55s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
+                  .fcl-l2-speed-pop{position:absolute;right:clamp(46px,6.2cqw,82px);bottom:calc(100% - clamp(7px,1.1cqw,14px) - 1px);z-index:2;display:inline-flex;align-items:stretch;overflow:hidden;border-radius:6px 6px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.45);font-size:clamp(8px,.98cqw,14px);font-weight:900;letter-spacing:.05em;clip-path:polygon(5% 0,96% 0,100% 100%,0 100%);animation:fclL2SpeedPop 2.55s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
                   .fcl-l2-speed-val{background:linear-gradient(180deg,#ffe047,#e8b915);color:#1d1600;padding:.24em .95em .22em 1.15em;white-space:nowrap}
                   .fcl-l2-speed-val b{font-weight:950;font-size:1.08em}
                   .fcl-l2-speed-brand{background:linear-gradient(180deg,#ffffff,#e6eef6);color:#0f2a4a;padding:.24em 1.05em .22em .8em;font-style:italic;white-space:nowrap}
 
-                  /* Full-Bar SIX / FOUR / WICKET Broadcast Banner */
-                  .fcl-l2-banner{position:absolute;inset:0;z-index:4;display:flex;align-items:center;overflow:hidden;background:linear-gradient(90deg,var(--l2-dark),var(--l2-bg0) 25%,var(--l2-bg1) 75%,var(--l2-dark));animation:fclL2Banner 2.4s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
+                  /* Full-Bar SIX / FOUR / WICKET Broadcast Banner — no text overlap */
+                  .fcl-l2-banner{position:absolute;left:12%;right:12%;bottom:calc(100% - clamp(5px,.8cqw,10px));height:clamp(28px,4.2cqw,52px);z-index:6;border-radius:8px 8px 0 0;border:1.5px solid rgba(255,255,255,.45);border-bottom:0;box-shadow:0 -6px 22px rgba(0,0,0,.55);display:flex;align-items:center;overflow:hidden;background:linear-gradient(90deg,var(--l2-dark),var(--l2-bg0) 25%,var(--l2-bg1) 75%,var(--l2-dark));animation:fclL2Banner 2.4s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
                   .fcl-l2-banner-six{background:linear-gradient(90deg,#035230,#009e54 28%,#067a45 72%,#035230)}
                   .fcl-l2-banner-four{background:linear-gradient(90deg,#05356e,#0b78d4 28%,#0859a8 72%,#05356e)}
                   .fcl-l2-banner-wicket{background:linear-gradient(90deg,#5c0918,#c81d38 28%,#8f1126 72%,#5c0918)}
-                  .fcl-l2-banner-track{display:flex;align-items:center;gap:.45em;white-space:nowrap;font-size:clamp(22px,3.6cqw,52px);font-weight:950;font-style:italic;letter-spacing:.06em;color:#ffffff;padding-left:4%;animation:fclL2Marquee 2.4s linear both}
-                  .fcl-l2-outline{color:transparent;-webkit-text-stroke:1.8px rgba(255,255,255,.82)}
+                  .fcl-l2-banner-track{display:flex;align-items:center;gap:.75em;white-space:nowrap;font-size:clamp(22px,3.6cqw,52px);font-weight:950;font-style:italic;letter-spacing:.08em;color:#ffffff;padding-left:4%;animation:fclL2Marquee 2.4s linear both}
+                  .fcl-l2-banner-track span{flex:0 0 auto;display:inline-block;padding-right:.12em}
+                  .fcl-l2-outline{color:transparent;-webkit-text-stroke:1.8px rgba(255,255,255,.85)}
 
                   /* Number Pop-Up Flash Animation */
                   .fcl-l2-num-pop{animation:fclL2NumPop .5s cubic-bezier(.22,1.25,.36,1) both}
 
-                  @keyframes fclL2NumPop{0%{transform:translateY(38%) scale(.78);opacity:.25;filter:brightness(1.8)}55%{transform:translateY(-8%) scale(1.14);opacity:1;filter:brightness(1.35)}100%{transform:none;opacity:1;filter:none}}
+                  
+                  /* Batter 15+ Portrait Card — rises smoothly from BEHIND the scoreboard bar */
+                  .fcl-l2-batter-pop{position:absolute;left:50%;bottom:calc(100% - 14px);z-index:0;width:clamp(146px,17.5cqw,228px);display:flex;flex-direction:column;align-items:center;text-align:center;gap:clamp(5px,.7cqw,10px);padding:clamp(9px,1.2cqw,16px) clamp(10px,1.3cqw,18px) clamp(18px,2.2cqw,28px);border-radius:14px 14px 4px 4px;background:linear-gradient(170deg,var(--l2-bg0),var(--l2-bg1) 55%,var(--l2-dark));border:2px solid var(--l2-accent);border-bottom:0;box-shadow:0 -8px 30px rgba(0,0,0,.72);cursor:pointer;animation:fclL2PortraitRise 3.55s cubic-bezier(.22,1,.36,1) both}
+                  .fcl-l2-bp-photo{width:clamp(68px,8.5cqw,112px);height:clamp(68px,8.5cqw,112px);border-radius:12px;object-fit:cover;border:2.5px solid var(--l2-accent);background:#07182b;box-shadow:0 6px 16px rgba(0,0,0,.55);flex:none}
+                  .fcl-l2-bp-info{width:100%;display:flex;flex-direction:column;align-items:center;gap:5px}
+                  .fcl-l2-bp-head{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
+                  .fcl-l2-bp-head b{font-size:clamp(11px,1.35cqw,19px);font-weight:950;color:#fff;letter-spacing:.03em;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+                  .fcl-l2-bp-head span{font-size:clamp(12px,1.5cqw,21px);font-weight:950;color:var(--l2-accent);line-height:1.1}
+                  .fcl-l2-bp-stats{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:rgba(255,255,255,.96);color:#102233;border-radius:8px;padding:5px 6px}
+                  .fcl-l2-bp-stats>div{display:flex;flex-direction:column;align-items:center;line-height:1.15}
+                  .fcl-l2-bp-stats small{font-size:clamp(7.5px,.82cqw,11px);font-weight:900;color:#4a6075}
+                  .fcl-l2-bp-stats b{font-size:clamp(10.5px,1.25cqw,17px);font-weight:950;color:#0e1d2c}
+
+                  /* Bowling Summary Broadcast Card (larger, with circular bowler photos & ECON) */
+                  .fcl-l2-bowl-card{position:absolute;left:clamp(6px,1cqw,14px);bottom:calc(100% + 2px);z-index:7;display:flex;align-items:center;cursor:pointer;animation:fclL2CardIn .45s cubic-bezier(.22,1,.36,1) both;filter:drop-shadow(0 12px 26px rgba(0,0,0,.75))}
+                  .fcl-l2-bc-flag{position:relative;width:clamp(58px,7.8cqw,102px);height:clamp(58px,7.8cqw,102px);flex:none;display:grid;place-items:center;margin-right:clamp(-18px,-2cqw,-10px);z-index:2;animation:fclFlagWave 4.5s ease-in-out infinite}
+                  .fcl-l2-bc-flag img{width:100%;height:100%;object-fit:contain}
+                  .fcl-l2-bc-flag span{position:absolute;font-size:clamp(11px,1.5cqw,20px);font-weight:950;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.98);margin-top:2px}
+                  .fcl-l2-bc-body{min-width:clamp(220px,30cqw,400px);background:linear-gradient(160deg,var(--l2-bowl0),var(--l2-bowl1));border:2px solid var(--l2-accent);border-radius:10px;padding:clamp(6px,.85cqw,12px) clamp(10px,1.3cqw,18px) clamp(8px,1cqw,14px) clamp(20px,2.5cqw,32px);clip-path:polygon(3.5% 0,100% 0,98% 100%,0 100%)}
+                  .fcl-l2-bc-head{font-size:clamp(11px,1.5cqw,21px);font-weight:950;letter-spacing:.04em;color:#fff;margin-bottom:4px;text-shadow:0 2px 4px rgba(0,0,0,.5)}
+                  .fcl-l2-bc-cols{display:grid;grid-template-columns:minmax(0,1fr) 3.2em 2.5em 3.2em;gap:6px;padding:0 7px 3px;font-size:clamp(7.5px,.82cqw,11px);font-weight:900;color:var(--l2-accent);letter-spacing:.06em;text-align:right}
+                  .fcl-l2-bc-cols span:first-child{text-align:left}
+                  .fcl-l2-bc-rows{display:flex;flex-direction:column;gap:3px}
+                  .fcl-l2-bc-row{display:grid;grid-template-columns:minmax(0,1fr) 3.2em 2.5em 3.2em;gap:6px;align-items:center;background:#f7fafc;color:#122334;padding:3px 7px;border-radius:5px;font-size:clamp(9px,1.08cqw,15px);font-weight:850;text-align:right}
+                  .fcl-l2-bc-row.fcl-l2-bc-active{background:linear-gradient(90deg,#ffe047,#f7c41b);color:#1a1300}
+                  .fcl-l2-bc-who{display:flex;align-items:center;gap:6px;min-width:0;text-align:left}
+                  .fcl-l2-bc-avatar{width:clamp(18px,2.2cqw,28px);height:clamp(18px,2.2cqw,28px);border-radius:50%;object-fit:cover;border:1.5px solid var(--l2-bowl0);background:#0b2038;flex:none}
+                  .fcl-l2-bc-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:900}
+                  .fcl-l2-bc-fig{font-weight:950}
+                  .fcl-l2-bc-ov,.fcl-l2-bc-econ{font-size:.86em;font-weight:850;opacity:.9}
+
+                  /* Smooth Broadcast Odometer Number Roll (no jumpy flash) */
+                  .fcl-l2-roll-box{display:inline-flex;overflow:hidden;vertical-align:bottom;line-height:1.05}
+                  .fcl-l2-num-roll{display:inline-flex;align-items:baseline;animation:fclL2NumRoll .38s cubic-bezier(.22,1,.36,1) both}
+
+                  @keyframes fclFlagWave{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}
+                  @keyframes fclFlagShine{0%,62%{transform:translateX(-140%)}88%,100%{transform:translateX(160%)}}
+                  @keyframes fclL2CardIn{0%{transform:translateY(28px);opacity:0}100%{transform:none;opacity:1}}
+                  @keyframes fclL2PortraitRise{0%{transform:translate(-50%,105%);opacity:0}13%{transform:translate(-50%,0);opacity:1}85%{transform:translate(-50%,0);opacity:1}100%{transform:translate(-50%,105%);opacity:0}}
+                  @keyframes fclL2NumRoll{0%{transform:translateY(105%);opacity:.15}100%{transform:translateY(0);opacity:1}}
                   @keyframes fclL2Tick{0%{transform:translateY(85%);opacity:0}100%{transform:none;opacity:1}}
                   @keyframes fclL2SpeedPop{0%{transform:translateY(105%);opacity:0}14%{transform:translateY(0);opacity:1}84%{transform:translateY(0);opacity:1}100%{transform:translateY(105%);opacity:0}}
                   @keyframes fclL2Banner{0%{transform:translateY(102%);opacity:0}14%{transform:translateY(0);opacity:1}82%{transform:translateY(0);opacity:1}100%{transform:translateY(102%);opacity:0}}
-                  @keyframes fclL2Marquee{0%{transform:translateX(8%)}100%{transform:translateX(-16%)}}
+                  @keyframes fclL2Marquee{0%{transform:translateX(6%)}100%{transform:translateX(-18%)}}
 
                   @container (max-width: 520px){
-                    .fcl-l2-bar{grid-template-columns:minmax(84px,1.15fr) minmax(0,2.1fr) minmax(86px,1.2fr);font-size:7.5px;min-height:38px}
-                    .fcl-l2-emblem-box{width:22px;height:22px}
+                    .fcl-l2-bar{grid-template-columns:minmax(90px,1.2fr) minmax(0,2.05fr) minmax(94px,1.25fr);font-size:8px;min-height:42px}
+                    .fcl-l2-emblem-box{width:28px;height:28px;margin-top:-9px}
                     .fcl-l2-target-box{display:none}
-                    .fcl-l2-batters-slab{grid-template-columns:minmax(0,1fr);padding:.14em .5em}
+                    .fcl-l2-batters-slab{grid-template-columns:minmax(0,1fr);padding:.16em .55em;margin-top:-6px}
                     .fcl-l2-slash,.fcl-l2-partner{display:none}
                     .fcl-l2-bowl-team .fcl-l2-team-abbr{display:none}
-                    .fcl-l2-speed-pop{right:8px;font-size:7px}
+                    .fcl-l2-speed-pop{right:14px;font-size:7.5px}
                   }
                 `}</style>
               </div>
