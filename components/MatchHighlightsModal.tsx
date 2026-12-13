@@ -5,7 +5,7 @@ import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import type { LiveBatter, ReplayBall, ReplayMatch } from '@/lib/matchReplay';
 import { buildReplayBalls, computeReplayState, oversLimit, powerplayAt } from '@/lib/matchReplay';
 import type { CommentaryLang, CommentaryTag } from '@/lib/replayCommentary';
-import { ballTag, chipLabel, commentaryFor, milestoneAt, chaseMessage, powerplayIntro, deliveryDetail } from '@/lib/replayCommentary';
+import { ballTag, chipLabel, commentaryFor, milestoneAt, chaseMessage, powerplayIntro, deliveryDetail, replayRandom } from '@/lib/replayCommentary';
 import styles from './MatchHighlightsModal.module.css';
 
 type Props = { match: ReplayMatch; open: boolean; onClose: () => void };
@@ -13,6 +13,59 @@ type PlayMode = 'full' | 'highlights';
 type ScoreTab = 'all' | 'bat' | 'bowl' | 'fow';
 type ViewInnings = 'live' | 0 | 1;
 type FeedFilter = 'all' | 'key' | 'special';
+type ScoreLayout = 'layout1' | 'layout2';
+
+const TEAM_SHAPES = [
+  { img: '/team-shape-1.png', bg0: '#009652', bg1: '#006134', dark: '#004222', accent: '#f7d046', border: '#5cf09d' },
+  { img: '/team-shape-2.png', bg0: '#1062c4', bg1: '#073578', dark: '#041f4a', accent: '#42e8ff', border: '#75d4ff' },
+  { img: '/team-shape-3.png', bg0: '#bc1f3a', bg1: '#701022', dark: '#480814', accent: '#ffd35a', border: '#ff8a9c' },
+  { img: '/team-shape-4.png', bg0: '#642bb3', bg1: '#37146e', dark: '#210a47', accent: '#36f1cd', border: '#b894ff' },
+] as const;
+
+function teamShapeIndex(name: string, avoid = -1): number {
+  let h = 2166136261;
+  for (const ch of (name || 'FCL').toLowerCase()) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  let idx = (h >>> 0) % TEAM_SHAPES.length;
+  if (idx === avoid) idx = (idx + 1) % TEAM_SHAPES.length;
+  return idx;
+}
+
+type ScoringZone = { id: number; label: string; runs: number; pct: number; top: boolean };
+function computeScoringAreas(
+  batterName: string,
+  inningsIndex: number,
+  playedBalls: ReplayBall[],
+  match: ReplayMatch,
+  allBalls: ReplayBall[],
+  limit: number,
+): ScoringZone[] {
+  const labels = ['Fine Leg', 'Square Leg', 'Mid-Wicket / Long-On', 'Long-Off / Straight', 'Cover / Point', 'Third Man'];
+  const runs = [0, 0, 0, 0, 0, 0];
+  const mine = playedBalls.filter(b => b.inningsIndex === inningsIndex && b.batter.replace(/\*$/, '') === batterName.replace(/\*$/, ''));
+  for (const b of mine) {
+    const r = b.creditedRuns ?? b.runs;
+    if (r <= 0) continue;
+    const detail = commentaryFor(b, 'en', match, allBalls, limit).detail.toLowerCase();
+    let zone = -1;
+    if (/fine leg|down the leg|pads|behind square/.test(detail)) zone = 0;
+    else if (/mid-wicket|pull|heave|leg side|flick/.test(detail)) zone = 1;
+    else if (/long-on|mid-on|straight down/.test(detail)) zone = 2;
+    else if (/long-off|extra cover|drives it|lofts it/.test(detail)) zone = 3;
+    else if (/cover|point|punch|cut|off side/.test(detail)) zone = 4;
+    else if (/third man|behind point|guides it|steers it|dabs it/.test(detail)) zone = 5;
+    if (zone < 0) zone = Math.floor(replayRandom(b, 77, match.id) * 6);
+    runs[zone] += r;
+  }
+  const total = runs.reduce((a, b) => a + b, 0) || 1;
+  const rawPcts = runs.map(r => (r / total) * 100);
+  const ints = rawPcts.map(v => Math.floor(v));
+  let rem = 100 - ints.reduce((a, b) => a + b, 0);
+  const order = rawPcts.map((v, i) => ({ i, frac: v - ints[i] })).sort((a, b) => b.frac - a.frac);
+  for (let k = 0; k < rem; k++) ints[order[k % 6].i] += 1;
+  const ranked = ints.map((pct, i) => ({ i, pct })).filter(x => x.pct > 0).sort((a, b) => b.pct - a.pct);
+  const topSet = new Set(ranked.slice(0, 2).map(x => x.i));
+  return ints.map((pct, id) => ({ id, label: labels[id], runs: runs[id], pct, top: topSet.has(id) }));
+}
 
 // Adaptive graphics only: never change replay timing, recorded data or export resolution.
 type PerformanceLevel = 'lite' | 'balanced' | 'high' | 'ultra';
@@ -915,6 +968,28 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     document.addEventListener('fullscreenchange', changed);
     return () => { document.removeEventListener('fullscreenchange', changed); if (stageElement.current) { try { screen.orientation?.unlock?.(); } catch {} if (document.fullscreenElement === stageElement.current) void document.exitFullscreen().catch(()=>{}); } };
   }, [restoreStage]);
+  const [scoreLayout, setScoreLayout] = useState<ScoreLayout>('layout2');
+  const [scoreLayoutReady, setScoreLayoutReady] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    try {
+      const saved = localStorage.getItem('fcl-replay-score-layout-v1');
+      if (saved === 'layout1' || saved === 'layout2') setScoreLayout(saved);
+    } catch { /* privacy mode */ }
+    setScoreLayoutReady(true);
+  }, [open]);
+  useEffect(() => {
+    if (scoreLayoutReady && open) {
+      try { localStorage.setItem('fcl-replay-score-layout-v1', scoreLayout); } catch { /* privacy mode */ }
+    }
+  }, [scoreLayout, scoreLayoutReady, open]);
+  const [tickerIdx, setTickerIdx] = useState(0);
+  useEffect(() => {
+    if (!open || scoreLayout !== 'layout2') return;
+    const t = window.setInterval(() => setTickerIdx(v => (v + 1) % 4), 3800);
+    return () => window.clearInterval(t);
+  }, [open, scoreLayout]);
+  const [scoringAreaDoneAt, setScoringAreaDoneAt] = useState(-1);
   const [tab, setTab] = useState<ScoreTab>('all');
   const [viewInnings, setViewInnings] = useState<ViewInnings>('live');
   const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
@@ -925,13 +1000,17 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [breakReady,setBreakReady]=useState(false);
   const [openingReady,setOpeningReady]=useState(false);
   const [hypeEnabled,setHypeEnabled]=useState(true);
-  useEffect(()=>{setEventDoneAt(-1);setHypeDoneAt(-1);setMilestoneProgress({position:-1,index:0});setBreakReady(false);setOpeningReady(false);},[position,match.id,open]);
+  useEffect(()=>{setEventDoneAt(-1);setHypeDoneAt(-1);setMilestoneProgress({position:-1,index:0});setScoringAreaDoneAt(-1);setBreakReady(false);setOpeningReady(false);},[position,match.id,open]);
   const eventPending=position>0 && !skipResult && eventDoneAt!==position;
   const currentMilestones=useMemo(()=>position>0&&balls[position-1]?milestoneAt(balls[position-1],balls,match):[],[position,balls,match]);
   const milestoneIndex=milestoneProgress.position===position?milestoneProgress.index:0;
   const milestoneActive=!skipResult && !eventPending && milestoneIndex<currentMilestones.length;
   useEffect(()=>{if(!open||!playing||!eventPending)return;const t=window.setTimeout(()=>setEventDoneAt(position),2600);return()=>window.clearTimeout(t);},[open,playing,eventPending,position]);
   useEffect(()=>{if(!open||!playing||!milestoneActive)return;const timer=window.setTimeout(()=>setMilestoneProgress({position,index:milestoneIndex+1}),3400);return()=>window.clearTimeout(timer);},[open,playing,position,milestoneIndex,milestoneActive]);
+  const scoringAreaBall = position > 0 ? balls[position - 1] : undefined;
+  const scoringAreaEligible = !!(scoringAreaBall && !skipResult && (scoringAreaBall.creditedRuns ?? scoringAreaBall.runs) > 0 && scoringAreaBall.batterRuns >= 30 && Math.floor((scoringAreaBall.batterRuns - (scoringAreaBall.creditedRuns ?? scoringAreaBall.runs)) / 10) < Math.floor(scoringAreaBall.batterRuns / 10));
+  const scoringAreaActive = scoringAreaEligible && !eventPending && !milestoneActive && scoringAreaDoneAt !== position;
+  useEffect(() => { if (!open || !playing || !scoringAreaActive) return; const t = window.setTimeout(() => setScoringAreaDoneAt(position), 4200); return () => window.clearTimeout(t); }, [open, playing, scoringAreaActive, position]);
   const startBoundary=position===0?0:position===firstLength&&firstLength>0&&firstLength<balls.length?firstLength:-1;
   const breakWaiting=startBoundary===firstLength && firstLength>0 && !breakReady && !eventPending && !milestoneActive && !skipResult;
   useEffect(()=>{if(!open||!playing||!breakWaiting)return;const t=window.setTimeout(()=>setBreakReady(true),4600);return()=>window.clearTimeout(t);},[open,playing,breakWaiting]);
@@ -944,11 +1023,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const hypeBall=position>firstLength?balls[position-1]:undefined;
   const hypeText=hypeBall&&position<balls.length?chaseMessage(hypeBall,match,lang,oversLimit(match)):'';
   const hypeEligible=!!(hypeEnabled && hypeText && !skipResult);
-  const hypeActive=hypeEligible && !eventPending && !milestoneActive && hypeDoneAt!==position;
+  const hypeActive=hypeEligible && !eventPending && !milestoneActive && !scoringAreaActive && hypeDoneAt!==position;
   useEffect(()=>{if(!open||!playing||!hypeActive)return;const t=window.setTimeout(()=>setHypeDoneAt(position),4800);return()=>window.clearTimeout(t);},[open,playing,hypeActive,position]);
   const nextPpMode=nextPpBall && powerplayAt(match,nextPpBall.overIndex,nextPpBall.inningsIndex);
   const ppKey=nextPpBall?`${nextPpBall.inningsIndex}:${nextPpBall.overIndex}`:'';
-  const ppActive=!!(nextPpMode && nextPpBall.ballInOver===1 && (position===0 || balls[position-1]?.overIndex!==nextPpBall.overIndex || balls[position-1]?.inningsIndex!==nextPpBall.inningsIndex) && ppSeen!==ppKey && playing && tossPhase===7 && !skipResult && !eventPending && !hypeActive && !milestoneActive && !countdownActive && !breakWaiting && !openingWaiting);
+  const ppActive=!!(nextPpMode && nextPpBall.ballInOver===1 && (position===0 || balls[position-1]?.overIndex!==nextPpBall.overIndex || balls[position-1]?.inningsIndex!==nextPpBall.inningsIndex) && ppSeen!==ppKey && playing && tossPhase===7 && !skipResult && !eventPending && !hypeActive && !milestoneActive && !scoringAreaActive && !countdownActive && !breakWaiting && !openingWaiting);
   const ppIntro=nextPpMode?powerplayIntro(nextPpMode,lang):null;
   useEffect(()=>{if(!open||!ppActive)return;const t=window.setTimeout(()=>setPpSeen(ppKey),3500);return()=>window.clearTimeout(t);},[open,ppActive,ppKey]);
   useEffect(()=>{if(!open||!ppActive||!voice||muted||!ppIntro||!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(ppIntro.speak);u.lang=lang==='bn'?'bn-BD':'en-IN';u.volume=volume/100;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);},[open,ppActive,ppKey,voice,muted,lang,volume]);
@@ -1150,7 +1229,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   }, [open, playing, position, tossPhase, restartEpoch]);
 
   useEffect(() => {
-    if (!open || !playing || !balls.length || breakWaiting || openingWaiting || ppActive || countdownActive || milestoneActive || eventPending || hypeActive || (position === 0 && tossPhase !== 7)) return;
+    if (!open || !playing || !balls.length || breakWaiting || openingWaiting || ppActive || countdownActive || milestoneActive || scoringAreaActive || eventPending || hypeActive || (position === 0 && tossPhase !== 7)) return;
     if (position >= balls.length) { setPlaying(false); return; }
     const cur = position ? balls[position - 1] : undefined;
     let base = !cur ? 1500 : cur.wicket ? 3700 : cur.runs === 6 ? 3500 : cur.runs === 4 ? 3100 : cur.runs >= 2 ? 2300 : 1950;
@@ -1158,7 +1237,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     if (mode === 'highlights') base = Math.max(base, 2800);
     const t = window.setTimeout(stepForward, hypeEligible ? 100 : position===firstLength ? 100 : Math.min(base, 1000) / speed);
     return () => window.clearTimeout(t);
-  }, [open, playing, position, speed, mode, balls, firstLength, stepForward, tossPhase, match, milestoneActive, ppActive, countdownActive, breakWaiting, openingWaiting, hypeActive, hypeEligible, eventPending]);
+  }, [open, playing, position, speed, mode, balls, firstLength, stepForward, tossPhase, match, milestoneActive, scoringAreaActive, ppActive, countdownActive, breakWaiting, openingWaiting, hypeActive, hypeEligible, eventPending]);
 
   const lastCoinSound = useRef(0);
   useEffect(()=>{
@@ -1448,17 +1527,38 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <button type="button" data-tone="innings" onClick={endInnings} disabled={!balls.length||ended} title={position<firstLength?'Finish first innings':'Finish second innings'}>⏩ Innings</button>
         <button type="button" data-tone="end" onClick={endMatch} title="End match and view result">■ End</button>
         <button type="button" data-tone="restart" onClick={restartMatch} disabled={!balls.length} title="Restart match replay from the beginning">↺ Restart</button>
-        {ended&&<button type="button" data-tone="nav" onClick={()=>{if(inStage)void restoreStage();setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}{ended&&<button type="button" data-tone="nav" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}<button type="button" data-tone="optimize" aria-pressed={performanceProfile==='lite'} onClick={toggleOptimize} title="Optimize graphics: force Lite / return to Auto">⚡ {performanceLevel.toUpperCase()}</button><button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':inStage?'Settings':'More'}</button>
+        {ended&&<button type="button" data-tone="nav" onClick={()=>{if(inStage)void restoreStage();setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}{ended&&<button type="button" data-tone="nav" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}<button type="button" data-tone="layout" onClick={()=>setScoreLayout(l=>l==='layout2'?'layout1':'layout2')} title="Switch scoreboard layout (Layout 1 / Layout 2)">▦ {scoreLayout==='layout2'?'Layout 2':'Layout 1'}</button><button type="button" data-tone="optimize" aria-pressed={performanceProfile==='lite'} onClick={toggleOptimize} title="Optimize graphics: force Lite / return to Auto">⚡ {performanceLevel.toUpperCase()}</button><button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':inStage?'Settings':'More'}</button>
       </div>
       {expanded&&<div className={styles.dockOptions}>
         <div className={styles.dockGroup}><small>NAVIGATION</small><div><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button type="button" disabled={preToss} onClick={prevKey} title="Previous highlight">⭐ ◀</button><button type="button" disabled={preToss} onClick={nextKey} title="Next highlight">⭐ ▶</button></div></div>
         <div className={styles.dockGroup}><small>PLAYBACK</small><div><button type="button" aria-pressed={hypeEnabled} onClick={()=>setHypeEnabled(v=>!v)}>⚡ HVM {hypeEnabled?"ON":"OFF"}</button><label>Speed <select aria-label="Replay speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{SPEEDS.map(v=><option key={v} value={v}>{v===DEFAULT_SPEED?v.toFixed(2):v}×</option>)}</select></label><button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full</button><button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button></div></div>
         <div className={styles.dockGroup}><small>AUDIO</small><div><button type="button" aria-pressed={voice} onClick={()=>setVoice(v=>!v)}>🎙 Voice</button><button type="button" onClick={()=>{ensureAudio();setMuted(m=>!m);}} aria-label="Toggle sound">{muted||volume===0?'🔇':'🔊'}</button><input type="range" min={0} max={100} value={volume} onChange={e=>{ensureAudio();setVolume(Number(e.target.value));setMuted(false);}} aria-label="Volume"/></div></div>
         <div className={`${styles.dockGroup} ${styles.adaptiveSettings}`}><small>⚡ ADAPTIVE PERFORMANCE</small><div><label>Graphics <select aria-label="Performance profile" value={performanceProfile} onChange={e=>adaptive.setProfile(e.target.value as PerformanceMode)}><option value="auto">Auto</option><option value="ultra">Ultra</option><option value="high">High</option><option value="balanced">Balanced</option><option value="lite">Lite</option></select></label><label>TV layout <select aria-label="TV layout preference" value={adaptive.tvPreference} onChange={e=>adaptive.setTVPreference(e.target.value as TVPreference)}><option value="auto">Auto</option><option value="on">On</option><option value="off">Off</option></select></label></div><p>{adaptive.device.kind} · {adaptive.device.ram ? `~${adaptive.device.ram} GB RAM` : 'RAM unavailable'} · {adaptive.device.cores ? `${adaptive.device.cores} CPU threads` : 'CPU unavailable'}</p><p>{performanceLevel.toUpperCase()} · {adaptive.fps===null?'FPS sampling during Auto playback':`${adaptive.fps} FPS (last sample)`} · {performanceProfile==='auto'?adaptive.reason:'Manual profile'}</p><p>{adaptive.device.storage!==undefined?`Browser storage quota ~${(adaptive.device.storage/1073741824).toFixed(1)} GB (not ROM)`:'Physical ROM / GPU details unavailable'}</p><button type="button" onClick={()=>{adaptive.setProfile('auto');adaptive.setTVPreference('auto');}}>↺ Auto defaults</button></div>
-        <div className={styles.dockGroup}><small>DISPLAY</small><div><button type="button" onClick={()=>setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={toggleTV}>📺 TV {tvMode?'ON':'OFF'}</button><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button><button type="button" onClick={inStage?()=>void restoreStage():toggleFullScreen}>{inStage?'Restore dashboard':fullScreen?'⤢ Exit':'⛶ Full'}</button></div></div>
+        <div className={styles.dockGroup}><small>DISPLAY</small><div><button type="button" aria-pressed={scoreLayout==='layout1'} onClick={()=>setScoreLayout('layout1')}>Layout 1</button><button type="button" aria-pressed={scoreLayout==='layout2'} onClick={()=>setScoreLayout('layout2')}>Layout 2</button><button type="button" onClick={()=>setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={toggleTV}>📺 TV {tvMode?'ON':'OFF'}</button><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button><button type="button" onClick={inStage?()=>void restoreStage():toggleFullScreen}>{inStage?'Restore dashboard':fullScreen?'⤢ Exit':'⛶ Full'}</button></div></div>
       </div>}
     </div>;
   };
+
+  const shapeIdx0 = teamShapeIndex(match.innings[0].team);
+  const shapeIdx1 = teamShapeIndex(match.innings[1].team, shapeIdx0);
+  const teamShapes = [TEAM_SHAPES[shapeIdx0], TEAM_SHAPES[shapeIdx1]] as const;
+  const batShape = teamShapes[idx];
+  const bowlShape = teamShapes[1 - idx];
+  const totalFours = live.batters.reduce((n, b) => n + b.fours, 0);
+  const totalSixes = live.batters.reduce((n, b) => n + b.sixes, 0);
+  const recentBalls = feedBalls.slice(-13);
+  const curDeliveryInfo = cur ? deliveryDetail(cur, match) : undefined;
+  const curSpeedKph = cur ? (92 + replayRandom(cur, 91, match.id) * 56).toFixed(1) : undefined;
+  const scoringAreas = scoringAreaActive && scoringAreaBall
+    ? computeScoringAreas(scoringAreaBall.batter, scoringAreaBall.inningsIndex, balls.slice(0, position), match, balls, limit)
+    : null;
+  const l2TickerModes = [
+    'rates',
+    ...(chasing ? ['need'] : []),
+    'boundaries',
+    ...(recentBalls.length >= 2 ? ['recent'] : []),
+  ] as const;
+  const activeTickerMode = l2TickerModes[tickerIdx % l2TickerModes.length];
 
   const stadiumView = (
     <div data-performance={performanceLevel} data-presentation={presentationSequenceActive} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
@@ -1488,7 +1588,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             {position === 0 && !ended && tossPhase >= 1 && tossPhase <= 6 && <div className={`fcl-toss fcl-opening-${tossPhase}`} role="status"><div className={styles.tossEffects} aria-hidden="true">{Array.from({length:lightweight?0:performanceLevel==='high'?4:12},(_,i)=><i key={i} style={{left:`${8+(i*37)%85}%`,top:`${6+(i*23)%88}%`,animationDelay:`${i*.13}s`}}/>)}</div>
               {tossPhase === 1 ? <div className="v8-opening"><img src="/fcl-logo.png" alt="FCL"/><small>FCL LIVE TV · {specialTitle || 'MATCH PRESENTATION'}</small><div className="v8-faceoff"><b>{match.innings[0].team}</b><em>VS</em><b>{match.innings[1].team}</b></div><div className="v8-meta">{dateText(match.date)} · {match.startTime||'—'} · {match.format||'CRICKET'} · {limit} OVERS</div><small>{match.venue||'Venue not recorded'}</small><p>{lang==='bn'?'স্বাগতম! আজকের এই দুর্দান্ত ক্রিকেট লড়াইয়ের প্রতিটি বল উপভোগ করুন।':'Ladies and gentlemen, welcome! Two teams, one battlefield. Enjoy every thrilling moment!'}</p></div> : tossPhase <= 5 ? <>
               <small className="fcl-toss-kicker">OFFICIAL MATCH TOSS · FCL SILVER COIN</small>
-              {lightweight ? <div className={styles.simpleCoin} aria-label={tossPhase===4?'Coin in the air':tossPhase>=5?landingFace:'FCL coin'}>{tossPhase===4?'◈':tossPhase>=5?landingFace:'FCL'}</div> : <SilverCoin key={tossPhase===4?'flight':tossPhase===5?'landed':'still'} playing={playing} flipping={tossPhase===4} landed={tossPhase===5} face={tossPhase>=4?landingFace:'HEADS'}/>}
+              <SilverCoin key={tossPhase===4?'flight':tossPhase===5?'landed':'still'} playing={playing} flipping={tossPhase===4} landed={tossPhase===5} face={tossPhase>=4?landingFace:'HEADS'}/>
               {tossPhase===2?<strong>THE OFFICIAL FCL COIN</strong>:tossPhase===3?<strong>{match.innings[coinCall.caller].team} CALLS {coinCall.face}</strong>:tossPhase===4?<strong>COIN IN THE AIR...</strong>:<div className="fcl-toss-result"><strong>{tossWinner>=0?`${match.innings[tossWinner].team} WON THE TOSS`:'RECORDED TOSS RESULT'}</strong><p>{match.toss || 'Toss result not recorded'}</p></div>}
               <small>VIRTUAL CALL &amp; COIN · {tossPhase===5?'RECORDED RESULT':'REPLAY RECONSTRUCTION'}</small>
               </> : <><small>FCL LIVE TV</small><strong>LET THE MATCH BEGIN!</strong><small>{match.innings[0].team} BATS FIRST</small></>}
@@ -1523,6 +1623,333 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <div className={styles.resultBrand}><img src="/fcl-logo.png" alt=""/> ©️ FCL ONLINE</div>
             </div>}
 
+            {scoringAreaActive && scoringAreaBall && scoringAreas && !ended && !ppActive && !celebration && !atBreak && (
+              <div
+                key={`sa-${position}`}
+                className={styles.scoringAreaOverlay}
+                role="status"
+                onClick={() => setScoringAreaDoneAt(position)}
+                title="Click to dismiss"
+                style={{
+                  '--sa-bg0': batShape.bg0,
+                  '--sa-bg1': batShape.bg1,
+                  '--sa-accent': batShape.accent,
+                } as React.CSSProperties}
+              >
+                <img src="/fcl-scoring-ground.png" alt="Cricket ground scoring areas" className={styles.scoringGroundImg} />
+                <svg className={styles.scoringSvg} viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                  {(() => {
+                    const cx = 640, cy = 368, rx = 505, ry = 290;
+                    // 6 sectors radiating from the pitch: 3 on Leg-Side (left: 90..270 deg), 3 on Off-Side (right: -90..90 deg)
+                    const angles = [
+                      [210, 270], // 0: Fine Leg (top-left)
+                      [150, 210], // 1: Square Leg (mid-left)
+                      [90, 150],  // 2: Mid-Wicket / Long-On (bottom-left)
+                      [30, 90],   // 3: Long-Off / Straight (bottom-right)
+                      [-30, 30],  // 4: Cover / Point (mid-right)
+                      [-90, -30], // 5: Third Man (top-right)
+                    ];
+                    const pt = (deg: number, scale = 1) => {
+                      const rad = (deg * Math.PI) / 180;
+                      return [cx + Math.cos(rad) * rx * scale, cy + Math.sin(rad) * ry * scale];
+                    };
+                    return scoringAreas.map((z, i) => {
+                      const [a0, a1] = angles[i];
+                      const [x0, y0] = pt(a0);
+                      const [x1, y1] = pt(a1);
+                      const [lx, ly] = pt((a0 + a1) / 2, 0.56);
+                      const d = `M ${cx} ${cy} L ${x0.toFixed(1)} ${y0.toFixed(1)} A ${rx} ${ry} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z`;
+                      return (
+                        <g key={z.id}>
+                          <path
+                            d={d}
+                            fill={z.top ? 'rgba(255,255,255,0.18)' : 'rgba(6,44,24,0.16)'}
+                            stroke={z.top ? '#ffffff' : 'rgba(18,124,78,0.85)'}
+                            strokeWidth={z.top ? 9 : 4}
+                            strokeLinejoin="round"
+                          />
+                          <text
+                            x={lx}
+                            y={ly}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill="#ffffff"
+                            fontWeight="900"
+                            fontSize={z.top ? 52 : 38}
+                            style={{ filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.75))' }}
+                          >
+                            {z.pct}%
+                          </text>
+                        </g>
+                      );
+                    });
+                  })()}
+                  <text x="315" y="295" textAnchor="middle" fill="#ffffff" fontWeight="900" fontSize="24" letterSpacing="2" style={{ filter: 'drop-shadow(0 2px 5px rgba(0,0,0,0.85))' }}>LEG-SIDE</text>
+                  <text x="965" y="425" textAnchor="middle" fill="#ffffff" fontWeight="900" fontSize="24" letterSpacing="2" style={{ filter: 'drop-shadow(0 2px 5px rgba(0,0,0,0.85))' }}>OFF-SIDE</text>
+                </svg>
+                <div className={styles.scoringBanner}>
+                  <img src={batShape.img} alt={innings.team} className={styles.scoringEmblem} />
+                  <div className={styles.scoringTitleBar}>
+                    <strong>{scoringAreaBall.batter.replace(/\*$/, '').toUpperCase()}</strong>
+                    <span>SCORING AREAS · {scoringAreaBall.batterRuns} ({scoringAreaBall.batterBalls})</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {scoreLayout === 'layout2' ? (
+              <div
+                className={`fcl-l2-wrap fcl-l2-event-${tag || 'idle'}`}
+                aria-label="Replay broadcast score layout 2"
+                style={{
+                  ...(preToss || atBreak || presentationSequenceActive ? { display: 'none' } : {}),
+                  '--l2-bg0': batShape.bg0,
+                  '--l2-bg1': batShape.bg1,
+                  '--l2-dark': batShape.dark,
+                  '--l2-accent': batShape.accent,
+                  '--l2-border': batShape.border,
+                  '--l2-bowl0': bowlShape.bg0,
+                  '--l2-bowl1': bowlShape.bg1,
+                } as React.CSSProperties}
+              >
+                {position > 0 && cur && curSpeedKph && !ended && (
+                  <div key={`spd-${position}`} className="fcl-l2-speed-pop" aria-hidden="true">
+                    <span className="fcl-l2-speed-val">SPEED <b>{curSpeedKph}</b> KPH</span>
+                    <span className="fcl-l2-speed-brand">
+                      {tag === 'six' && curDeliveryInfo ? `${curDeliveryInfo.distance}m SIX` : 'FCL LIVE'}
+                    </span>
+                  </div>
+                )}
+
+                <div className="fcl-l2-bar">
+                  {/* Left: Batting Team Shape + Score + Overs + Target */}
+                  <div className="fcl-l2-left">
+                    <div className="fcl-l2-emblem-box">
+                      <img src={batShape.img} alt={innings.team} className="fcl-l2-shape" />
+                      <span className="fcl-l2-shape-code">{shortTeams[idx]}</span>
+                    </div>
+                    <div className="fcl-l2-score-block">
+                      <div className="fcl-l2-score-row">
+                        <span className="fcl-l2-team-abbr">{shortTeams[idx]}</span>
+                        <strong key={`sc-${live.score}-${live.wickets}`} className="fcl-l2-main-score fcl-l2-num-pop">
+                          {live.score}-{live.wickets}
+                        </strong>
+                      </div>
+                      <div className="fcl-l2-overs-row">
+                        OVERS <b key={`ov-${live.oversText}`} className="fcl-l2-num-pop">{live.oversText}</b>
+                      </div>
+                    </div>
+                    {chasing && (
+                      <div className="fcl-l2-target-box">
+                        <small>TARGET</small>
+                        <b>{target}</b>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Center: Slanted White Batters Panel + Dynamic Rotating Status Bar */}
+                  <div className="fcl-l2-center">
+                    <div className="fcl-l2-batters-slab">
+                      <div className="fcl-l2-batter fcl-l2-striker">
+                        <span className="fcl-l2-bat-ico" aria-hidden="true">🏏</span>
+                        <span className="fcl-l2-bname" title={striker?.name}>
+                          {striker?.name.replace(/\*$/, '').toUpperCase() || '—'}
+                        </span>
+                        <strong key={`br-${striker?.runs}-${striker?.balls}`} className="fcl-l2-bruns fcl-l2-num-pop">
+                          {striker ? striker.runs : 0}
+                          <small>{striker ? striker.balls : 0}</small>
+                        </strong>
+                      </div>
+                      <span className="fcl-l2-slash" aria-hidden="true" />
+                      <div className="fcl-l2-batter fcl-l2-partner">
+                        {cur?.wicket ? (
+                          <span className="fcl-l2-out-tag">OUT · {dismissalByInnings[idx].get(cur.batterIndex) || 'DISMISSED'}</span>
+                        ) : (
+                          <>
+                            <span className="fcl-l2-next-lbl">NEXT</span>
+                            <span className="fcl-l2-bname" title={nextBatter?.name}>
+                              {nextBatter?.name.replace(/\*$/, '').toUpperCase() || '—'}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="fcl-l2-ticker">
+                      <div key={`tk-${activeTickerMode}-${chasing ? live.need : totalFours}`} className="fcl-l2-ticker-slide">
+                        {activeTickerMode === 'need' && chasing ? (
+                          <span>
+                            {innings.team.toUpperCase()} NEED <b>{live.need}</b> RUNS FROM <b>{live.ballsLeft}</b> BALLS
+                          </span>
+                        ) : activeTickerMode === 'boundaries' ? (
+                          <span>
+                            BOUNDARIES &nbsp;&nbsp; FOURS <b>{totalFours}</b> &nbsp;&nbsp; SIXES <b>{totalSixes}</b>
+                          </span>
+                        ) : activeTickerMode === 'recent' ? (
+                          <span className="fcl-l2-recent">
+                            <small>LAST {recentBalls.length} BALLS</small>
+                            <span className="fcl-l2-recent-balls">
+                              {recentBalls.map((b, bi) => {
+                                const prev = bi > 0 ? recentBalls[bi - 1] : null;
+                                const newOver = prev && prev.overIndex !== b.overIndex;
+                                const bt = ballTag(b);
+                                return (
+                                  <span key={b.ballInInnings} className="fcl-l2-recent-item">
+                                    {newOver && <em className="fcl-l2-ov-sep">/</em>}
+                                    <i className={`fcl-l2-dot fcl-l2-dot-${bt}`}>
+                                      {bt === 'dot' ? '●' : chipLabel(b).toUpperCase()}
+                                    </i>
+                                  </span>
+                                );
+                              })}
+                            </span>
+                          </span>
+                        ) : (
+                          <span>
+                            CURRENT RATE <b>{two(live.crr)}</b>
+                            {chasing && live.rrr !== null ? <> &nbsp;&nbsp; REQUIRED RATE <b>{two(live.rrr)}</b></> : <> &nbsp;&nbsp; PROJ. <b>{Math.round(live.crr * limit)}</b></>}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right: Bowler + 6-Ball Circles + Bowling Team Shape */}
+                  <div className="fcl-l2-right">
+                    <div className="fcl-l2-bowler-block">
+                      <div className="fcl-l2-bowler-top">
+                        <span className="fcl-l2-bowl-name" title={live.bowlerName}>
+                          {/unverified/i.test(live.bowlerName) ? 'BOWLER' : live.bowlerName.toUpperCase()}
+                        </span>
+                        <strong key={`bw-${activeBowler?.wickets}-${activeBowler?.runs}-${activeBowler?.overs}`} className="fcl-l2-bowl-fig fcl-l2-num-pop">
+                          {/unverified/i.test(live.bowlerName) ? '—' : activeBowler ? <>{activeBowler.wickets}-{activeBowler.runs} <small>{activeBowler.overs}</small></> : <>0-0 <small>0.0</small></>}
+                        </strong>
+                      </div>
+                      <div className="fcl-l2-over-circles">
+                        {(thisOver?.balls ?? []).map(b => {
+                          const bt = ballTag(b);
+                          return (
+                            <i key={b.ballInInnings} className={`fcl-l2-dot fcl-l2-dot-${bt}`}>
+                              {bt === 'dot' ? '●' : chipLabel(b).toUpperCase()}
+                            </i>
+                          );
+                        })}
+                        {Array.from({ length: Math.max(0, 6 - (thisOver?.balls.filter(b => b.legal).length ?? 0)) }, (_, i) => (
+                          <i key={`e-${i}`} className="fcl-l2-dot fcl-l2-dot-empty" />
+                        ))}
+                      </div>
+                    </div>
+                    <div className="fcl-l2-bowl-team">
+                      <span className="fcl-l2-team-abbr">{shortTeams[1 - idx]}</span>
+                      <div className="fcl-l2-emblem-box">
+                        <img src={bowlShape.img} alt={match.innings[1 - idx].team} className="fcl-l2-shape" />
+                        <span className="fcl-l2-shape-code">{shortTeams[1 - idx]}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Full-bar SIX / FOUR / WICKET Broadcast Banner */}
+                  {position > 0 && cur && eventPending && !ended && (tag === 'six' || tag === 'four' || tag === 'wicket') && (
+                    <div key={`ban-${position}`} className={`fcl-l2-banner fcl-l2-banner-${tag}`} aria-hidden="true">
+                      <div className="fcl-l2-banner-track">
+                        {Array.from({ length: 8 }, (_, k) => (
+                          <span key={k} className={k % 2 === 1 ? 'fcl-l2-outline' : ''}>
+                            {tag === 'six' ? 'SIX' : tag === 'four' ? 'FOUR' : 'WICKET'}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <style>{`
+                  .fcl-l2-wrap{position:absolute;z-index:5;bottom:5px;left:5px;right:5px;font-family:"Segoe UI","Inter",Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff;user-select:none}
+                  .fcl-l2-wrap *{box-sizing:border-box;min-width:0}
+                  .fcl-l2-bar{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(108px,1.25fr) minmax(0,2.55fr) minmax(118px,1.35fr);align-items:stretch;background:linear-gradient(180deg,var(--l2-bg0),var(--l2-bg1) 65%,var(--l2-dark));border-top:2px solid var(--l2-border);border-radius:8px;box-shadow:0 8px 26px rgba(0,0,0,.65);min-height:clamp(44px,6.4cqw,74px);font-size:clamp(8px,1.08cqw,16px)}
+                  .fcl-l2-left{display:flex;align-items:center;gap:.45em;padding:.22em .45em;position:relative;background:linear-gradient(125deg,rgba(0,0,0,.22),transparent 70%)}
+                  .fcl-l2-emblem-box{position:relative;width:clamp(26px,3.6cqw,48px);height:clamp(26px,3.6cqw,48px);flex:0 0 auto;display:grid;place-items:center}
+                  .fcl-l2-shape{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 5px rgba(0,0,0,.55))}
+                  .fcl-l2-shape-code{position:absolute;font-size:.54em;font-weight:900;color:#fff;letter-spacing:.03em;text-shadow:0 1px 3px rgba(0,0,0,.9);pointer-events:none;margin-top:.12em}
+                  .fcl-l2-score-block{display:flex;flex-direction:column;justify-content:center;line-height:1.05}
+                  .fcl-l2-score-row{display:flex;align-items:baseline;gap:.32em}
+                  .fcl-l2-team-abbr{font-weight:900;font-size:1.15em;letter-spacing:.03em;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+                  .fcl-l2-main-score{font-size:1.95em;font-weight:950;letter-spacing:-.02em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.45);display:inline-block}
+                  .fcl-l2-overs-row{font-size:.76em;font-weight:800;color:rgba(255,255,255,.92);letter-spacing:.04em;margin-top:.1em}
+                  .fcl-l2-target-box{margin-left:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 .35em;border-left:1px solid rgba(255,255,255,.25);line-height:1.1}
+                  .fcl-l2-target-box small{font-size:.62em;font-weight:800;letter-spacing:.06em;opacity:.88}
+                  .fcl-l2-target-box b{font-size:.95em;font-weight:900;color:var(--l2-accent)}
+
+                  .fcl-l2-center{display:grid;grid-template-rows:1.15fr .85fr;min-width:0}
+                  .fcl-l2-batters-slab{display:grid;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr);align-items:center;background:linear-gradient(180deg,#ffffff,#eef3f7);color:#142333;padding:.18em .75em;margin:0 .2em;clip-path:polygon(2.2% 0,100% 0,97.8% 100%,0 100%);box-shadow:0 3px 10px rgba(0,0,0,.28)}
+                  .fcl-l2-batter{display:flex;align-items:baseline;gap:.35em;min-width:0;padding:0 .25em}
+                  .fcl-l2-bat-ico{font-size:.9em;flex:none}
+                  .fcl-l2-bname{flex:1;min-width:0;font-weight:850;font-size:.96em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1b2c3d}
+                  .fcl-l2-bruns{flex:none;font-size:1.38em;font-weight:950;color:#111f2e;display:inline-flex;align-items:baseline;gap:.18em}
+                  .fcl-l2-bruns small{font-size:.58em;font-weight:800;color:#4a6075}
+                  .fcl-l2-slash{width:10px;height:78%;background:repeating-linear-gradient(-70deg,#cbd5e1 0 2px,transparent 2px 5px);justify-self:center}
+                  .fcl-l2-next-lbl{font-size:.66em;font-weight:900;color:#0a7c5c;background:#dff7ee;padding:.12em .4em;border-radius:4px;flex:none}
+                  .fcl-l2-out-tag{font-size:.76em;font-weight:900;color:#b91c35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+                  .fcl-l2-ticker{display:flex;align-items:center;justify-content:center;padding:.12em .6em;overflow:hidden;font-size:.86em;font-weight:800;letter-spacing:.05em;color:#f3fff8;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+                  .fcl-l2-ticker b{color:var(--l2-accent);font-weight:950;font-size:1.08em}
+                  .fcl-l2-ticker-slide{display:flex;align-items:center;justify-content:center;gap:.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;animation:fclL2Tick .42s cubic-bezier(.22,1,.36,1) both}
+                  .fcl-l2-recent{display:inline-flex;align-items:center;gap:.45em;max-width:100%}
+                  .fcl-l2-recent small{font-size:.82em;font-weight:900;opacity:.92;flex:none}
+                  .fcl-l2-recent-balls{display:inline-flex;align-items:center;gap:.2em;overflow:hidden}
+                  .fcl-l2-recent-item{display:inline-flex;align-items:center;gap:.2em}
+                  .fcl-l2-ov-sep{font-style:normal;opacity:.75;font-weight:900;padding:0 .12em}
+
+                  .fcl-l2-right{display:flex;align-items:center;justify-content:space-between;gap:.45em;padding:.22em .45em;background:linear-gradient(235deg,rgba(0,0,0,.22),transparent 70%)}
+                  .fcl-l2-bowler-block{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.24em}
+                  .fcl-l2-bowler-top{display:flex;align-items:baseline;justify-content:space-between;gap:.4em}
+                  .fcl-l2-bowl-name{font-weight:900;font-size:.94em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
+                  .fcl-l2-bowl-fig{font-weight:950;font-size:1.04em;white-space:nowrap;color:#fff}
+                  .fcl-l2-bowl-fig small{font-size:.74em;font-weight:800;opacity:.88}
+                  .fcl-l2-over-circles{display:flex;align-items:center;gap:.26em}
+                  .fcl-l2-dot{display:inline-grid;place-items:center;width:1.48em;height:1.48em;border-radius:50%;border:1.5px solid rgba(255,255,255,.78);font-style:normal;font-size:.76em;font-weight:900;color:#fff;background:rgba(0,0,0,.15);flex:none}
+                  .fcl-l2-dot-dot{font-size:.72em;color:#fff}
+                  .fcl-l2-dot-four{background:#0f8c54;border-color:#98ffd0}
+                  .fcl-l2-dot-six{background:#6f3be8;border-color:#d7c2ff}
+                  .fcl-l2-dot-wicket{background:#d9263e;border-color:#ffb0bc}
+                  .fcl-l2-dot-wide,.fcl-l2-dot-noball,.fcl-l2-dot-bye,.fcl-l2-dot-legbye{background:#e5a918;color:#1c1400;border-color:#fff0b0;font-size:.58em}
+                  .fcl-l2-dot-empty{background:transparent;border-color:rgba(255,255,255,.45)}
+                  .fcl-l2-bowl-team{display:flex;align-items:center;gap:.3em;flex:none}
+
+                  /* Speed Pop-up Tab rising smoothly above the bowler section */
+                  .fcl-l2-speed-pop{position:absolute;right:clamp(34px,4.5cqw,62px);bottom:calc(100% - 1px);display:inline-flex;align-items:stretch;overflow:hidden;border-radius:6px 6px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.4);font-size:clamp(7.5px,.92cqw,13px);font-weight:900;letter-spacing:.05em;clip-path:polygon(5% 0,96% 0,100% 100%,0 100%);animation:fclL2SpeedPop 2.55s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
+                  .fcl-l2-speed-val{background:linear-gradient(180deg,#ffe047,#e8b915);color:#1d1600;padding:.24em .95em .22em 1.15em;white-space:nowrap}
+                  .fcl-l2-speed-val b{font-weight:950;font-size:1.08em}
+                  .fcl-l2-speed-brand{background:linear-gradient(180deg,#ffffff,#e6eef6);color:#0f2a4a;padding:.24em 1.05em .22em .8em;font-style:italic;white-space:nowrap}
+
+                  /* Full-Bar SIX / FOUR / WICKET Broadcast Banner */
+                  .fcl-l2-banner{position:absolute;inset:0;z-index:4;display:flex;align-items:center;overflow:hidden;background:linear-gradient(90deg,var(--l2-dark),var(--l2-bg0) 25%,var(--l2-bg1) 75%,var(--l2-dark));animation:fclL2Banner 2.4s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
+                  .fcl-l2-banner-six{background:linear-gradient(90deg,#035230,#009e54 28%,#067a45 72%,#035230)}
+                  .fcl-l2-banner-four{background:linear-gradient(90deg,#05356e,#0b78d4 28%,#0859a8 72%,#05356e)}
+                  .fcl-l2-banner-wicket{background:linear-gradient(90deg,#5c0918,#c81d38 28%,#8f1126 72%,#5c0918)}
+                  .fcl-l2-banner-track{display:flex;align-items:center;gap:.45em;white-space:nowrap;font-size:clamp(22px,3.6cqw,52px);font-weight:950;font-style:italic;letter-spacing:.06em;color:#ffffff;padding-left:4%;animation:fclL2Marquee 2.4s linear both}
+                  .fcl-l2-outline{color:transparent;-webkit-text-stroke:1.8px rgba(255,255,255,.82)}
+
+                  /* Number Pop-Up Flash Animation */
+                  .fcl-l2-num-pop{animation:fclL2NumPop .5s cubic-bezier(.22,1.25,.36,1) both}
+
+                  @keyframes fclL2NumPop{0%{transform:translateY(38%) scale(.78);opacity:.25;filter:brightness(1.8)}55%{transform:translateY(-8%) scale(1.14);opacity:1;filter:brightness(1.35)}100%{transform:none;opacity:1;filter:none}}
+                  @keyframes fclL2Tick{0%{transform:translateY(85%);opacity:0}100%{transform:none;opacity:1}}
+                  @keyframes fclL2SpeedPop{0%{transform:translateY(105%);opacity:0}14%{transform:translateY(0);opacity:1}84%{transform:translateY(0);opacity:1}100%{transform:translateY(105%);opacity:0}}
+                  @keyframes fclL2Banner{0%{transform:translateY(102%);opacity:0}14%{transform:translateY(0);opacity:1}82%{transform:translateY(0);opacity:1}100%{transform:translateY(102%);opacity:0}}
+                  @keyframes fclL2Marquee{0%{transform:translateX(8%)}100%{transform:translateX(-16%)}}
+
+                  @container (max-width: 520px){
+                    .fcl-l2-bar{grid-template-columns:minmax(84px,1.15fr) minmax(0,2.1fr) minmax(86px,1.2fr);font-size:7.5px;min-height:38px}
+                    .fcl-l2-emblem-box{width:22px;height:22px}
+                    .fcl-l2-target-box{display:none}
+                    .fcl-l2-batters-slab{grid-template-columns:minmax(0,1fr);padding:.14em .5em}
+                    .fcl-l2-slash,.fcl-l2-partner{display:none}
+                    .fcl-l2-bowl-team .fcl-l2-team-abbr{display:none}
+                    .fcl-l2-speed-pop{right:8px;font-size:7px}
+                  }
+                `}</style>
+              </div>
+            ) : (
             <div className={`fcl-tv-strip fcl-premium-strip fcl-event-${tag||'idle'} ${cur&&powerplayAt(match,cur.overIndex,cur.inningsIndex)?'fcl-strip-pp':''}`} aria-label="Replay broadcast score" style={preToss||atBreak||presentationSequenceActive?{display:"none"}:undefined}>
               <div className={`fcl-tv-team fcl-tv-team-${idx}`} title={innings.team}><small className="fcl-role">BATTING</small><strong className="fcl-short">{shortTeams[idx]}</strong><small className="fcl-full-name">{innings.team}</small><small>{idx===0?'1ST INN':'2ND INN'}</small></div>
               <div className="fcl-tv-score"><strong>{live.score}/{live.wickets}</strong><small>{live.oversText} OV</small><small className="fcl-strip-rate">CRR {two(live.crr)}</small></div>
@@ -1559,6 +1986,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                 @container (max-width: 430px){.fcl-tv-strip.fcl-premium-strip{grid-template-columns:minmax(32px,.7fr) minmax(48px,1fr) minmax(0,3.6fr);font-size:10px}.fcl-premium-strip .fcl-tv-team:has(+.fcl-tv-bowl){grid-column:1}.fcl-premium-strip .fcl-tv-bowl{grid-column:2/4;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto!important}.fcl-premium-strip .fcl-tv-over{grid-column:1/-1}.fcl-premium-strip .fcl-tv-team strong{font-size:1.3em}}
               `}</style>
             </div>
+            )}
           </div>
   );
 

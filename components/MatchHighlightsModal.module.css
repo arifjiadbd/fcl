@@ -1476,3 +1476,24 @@
 /* Keep the emergency graphics switch reachable even during end presentation. */
 .modal .stadium[data-presentation='true'] .stageWindowActions .optimizeButton{visibility:visible}
 .modal .stageWindowActions .optimizeButton{font-size:clamp(10px,1.2vw,15px);white-space:nowrap}
+
+
+/* ---------- Scoring Areas (30+, 40+, 50+...) broadcast overlay ---------- */
+.scoringAreaOverlay{position:absolute;inset:0;z-index:16;overflow:hidden;cursor:pointer;background:#0a2a18;animation:saEnter .45s cubic-bezier(.22,1,.36,1) both}
+.scoringGroundImg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.scoringSvg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.scoringBanner{position:absolute;left:50%;bottom:clamp(10px,4.5cqh,36px);transform:translateX(-50%);display:flex;align-items:center;gap:0;max-width:92%;filter:drop-shadow(0 6px 18px rgba(0,0,0,.65))}
+.scoringEmblem{width:clamp(34px,6.5cqh,68px);height:clamp(34px,6.5cqh,68px);object-fit:contain;position:relative;z-index:2;margin-right:-10px}
+.scoringTitleBar{display:flex;align-items:center;gap:clamp(8px,1.4cqw,18px);padding:clamp(5px,1.1cqh,12px) clamp(14px,2.5cqw,28px) clamp(5px,1.1cqh,12px) clamp(18px,3cqw,32px);background:linear-gradient(180deg,#ffffff,#eaf1f7);border:3px solid var(--sa-bg0,#009652);border-radius:6px;white-space:nowrap;overflow:hidden}
+.scoringTitleBar strong{color:#112335;font-size:clamp(11px,2cqw,24px);font-weight:950;letter-spacing:.03em}
+.scoringTitleBar span{color:#526b80;font-size:clamp(10px,1.7cqw,20px);font-weight:800;letter-spacing:.05em}
+@keyframes saEnter{from{opacity:0;transform:scale(1.03)}to{opacity:1;transform:none}}
+
+/* Layout switcher button tone */
+.modal .replayDock button[data-tone='layout']{background:linear-gradient(135deg,#0f6e52,#0a9e74);color:#eafff8;border-color:#68f2c8;font-weight:850}
+
+/* Preserve SilverCoin animation across ALL performance levels (including Lite) */
+.modal[data-performance='lite'] .stadium :global(.fcl-flipping){animation:v81-flight 3.2s ease-in-out both!important}
+.modal[data-performance='lite'] .stadium :global(.fcl-flipping .fcl-face-0){animation:fclFaceHeads 3.2s linear both!important}
+.modal[data-performance='lite'] .stadium :global(.fcl-flipping .fcl-face-1){animation:fclFaceTails 3.2s linear both!important}
+.modal[data-performance='lite'] .stadium :global(.fcl-landed){animation:v81-land .75s cubic-bezier(.2,.7,.2,1) both!important}
