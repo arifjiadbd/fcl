@@ -1297,7 +1297,7 @@ function MemoriesPageInner() {
       number: memory.isSeries && memory.episodeNo ? normalize(memory.episodeNo) : undefined,
       seriesName: memory.seriesName || undefined,
       audioUrl: memory.audioUrl || undefined,
-      kind: (memory.isSeries ? "series" : "memory") as const,
+      kind: memory.isSeries ? ("series" as const) : ("memory" as const),
     }));
   }, [mode, currentSeries, filteredMemories]);
 
