@@ -1849,9 +1849,9 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: clamp(58px, 12cqh, 118px);
-  height: clamp(58px, 12cqh, 118px);
-  margin-bottom: 2px;
+  width: clamp(82px, 19cqh, 172px);
+  height: clamp(82px, 19cqh, 172px);
+  margin-bottom: 4px;
 }
 .stadium :global(.v8-logo-rays) {
   position: absolute;

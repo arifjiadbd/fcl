@@ -1031,11 +1031,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const hypeBall=position>firstLength?balls[position-1]:undefined;
   const hypeText=hypeBall&&position<balls.length?chaseMessage(hypeBall,match,lang,oversLimit(match)):'';
   const hypeEligible=!!(hypeEnabled && hypeText && !skipResult);
-  const hypeActive=hypeEligible && !eventPending && !milestoneActive && !scoringAreaActive && hypeDoneAt!==position;
+  const hypeActive=hypeEligible && !eventPending && !milestoneActive && !scoringAreaActive && !batterPopActive && !bowlCardActive && hypeDoneAt!==position;
   useEffect(()=>{if(!open||!playing||!hypeActive)return;const t=window.setTimeout(()=>setHypeDoneAt(position),4800);return()=>window.clearTimeout(t);},[open,playing,hypeActive,position]);
   const nextPpMode=nextPpBall && powerplayAt(match,nextPpBall.overIndex,nextPpBall.inningsIndex);
   const ppKey=nextPpBall?`${nextPpBall.inningsIndex}:${nextPpBall.overIndex}`:'';
-  const ppActive=!!(nextPpMode && nextPpBall.ballInOver===1 && (position===0 || balls[position-1]?.overIndex!==nextPpBall.overIndex || balls[position-1]?.inningsIndex!==nextPpBall.inningsIndex) && ppSeen!==ppKey && playing && tossPhase===7 && !skipResult && !eventPending && !hypeActive && !milestoneActive && !scoringAreaActive && !countdownActive && !breakWaiting && !openingWaiting);
+  const ppActive=!!(nextPpMode && nextPpBall.ballInOver===1 && (position===0 || balls[position-1]?.overIndex!==nextPpBall.overIndex || balls[position-1]?.inningsIndex!==nextPpBall.inningsIndex) && ppSeen!==ppKey && playing && tossPhase===7 && !skipResult && !eventPending && !hypeActive && !milestoneActive && !scoringAreaActive && !batterPopActive && !bowlCardActive && !countdownActive && !breakWaiting && !openingWaiting);
   const ppIntro=nextPpMode?powerplayIntro(nextPpMode,lang):null;
   useEffect(()=>{if(!open||!ppActive)return;const t=window.setTimeout(()=>setPpSeen(ppKey),3500);return()=>window.clearTimeout(t);},[open,ppActive,ppKey]);
   useEffect(()=>{if(!open||!ppActive||!voice||muted||!ppIntro||!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(ppIntro.speak);u.lang=lang==='bn'?'bn-BD':'en-IN';u.volume=volume/100;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);},[open,ppActive,ppKey,voice,muted,lang,volume]);
@@ -1237,7 +1237,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   }, [open, playing, position, tossPhase, restartEpoch]);
 
   useEffect(() => {
-    if (!open || !playing || !balls.length || breakWaiting || openingWaiting || ppActive || countdownActive || milestoneActive || scoringAreaActive || eventPending || hypeActive || (position === 0 && tossPhase !== 7)) return;
+    if (!open || !playing || !balls.length || breakWaiting || openingWaiting || ppActive || countdownActive || milestoneActive || scoringAreaActive || batterPopActive || bowlCardActive || eventPending || hypeActive || (position === 0 && tossPhase !== 7)) return;
     if (position >= balls.length) { setPlaying(false); return; }
     const cur = position ? balls[position - 1] : undefined;
     let base = !cur ? 1500 : cur.wicket ? 3700 : cur.runs === 6 ? 3500 : cur.runs === 4 ? 3100 : cur.runs >= 2 ? 2300 : 1950;
@@ -1245,7 +1245,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     if (mode === 'highlights') base = Math.max(base, 2800);
     const t = window.setTimeout(stepForward, hypeEligible ? 100 : position===firstLength ? 100 : Math.min(base, 1000) / speed);
     return () => window.clearTimeout(t);
-  }, [open, playing, position, speed, mode, balls, firstLength, stepForward, tossPhase, match, milestoneActive, scoringAreaActive, ppActive, countdownActive, breakWaiting, openingWaiting, hypeActive, hypeEligible, eventPending]);
+  }, [open, playing, position, speed, mode, balls, firstLength, stepForward, tossPhase, match, milestoneActive, scoringAreaActive, batterPopActive, bowlCardActive, ppActive, countdownActive, breakWaiting, openingWaiting, hypeActive, hypeEligible, eventPending]);
 
   const lastCoinSound = useRef(0);
   useEffect(()=>{
@@ -1309,6 +1309,44 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     return (name:string,team?:string)=>{const key=team+'|'+name;if(cache.has(key))return cache.get(key)!;const squads=Object.entries(match.squads??{}).filter(([k])=>!team||clean(k)===clean(team));const candidates=squads.flatMap(([,v])=>v).map(n=>({n,s:score(name,n)})).sort((a,b)=>b.s-a.s);const full=candidates[0]&&candidates[0].s>=.70&&(!candidates[1]||candidates[0].s-candidates[1].s>=.06)?candidates[0].n:name;
       const exact=directory.filter(p=>variants(full).some(v=>variants(p.name).includes(v)));const pool=exact.length?exact:directory;const ranked=pool.map(p=>({p,s:Math.max(score(full,p.name),score(full,p.nickName||''),score(name,p.name)*.96,score(name,p.nickName||'')*.96)})).sort((a,b)=>b.s-a.s);const best=ranked[0];let result=placeholder;if(best&&best.s>=.70&&(!ranked[1]||best.s-ranked[1].s>=.06)){const raw=(best.p.photo||best.p.photoUrl||'').trim();if(raw&&raw!=='—')result=/^(\/|https?:\/\/|data:)/i.test(raw)?raw:`/players/${raw}`;}cache.set(key,result);return result;};
   },[directory,match.squads]);
+  const nickFor = useMemo(() => {
+    const cache = new Map<string, string>();
+    const clean = (v: string) => norm(v.normalize('NFKC')).replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+    const sim = (a: string, b: string) => {
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      const aa = Array.from(a), bb = Array.from(b);
+      let row = Array.from({ length: bb.length + 1 }, (_, i) => i);
+      for (let i = 0; i < aa.length; i++) {
+        const next = [i + 1];
+        for (let j = 0; j < bb.length; j++) next.push(Math.min(next[j] + 1, row[j + 1] + 1, row[j] + (aa[i] === bb[j] ? 0 : 1)));
+        row = next;
+      }
+      return 1 - row[bb.length] / Math.max(aa.length, bb.length);
+    };
+    const score = (a: string, b: string) => {
+      const x = clean(a), y = clean(b);
+      if (!x || !y) return 0;
+      if (x === y) return 1;
+      const xx = x.split(' '), yy = y.split(' ');
+      if (xx.length !== yy.length && (xx.every(t => yy.includes(t)) || yy.every(t => xx.includes(t)))) return .86;
+      return sim(x, y);
+    };
+    return (name: string) => {
+      const rawName = (name || '').replace(/\*$/, '').trim();
+      if (!rawName) return '—';
+      if (cache.has(rawName)) return cache.get(rawName)!;
+      const ranked = directory.map(p => ({ p, s: Math.max(score(rawName, p.name), score(rawName, p.nickName || '')) })).sort((a, b) => b.s - a.s);
+      const best = ranked[0];
+      let out = rawName;
+      if (best && best.s >= .70) {
+        const nk = (best.p.nickName || '').trim();
+        if (nk && nk !== '—' && Array.from(nk).length > 2) out = nk;
+      }
+      cache.set(rawName, out);
+      return out;
+    };
+  }, [directory]);
   const naturalEnd=balls.length>0&&position>=balls.length&&!skipResult&&!eventPending&&!milestoneActive&&!selectedMoment;
   const presentationActive = naturalEnd && finishPhase > 0 && finishPhase < 5;
   const presentationSequenceActive = !selectedMoment && (naturalEnd || (skipResult && summaryClosed));
@@ -1835,7 +1873,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                       <div className="fcl-l2-batter fcl-l2-striker">
                         <span className="fcl-l2-bat-ico" aria-hidden="true">🏏</span>
                         <span className="fcl-l2-bname" title={striker?.name}>
-                          {striker?.name.replace(/\*$/, '').toUpperCase() || '—'}
+                          {striker ? nickFor(striker.name).toUpperCase() : '—'}
                         </span>
                         <span className="fcl-l2-roll-box"><strong key={`br-${striker?.runs}-${striker?.balls}`} className="fcl-l2-bruns fcl-l2-num-roll">
                           {striker ? striker.runs : 0}
@@ -1850,7 +1888,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                           <>
                             <span className="fcl-l2-next-lbl">NEXT</span>
                             <span className="fcl-l2-bname" title={nextBatter?.name}>
-                              {nextBatter?.name.replace(/\*$/, '').toUpperCase() || '—'}
+                              {nextBatter ? nickFor(nextBatter.name).toUpperCase() : '—'}
                             </span>
                           </>
                         )}
@@ -1901,7 +1939,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     <div className="fcl-l2-bowler-block">
                       <div className="fcl-l2-bowler-top">
                         <span className="fcl-l2-bowl-name" title={live.bowlerName}>
-                          {/unverified/i.test(live.bowlerName) ? 'BOWLER' : live.bowlerName.toUpperCase()}
+                          {/unverified/i.test(live.bowlerName) ? 'BOWLER' : nickFor(live.bowlerName).toUpperCase()}
                         </span>
                         <span className="fcl-l2-roll-box"><strong key={`bw-${activeBowler?.wickets}-${activeBowler?.runs}-${activeBowler?.overs}`} className="fcl-l2-bowl-fig fcl-l2-num-roll">
                           {/unverified/i.test(live.bowlerName) ? '—' : activeBowler ? <>{activeBowler.wickets}-{activeBowler.runs} <small>{activeBowler.overs}</small></> : <>0-0 <small>0.0</small></>}
@@ -1936,7 +1974,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                 <style>{`
                   .fcl-l2-wrap{position:absolute;z-index:5;bottom:5px;left:5px;right:5px;font-family:"Segoe UI","Inter",Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff;user-select:none;padding-top:clamp(7px,1.1cqw,14px)}
                   .fcl-l2-wrap *{box-sizing:border-box;min-width:0}
-                  .fcl-l2-bar{position:relative;z-index:2;overflow:visible;display:grid;grid-template-columns:minmax(122px,1.3fr) minmax(0,2.45fr) minmax(134px,1.4fr);align-items:stretch;background:linear-gradient(180deg,var(--l2-bg0),var(--l2-bg1) 62%,var(--l2-dark));border-top:2.5px solid var(--l2-border);border-radius:8px;box-shadow:0 8px 26px rgba(0,0,0,.68);min-height:clamp(52px,7.4cqw,86px);font-size:clamp(9px,1.22cqw,18px)}
+                  .fcl-l2-bar{position:relative;z-index:2;overflow:visible;display:grid;grid-template-columns:minmax(122px,1.25fr) minmax(0,2.25fr) minmax(156px,1.65fr);align-items:stretch;background:linear-gradient(180deg,var(--l2-bg0),var(--l2-bg1) 62%,var(--l2-dark));border-top:2.5px solid var(--l2-border);border-radius:8px;box-shadow:0 8px 26px rgba(0,0,0,.68);min-height:clamp(52px,7.4cqw,86px);font-size:clamp(9px,1.22cqw,18px)}
                   .fcl-l2-bar::before,.fcl-l2-bar::after{content:'';position:absolute;top:0;bottom:0;width:16%;pointer-events:none;border-radius:8px;opacity:.45;filter:blur(10px);z-index:0}
                   .fcl-l2-bar::before{left:0;background:radial-gradient(circle at 20% 50%,var(--l2-accent),transparent 72%)}
                   .fcl-l2-bar::after{right:0;background:radial-gradient(circle at 80% 50%,var(--l2-bowl0),transparent 72%)}
@@ -1975,12 +2013,12 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   .fcl-l2-recent-item{display:inline-flex;align-items:center;gap:.24em}
                   .fcl-l2-ov-sep{font-style:normal;opacity:.78;font-weight:900;padding:0 .12em}
 
-                  .fcl-l2-right{display:flex;align-items:center;justify-content:space-between;gap:.45em;padding:.24em .38em .24em .5em;background:linear-gradient(235deg,rgba(0,0,0,.24),transparent 70%);border-radius:0 8px 8px 0}
-                  .fcl-l2-bowler-block{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.26em}
-                  .fcl-l2-bowler-top{display:flex;align-items:baseline;justify-content:space-between;gap:.4em}
-                  .fcl-l2-bowl-name{font-weight:900;font-size:1.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
-                  .fcl-l2-bowl-fig{font-weight:950;font-size:1.12em;white-space:nowrap;color:#fff}
-                  .fcl-l2-bowl-fig small{font-size:.76em;font-weight:850;opacity:.9}
+                  .fcl-l2-right{display:flex;align-items:center;justify-content:space-between;gap:clamp(10px,1.4cqw,22px);padding:.24em .42em .24em .65em;background:linear-gradient(235deg,rgba(0,0,0,.24),transparent 70%);border-radius:0 8px 8px 0}
+                  .fcl-l2-bowler-block{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:.3em}
+                  .fcl-l2-bowler-top{display:flex;align-items:baseline;justify-content:space-between;gap:.7em}
+                  .fcl-l2-bowl-name{font-weight:900;font-size:1.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
+                  .fcl-l2-bowl-fig{display:inline-flex;align-items:baseline;gap:.38em;font-weight:950;font-size:1.12em;white-space:nowrap;color:#fff;flex:none}
+                  .fcl-l2-bowl-fig small{font-size:.74em;font-weight:850;opacity:.92;margin-left:.08em}
                   .fcl-l2-over-circles{display:flex;align-items:center;gap:.3em}
                   .fcl-l2-dot{display:inline-flex;align-items:center;justify-content:center;width:1.78em;height:1.78em;border-radius:50%;border:1.8px solid rgba(255,255,255,.84);font-style:normal;font-size:.78em;font-weight:950;line-height:1;color:#fff;background:rgba(0,0,0,.18);flex:0 0 auto;overflow:hidden;padding:0}
                   .fcl-l2-dot-dot{font-size:.7em;color:#fff}
@@ -1989,7 +2027,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   .fcl-l2-dot-wicket{background:#d9263e;border-color:#ffb0bc}
                   .fcl-l2-dot-wide,.fcl-l2-dot-noball,.fcl-l2-dot-bye,.fcl-l2-dot-legbye{background:#e5a918;color:#1c1400;border-color:#fff0b0;font-size:.58em}
                   .fcl-l2-dot-empty{background:transparent;border-color:rgba(255,255,255,.48)}
-                  .fcl-l2-bowl-team{display:flex;align-items:center;gap:.32em;flex:none}
+                  .fcl-l2-bowl-team{display:flex;align-items:center;gap:.55em;flex:none;padding-left:.25em}
 
                   /* Speed Pop-up Tab rising smoothly above the bowler section */
                   .fcl-l2-speed-pop{position:absolute;right:clamp(46px,6.2cqw,82px);bottom:calc(100% - clamp(7px,1.1cqw,14px) - 1px);z-index:2;display:inline-flex;align-items:stretch;overflow:hidden;border-radius:6px 6px 0 0;box-shadow:0 -4px 16px rgba(0,0,0,.45);font-size:clamp(8px,.98cqw,14px);font-weight:900;letter-spacing:.05em;clip-path:polygon(5% 0,96% 0,100% 100%,0 100%);animation:fclL2SpeedPop 2.55s cubic-bezier(.22,1,.36,1) both;pointer-events:none}
@@ -2041,7 +2079,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   .fcl-l2-bc-ov,.fcl-l2-bc-econ{font-size:.86em;font-weight:850;opacity:.9}
 
                   /* Smooth Broadcast Odometer Number Roll (no jumpy flash) */
-                  .fcl-l2-roll-box{display:inline-flex;overflow:hidden;vertical-align:bottom;line-height:1.05}
+                  .fcl-l2-roll-box{display:inline-flex;overflow:hidden;vertical-align:bottom;line-height:1.1;flex:none;padding-right:2px}
                   .fcl-l2-num-roll{display:inline-flex;align-items:baseline;animation:fclL2NumRoll .38s cubic-bezier(.22,1,.36,1) both}
 
                   @keyframes fclFlagWave{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}
