@@ -14,6 +14,7 @@ type ScoreTab = 'all' | 'bat' | 'bowl' | 'fow';
 type ViewInnings = 'live' | 0 | 1;
 type FeedFilter = 'all' | 'key' | 'special';
 type ScoreLayout = 'layout1' | 'layout2';
+type DockLayout = 'bar' | 'square' | 'portrait' | 'pill';
 
 const TEAM_SHAPES = [
   { img: '/team-shape-1.png', bg0: '#009652', bg1: '#006134', dark: '#004222', accent: '#f7d046', border: '#5cf09d' },
@@ -202,11 +203,12 @@ function dismissalShort(ball: ReplayBall, match: ReplayMatch) {
   }
 }
 
-type FloatLayout = { x?: number; y?: number; w?: number; h?: number; collapsed?: boolean; size?: "S" | "M" | "L"; glass?: boolean };
-function FloatingStagePanel({ title, className, layout, update, extraOptions, children }: { title: string; className: string; layout: FloatLayout; update: (v: FloatLayout) => void; extraOptions?: ReactNode; children: ReactNode }) {
+type FloatLayout = { x?: number; y?: number; w?: number; h?: number; collapsed?: boolean; size?: "S" | "M" | "L"; glass?: boolean; pinned?: boolean };
+function FloatingStagePanel({ title, className, layout, update, extraOptions, headerActions, showPin, dockLayout, activeWake, onInteract, children }: { title: string; className: string; layout: FloatLayout; update: (v: FloatLayout) => void; extraOptions?: ReactNode; headerActions?: ReactNode; showPin?: boolean; dockLayout?: DockLayout; activeWake?: boolean; onInteract?: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const isCommentary = className === styles.stageCommentary;
+  const isDockPanel = className === styles.stageDockPanel;
   useEffect(()=>{const el=panel.current;if(!el||className!==styles.sameStageBox||typeof ResizeObserver==='undefined')return;const measure=()=>{el.style.setProperty('--compare-font',`${Math.max(7,Math.min(28,el.clientWidth/17,layout.h!==undefined?el.clientHeight/9:Infinity))}px`);};measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect();},[className,layout.h]);
   useEffect(() => {
     const body=bodyRef.current, el=panel.current; if(!isCommentary||!body||!el||layout.collapsed||layout.h!==undefined)return;
@@ -217,28 +219,35 @@ function FloatingStagePanel({ title, className, layout, update, extraOptions, ch
   const clamp = (v:number,min:number,max:number) => Math.min(Math.max(min,max),Math.max(min,v));
   const start = (e:ReactPointerEvent<HTMLElement>, resize=false) => {
     if(e.button!==0 || !panel.current || (e.target as HTMLElement).closest('button')) return;
+    onInteract?.();
     const el=panel.current, parent=el.offsetParent as HTMLElement | null;
     if(!parent)return;
     const r=parent.getBoundingClientRect();
     const rotated=parent.clientWidth>parent.clientHeight && r.height>r.width && parent.classList.contains(styles.stageFull);
-    drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,left:el.offsetLeft,top:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight,pw:parent.clientWidth,ph:parent.clientHeight,rotated,resize};
+    const startLeft=layout.x===undefined && getComputedStyle(el).transform!=='none' ? el.offsetLeft - el.offsetWidth/2 : el.offsetLeft;
+    drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,left:startLeft,top:el.offsetTop,w:el.offsetWidth,h:el.offsetHeight,pw:parent.clientWidth,ph:parent.clientHeight,rotated,resize};
     e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault();
   };
   const move = (e:ReactPointerEvent<HTMLElement>) => {
     const d=drag.current; if(!d || d.id!==e.pointerId)return;
+    onInteract?.();
     const dx=d.rotated?e.clientY-d.y:e.clientX-d.x,dy=d.rotated?d.x-e.clientX:e.clientY-d.y;
-    if(d.resize){const w=clamp(d.w+dx,Math.min(120,d.pw-d.left),d.pw-d.left-4),h=clamp(d.h+dy,Math.min(65,d.ph-d.top),d.ph-d.top-4);update({...layout,x:d.left/d.pw,y:d.top/d.ph,w:w/d.pw,h:h/d.ph});}
+    if(d.resize){const w=clamp(d.w+dx,Math.min(140,d.pw-d.left),d.pw-d.left-4),h=clamp(d.h+dy,Math.min(72,d.ph-d.top),d.ph-d.top-4);update({...layout,x:d.left/d.pw,y:d.top/d.ph,w:w/d.pw,h:h/d.ph});}
     else update({...layout,x:clamp(d.left+dx,0,d.pw-d.w)/d.pw,y:clamp(d.top+dy,0,d.ph-d.h)/d.ph});
   };
   const stop=()=>{drag.current=null;};
   // Re-clamp after orientation or viewport changes, without resetting preferences.
   useEffect(()=>{const el=panel.current;const parent=el?.offsetParent as HTMLElement|null;if(!el||!parent||typeof ResizeObserver==='undefined')return;
-    const observer=new ResizeObserver(()=>{if(drag.current)return;const pw=parent.clientWidth,ph=parent.clientHeight;if(!pw||!ph)return;const x=clamp(el.offsetLeft,0,pw-el.offsetWidth)/pw,y=clamp(el.offsetTop,0,ph-el.offsetHeight)/ph;if(el.offsetLeft+el.offsetWidth>pw+1||el.offsetTop+el.offsetHeight>ph+1)update({...layout,x,y});});observer.observe(parent);observer.observe(el);return()=>observer.disconnect();},[layout,update]);
-  return <div ref={panel} className={`${className} ${styles.floatPanel} ${layout.collapsed?styles.floatCollapsed:''}`} data-collapsed={!!layout.collapsed} data-custom-height={layout.h!==undefined} data-size={layout.size||"M"} data-glass={!!layout.glass} style={{...(layout.x!==undefined?{left:`${layout.x*100}%`,right:'auto'}:{}),...(layout.y!==undefined?{top:`${layout.y*100}%`,bottom:'auto'}:{}),...(layout.w!==undefined&&!layout.collapsed?{width:`${layout.w*100}%`}:{}),...(layout.h!==undefined&&!layout.collapsed?{height:`${layout.h*100}%`}:{})}}>
+    const observer=new ResizeObserver(()=>{if(drag.current||(layout.x===undefined&&layout.y===undefined))return;const pw=parent.clientWidth,ph=parent.clientHeight;if(!pw||!ph)return;const x=clamp(el.offsetLeft,0,pw-el.offsetWidth)/pw,y=clamp(el.offsetTop,0,ph-el.offsetHeight)/ph;if(el.offsetLeft+el.offsetWidth>pw+1||el.offsetTop+el.offsetHeight>ph+1)update({...layout,x,y});});observer.observe(parent);observer.observe(el);return()=>observer.disconnect();},[layout,update]);
+  return <div ref={panel} onPointerDown={()=>onInteract?.()} className={`${className} ${styles.floatPanel} ${layout.collapsed?styles.floatCollapsed:''}`} data-collapsed={!!layout.collapsed} data-custom-height={layout.h!==undefined} data-size={layout.size||"M"} data-glass={!!layout.glass} data-pinned={!!layout.pinned} data-wake={!!activeWake} data-dock-layout={dockLayout||undefined} style={{...(layout.x!==undefined?{left:`${layout.x*100}%`,right:'auto',transform:'none'}:{}),...(layout.y!==undefined?{top:`${layout.y*100}%`,bottom:'auto'}:{}),...(layout.w!==undefined&&!layout.collapsed?{width:`${layout.w*100}%`}:{}),...(layout.h!==undefined&&!layout.collapsed?{height:`${layout.h*100}%`}:{})}}>
     <div className={styles.floatHeader} onPointerDown={e=>start(e)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
-      <span title="Drag to move">⠿ {title}</span><button type="button" onClick={()=>{const el=panel.current;const parent=el?.offsetParent as HTMLElement|null; if(el&&parent&&parent.clientWidth&&parent.clientHeight){const w=layout.collapsed?Math.max(el.offsetWidth,layout.w?layout.w*parent.clientWidth:parent.clientWidth*.28):el.offsetWidth;const h=layout.collapsed?Math.max(70,layout.h?layout.h*parent.clientHeight:parent.clientHeight*.35):32;update({...layout,x:clamp(el.offsetLeft,0,parent.clientWidth-w)/parent.clientWidth,y:clamp(el.offsetTop,0,parent.clientHeight-h)/parent.clientHeight,collapsed:!layout.collapsed});}else update({...layout,collapsed:!layout.collapsed});}} aria-expanded={!layout.collapsed} aria-label={`${layout.collapsed?'Restore':'Minimize'} ${title}`}>{layout.collapsed?'+':'−'}</button><button type="button" title="Reset position and size" aria-label={`Reset ${title}`} onClick={()=>update({collapsed:layout.collapsed,size:layout.size,glass:layout.glass})}>↺</button>
+      <span title="Drag to move">⠿ {title}</span>
+      {headerActions}
+      {showPin && <button type="button" className={styles.pinBtn} aria-pressed={!!layout.pinned} onClick={()=>{onInteract?.();update({...layout,pinned:!layout.pinned});}} title={layout.pinned?'Pinned (stays open) — click to auto-collapse after 5.5s':'Unpinned (auto-collapses after 5.5s) — click to keep open'} aria-label={layout.pinned?'Unpin controls':'Pin controls open'}>{layout.pinned?'📌':'📍'}</button>}
+      <button type="button" onClick={()=>{onInteract?.();const el=panel.current;const parent=el?.offsetParent as HTMLElement|null; if(el&&parent&&parent.clientWidth&&parent.clientHeight){const w=layout.collapsed?Math.max(el.offsetWidth,layout.w?layout.w*parent.clientWidth:parent.clientWidth*.28):el.offsetWidth;const h=layout.collapsed?Math.max(70,layout.h?layout.h*parent.clientHeight:parent.clientHeight*.35):32;update({...layout,x:clamp(el.offsetLeft,0,parent.clientWidth-w)/parent.clientWidth,y:clamp(el.offsetTop,0,parent.clientHeight-h)/parent.clientHeight,collapsed:!layout.collapsed});}else update({...layout,collapsed:!layout.collapsed});}} aria-expanded={!layout.collapsed} aria-label={`${layout.collapsed?'Expand':'Collapse'} ${title}`} title={layout.collapsed?'Expand controls':'Collapse to top pill'}>{layout.collapsed?'+':'−'}</button>
+      <button type="button" title="Reset position to top center" aria-label={`Reset ${title}`} onClick={()=>{onInteract?.();update({collapsed:layout.collapsed,size:layout.size,glass:layout.glass,pinned:layout.pinned});}}>↺</button>
     </div>
-    {!layout.collapsed&&<>{(isCommentary||className===styles.sameStageBox)&&<div className={styles.commentOptions}><span>SIZE</span>{(["S","M","L"] as const).map(size=><button key={size} type="button" aria-pressed={(layout.size||"M")===size} onClick={()=>update({...layout,size,w:undefined,h:undefined})}>{size}</button>)}<button type="button" aria-pressed={!!layout.glass} onClick={()=>update({...layout,glass:!layout.glass})}>◇ Glass</button>{extraOptions}</div>}<div ref={bodyRef} className={styles.floatBody}>{children}</div><div className={styles.floatResize} role="presentation" title="Drag to resize" onPointerDown={e=>start(e,true)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>◢</div></>}
+    {!layout.collapsed&&<>{(isCommentary||className===styles.sameStageBox||isDockPanel)&&<div className={styles.commentOptions}><span>SIZE</span>{(["S","M","L"] as const).map(size=><button key={size} type="button" aria-pressed={(layout.size||"M")===size} onClick={()=>update({...layout,size,w:undefined,h:undefined})}>{size}</button>)}<button type="button" aria-pressed={!!layout.glass} onClick={()=>update({...layout,glass:!layout.glass})}>◇ Glass</button>{extraOptions}</div>}<div ref={bodyRef} className={styles.floatBody}>{children}</div><div className={styles.floatResize} role="presentation" title="Drag to resize" onPointerDown={e=>start(e,true)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>◢</div></>}
   </div>;
 }
 
@@ -957,7 +966,38 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [fullScreen, setFullScreen] = useState(false);
   const [commentaryLayout,setCommentaryLayout]=useState<FloatLayout>({});
   const [comparisonLayout,setComparisonLayout]=useState<FloatLayout>({});
+  const [dockPanelLayout,setDockPanelLayout]=useState<FloatLayout>({ collapsed: true });
+  const [dockLayout,setDockLayout]=useState<DockLayout>('bar');
+  const [dockLayoutReady,setDockLayoutReady]=useState(false);
+  useEffect(() => {
+    if (!open) return;
+    try {
+      const saved = localStorage.getItem('fcl-replay-dock-layout-v1');
+      if (saved === 'bar' || saved === 'square' || saved === 'portrait' || saved === 'pill') setDockLayout(saved);
+    } catch { /* privacy mode */ }
+    setDockLayoutReady(true);
+  }, [open]);
+  useEffect(() => {
+    if (dockLayoutReady && open) {
+      try { localStorage.setItem('fcl-replay-dock-layout-v1', dockLayout); } catch { /* privacy mode */ }
+    }
+  }, [dockLayout, dockLayoutReady, open]);
   const [stageControlsVisible,setStageControlsVisible]=useState(false);
+  const stageHudTimer = useRef<number | null>(null);
+  const dockPinnedRef = useRef(false);
+  dockPinnedRef.current = !!dockPanelLayout.pinned;
+  const pingStageHud = useCallback((forceShow = true) => {
+    if (stageHudTimer.current) { window.clearTimeout(stageHudTimer.current); stageHudTimer.current = null; }
+    if (forceShow) setStageControlsVisible(true);
+    if (dockPinnedRef.current) return;
+    stageHudTimer.current = window.setTimeout(() => {
+      if (dockPinnedRef.current) return;
+      setStageControlsVisible(false);
+      setStageOptions(false);
+      setDockPanelLayout(prev => (prev.collapsed ? prev : { ...prev, collapsed: true }));
+      stageHudTimer.current = null;
+    }, 5500);
+  }, []);
   const [dashboardOptions,setDashboardOptions]=useState(false);
   const [squadOpen,setSquadOpen]=useState(true);
   const [commentaryOpen,setCommentaryOpen]=useState(true);
@@ -993,6 +1033,20 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       }
     } catch { /* CSS fullscreen and portrait rotation fallback */ }
   };
+  useEffect(() => {
+    if (stageMode === 'normal' && !fullScreen) {
+      if (stageHudTimer.current) { window.clearTimeout(stageHudTimer.current); stageHudTimer.current = null; }
+      return;
+    }
+    if (stageOptions || dockPanelLayout.pinned) {
+      if (stageHudTimer.current) { window.clearTimeout(stageHudTimer.current); stageHudTimer.current = null; }
+      setStageControlsVisible(true);
+      return;
+    }
+    pingStageHud(true);
+    return () => { if (stageHudTimer.current) { window.clearTimeout(stageHudTimer.current); stageHudTimer.current = null; } };
+  }, [stageMode, fullScreen, stageOptions, dockPanelLayout.pinned, pingStageHud]);
+
   useEffect(() => {
     const changed = () => { if (stageNative.current && document.fullscreenElement !== stageElement.current) void restoreStage(); };
     document.addEventListener('fullscreenchange', changed);
@@ -1742,6 +1796,13 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const scoringAreas = scoringAreaActive && scoringAreaBall
     ? computeScoringAreas(scoringAreaBall.batter, scoringAreaBall.inningsIndex, balls.slice(0, position), match, balls, limit)
     : null;
+  const activeOverIndex = thisOver
+    ? (thisOver.complete && live.next && live.next.inningsIndex === idx ? live.next.overIndex : thisOver.index)
+    : 0;
+  const activeOverMode = powerplayAt(match, activeOverIndex, idx);
+  const activeOverLabel = activeOverMode
+    ? activeOverMode.replace('-', ' ').toUpperCase()
+    : 'NORMAL OVER';
   const l2TickerModes = [
     'rates',
     ...(chasing ? ['need'] : []),
@@ -1751,17 +1812,89 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const activeTickerMode = l2TickerModes[tickerIdx % l2TickerModes.length];
 
   const stadiumView = (
-    <div data-performance={performanceLevel} data-presentation={presentationSequenceActive} data-score-layout={scoreLayout} style={scoreLayout === 'layout2' ? ({ '--l2-bg0': batShape.bg0, '--l2-bg1': batShape.bg1, '--l2-dark': batShape.dark, '--l2-accent': batShape.accent, '--l2-border': batShape.border, '--l2-bowl0': bowlShape.bg0, '--l2-bowl1': bowlShape.bg1 } as React.CSSProperties) : undefined} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
-            <div className={styles.stageWindowActions}>
-              <button type="button" className={styles.optimizeButton} aria-pressed={performanceProfile==='lite'} title="Optimize graphics: force Lite / return to Auto" onClick={toggleOptimize}>⚡ {performanceLevel.toUpperCase()}</button>
-              {!(presentationSequenceActive) && (stageMode!=='normal'||fullScreen) && <button type="button" className={styles.dockToggle} onClick={()=>{const next=!stageControlsVisible;setStageControlsVisible(next);setStageOptions(next);}} aria-expanded={stageControlsVisible} title={stageControlsVisible?'Hide replay settings':'Open replay settings and controls'}>{stageControlsVisible?'⌄ Hide':'⚙ Settings'}</button>}
-              {!presentationSequenceActive && stageMode !== 'normal' && <button type="button" onClick={togglePlay} disabled={!balls.length} aria-label={playing?'Pause':'Play'} title={playing?'Pause':'Play'}>{playing?'Ⅱ':'▶'}</button>}
-              {!presentationSequenceActive && stageMode !== 'normal' && <button type="button" onClick={()=>setMuted(m=>!m)} aria-label="Toggle sound" title="Toggle sound">{muted?'🔇':'🔊'}</button>}
-              {!presentationSequenceActive && stageMode === 'normal' && <button type="button" onClick={e=>{setStageOrigin(e.currentTarget.closest(`.${styles.mobileStage}`)?'mobile':'desktop');setStageMode('focus');}} title="Theater mode — screen only" aria-label="Theater mode">▣</button>}
-              {!presentationSequenceActive && stageMode !== 'full' && <button type="button" onClick={e=>{const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} title="Fullscreen screen only" aria-label="Fullscreen screen only">⛶</button>}
-              {!presentationSequenceActive && stageMode !== 'normal' && <button type="button" onClick={()=>void restoreStage()} title="Minimize / restore dashboard" aria-label="Minimize / restore dashboard">▁</button>}
-            </div>
-            {!(presentationSequenceActive) && (stageMode!=='normal'||fullScreen)&&stageControlsVisible&&<div className={styles.stageDock}>{replayControls(true)}</div>}
+    <div
+      onClick={e => {
+        if ((stageMode !== 'normal' || fullScreen) && !presentationSequenceActive) {
+          const t = e.target as HTMLElement;
+          if (!t.closest('button') && !t.closest('input') && !t.closest('select') && !t.closest(`.${styles.floatPanel}`)) {
+            if (stageControlsVisible && !stageOptions && !dockPanelLayout.pinned) {
+              if (stageHudTimer.current) { window.clearTimeout(stageHudTimer.current); stageHudTimer.current = null; }
+              setStageControlsVisible(false);
+            } else {
+              pingStageHud(true);
+            }
+          }
+        }
+      }}
+      data-performance={performanceLevel} data-presentation={presentationSequenceActive} data-score-layout={scoreLayout} style={scoreLayout === 'layout2' ? ({ '--l2-bg0': batShape.bg0, '--l2-bg1': batShape.bg1, '--l2-dark': batShape.dark, '--l2-accent': batShape.accent, '--l2-border': batShape.border, '--l2-bowl0': bowlShape.bg0, '--l2-bowl1': bowlShape.bg1 } as React.CSSProperties) : undefined} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
+            {!presentationSequenceActive && stageMode === 'normal' && !fullScreen && (
+              <div className={styles.stageWindowActions}>
+                <button type="button" onClick={e=>{setStageOrigin(e.currentTarget.closest(`.${styles.mobileStage}`)?'mobile':'desktop');setStageMode('focus');}} title="Theater mode — screen only" aria-label="Theater mode">▣</button>
+                <button type="button" onClick={e=>{const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} title="Fullscreen screen only" aria-label="Fullscreen screen only">⛶</button>
+              </div>
+            )}
+            {!(presentationSequenceActive) && (stageMode!=='normal'||fullScreen) && (
+              <FloatingStagePanel
+                title="CONTROLS"
+                className={styles.stageDockPanel}
+                layout={dockPanelLayout}
+                update={setDockPanelLayout}
+                showPin={true}
+                dockLayout={dockLayout}
+                activeWake={stageControlsVisible || !dockPanelLayout.collapsed || !!dockPanelLayout.pinned}
+                onInteract={() => { if (!stageOptions && !dockPanelLayout.pinned) pingStageHud(true); }}
+                headerActions={
+                  <>
+                    <button type="button" onClick={() => { pingStageHud(true); togglePlay(); }} disabled={!balls.length} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'}>{playing ? 'Ⅱ' : '▶'}</button>
+                    <button type="button" onClick={() => { pingStageHud(true); setMuted(m => !m); }} aria-label="Toggle sound" title="Toggle sound">{muted ? '🔇' : '🔊'}</button>
+                    <button
+                      type="button"
+                      className={styles.pillSettingsBtn}
+                      aria-pressed={!dockPanelLayout.collapsed}
+                      onClick={() => {
+                        pingStageHud(true);
+                        if (dockPanelLayout.collapsed) {
+                          setDockPanelLayout(prev => ({ ...prev, collapsed: false }));
+                          setStageOptions(true);
+                        } else {
+                          setStageOptions(v => !v);
+                        }
+                      }}
+                      title="Open / toggle controls & settings"
+                      aria-label="Controls and settings"
+                    >
+                      ⚙
+                    </button>
+                    <button type="button" onClick={() => void restoreStage()} title="Exit fullscreen / restore dashboard" aria-label="Exit fullscreen"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2v4H2M10 14v-4h4M14 2l-4 4M2 14l4-4"/></svg></button>
+                  </>
+                }
+                extraOptions={
+                  <>
+                    <span className={styles.dockLayoutSep}>STYLE</span>
+                    {([
+                      ['bar', 'Bar'],
+                      ['square', 'Square'],
+                      ['portrait', 'Portrait'],
+                      ['pill', 'Pill'],
+                    ] as const).map(([key, lbl]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={dockLayout === key}
+                        onClick={() => {
+                          setDockLayout(key);
+                          setDockPanelLayout(prev => ({ ...prev, w: undefined, h: undefined }));
+                        }}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </>
+                }
+              >
+                {replayControls(true)}
+              </FloatingStagePanel>
+            )}
             <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />
             <div className={styles.stadiumShade} />
             <div className={styles.stadiumScan} />
@@ -2140,6 +2273,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                       <div className="fcl-l2-overs-row">
                         OVERS <span className="fcl-l2-roll-box"><b key={`ov-${live.oversText}`} className="fcl-l2-num-roll">{live.oversText}</b></span>
                       </div>
+                      <div className={`fcl-l2-over-type ${activeOverMode ? `fcl-l2-ot-${activeOverMode}` : 'fcl-l2-ot-normal'}`}>
+                        {activeOverLabel}
+                      </div>
                     </div>
                     {chasing && (
                       <div className="fcl-l2-target-box">
@@ -2271,6 +2407,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   .fcl-l2-team-abbr{font-weight:950;font-size:1.22em;letter-spacing:.03em;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)}
                   .fcl-l2-main-score{font-size:2.1em;font-weight:950;letter-spacing:-.02em;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.5);display:inline-block}
                   .fcl-l2-overs-row{font-size:.8em;font-weight:850;color:rgba(255,255,255,.94);letter-spacing:.04em;margin-top:.08em}
+                  .fcl-l2-over-type{display:inline-flex;align-items:center;justify-content:center;width:fit-content;margin-top:.22em;padding:.14em .5em;border-radius:4px;font-size:.64em;font-weight:950;letter-spacing:.07em;line-height:1.1;text-transform:uppercase;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.32);color:#eef9ff}
+                  .fcl-l2-ot-bat-pp,.fcl-l2-ot-bat-spp{background:linear-gradient(90deg,rgba(255,212,72,.32),rgba(218,148,14,.38));border-color:#ffd86b;color:#fff5c2;box-shadow:0 0 8px rgba(255,210,70,.28)}
+                  .fcl-l2-ot-bowl-pp,.fcl-l2-ot-bowl-spp{background:linear-gradient(90deg,rgba(46,230,255,.28),rgba(10,145,205,.36));border-color:#72eeff;color:#dcfbff;box-shadow:0 0 8px rgba(46,230,255,.28)}
                   .fcl-l2-target-box{margin-left:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 .38em;border-left:1px solid rgba(255,255,255,.28);line-height:1.1}
                   .fcl-l2-target-box small{font-size:.66em;font-weight:850;letter-spacing:.06em;opacity:.9}
                   .fcl-l2-target-box b{font-size:1.04em;font-weight:950;color:var(--l2-accent)}

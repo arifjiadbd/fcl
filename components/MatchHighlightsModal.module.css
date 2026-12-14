@@ -2305,3 +2305,531 @@
   letter-spacing: .14em;
   font-weight: 900;
 }
+
+
+/* =====================================================================
+   V13: Compact Translucent Glass Fullscreen Dock + Auto-Hide HUD
+   ===================================================================== */
+
+.modal .stageDock,
+.modal.light .stageDock {
+  top: clamp(44px, 6.8cqh, 64px) !important;
+  width: min(630px, 92%) !important;
+  max-height: calc(100% - 115px) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .55) !important;
+  animation: v13DockIn .28s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes v13DockIn {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(.97); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* Dark translucent glass dock over the stadium (works in BOTH Light & Dark themes) */
+.modal .stageDock .replayDockStage,
+.modal.light .stageDock .replayDockStage {
+  background: linear-gradient(145deg, rgba(6, 20, 38, .58), rgba(4, 14, 28, .66)) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(145%) !important;
+  backdrop-filter: blur(14px) saturate(145%) !important;
+  border: 1px solid rgba(130, 225, 255, .36) !important;
+  border-radius: 16px !important;
+  padding: 6px 9px !important;
+  gap: 5px !important;
+  color: #eef8ff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18) !important;
+}
+.modal .stageDock .replayDockStage .timeLine {
+  font-size: 10px !important;
+  gap: 8px !important;
+}
+.modal .stageDock .replayDockStage .timeLine b {
+  color: #dff4ff !important;
+}
+.modal .stageDock .replayDockStage .dockPrimary {
+  gap: 4px !important;
+}
+
+/* Glass-effect colored buttons in fullscreen quick bar */
+.modal .stageDock .replayDockStage button,
+.modal.light .stageDock .replayDockStage button,
+.modal .stageDock .replayDockStage select,
+.modal.light .stageDock .replayDockStage select {
+  min-height: 27px !important;
+  padding: 4px 8px !important;
+  font-size: 10.5px !important;
+  border-radius: 9px !important;
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, .12) !important;
+  border: 1px solid rgba(160, 225, 255, .36) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 4px 12px rgba(0, 0, 0, .28) !important;
+}
+.modal .stageDock .replayDockStage select option {
+  background: #07192e;
+  color: #fff;
+}
+.modal .stageDock .replayDockStage button[data-tone='play'] {
+  min-width: 72px !important;
+  min-height: 29px !important;
+  background: linear-gradient(135deg, rgba(24, 224, 200, .78), rgba(8, 160, 196, .82)) !important;
+  border-color: rgba(160, 255, 245, .8) !important;
+  color: #021d24 !important;
+}
+.modal .stageDock .replayDockStage button[data-tone='nav'] {
+  background: linear-gradient(135deg, rgba(32, 140, 215, .42), rgba(14, 78, 145, .48)) !important;
+  border-color: rgba(115, 210, 255, .52) !important;
+}
+.modal .stageDock .replayDockStage button[data-tone='innings'] {
+  background: linear-gradient(135deg, rgba(245, 190, 50, .68), rgba(196, 132, 16, .74)) !important;
+  border-color: rgba(255, 232, 150, .75) !important;
+  color: #1f1400 !important;
+}
+.modal .stageDock .replayDockStage button[data-tone='end'] {
+  background: linear-gradient(135deg, rgba(235, 62, 92, .72), rgba(168, 22, 52, .78)) !important;
+  border-color: rgba(255, 148, 168, .75) !important;
+}
+.modal .stageDock .replayDockStage button[data-tone='restart'] {
+  background: linear-gradient(135deg, rgba(22, 148, 185, .64), rgba(12, 92, 138, .7)) !important;
+  border-color: rgba(120, 230, 255, .68) !important;
+}
+.modal .stageDock .replayDockStage button[data-tone='layout'] {
+  background: linear-gradient(135deg, rgba(16, 176, 124, .68), rgba(10, 112, 82, .74)) !important;
+  border-color: rgba(120, 250, 205, .72) !important;
+}
+.modal .stageDock .replayDockStage button[data-tone='optimize'] {
+  background: linear-gradient(135deg, rgba(22, 130, 96, .58), rgba(12, 78, 58, .66)) !important;
+  border-color: rgba(110, 235, 185, .62) !important;
+}
+.modal .stageDock .replayDockStage button[data-tone='settings'] {
+  background: linear-gradient(135deg, rgba(128, 96, 235, .68), rgba(74, 48, 162, .74)) !important;
+  border-color: rgba(190, 172, 255, .75) !important;
+}
+.modal .stageDock .replayDockStage button[aria-pressed='true'] {
+  background: linear-gradient(135deg, rgba(80, 235, 255, .82), rgba(18, 168, 218, .86)) !important;
+  color: #021d28 !important;
+  border-color: #c8fbff !important;
+}
+
+/* Compact glass options drawer */
+.modal .stageDock .replayDockStage .dockOptions {
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)) !important;
+  gap: 5px !important;
+  padding-top: 5px !important;
+  border-top-color: rgba(140, 220, 255, .22) !important;
+}
+.modal .stageDock .replayDockStage .dockGroup {
+  padding: 5px 7px !important;
+  gap: 4px !important;
+  border-radius: 10px !important;
+  background: rgba(4, 18, 36, .48) !important;
+  border: 1px solid rgba(130, 215, 255, .24) !important;
+}
+.modal .stageDock .replayDockStage .dockGroup > small {
+  font-size: 8.5px !important;
+  color: #8eeeff !important;
+  letter-spacing: .1em !important;
+}
+.modal .stageDock .replayDockStage .dockGroup p,
+.modal .stageDock .replayDockStage .dockGroup label {
+  font-size: 9px !important;
+  line-height: 1.25 !important;
+  color: #cde8f8 !important;
+}
+.modal .stageDock .replayDockStage .dockGroup input[type='range'] {
+  width: 54px !important;
+}
+
+
+/* =====================================================================
+   V14: Movable, Pinnable, Collapsible, Resizable Stage Control Dock
+   with 4 Layouts (Bar, Square, Portrait, Pill) + Glass Effect
+   ===================================================================== */
+
+.stageDockPanel.floatPanel {
+  position: absolute;
+  top: clamp(44px, 6.8cqh, 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 62;
+  border-radius: 16px !important;
+  border: 1px solid rgba(130, 225, 255, .42) !important;
+  background: linear-gradient(145deg, rgba(6, 20, 38, .66), rgba(4, 14, 28, .74)) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(145%) !important;
+  backdrop-filter: blur(14px) saturate(145%) !important;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .62), inset 0 1px 0 rgba(255, 255, 255, .18) !important;
+  color: #eef8ff !important;
+  animation: v14DockEnter .26s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes v14DockEnter {
+  from { opacity: 0; scale: .96; }
+  to { opacity: 1; scale: 1; }
+}
+
+.stageDockPanel[data-glass='true'] {
+  background: linear-gradient(145deg, rgba(8, 28, 52, .34), rgba(4, 16, 32, .42)) !important;
+  border-color: rgba(185, 240, 255, .58) !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .36) !important;
+}
+.stageDockPanel[data-pinned='true'] {
+  border-color: rgba(255, 214, 102, .72) !important;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, .65), 0 0 18px rgba(255, 205, 80, .24) !important;
+}
+.stageDockPanel .floatHeader {
+  background: linear-gradient(90deg, rgba(46, 230, 255, .18), rgba(255, 255, 255, .04)) !important;
+  border-bottom: 1px solid rgba(140, 220, 255, .26) !important;
+  padding: 4px 7px !important;
+  gap: 4px !important;
+}
+.stageDockPanel .floatHeader > span {
+  font-size: 10px !important;
+  letter-spacing: .07em !important;
+  color: #cff6ff !important;
+}
+.stageDockPanel .pinBtn[aria-pressed='true'] {
+  background: linear-gradient(135deg, #ffd86b, #e09f1f) !important;
+  color: #1f1400 !important;
+  border-color: #fff0b3 !important;
+}
+.stageDockPanel .commentOptions {
+  padding: 4px 7px !important;
+  gap: 4px !important;
+  background: rgba(3, 12, 26, .36) !important;
+  border-bottom: 1px solid rgba(140, 220, 255, .2) !important;
+}
+.dockLayoutSep {
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid rgba(140, 220, 255, .28);
+  color: #9be8ff;
+}
+.stageDockPanel .floatBody {
+  padding: 6px 8px 10px !important;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Strip redundant inner dock border since FloatingStagePanel provides the glass frame */
+.stageDockPanel .replayDockStage,
+.modal.light .stageDockPanel .replayDockStage {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Glass-effect colored buttons inside stageDockPanel */
+.stageDockPanel .replayDockStage button,
+.modal.light .stageDockPanel .replayDockStage button,
+.stageDockPanel .replayDockStage select,
+.modal.light .stageDockPanel .replayDockStage select {
+  min-height: 27px !important;
+  padding: 4px 8px !important;
+  font-size: 10.5px !important;
+  border-radius: 9px !important;
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, .12) !important;
+  border: 1px solid rgba(160, 225, 255, .36) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 4px 12px rgba(0, 0, 0, .25) !important;
+}
+.stageDockPanel .replayDockStage select option {
+  background: #07192e;
+  color: #fff;
+}
+.stageDockPanel .replayDockStage button[data-tone='play'] {
+  background: linear-gradient(135deg, rgba(24, 224, 200, .82), rgba(8, 160, 196, .86)) !important;
+  border-color: rgba(160, 255, 245, .85) !important;
+  color: #021d24 !important;
+  font-weight: 900 !important;
+}
+.stageDockPanel .replayDockStage button[data-tone='nav'] {
+  background: linear-gradient(135deg, rgba(32, 140, 215, .44), rgba(14, 78, 145, .52)) !important;
+  border-color: rgba(115, 210, 255, .55) !important;
+}
+.stageDockPanel .replayDockStage button[data-tone='innings'] {
+  background: linear-gradient(135deg, rgba(245, 190, 50, .74), rgba(196, 132, 16, .8)) !important;
+  border-color: rgba(255, 232, 150, .78) !important;
+  color: #1f1400 !important;
+}
+.stageDockPanel .replayDockStage button[data-tone='end'] {
+  background: linear-gradient(135deg, rgba(235, 62, 92, .76), rgba(168, 22, 52, .82)) !important;
+  border-color: rgba(255, 148, 168, .78) !important;
+}
+.stageDockPanel .replayDockStage button[data-tone='restart'] {
+  background: linear-gradient(135deg, rgba(22, 148, 185, .68), rgba(12, 92, 138, .74)) !important;
+  border-color: rgba(120, 230, 255, .7) !important;
+}
+.stageDockPanel .replayDockStage button[data-tone='layout'] {
+  background: linear-gradient(135deg, rgba(16, 176, 124, .72), rgba(10, 112, 82, .78)) !important;
+  border-color: rgba(120, 250, 205, .74) !important;
+}
+.stageDockPanel .replayDockStage button[data-tone='optimize'] {
+  background: linear-gradient(135deg, rgba(22, 130, 96, .62), rgba(12, 78, 58, .7)) !important;
+  border-color: rgba(110, 235, 185, .65) !important;
+}
+.stageDockPanel .replayDockStage button[data-tone='settings'] {
+  background: linear-gradient(135deg, rgba(128, 96, 235, .72), rgba(74, 48, 162, .78)) !important;
+  border-color: rgba(190, 172, 255, .78) !important;
+}
+.stageDockPanel .replayDockStage button[aria-pressed='true'] {
+  background: linear-gradient(135deg, rgba(80, 235, 255, .86), rgba(18, 168, 218, .9)) !important;
+  color: #021d28 !important;
+  border-color: #c8fbff !important;
+}
+
+/* Compact glass options drawer */
+.stageDockPanel .replayDockStage .dockOptions {
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)) !important;
+  gap: 5px !important;
+  padding-top: 6px !important;
+  border-top-color: rgba(140, 220, 255, .24) !important;
+}
+.stageDockPanel .replayDockStage .dockGroup {
+  padding: 5px 7px !important;
+  gap: 4px !important;
+  border-radius: 10px !important;
+  background: rgba(4, 18, 36, .48) !important;
+  border: 1px solid rgba(130, 215, 255, .24) !important;
+}
+.stageDockPanel .replayDockStage .dockGroup > small {
+  font-size: 8.5px !important;
+  color: #8eeeff !important;
+}
+.stageDockPanel .replayDockStage .dockGroup p,
+.stageDockPanel .replayDockStage .dockGroup label {
+  font-size: 9px !important;
+  line-height: 1.25 !important;
+  color: #cde8f8 !important;
+}
+.stageDockPanel .replayDockStage .dockGroup input[type='range'] {
+  width: 52px !important;
+}
+
+/* =====================================================================
+   4 DOCK LAYOUTS + S / M / L PRESETS
+   ===================================================================== */
+
+/* 1. BAR (Default Wide Horizontal Broadcast Bar) */
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='bar'][data-size='S'] { width: min(500px, 88%); }
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='bar'][data-size='M'] { width: min(630px, 92%); }
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='bar'][data-size='L'] { width: min(780px, 95%); }
+
+/* 2. SQUARE (Balanced Square Control Box) */
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='square'][data-size='S'] { width: min(275px, 84%); }
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='square'][data-size='M'] { width: min(335px, 88%); }
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='square'][data-size='L'] { width: min(410px, 92%); }
+
+.stageDockPanel[data-dock-layout='square'] .replayDockStage {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.stageDockPanel[data-dock-layout='square'] .replayDockStage .timeLine {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.stageDockPanel[data-dock-layout='square'] .replayDockStage .sliderWrap {
+  order: 3;
+  flex-basis: 100%;
+}
+.stageDockPanel[data-dock-layout='square'] .replayDockStage .dockPrimary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.stageDockPanel[data-dock-layout='square'] .replayDockStage .dockPrimary button {
+  width: 100%;
+  min-height: 32px !important;
+  justify-content: center;
+}
+.stageDockPanel[data-dock-layout='square'] .replayDockStage .dockPrimary button[data-tone='play'] {
+  grid-column: 1 / -1;
+  order: -1;
+  min-height: 36px !important;
+  font-size: 12px !important;
+}
+
+/* 3. PORTRAIT (Tall Vertical Remote Tower) */
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='portrait'][data-size='S'] { width: min(195px, 76%); }
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='portrait'][data-size='M'] { width: min(230px, 82%); }
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='portrait'][data-size='L'] { width: min(275px, 88%); }
+
+.stageDockPanel[data-dock-layout='portrait'] .replayDockStage {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.stageDockPanel[data-dock-layout='portrait'] .replayDockStage .timeLine {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 6px;
+  font-size: 9.5px !important;
+}
+.stageDockPanel[data-dock-layout='portrait'] .replayDockStage .sliderWrap {
+  order: 3;
+  flex-basis: 100%;
+}
+.stageDockPanel[data-dock-layout='portrait'] .replayDockStage .dockPrimary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.stageDockPanel[data-dock-layout='portrait'] .replayDockStage .dockPrimary button {
+  width: 100%;
+  min-height: 31px !important;
+  justify-content: center;
+}
+.stageDockPanel[data-dock-layout='portrait'] .replayDockStage .dockPrimary button[data-tone='play'] {
+  grid-column: 1 / -1;
+  order: -1;
+  min-height: 38px !important;
+  font-size: 12.5px !important;
+}
+.stageDockPanel[data-dock-layout='portrait'] .replayDockStage .dockPrimary button[data-tone='settings'] {
+  grid-column: 1 / -1;
+}
+
+/* 4. PILL (Ultra-Compact Mini Studio Capsule) */
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='pill'][data-size='S'] { width: min(380px, 86%); border-radius: 26px !important; }
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='pill'][data-size='M'] { width: min(460px, 90%); border-radius: 28px !important; }
+.stageDockPanel:not(.floatCollapsed)[data-dock-layout='pill'][data-size='L'] { width: min(560px, 94%); border-radius: 30px !important; }
+
+.stageDockPanel[data-dock-layout='pill'] .replayDockStage .timeLine {
+  gap: 6px !important;
+  font-size: 9px !important;
+}
+.stageDockPanel[data-dock-layout='pill'] .replayDockStage .dockPrimary button[data-tone='nav'] span {
+  display: none;
+}
+.stageDockPanel[data-dock-layout='pill'] .replayDockStage .dockPrimary button {
+  border-radius: 999px !important;
+  padding: 4px 9px !important;
+}
+
+/* Scale adjustments for S / M / L across all dock layouts */
+.stageDockPanel[data-size='S'] .replayDockStage button {
+  min-height: 24px !important;
+  padding: 3px 6px !important;
+  font-size: 9.5px !important;
+}
+.stageDockPanel[data-size='L'] .replayDockStage button {
+  min-height: 32px !important;
+  padding: 6px 11px !important;
+  font-size: 12px !important;
+}
+
+
+/* =====================================================================
+   V15: Top-Center Low-Opacity Pill Dock + Unified Quick Controls
+   ===================================================================== */
+
+.stageDockPanel.floatPanel {
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  transition: opacity .28s ease, box-shadow .28s ease, border-color .28s ease, background .28s ease;
+}
+
+/* Collapsed pill at the very top middle: subtle low opacity when idle, pops up on hover/click */
+.stageDockPanel.floatPanel.floatCollapsed {
+  width: max-content !important;
+  min-width: 0 !important;
+  max-width: 94% !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  max-height: 32px !important;
+  border-radius: 999px !important;
+  opacity: .38;
+}
+.stageDockPanel.floatPanel.floatCollapsed[data-wake='true'],
+.stageDockPanel.floatPanel.floatCollapsed:hover,
+.stageDockPanel.floatPanel.floatCollapsed:focus-within,
+.stageDockPanel.floatPanel:not(.floatCollapsed) {
+  opacity: 1 !important;
+}
+.stageDockPanel.floatPanel.floatCollapsed .floatHeader {
+  border-radius: 999px !important;
+  padding: 3px 8px !important;
+  gap: 5px !important;
+}
+.stageDockPanel.floatPanel.floatCollapsed .floatHeader > span {
+  font-size: 10px !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  flex: none !important;
+}
+.stageDockPanel .pillSettingsBtn[aria-pressed='true'] {
+  background: linear-gradient(135deg, #7b63e8, #46309a) !important;
+  border-color: #c7b8ff !important;
+  color: #fff !important;
+}
+
+/* Clean top-left area in fullscreen/theater mode: AT THE SAME STAGE sits neatly below REPLAY badge */
+.stageOnly .stadium .sameStageBox.floatPanel {
+  top: 46px !important;
+}
+@media (max-width: 700px) {
+  .stageOnly .stadium .sameStageBox.floatPanel {
+    top: 40px !important;
+  }
+}
+
+
+/* =====================================================================
+   V16: Crisp Header Icons (- / + / Exit) & Layout 2 Color Theme Sync
+   ===================================================================== */
+
+.stageDockPanel .floatHeader button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 24px !important;
+  height: 24px !important;
+  padding: 0 !important;
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, .14) !important;
+  border: 1px solid rgba(170, 232, 255, .48) !important;
+  border-radius: 999px !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
+}
+.stageDockPanel .floatHeader button:hover {
+  background: rgba(255, 255, 255, .28) !important;
+  border-color: #ffffff !important;
+}
+
+/* Match CONTROLS pill & expanded panel colors with active Layout 2 team colors */
+.modal .stadium[data-score-layout='layout2'] .stageDockPanel.floatPanel {
+  border-color: var(--l2-border, #5cf09d) !important;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--l2-bg0, #009652) 76%, #040d18), color-mix(in srgb, var(--l2-dark, #004222) 86%, #020810)) !important;
+  box-shadow: 0 14px 38px rgba(0, 0, 0, .65), inset 0 1px 0 rgba(255, 255, 255, .22) !important;
+}
+.modal .stadium[data-score-layout='layout2'] .stageDockPanel.floatPanel[data-glass='true'] {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--l2-bg0, #009652) 42%, transparent), color-mix(in srgb, var(--l2-dark, #004222) 50%, transparent)) !important;
+  border-color: var(--l2-accent, #f7d046) !important;
+}
+.modal .stadium[data-score-layout='layout2'] .stageDockPanel .floatHeader {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--l2-bg0, #009652) 65%, transparent), color-mix(in srgb, var(--l2-bg1, #006134) 45%, transparent)) !important;
+  border-bottom-color: color-mix(in srgb, var(--l2-border, #5cf09d) 45%, transparent) !important;
+}
+.modal .stadium[data-score-layout='layout2'] .stageDockPanel .floatHeader > span {
+  color: #ffffff !important;
+}
+.modal .stadium[data-score-layout='layout2'] .stageDockPanel .floatHeader button {
+  background: color-mix(in srgb, var(--l2-dark, #004222) 72%, rgba(255, 255, 255, .15)) !important;
+  border-color: color-mix(in srgb, var(--l2-accent, #f7d046) 65%, #ffffff) !important;
+  color: #ffffff !important;
+}
+.modal .stadium[data-score-layout='layout2'] .stageDockPanel .commentOptions {
+  background: color-mix(in srgb, var(--l2-dark, #004222) 65%, rgba(0, 0, 0, .35)) !important;
+  border-bottom-color: color-mix(in srgb, var(--l2-border, #5cf09d) 35%, transparent) !important;
+}
+.modal .stadium[data-score-layout='layout2'] .stageDockPanel .commentOptions button[aria-pressed='true'] {
+  background: var(--l2-accent, #f7d046) !important;
+  color: #121c10 !important;
+  border-color: #ffffff !important;
+}
