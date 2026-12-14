@@ -1929,3 +1929,327 @@
     top: 84px;
   }
 }
+
+
+/* =====================================================================
+   V11: FCL SPORTS HD safe margin, Win Predictor, Over-End Broadcast Card
+   ===================================================================== */
+
+/* Shift FCL SPORTS HD slightly left so curved phone screens / rounded borders never clip it */
+.channelBug {
+  right: clamp(20px, 3cqw, 36px) !important;
+  top: clamp(10px, 1.5cqh, 16px) !important;
+}
+@media (max-width: 700px) {
+  .channelBug {
+    right: 22px !important;
+    top: 10px !important;
+    padding: 4px 8px;
+  }
+}
+
+/* Win Predictor / Winning % Broadcast Card */
+.winPredOverlay {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(66px, 13.5cqh, 128px);
+  transform: translateX(-50%);
+  z-index: 15;
+  width: min(88%, 620px);
+  padding: clamp(8px, 1.4cqh, 14px) clamp(12px, 2cqw, 22px);
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(6, 20, 38, .94), rgba(3, 12, 26, .96));
+  border: 2px solid rgba(255, 214, 102, .72);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .75), 0 0 24px rgba(46, 230, 255, .25);
+  color: #fff;
+  cursor: pointer;
+  animation: wpEnter .45s cubic-bezier(.22, 1, .36, 1) both;
+}
+.winPredHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: clamp(5px, 1cqh, 10px);
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, .14);
+}
+.winPredHead span {
+  font-size: clamp(9px, 1.3cqw, 14px);
+  font-weight: 950;
+  letter-spacing: .12em;
+  color: #ffd86b;
+}
+.winPredHead small {
+  font-size: clamp(8px, 1.05cqw, 12px);
+  font-weight: 850;
+  letter-spacing: .08em;
+  color: #9be8ff;
+  background: rgba(46, 230, 255, .14);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.winPredTeams {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: clamp(6px, 1.1cqh, 10px);
+}
+.winPredSide {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1.1cqw, 12px);
+  min-width: 0;
+}
+.winPredRight {
+  text-align: right;
+}
+.winPredEmblem {
+  position: relative;
+  width: clamp(32px, 5cqw, 56px);
+  height: clamp(32px, 5cqw, 56px);
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.winPredEmblem img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, .65));
+}
+.winPredEmblem span {
+  position: absolute;
+  font-size: clamp(8px, 1.1cqw, 13px);
+  font-weight: 950;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .95);
+}
+.winPredInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.winPredInfo small {
+  font-size: clamp(8px, 1.05cqw, 12px);
+  font-weight: 800;
+  color: #d3e7f7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: clamp(80px, 18cqw, 190px);
+}
+.winPredInfo strong {
+  font-size: clamp(18px, 3cqw, 34px);
+  font-weight: 950;
+  line-height: 1.05;
+  color: #fff;
+}
+.winPredBar {
+  display: flex;
+  width: 100%;
+  height: clamp(8px, 1.4cqh, 14px);
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, .12);
+  border: 1px solid rgba(255, 255, 255, .28);
+}
+.winPredFillA {
+  background: linear-gradient(90deg, var(--wp-a1, #006134), var(--wp-a0, #009652));
+  transition: width .6s cubic-bezier(.22, 1, .36, 1);
+}
+.winPredFillB {
+  background: linear-gradient(90deg, var(--wp-b0, #1062c4), var(--wp-b1, #073578));
+  transition: width .6s cubic-bezier(.22, 1, .36, 1);
+}
+@keyframes wpEnter {
+  from { opacity: 0; transform: translate(-50%, 24px) scale(.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* Full-Screen Over-End Broadcast Scorecard / Bowling Card (Champions Trophy metallic style) */
+.overCardOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  padding: clamp(10px, 3cqh, 28px) clamp(14px, 4cqw, 44px);
+  background: rgba(2, 10, 22, .42);
+  cursor: pointer;
+  animation: ocFadeIn .4s cubic-bezier(.22, 1, .36, 1) both;
+}
+.overCardFrame {
+  position: relative;
+  width: min(92%, 780px);
+  max-height: 86%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 4px solid #cfd9e2;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .82), inset 0 0 0 2px #6b7c8c;
+  background: linear-gradient(180deg, var(--oc-bg1, #0b4a26), var(--oc-dark, #062b16));
+  color: #fff;
+  overflow: visible;
+  font-family: "Segoe UI", "Inter", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.overCardBadge {
+  position: absolute;
+  top: clamp(-22px, -3cqh, -12px);
+  left: clamp(-20px, -2.5cqw, -10px);
+  width: clamp(46px, 9cqh, 88px);
+  height: clamp(46px, 9cqh, 88px);
+  display: grid;
+  place-items: center;
+  z-index: 4;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .75));
+}
+.overCardBadge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.overCardBadge span {
+  position: absolute;
+  font-size: clamp(10px, 1.9cqh, 19px);
+  font-weight: 950;
+  color: #fff;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, .95);
+}
+.overCardTop {
+  padding: clamp(6px, 1.2cqh, 12px) clamp(14px, 2cqw, 24px) clamp(6px, 1.2cqh, 12px) clamp(44px, 8cqw, 84px);
+  background: linear-gradient(180deg, var(--oc-dark, #062b16), var(--oc-bg1, #0b4a26));
+  border-radius: 10px 10px 0 0;
+  border-bottom: 2px solid rgba(255, 255, 255, .28);
+}
+.overCardTop strong {
+  font-size: clamp(14px, 2.7cqh, 28px);
+  font-weight: 950;
+  letter-spacing: .04em;
+  color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, .55);
+}
+.overCardSub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: clamp(3px, .6cqh, 6px) clamp(12px, 1.8cqw, 20px);
+  background: linear-gradient(90deg, var(--oc-bg0, #009652), var(--oc-bg1, #006134));
+  border-bottom: 2px solid rgba(255, 255, 255, .22);
+  font-size: clamp(8.5px, 1.35cqh, 13px);
+  font-weight: 900;
+  letter-spacing: .06em;
+  color: #e8fff1;
+}
+.overCardColsBat {
+  display: grid;
+  grid-template-columns: 3.8em 3.8em;
+  text-align: right;
+  gap: 8px;
+}
+.overCardColsBowl {
+  display: grid;
+  grid-template-columns: 3.4em 3.4em 3.2em 3.8em;
+  text-align: right;
+  gap: 8px;
+}
+.overCardBody {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+}
+.overCardRowBat {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.45fr) 3.8em 3.8em;
+  gap: 8px;
+  align-items: center;
+  padding: clamp(3px, .65cqh, 6px) clamp(12px, 1.8cqw, 20px);
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+  font-size: clamp(9.5px, 1.65cqh, 16px);
+  text-align: right;
+}
+.overCardRowBat:nth-child(even) {
+  background: rgba(0, 0, 0, .14);
+}
+.overCardBatName {
+  text-align: left;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overCardDism {
+  text-align: left;
+  font-size: .84em;
+  font-weight: 700;
+  color: rgba(255, 255, 255, .86);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overCardRowBowl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.4em 3.4em 3.2em 3.8em;
+  gap: 8px;
+  align-items: center;
+  padding: clamp(4px, .75cqh, 7px) clamp(12px, 1.8cqw, 20px);
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+  font-size: clamp(9.5px, 1.65cqh, 16px);
+  text-align: right;
+}
+.overCardPlayer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+}
+.overCardPlayer img {
+  width: clamp(18px, 2.8cqh, 28px);
+  height: clamp(18px, 2.8cqh, 28px);
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1.5px solid var(--oc-accent, #f7d046);
+  flex: none;
+}
+.overCardPlayer b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 900;
+}
+.overCardHighlight {
+  background: linear-gradient(90deg, #b80d1e, #8f0815) !important;
+  color: #ffffff !important;
+}
+.overCardHighlight strong,
+.overCardHighlight b,
+.overCardHighlight span {
+  color: #ffffff !important;
+}
+.overCardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: clamp(5px, 1cqh, 10px) clamp(14px, 2cqw, 22px);
+  background: linear-gradient(180deg, #e7eef4, #c5d1dc);
+  color: #0e1d2c;
+  border-radius: 0 0 10px 10px;
+  font-size: clamp(9.5px, 1.6cqh, 16px);
+  font-weight: 850;
+}
+.overCardTotal strong {
+  font-size: 1.25em;
+  font-weight: 950;
+  color: #091522;
+}
+@keyframes ocFadeIn {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}

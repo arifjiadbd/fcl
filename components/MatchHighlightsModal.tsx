@@ -67,6 +67,36 @@ function computeScoringAreas(
   return ints.map((pct, id) => ({ id, label: labels[id], runs: runs[id], pct, top: topSet.has(id) }));
 }
 
+function computeWinPredictor(
+  match: ReplayMatch,
+  live: ReturnType<typeof computeReplayState>,
+  limit: number,
+): [number, number] {
+  const maxW = match.maxWickets || Math.max(match.innings[0].batters.length, 5);
+  const totalBalls = Math.max(6, limit * 6);
+  const wLeft = Math.max(0, maxW - live.wickets);
+  if (live.inningsIndex === 0) {
+    // 1st innings: par ~ 14 RPO in short FCL formats, scaled by wickets in hand
+    const parRpo = limit <= 6 ? 15 : limit <= 10 ? 12.5 : 9.5;
+    const crrDiff = (live.crr - parRpo) * 2.4;
+    const wBonus = ((wLeft / maxW) - 0.45) * 26;
+    const p0 = Math.round(Math.max(12, Math.min(88, 50 + crrDiff + wBonus)));
+    return [p0, 100 - p0];
+  }
+  const target = match.innings[0].total + 1;
+  const need = Math.max(0, target - live.score);
+  const ballsLeft = Math.max(0, totalBalls - live.legalBalls);
+  if (need === 0) return [0, 100];
+  if (ballsLeft === 0 || wLeft === 0) return [100, 0];
+  const rrr = (need / ballsLeft) * 6;
+  const baseCrr = live.crr > 0 ? live.crr : (match.innings[0].total / limit);
+  const rateEdge = (baseCrr - rrr) * 3.8;
+  const wEdge = ((wLeft / maxW) - 0.35) * 34;
+  const progressPressure = need <= 12 && wLeft >= 2 ? 14 : 0;
+  const p1 = Math.round(Math.max(5, Math.min(95, 50 + rateEdge + wEdge + progressPressure)));
+  return [100 - p1, p1];
+}
+
 // Adaptive graphics only: never change replay timing, recorded data or export resolution.
 type PerformanceLevel = 'lite' | 'balanced' | 'high' | 'ultra';
 type PerformanceMode = 'auto' | PerformanceLevel;
@@ -992,6 +1022,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [scoringAreaDoneAt, setScoringAreaDoneAt] = useState(-1);
   const [batterPopDoneAt, setBatterPopDoneAt] = useState(-1);
   const [bowlCardDoneAt, setBowlCardDoneAt] = useState(-1);
+  const [winPredDoneAt, setWinPredDoneAt] = useState(-1);
+  const [overCardDoneAt, setOverCardDoneAt] = useState(-1);
   const [tab, setTab] = useState<ScoreTab>('all');
   const [viewInnings, setViewInnings] = useState<ViewInnings>('live');
   const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
@@ -1002,7 +1034,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [breakReady,setBreakReady]=useState(false);
   const [openingReady,setOpeningReady]=useState(false);
   const [hypeEnabled,setHypeEnabled]=useState(true);
-  useEffect(()=>{setEventDoneAt(-1);setHypeDoneAt(-1);setMilestoneProgress({position:-1,index:0});setScoringAreaDoneAt(-1);setBatterPopDoneAt(-1);setBowlCardDoneAt(-1);setBreakReady(false);setOpeningReady(false);},[position,match.id,open]);
+  useEffect(()=>{setEventDoneAt(-1);setHypeDoneAt(-1);setMilestoneProgress({position:-1,index:0});setScoringAreaDoneAt(-1);setBatterPopDoneAt(-1);setBowlCardDoneAt(-1);setWinPredDoneAt(-1);setOverCardDoneAt(-1);setBreakReady(false);setOpeningReady(false);},[position,match.id,open]);
   const eventPending=position>0 && !skipResult && eventDoneAt!==position;
   const currentMilestones=useMemo(()=>position>0&&balls[position-1]?milestoneAt(balls[position-1],balls,match):[],[position,balls,match]);
   const milestoneIndex=milestoneProgress.position===position?milestoneProgress.index:0;
@@ -1019,8 +1051,20 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const bowlCardEligible = !!(scoringAreaBall && !skipResult && scoringAreaBall.legal && scoringAreaBall.legalBalls >= 12 && scoringAreaBall.legalBalls % 12 === 0 && !scoringAreaBall.wicket);
   const bowlCardActive = bowlCardEligible && !eventPending && !milestoneActive && !scoringAreaActive && !batterPopActive && bowlCardDoneAt !== position;
   useEffect(() => { if (!open || !playing || !bowlCardActive) return; const t = window.setTimeout(() => setBowlCardDoneAt(position), 3800); return () => window.clearTimeout(t); }, [open, playing, bowlCardActive, position]);
+  const midBall = Math.max(6, Math.floor((limit * 6) / 2));
+  const isMidInnings = !!(scoringAreaBall && scoringAreaBall.legal && scoringAreaBall.legalBalls === midBall);
+  const isEndInn1 = position === firstLength && firstLength > 0;
+  const isFinalOverStartInn2 = !!(scoringAreaBall && scoringAreaBall.inningsIndex === 1 && scoringAreaBall.legal && scoringAreaBall.legalBalls === Math.max(6, (limit - 1) * 6) && position < balls.length);
+  const winPredReason = isEndInn1 ? 'END OF 1ST INNINGS' : isFinalOverStartInn2 ? 'FINAL OVER PREDICTOR' : isMidInnings ? 'MID INNINGS' : '';
+  const winPredEligible = !!(!skipResult && winPredReason && balls.length > 0);
+  const winPredActive = winPredEligible && !eventPending && !milestoneActive && !scoringAreaActive && !batterPopActive && !bowlCardActive && winPredDoneAt !== position;
+  useEffect(() => { if (!open || !playing || !winPredActive) return; const t = window.setTimeout(() => setWinPredDoneAt(position), 3800); return () => window.clearTimeout(t); }, [open, playing, winPredActive, position]);
+
+  const overCardEligible = !!(scoringAreaBall && !skipResult && scoringAreaBall.legal && scoringAreaBall.legalBalls > 0 && scoringAreaBall.legalBalls % 6 === 0 && position < balls.length && position !== firstLength);
+  const overCardActive = overCardEligible && !eventPending && !milestoneActive && !scoringAreaActive && !batterPopActive && !bowlCardActive && !winPredActive && overCardDoneAt !== position;
+  useEffect(() => { if (!open || !playing || !overCardActive) return; const t = window.setTimeout(() => setOverCardDoneAt(position), 3600); return () => window.clearTimeout(t); }, [open, playing, overCardActive, position]);
   const startBoundary=position===0?0:position===firstLength&&firstLength>0&&firstLength<balls.length?firstLength:-1;
-  const breakWaiting=startBoundary===firstLength && firstLength>0 && !breakReady && !eventPending && !milestoneActive && !skipResult;
+  const breakWaiting=startBoundary===firstLength && firstLength>0 && !breakReady && !eventPending && !milestoneActive && !winPredActive && !skipResult;
   useEffect(()=>{if(!open||!playing||!breakWaiting)return;const t=window.setTimeout(()=>setBreakReady(true),4600);return()=>window.clearTimeout(t);},[open,playing,breakWaiting]);
   const openingWaiting=startBoundary===firstLength && firstLength>0 && breakReady && !openingReady && !skipResult;
   useEffect(()=>{if(!open||!playing||!openingWaiting)return;const t=window.setTimeout(()=>setOpeningReady(true),3200);return()=>window.clearTimeout(t);},[open,playing,openingWaiting]);
@@ -1031,11 +1075,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const hypeBall=position>firstLength?balls[position-1]:undefined;
   const hypeText=hypeBall&&position<balls.length?chaseMessage(hypeBall,match,lang,oversLimit(match)):'';
   const hypeEligible=!!(hypeEnabled && hypeText && !skipResult);
-  const hypeActive=hypeEligible && !eventPending && !milestoneActive && !scoringAreaActive && !batterPopActive && !bowlCardActive && hypeDoneAt!==position;
+  const hypeActive=hypeEligible && !eventPending && !milestoneActive && !scoringAreaActive && !batterPopActive && !bowlCardActive && !winPredActive && !overCardActive && hypeDoneAt!==position;
   useEffect(()=>{if(!open||!playing||!hypeActive)return;const t=window.setTimeout(()=>setHypeDoneAt(position),4800);return()=>window.clearTimeout(t);},[open,playing,hypeActive,position]);
   const nextPpMode=nextPpBall && powerplayAt(match,nextPpBall.overIndex,nextPpBall.inningsIndex);
   const ppKey=nextPpBall?`${nextPpBall.inningsIndex}:${nextPpBall.overIndex}`:'';
-  const ppActive=!!(nextPpMode && nextPpBall.ballInOver===1 && (position===0 || balls[position-1]?.overIndex!==nextPpBall.overIndex || balls[position-1]?.inningsIndex!==nextPpBall.inningsIndex) && ppSeen!==ppKey && playing && tossPhase===7 && !skipResult && !eventPending && !hypeActive && !milestoneActive && !scoringAreaActive && !batterPopActive && !bowlCardActive && !countdownActive && !breakWaiting && !openingWaiting);
+  const ppActive=!!(nextPpMode && nextPpBall.ballInOver===1 && (position===0 || balls[position-1]?.overIndex!==nextPpBall.overIndex || balls[position-1]?.inningsIndex!==nextPpBall.inningsIndex) && ppSeen!==ppKey && playing && tossPhase===7 && !skipResult && !eventPending && !hypeActive && !milestoneActive && !scoringAreaActive && !batterPopActive && !bowlCardActive && !winPredActive && !overCardActive && !countdownActive && !breakWaiting && !openingWaiting);
   const ppIntro=nextPpMode?powerplayIntro(nextPpMode,lang):null;
   useEffect(()=>{if(!open||!ppActive)return;const t=window.setTimeout(()=>setPpSeen(ppKey),3500);return()=>window.clearTimeout(t);},[open,ppActive,ppKey]);
   useEffect(()=>{if(!open||!ppActive||!voice||muted||!ppIntro||!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(ppIntro.speak);u.lang=lang==='bn'?'bn-BD':'en-IN';u.volume=volume/100;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);},[open,ppActive,ppKey,voice,muted,lang,volume]);
@@ -1237,7 +1281,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   }, [open, playing, position, tossPhase, restartEpoch]);
 
   useEffect(() => {
-    if (!open || !playing || !balls.length || breakWaiting || openingWaiting || ppActive || countdownActive || milestoneActive || scoringAreaActive || batterPopActive || bowlCardActive || eventPending || hypeActive || (position === 0 && tossPhase !== 7)) return;
+    if (!open || !playing || !balls.length || breakWaiting || openingWaiting || ppActive || countdownActive || milestoneActive || scoringAreaActive || batterPopActive || bowlCardActive || winPredActive || overCardActive || eventPending || hypeActive || (position === 0 && tossPhase !== 7)) return;
     if (position >= balls.length) { setPlaying(false); return; }
     const cur = position ? balls[position - 1] : undefined;
     let base = !cur ? 1500 : cur.wicket ? 3700 : cur.runs === 6 ? 3500 : cur.runs === 4 ? 3100 : cur.runs >= 2 ? 2300 : 1950;
@@ -1245,7 +1289,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     if (mode === 'highlights') base = Math.max(base, 2800);
     const t = window.setTimeout(stepForward, hypeEligible ? 100 : position===firstLength ? 100 : Math.min(base, 1000) / speed);
     return () => window.clearTimeout(t);
-  }, [open, playing, position, speed, mode, balls, firstLength, stepForward, tossPhase, match, milestoneActive, scoringAreaActive, batterPopActive, bowlCardActive, ppActive, countdownActive, breakWaiting, openingWaiting, hypeActive, hypeEligible, eventPending]);
+  }, [open, playing, position, speed, mode, balls, firstLength, stepForward, tossPhase, match, milestoneActive, scoringAreaActive, batterPopActive, bowlCardActive, winPredActive, overCardActive, ppActive, countdownActive, breakWaiting, openingWaiting, hypeActive, hypeEligible, eventPending]);
 
   const lastCoinSound = useRef(0);
   useEffect(()=>{
@@ -1768,6 +1812,141 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <div className={styles.resultAwards}>{([['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const).map(([label,a],i)=><div key={label} data-award={i}><span>{i===0?'🏆':'★'} {label}</span><strong>{a?.name||'Not recorded'}</strong>{a?.impact&&<small>{a.impact}</small>}</div>)}</div>
               <div className={styles.resultBrand}><img src="/fcl-logo.png" alt=""/> ©️ FCL ONLINE</div>
             </div>}
+
+            {/* Win Predictor / Winning % Broadcast Overlay */}
+            {winPredActive && !ended && !ppActive && !celebration && (() => {
+              const [p0, p1] = computeWinPredictor(match, live, limit);
+              const sA = teamShapes[0], sB = teamShapes[1];
+              return (
+                <div
+                  key={`wp-${position}`}
+                  className={styles.winPredOverlay}
+                  onClick={() => setWinPredDoneAt(position)}
+                  role="status"
+                  title="Click to dismiss"
+                  style={{
+                    '--wp-a0': sA.bg0, '--wp-a1': sA.bg1, '--wp-aa': sA.accent,
+                    '--wp-b0': sB.bg0, '--wp-b1': sB.bg1, '--wp-ba': sB.accent,
+                  } as React.CSSProperties}
+                >
+                  <div className={styles.winPredHead}>
+                    <span>WIN PREDICTOR</span>
+                    <small>{winPredReason}</small>
+                  </div>
+                  <div className={styles.winPredTeams}>
+                    <div className={styles.winPredSide}>
+                      <div className={styles.winPredEmblem}>
+                        <img src={sA.img} alt={match.innings[0].team} />
+                        <span>{shortTeams[0]}</span>
+                      </div>
+                      <div className={styles.winPredInfo}>
+                        <small>{match.innings[0].team}</small>
+                        <strong>{p0}%</strong>
+                      </div>
+                    </div>
+                    <div className={`${styles.winPredSide} ${styles.winPredRight}`}>
+                      <div className={styles.winPredInfo}>
+                        <small>{match.innings[1].team}</small>
+                        <strong>{p1}%</strong>
+                      </div>
+                      <div className={styles.winPredEmblem}>
+                        <img src={sB.img} alt={match.innings[1].team} />
+                        <span>{shortTeams[1]}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className={styles.winPredBar}>
+                    <div className={styles.winPredFillA} style={{ width: `${p0}%` }} />
+                    <div className={styles.winPredFillB} style={{ width: `${p1}%` }} />
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Full-Screen Over-End Broadcast Scorecard / Bowling Card (Champions Trophy style) */}
+            {overCardActive && scoringAreaBall && !ended && !ppActive && !celebration && !atBreak && (() => {
+              const completedOvers = Math.floor(scoringAreaBall.legalBalls / 6);
+              const showBowling = completedOvers % 2 === 0 && live.bowlers.length > 0;
+              const cardShape = showBowling ? bowlShape : batShape;
+              const cardShort = showBowling ? shortTeams[1 - idx] : shortTeams[idx];
+              const cardTeam = showBowling ? match.innings[1 - idx].team : innings.team;
+              return (
+                <div
+                  key={`oc-${position}`}
+                  className={styles.overCardOverlay}
+                  onClick={() => setOverCardDoneAt(position)}
+                  role="status"
+                  title="Click to dismiss"
+                  style={{
+                    '--oc-bg0': cardShape.bg0,
+                    '--oc-bg1': cardShape.bg1,
+                    '--oc-dark': cardShape.dark,
+                    '--oc-accent': cardShape.accent,
+                  } as React.CSSProperties}
+                >
+                  <div className={styles.overCardFrame}>
+                    <div className={styles.overCardBadge}>
+                      <img src={cardShape.img} alt={cardTeam} />
+                      <span>{cardShort}</span>
+                    </div>
+                    <div className={styles.overCardTop}>
+                      <strong>{cardTeam.toUpperCase()}</strong>
+                    </div>
+                    <div className={styles.overCardSub}>
+                      <span>{specialTitle || match.seriesTitle || 'FCL SPORTS · LIVE REPLAY'}</span>
+                      {showBowling ? (
+                        <div className={styles.overCardColsBowl}>
+                          <b>OVERS</b><b>RUNS</b><b>WKTS</b><b>ECON</b>
+                        </div>
+                      ) : (
+                        <div className={styles.overCardColsBat}>
+                          <b>RUNS</b><b>BALLS</b>
+                        </div>
+                      )}
+                    </div>
+                    <div className={styles.overCardBody}>
+                      {showBowling ? (
+                        live.bowlers.slice(0, 7).map((bw, bi) => (
+                          <div key={`${bw.name}-${bi}`} className={`${styles.overCardRowBowl} ${bw.active ? styles.overCardHighlight : ''}`}>
+                            <span className={styles.overCardPlayer}>
+                              <img
+                                src={photoFor(bw.name, match.innings[1 - idx].team)}
+                                alt=""
+                                onError={e => { if (!e.currentTarget.src.includes('Placeholder')) e.currentTarget.src = '/FCL Cricket Avatar Placeholder.jpg'; }}
+                              />
+                              <b>{bw.name.toUpperCase()}</b>
+                            </span>
+                            <span>{bw.overs}</span>
+                            <span>{bw.runs}</span>
+                            <strong>{bw.wickets}</strong>
+                            <span>{bw.legalBalls ? two(bw.economy) : '0.00'}</span>
+                          </div>
+                        ))
+                      ) : (
+                        live.batters.slice(0, 9).map((bt) => {
+                          const isNotOut = bt.status === 'batting';
+                          const isOut = bt.status === 'out';
+                          const dism = isOut ? (dismissalByInnings[idx].get(bt.index) || 'OUT') : isNotOut ? 'NOT OUT' : '';
+                          return (
+                            <div key={bt.index} className={`${styles.overCardRowBat} ${isNotOut ? styles.overCardHighlight : ''}`}>
+                              <b className={styles.overCardBatName}>{bt.name.replace(/\*$/, '').toUpperCase()}</b>
+                              <span className={styles.overCardDism}>{dism}</span>
+                              <strong>{bt.status === 'yet' ? '' : bt.runs}</strong>
+                              <span>{bt.status === 'yet' ? '' : bt.balls}</span>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                    <div className={styles.overCardFoot}>
+                      <span>EXTRAS <b>{live.extras}</b></span>
+                      <span>OVERS <b>{live.oversText}</b></span>
+                      <span className={styles.overCardTotal}>TOTAL <strong>{live.score}-{live.wickets}</strong></span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {scoringAreaActive && scoringAreaBall && scoringAreas && !ended && !ppActive && !celebration && !atBreak && (
               <div
