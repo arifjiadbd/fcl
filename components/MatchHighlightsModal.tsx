@@ -1295,23 +1295,68 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [directory,setDirectory] = useState<{name:string;nickName?:string;photo?:string;photoUrl?:string}[]>([]);
   const [finishPhase,setFinishPhase] = useState(0);
   useEffect(()=>{if(!open)return;const controller=new AbortController();fetch('/api/fcl-data',{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Player API');return r.json();}).then(d=>{const list=Array.isArray(d)?d:d.players;if(Array.isArray(list))setDirectory(list.filter(p=>p&&typeof p.name==='string'));}).catch(()=>{});return()=>controller.abort();},[open]);
-  const photoFor=useMemo(()=>{
-    const cache=new Map<string,string>();
-    const placeholder='/FCL Cricket Avatar Placeholder.jpg';
-    const clean=(v:string)=>norm(v.normalize('NFKC')).replace(/[^\p{L}\p{M}\p{N} ]/gu,' ').replace(/\s+/g,' ').trim();
-    const aliases:Record<string,string>={'আশিকুর':'ashikur','রহমান':'rahman','তন্ময়':'tonmoy','তন্ময়':'tonmoy','আরিফ':'arif','জিয়াদ':'jiad','জিয়াদ':'jiad','রাশেদ':'rashed','শাকিল':'shakil','শোভন':'shovon','সিয়াম':'siyam','সিয়াম':'siyam','রাকিবুল':'rakibul','ইসলাম':'islam','মোঃ':'md','মো':'md','মোহাম্মদ':'mohammad'};
-    const consonants:Record<string,string>={'ক':'k','খ':'kh','গ':'g','ঘ':'gh','ঙ':'ng','চ':'ch','ছ':'ch','জ':'j','ঝ':'jh','ঞ':'n','ট':'t','ঠ':'th','ড':'d','ঢ':'dh','ণ':'n','ত':'t','থ':'th','দ':'d','ধ':'dh','ন':'n','প':'p','ফ':'f','ব':'b','ভ':'bh','ম':'m','য':'y','র':'r','ল':'l','শ':'sh','ষ':'sh','স':'s','হ':'h','য়':'y','য়':'y','ড়':'r','ঢ়':'rh'};
-    const vowels:Record<string,string>={'া':'a','ি':'i','ী':'i','ু':'u','ূ':'u','ে':'e','ৈ':'oi','ো':'o','ৌ':'ou','অ':'o','আ':'a','ই':'i','ঈ':'i','উ':'u','ঊ':'u','এ':'e','ঐ':'oi','ও':'o','ঔ':'ou','ং':'ng','ঃ':'','ঁ':'n'};
-    const translit=(v:string)=>clean(v).split(' ').map(word=>{if(aliases[word])return aliases[word];if(!/[\u0980-\u09ff]/.test(word))return word;let out='';const chars=Array.from(word);for(let i=0;i<chars.length;i++){const ch=chars[i],next=chars[i+1];if(consonants[ch]){out+=consonants[ch];if(next==='্')i++;else if(next&&!(next in vowels))out+='o';}else out+=vowels[ch]??ch;}return out;}).join(' ');
-    const variants=(v:string)=>[...new Set([clean(v),translit(v)].filter(Boolean))];
-    const sim=(a:string,b:string)=>{if(!a||!b)return 0;if(a===b)return 1;const aa=Array.from(a),bb=Array.from(b);let row=Array.from({length:bb.length+1},(_,i)=>i);for(let i=0;i<aa.length;i++){const next=[i+1];for(let j=0;j<bb.length;j++)next.push(Math.min(next[j]+1,row[j+1]+1,row[j]+(aa[i]===bb[j]?0:1)));row=next;}return 1-row[bb.length]/Math.max(aa.length,bb.length);};
-    const score=(a:string,b:string)=>Math.max(0,...variants(a).flatMap(x=>variants(b).map(y=>{if(x===y)return 1;const xx=x.split(' '),yy=y.split(' ');if(xx.length!==yy.length && (xx.every(t=>yy.includes(t))||yy.every(t=>xx.includes(t))))return .84;const common=xx.filter(t=>t.length>=4&&yy.includes(t));if(common.length>=2)return .95;if(common.length===1 && (xx.length===1||yy.length===1||xx.some(t=>t.length<=2)||yy.some(t=>t.length<=2)))return .89;if(common.length===1)return Math.max(.74,sim(x,y));return sim(x,y);}))); 
-    return (name:string,team?:string)=>{const key=team+'|'+name;if(cache.has(key))return cache.get(key)!;const squads=Object.entries(match.squads??{}).filter(([k])=>!team||clean(k)===clean(team));const candidates=squads.flatMap(([,v])=>v).map(n=>({n,s:score(name,n)})).sort((a,b)=>b.s-a.s);const full=candidates[0]&&candidates[0].s>=.70&&(!candidates[1]||candidates[0].s-candidates[1].s>=.06)?candidates[0].n:name;
-      const exact=directory.filter(p=>variants(full).some(v=>variants(p.name).includes(v)));const pool=exact.length?exact:directory;const ranked=pool.map(p=>({p,s:Math.max(score(full,p.name),score(full,p.nickName||''),score(name,p.name)*.96,score(name,p.nickName||'')*.96)})).sort((a,b)=>b.s-a.s);const best=ranked[0];let result=placeholder;if(best&&best.s>=.70&&(!ranked[1]||best.s-ranked[1].s>=.06)){const raw=(best.p.photo||best.p.photoUrl||'').trim();if(raw&&raw!=='—')result=/^(\/|https?:\/\/|data:)/i.test(raw)?raw:`/players/${raw}`;}cache.set(key,result);return result;};
-  },[directory,match.squads]);
-  const nickFor = useMemo(() => {
-    const cache = new Map<string, string>();
-    const clean = (v: string) => norm(v.normalize('NFKC')).replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const findPlayer = useMemo(() => {
+    const cache = new Map<string, { name: string; nickName?: string; photo?: string; photoUrl?: string } | null>();
+    const PREFIXES = new Set(['md', 'mohammad', 'mohammed', 'muhammad', 'mr', 'sk', 'sheikh', 'dr']);
+    // Use NFC so Bengali য়/ড়/ঢ় stay composed; strip punctuation and stray nukta.
+    const clean = (v: string) =>
+      norm(v.normalize('NFC'))
+        .replace(/[ঃ:.]/g, ' ')
+        .replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const aliases: Record<string, string> = {
+      'আশিকুর': 'ashikur', 'আশিক': 'ashik', 'রহমান': 'rahman', 'তন্ময়': 'tonmoy', 'তন্ময়': 'tonmoy',
+      'আরিফ': 'arif', 'জিয়াদ': 'jiad', 'জিয়াদ': 'jiad', 'রাশেদ': 'rashed', 'শাকিল': 'shakil',
+      'শোভন': 'shovon', 'সিয়াম': 'siyam', 'সিয়াম': 'siyam', 'রাকিবুল': 'rakibul', 'রাকিব': 'rakib',
+      'ইসলাম': 'islam', 'মো': 'md', 'মোহাম্মদ': 'mohammad', 'মুহাম্মদ': 'mohammad',
+      'নাহিদ': 'nahid', 'সাইফুল্লাহ': 'saifullah', 'সুস্ময়': 'susmoy', 'সুস্ময়': 'susmoy', 'পল': 'paul',
+      'জাহিদ': 'zaheed', 'হাসান': 'hasan', 'রাইয়ান': 'raian', 'রাইয়ান': 'raian', 'জাবির': 'jabir',
+      'শাহরিয়ার': 'shahriar', 'শাহরিয়ার': 'shahriar', 'খান': 'khan', 'আসিফ': 'asif', 'ইকবাল': 'iqbal',
+      'সাদরুল': 'sadrul', 'আনাম': 'anam', 'কামিল': 'kamil', 'আহমেদ': 'ahmed', 'তারেক': 'tarek',
+      'প্রিন্স': 'prince', 'সোহেল': 'sohel', 'সোহান': 'sohan', 'সোহাগ': 'shohag', 'হিটলার': 'hetlar',
+      'ফয়সাল': 'foysal', 'ফয়সাল': 'foysal', 'জুমন': 'jumon', 'তোফায়েল': 'tofayel', 'তোফায়েল': 'tofayel',
+      'সুমন': 'sumon', 'কামাল': 'kamal', 'হোসেন': 'hossain', 'শিশির': 'shishir', 'জোবায়ের': 'zobayer',
+      'জোবায়ের': 'zobayer', 'সৈয়দ': 'sayed', 'সৈয়দ': 'sayed', 'আনোয়ার': 'anwar', 'আনোয়ার': 'anwar',
+      'শান্ত': 'shanto', 'তানভীর': 'tanvir', 'জাহিন': 'jahin', 'চৌধুরী': 'chowdhury', 'খোকন': 'khokon',
+    };
+    const consonants: Record<string, string> = {
+      'ক': 'k', 'খ': 'kh', 'গ': 'g', 'ঘ': 'gh', 'ঙ': 'ng', 'চ': 'ch', 'ছ': 'ch', 'জ': 'j', 'ঝ': 'jh', 'ঞ': 'n',
+      'ট': 't', 'ঠ': 'th', 'ড': 'd', 'ঢ': 'dh', 'ণ': 'n', 'ত': 't', 'থ': 'th', 'দ': 'd', 'ধ': 'dh', 'ন': 'n',
+      'প': 'p', 'ফ': 'f', 'ব': 'b', 'ভ': 'bh', 'ম': 'm', 'য': 'y', 'র': 'r', 'ল': 'l', 'শ': 'sh', 'ষ': 'sh',
+      'স': 's', 'হ': 'h', 'য়': 'y', 'য়': 'y', 'ড়': 'r', 'ড়': 'r', 'ঢ়': 'rh', 'ঢ়': 'rh', 'ৎ': 't',
+    };
+    const vowels: Record<string, string> = {
+      'া': 'a', 'ি': 'i', 'ী': 'i', 'ু': 'u', 'ূ': 'u', 'ে': 'e', 'ৈ': 'oi', 'ো': 'o', 'ৌ': 'ou',
+      'অ': 'o', 'আ': 'a', 'ই': 'i', 'ঈ': 'i', 'উ': 'u', 'ঊ': 'u', 'এ': 'e', 'ঐ': 'oi', 'ও': 'o', 'ঔ': 'ou',
+      'ং': 'ng', 'ঃ': '', 'ঁ': 'n', '়': '',
+    };
+    const translit = (v: string) =>
+      clean(v)
+        .split(' ')
+        .map(word => {
+          const wNfc = word.normalize('NFC');
+          if (aliases[wNfc]) return aliases[wNfc];
+          if (!/[\u0980-\u09ff]/.test(wNfc)) return wNfc;
+          let out = '';
+          const chars = Array.from(wNfc);
+          for (let i = 0; i < chars.length; i++) {
+            const ch = chars[i], next = chars[i + 1];
+            if (consonants[ch]) {
+              out += consonants[ch];
+              if (next === '্') i++;
+              else if (next && !(next in vowels)) out += 'o';
+            } else {
+              out += vowels[ch] ?? ch;
+            }
+          }
+          return out.replace(/\u09bc/g, '');
+        })
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const meaningfulTokens = (v: string) =>
+      translit(v).split(' ').filter(t => t.length >= 2 && !PREFIXES.has(t));
     const sim = (a: string, b: string) => {
       if (!a || !b) return 0;
       if (a === b) return 1;
@@ -1324,29 +1369,84 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       }
       return 1 - row[bb.length] / Math.max(aa.length, bb.length);
     };
-    const score = (a: string, b: string) => {
-      const x = clean(a), y = clean(b);
-      if (!x || !y) return 0;
-      if (x === y) return 1;
-      const xx = x.split(' '), yy = y.split(' ');
-      if (xx.length !== yy.length && (xx.every(t => yy.includes(t)) || yy.every(t => xx.includes(t)))) return .86;
-      return sim(x, y);
-    };
-    return (name: string) => {
-      const rawName = (name || '').replace(/\*$/, '').trim();
-      if (!rawName) return '—';
-      if (cache.has(rawName)) return cache.get(rawName)!;
-      const ranked = directory.map(p => ({ p, s: Math.max(score(rawName, p.name), score(rawName, p.nickName || '')) })).sort((a, b) => b.s - a.s);
-      const best = ranked[0];
-      let out = rawName;
-      if (best && best.s >= .70) {
-        const nk = (best.p.nickName || '').trim();
-        if (nk && nk !== '—' && Array.from(nk).length > 2) out = nk;
+    // Compare two names with token coverage + last-name/conflict awareness
+    // so "Shahriar Khan Shovon" never falsely matches "Shahriar Khokon".
+    const nameScore = (a: string, b: string) => {
+      const xa = translit(a), xb = translit(b);
+      if (!xa || !xb) return 0;
+      if (xa === xb) return 1;
+      const ta = meaningfulTokens(a), tb = meaningfulTokens(b);
+      if (!ta.length || !tb.length) return sim(xa, xb);
+      const tokenMatches = (src: string[], dst: string[]) =>
+        src.filter(t => dst.some(u => u === t || (t.length >= 4 && u.length >= 4 && sim(t, u) >= 0.80))).length;
+      const hitA = tokenMatches(ta, tb);
+      const hitB = tokenMatches(tb, ta);
+      const coverage = (hitA / ta.length + hitB / tb.length) / 2;
+      const lastA = ta[ta.length - 1], lastB = tb[tb.length - 1];
+      const lastMatch = lastA === lastB || (lastA.length >= 4 && lastB.length >= 4 && sim(lastA, lastB) >= 0.80);
+      if (hitA === ta.length && hitB === tb.length) return 0.99;
+      if (hitA === ta.length || hitB === tb.length) return lastMatch ? 0.96 : 0.91;
+      if (hitA >= 2 && hitB >= 2) return lastMatch ? 0.95 : 0.88;
+      // Single shared token between two multi-word names (e.g. "Shahriar Khokon" vs "Shahriar Khan Shovon"):
+      // if their distinguishing last names conflict, penalize heavily!
+      if (hitA === 1 && ta.length > 1 && tb.length > 1) {
+        return lastMatch ? 0.86 : 0.45 + coverage * 0.25;
       }
-      cache.set(rawName, out);
-      return out;
+      if (hitA === 1 && (ta.length === 1 || tb.length === 1)) return 0.90;
+      return Math.max(coverage * 0.85, sim(ta.join(' '), tb.join(' ')) * 0.9);
     };
-  }, [directory]);
+    return (name: string, team?: string) => {
+      const rawName = (name || '').replace(/\*$/, '').trim();
+      if (!rawName) return null;
+      const key = (team || '') + '|' + rawName;
+      if (cache.has(key)) return cache.get(key) ?? null;
+      const squads = Object.entries(match.squads ?? {}).filter(([k]) => !team || clean(k) === clean(team));
+      const candidates = squads.flatMap(([, v]) => v).map(n => ({ n, s: nameScore(rawName, n) })).sort((a, b) => b.s - a.s);
+      const full = candidates[0] && candidates[0].s >= 0.80 ? candidates[0].n : rawName;
+      const queryTokens = [...new Set([...meaningfulTokens(rawName), ...meaningfulTokens(full)])];
+
+      const ranked = directory
+        .map(p => {
+          const pNick = translit(p.nickName || '');
+          const pNameTokens = meaningfulTokens(p.name);
+          let s = Math.max(nameScore(full, p.name), nameScore(rawName, p.name));
+          // Direct nickname match (e.g. "Shovon" in "Shahriar Khan Shovon" matches nickName "Shovon")
+          const nickHit = !!pNick && pNick.length >= 3 && queryTokens.some(t => t === pNick || (t.length >= 4 && sim(t, pNick) >= 0.84));
+          if (nickHit) s = Math.max(s, 0.97);
+          // Count how many distinct tokens match
+          const hits = queryTokens.filter(t => pNameTokens.some(u => u === t || (t.length >= 4 && u.length >= 4 && sim(t, u) >= 0.80))).length;
+          return { p, s, hits, nickHit: nickHit ? 1 : 0, fullSim: sim(translit(full), translit(p.name)) };
+        })
+        .sort((a, b) => b.s - a.s || b.nickHit - a.nickHit || b.hits - a.hits || b.fullSim - a.fullSim);
+
+      const best = ranked[0];
+      const matched = best && (best.s >= 0.85 || (best.s >= 0.72 && (!ranked[1] || best.s - ranked[1].s >= 0.06))) ? best.p : null;
+      cache.set(key, matched);
+      return matched;
+    };
+  }, [directory, match.squads]);
+
+  const photoFor = useCallback((name: string, team?: string) => {
+    const placeholder = '/FCL Cricket Avatar Placeholder.jpg';
+    const matched = findPlayer(name, team);
+    if (matched) {
+      const raw = (matched.photo || matched.photoUrl || '').trim();
+      if (raw && raw !== '—') return /^(\/|https?:\/\/|data:)/i.test(raw) ? raw : `/players/${raw}`;
+    }
+    return placeholder;
+  }, [findPlayer]);
+
+  const nickFor = useCallback((name: string, team?: string) => {
+    const rawName = (name || '').replace(/\*$/, '').trim();
+    if (!rawName) return '—';
+    const matched = findPlayer(rawName, team);
+    if (matched) {
+      const nk = (matched.nickName || '').trim();
+      if (nk && nk !== '—' && Array.from(nk).length > 2) return nk;
+      if (matched.name && !/[\u0980-\u09ff]/.test(matched.name)) return matched.name;
+    }
+    return rawName;
+  }, [findPlayer]);
   const naturalEnd=balls.length>0&&position>=balls.length&&!skipResult&&!eventPending&&!milestoneActive&&!selectedMoment;
   const presentationActive = naturalEnd && finishPhase > 0 && finishPhase < 5;
   const presentationSequenceActive = !selectedMoment && (naturalEnd || (skipResult && summaryClosed));
@@ -1873,7 +1973,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                       <div className="fcl-l2-batter fcl-l2-striker">
                         <span className="fcl-l2-bat-ico" aria-hidden="true">🏏</span>
                         <span className="fcl-l2-bname" title={striker?.name}>
-                          {striker ? nickFor(striker.name).toUpperCase() : '—'}
+                          {striker ? nickFor(striker.name, innings.team).toUpperCase() : '—'}
                         </span>
                         <span className="fcl-l2-roll-box"><strong key={`br-${striker?.runs}-${striker?.balls}`} className="fcl-l2-bruns fcl-l2-num-roll">
                           {striker ? striker.runs : 0}
@@ -1888,7 +1988,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                           <>
                             <span className="fcl-l2-next-lbl">NEXT</span>
                             <span className="fcl-l2-bname" title={nextBatter?.name}>
-                              {nextBatter ? nickFor(nextBatter.name).toUpperCase() : '—'}
+                              {nextBatter ? nickFor(nextBatter.name, innings.team).toUpperCase() : '—'}
                             </span>
                           </>
                         )}
@@ -1939,7 +2039,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     <div className="fcl-l2-bowler-block">
                       <div className="fcl-l2-bowler-top">
                         <span className="fcl-l2-bowl-name" title={live.bowlerName}>
-                          {/unverified/i.test(live.bowlerName) ? 'BOWLER' : nickFor(live.bowlerName).toUpperCase()}
+                          {/unverified/i.test(live.bowlerName) ? 'BOWLER' : nickFor(live.bowlerName, match.innings[1 - idx].team).toUpperCase()}
                         </span>
                         <span className="fcl-l2-roll-box"><strong key={`bw-${activeBowler?.wickets}-${activeBowler?.runs}-${activeBowler?.overs}`} className="fcl-l2-bowl-fig fcl-l2-num-roll">
                           {/unverified/i.test(live.bowlerName) ? '—' : activeBowler ? <>{activeBowler.wickets}-{activeBowler.runs} <small>{activeBowler.overs}</small></> : <>0-0 <small>0.0</small></>}
