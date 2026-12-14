@@ -1900,7 +1900,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                         </div>
                       ) : (
                         <div className={styles.overCardColsBat}>
-                          <b>RUNS</b><b>BALLS</b>
+                          <b>R</b><b>B</b><b>4s</b><b>6s</b><b>SR</b>
                         </div>
                       )}
                     </div>
@@ -1933,6 +1933,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                               <span className={styles.overCardDism}>{dism}</span>
                               <strong>{bt.status === 'yet' ? '' : bt.runs}</strong>
                               <span>{bt.status === 'yet' ? '' : bt.balls}</span>
+                              <span>{bt.status === 'yet' ? '' : bt.fours}</span>
+                              <span>{bt.status === 'yet' ? '' : bt.sixes}</span>
+                              <span>{bt.status === 'yet' ? '' : bt.balls ? bt.sr.toFixed(1) : '0.0'}</span>
                             </div>
                           );
                         })
