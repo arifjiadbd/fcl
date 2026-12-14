@@ -462,28 +462,44 @@
 }
 .subLeadGrid .cover,
 .subLeadGrid .cover.realCover {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   width: 100%;
   aspect-ratio: auto;
-  max-height: 150px;
+  max-height: 165px;
   margin-bottom: 8px;
   border-radius: 4px;
   overflow: hidden;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: transparent;
+  border: 0;
 }
 .subLeadGrid .cover img,
 .subLeadGrid .cover.realCover img {
+  display: block;
   width: 100%;
   height: auto;
-  max-height: 150px;
+  max-height: 165px;
   object-fit: contain;
   object-position: center;
+  border-radius: 3px;
 }
+/* Adaptive A4/portrait layout in subLeadGrid: photo left, text right (matching lead story) */
 .subLeadGrid .articleButton:has(> .portraitCover) {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 42fr) minmax(0, 58fr);
+  gap: 10px;
+  align-items: start;
+}
+.subLeadGrid .articleButton:has(> .portraitCover) .cover,
+.subLeadGrid .articleButton:has(> .portraitCover) .cover.realCover {
+  margin-bottom: 0;
+  max-height: none;
+}
+.subLeadGrid .articleButton:has(> .portraitCover) .cover img,
+.subLeadGrid .articleButton:has(> .portraitCover) .cover.realCover img {
+  max-height: none;
+}
+.subLeadGrid .articleButton:has(> .portraitCover) .kicker {
+  margin-top: 0;
 }
 .subLeadGrid .article h3 {
   font-size: 13.5px;
