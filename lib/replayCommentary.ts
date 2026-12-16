@@ -89,8 +89,23 @@ export function milestoneAt(ball:ReplayBall, balls:ReplayBall[], match:ReplayMat
     const overCount=prev.filter(b=>b.wicket && b.overIndex===ball.overIndex).length;
     if(overCount>=3) add(overCount===3?'TRIPLE STRIKE':`${overCount} WICKETS IN ONE OVER`,ball.bowler,`${overCount} WICKETS IN ONE OVER`,`An extraordinary over from ${ball.bowler}!`,`এক ওভারে ${overCount} উইকেট! ব্যাটিং শিবিরে ভূমিকম্প!`);
     if(count===5) add('FIVE WICKET HAUL',ball.bowler,'5 WICKETS',`${ball.bowler} has five wickets! A brilliant bowling performance.`,`পাঁচ উইকেট! ${ball.bowler}-এর দুর্দান্ত বোলিং। অভিনন্দন!`);
+
+    const innFigs = match.innings[ball.inningsIndex]?.bowlingFigures ?? [];
+    const bowlerFigs = innFigs.filter(f => f.name.trim().toLowerCase() === ball.bowler.trim().toLowerCase());
+    const hasHatTrickTag = bowlerFigs.some(f => (f as { hatTrick?: boolean }).hatTrick || /\b(?:h|hat[\s-]*trick)\b/i.test(f.remark || ''));
+    const totalInningsWickets = balls.filter(b => b.inningsIndex === ball.inningsIndex && b.bowler === ball.bowler && b.wicket).length;
     const last=prev.filter(b=>b.legal).slice(-3);
-    if(ball.legal && last.length===3 && last.every(b=>b.wicket) && !prev.some(b=>!b.legal && b.ballInInnings>=last[0].ballInInnings)) add('HAT-TRICK',ball.bowler,'3 CONSECUTIVE WICKETS',`${ball.bowler} takes a hat-trick in this replay! Three in a row.`,`হ্যাটট্রিক! ${ball.bowler} পরপর তিন বলে তিন উইকেট!`);
+    const consecutiveThree = ball.legal && last.length===3 && last.every(b=>b.wicket) && !prev.some(b=>!b.legal && b.ballInInnings>=last[0].ballInInnings);
+
+    if (hasHatTrickTag) {
+      if (totalInningsWickets >= 3) {
+        if (count === 3) add('HAT-TRICK', ball.bowler, '3 CONSECUTIVE WICKETS', `Hat-trick! ${ball.bowler} claims three consecutive wickets in this match!`, `হ্যাটট্রিক! ${ball.bowler} এই ম্যাচেই টানা তিন বলে তিন উইকেট পূর্ণ করলেন!`);
+      } else if (totalInningsWickets > 0 && count === totalInningsWickets) {
+        add('CROSS-MATCH HAT-TRICK', ball.bowler, '3 CONSECUTIVE BALLS (2 MATCHES)', `Historic Hat-trick! ${ball.bowler} completes a cross-match hat-trick carrying over from the previous match!`, `ঐতিহাসিক হ্যাটট্রিক! ${ball.bowler} আগের ম্যাচের ধারাবাহিকতায় দুই ম্যাচ মিলিয়ে হ্যাটট্রিক পূর্ণ করলেন!`);
+      }
+    } else if (consecutiveThree) {
+      add('HAT-TRICK',ball.bowler,'3 CONSECUTIVE WICKETS',`${ball.bowler} takes a hat-trick in this replay! Three in a row.`,`হ্যাটট্রিক! ${ball.bowler} পরপর তিন বলে তিন উইকেট!`);
+    }
   }
   return events;
 }

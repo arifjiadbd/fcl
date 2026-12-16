@@ -1052,7 +1052,7 @@ function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
           rec.totalWickets += f.wickets;
           rec.legalBalls += (ovWhole || 0) * 6 + (ovBalls || 0);
           rec.spells += 1;
-          if (f.hatTrick || /\b(?:h|hat[\s-]*trick)\b/i.test(f.remark || "")) rec.hasHatTrick = true;
+          if ((f as { hatTrick?: boolean }).hatTrick || /\b(?:h|hat[\s-]*trick)\b/i.test(f.remark || "")) rec.hasHatTrick = true;
           bowlMap.set(key, rec);
         }
       }
