@@ -44,6 +44,65 @@ interface Entry {
   seriesName?: string;
   epNo?: number;
   rawPlayer?: any;
+  rawMatch?: any;
+  dateTs?: number;
+  bTranslit?: string;
+  matchBundle?: MatchDirectoryBundle;
+}
+
+interface MatchTeamLine {
+  team: string;
+  short: string;
+  score: string;
+  overs: string;
+}
+
+interface MatchPlayerPerf {
+  batted: boolean;
+  runs: number;
+  balls: number;
+  notOut: boolean;
+  inningsScores: string[];
+  bowled: boolean;
+  wickets: number;
+  runsConceded: number;
+  overs: string;
+  hatTrick: boolean;
+  isMom: boolean;
+  isCpom: boolean;
+}
+
+interface MatchListItem {
+  entry: Entry;
+  id: string;
+  title: string;
+  dateLabel: string;
+  dateTs: number;
+  category: string;
+  scores: MatchTeamLine[];
+  result: string;
+  perf: MatchPlayerPerf | null;
+}
+
+interface MatchListAgg {
+  totalMatches: number;
+  battedMatches: number;
+  totalRuns: number;
+  bestRuns: number;
+  bestRunsNotOut: boolean;
+  fifties: number;
+  bowledMatches: number;
+  totalWickets: number;
+  bestWickets: number;
+  bestBowlRuns: number;
+  moms: number;
+}
+
+interface MatchDirectoryBundle {
+  query: string;
+  player: any | null;
+  items: MatchListItem[];
+  agg: MatchListAgg;
 }
 
 interface Hit {
@@ -327,6 +386,440 @@ const PAGES: { href: string; title: string; en: string; icon: string }[] = [
   { href: "/rules", title: "খেলার নিয়ম", en: "Rules Match Formats", icon: "📜" },
 ];
 
+const GS_BN_ALIASES: Record<string, string> = {
+  "আশিকুর": "ashikur", "আশিক": "ashik", "রহমান": "rahman", "তন্ময়": "tonmoy", "তন্ময়": "tonmoy",
+  "আরিফ": "arif", "জিয়াদ": "jiad", "জিয়াদ": "jiad", "রাশেদ": "rashed", "শাকিল": "shakil",
+  "শোভন": "shovon", "সিয়াম": "siyam", "সিয়াম": "siyam", "রাকিবুল": "rakibul", "রাকিব": "rakib",
+  "ইসলাম": "islam", "মো": "md", "মোহাম্মদ": "mohammad", "মুহাম্মদ": "mohammad",
+  "নাহিদ": "nahid", "সাইফুল্লাহ": "saifullah", "সুস্ময়": "susmoy", "সুস্ময়": "susmoy", "পল": "paul",
+  "জাহিদ": "zaheed", "হাসান": "hasan", "রাইয়ান": "raian", "রাইয়ান": "raian", "জাবির": "jabir",
+  "শাহরিয়ার": "shahriar", "শাহরিয়ার": "shahriar", "খান": "khan", "আসিফ": "asif", "ইকবাল": "iqbal",
+  "সাদরুল": "sadrul", "আনাম": "anam", "কামিল": "kamil", "আহমেদ": "ahmed", "তারেক": "tarek",
+  "প্রিন্স": "prince", "সোহেল": "sohel", "সোহান": "sohan", "সোহাগ": "shohag", "হিটলার": "hetlar",
+  "ফয়সাল": "foysal", "ফয়সাল": "foysal", "জুমন": "jumon", "তোফায়েল": "tofayel", "তোফায়েল": "tofayel",
+  "সুমন": "sumon", "কামাল": "kamal", "হোসেন": "hossain", "শিশির": "shishir", "জোবায়ের": "zobayer",
+  "জোবায়ের": "zobayer", "সৈয়দ": "sayed", "সৈয়দ": "sayed", "আনোয়ার": "anwar", "আনোয়ার": "anwar",
+  "শান্ত": "shanto", "তানভীর": "tanvir", "জাহিন": "jahin", "চৌধুরী": "chowdhury", "খোকন": "khokon",
+  "সানি": "sunny", "সাকিব": "sakib", "মাহবুবুর": "mahabubur", "আকাশ": "akash", "নূর": "nur",
+};
+const GS_BN_CONS: Record<string, string> = {
+  "ক": "k", "খ": "kh", "গ": "g", "ঘ": "gh", "ঙ": "ng", "চ": "ch", "ছ": "ch", "জ": "j", "ঝ": "jh", "ঞ": "n",
+  "ট": "t", "ঠ": "th", "ড": "d", "ঢ": "dh", "ণ": "n", "ত": "t", "থ": "th", "দ": "d", "ধ": "dh", "ন": "n",
+  "প": "p", "ফ": "f", "ব": "b", "ভ": "bh", "ম": "m", "য": "y", "র": "r", "ল": "l", "শ": "sh", "ষ": "sh",
+  "স": "s", "হ": "h", "য়": "y", "য়": "y", "ড়": "r", "ড়": "r", "ঢ়": "rh", "ঢ়": "rh", "ৎ": "t",
+};
+const GS_BN_VOWS: Record<string, string> = {
+  "া": "a", "ি": "i", "ী": "i", "ু": "u", "ূ": "u", "ে": "e", "ৈ": "oi", "ো": "o", "ৌ": "ou",
+  "অ": "o", "আ": "a", "ই": "i", "ঈ": "i", "উ": "u", "ঊ": "u", "এ": "e", "ঐ": "oi", "ও": "o", "ঔ": "ou",
+  "ং": "ng", "ঃ": "", "ঁ": "n", "়": "",
+};
+const GS_PREFIXES = new Set(["md", "mohammad", "mohammed", "muhammad", "mr", "sk", "sheikh", "dr"]);
+
+function gsTranslit(input: unknown): string {
+  const cleaned = String(input ?? "")
+    .normalize("NFC")
+    .replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi, " ")
+    .replace(/[ঃ:.]/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N} ]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  if (!cleaned) return "";
+  return cleaned
+    .split(" ")
+    .map((word) => {
+      const w = word.normalize("NFC");
+      if (GS_BN_ALIASES[w]) return GS_BN_ALIASES[w];
+      if (!/[\u0980-\u09ff]/.test(w)) return w;
+      let out = "";
+      const chars = Array.from(w);
+      for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i];
+        const next = chars[i + 1];
+        if (GS_BN_CONS[ch]) {
+          out += GS_BN_CONS[ch];
+          if (next === "্") i++;
+          else if (next && !(next in GS_BN_VOWS)) out += "o";
+        } else {
+          out += GS_BN_VOWS[ch] ?? ch;
+        }
+      }
+      return out.replace(/\u09bc/g, "");
+    })
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function gsTokens(input: string): string[] {
+  return gsTranslit(input)
+    .split(" ")
+    .filter((t) => t.length >= 2 && !GS_PREFIXES.has(t));
+}
+
+function gsSim(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const aa = Array.from(a), bb = Array.from(b);
+  let row = Array.from({ length: bb.length + 1 }, (_, i) => i);
+  for (let i = 0; i < aa.length; i++) {
+    const next = [i + 1];
+    for (let j = 0; j < bb.length; j++) {
+      next.push(Math.min(next[j] + 1, row[j + 1] + 1, row[j] + (aa[i] === bb[j] ? 0 : 1)));
+    }
+    row = next;
+  }
+  return 1 - row[bb.length] / Math.max(aa.length, bb.length);
+}
+
+function gsNameMatchScore(a: string, b: string): number {
+  const xa = gsTranslit(a), xb = gsTranslit(b);
+  if (!xa || !xb) return 0;
+  if (xa === xb) return 1;
+  const ta = gsTokens(a), tb = gsTokens(b);
+  if (!ta.length || !tb.length) return gsSim(xa, xb);
+  const hitA = ta.filter((t) => tb.some((u) => u === t || (t.length >= 4 && u.length >= 4 && gsSim(t, u) >= 0.8))).length;
+  const hitB = tb.filter((t) => ta.some((u) => u === t || (t.length >= 4 && u.length >= 4 && gsSim(t, u) >= 0.8))).length;
+  const cov = (hitA / ta.length + hitB / tb.length) / 2;
+  const lastA = ta[ta.length - 1], lastB = tb[tb.length - 1];
+  const lastMatch = lastA === lastB || (lastA.length >= 4 && lastB.length >= 4 && gsSim(lastA, lastB) >= 0.8);
+  if (hitA === ta.length && hitB === tb.length) return 0.99;
+  if (hitA === ta.length || hitB === tb.length) return lastMatch ? 0.96 : 0.9;
+  if (hitA >= 2 && hitB >= 2) return lastMatch ? 0.95 : 0.88;
+  if (hitA === 1 && ta.length > 1 && tb.length > 1) return lastMatch ? 0.86 : 0.44 + cov * 0.24;
+  if (hitA === 1 && (ta.length === 1 || tb.length === 1)) return 0.89;
+  return Math.max(cov * 0.84, gsSim(ta.join(" "), tb.join(" ")) * 0.88);
+}
+
+function parseMatchTimestamp(val: unknown, yearStr?: unknown): number {
+  if (!val) return 0;
+  const n = Number(val);
+  if (Number.isFinite(n) && n > 20000 && n < 60000) {
+    return Math.floor(n - 25569) * 86400 * 1000;
+  }
+  const s = String(val).trim();
+  const t = Date.parse(s);
+  if (Number.isFinite(t)) return t;
+  if (yearStr) {
+    const t2 = Date.parse(`${s} ${String(yearStr)}`);
+    if (Number.isFinite(t2)) return t2;
+  }
+  return 0;
+}
+
+function shortTeamCode(name: string): string {
+  const clean = name.replace(/\bteam\b/gi, "").trim();
+  const words = clean.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? [];
+  if (!words.length) return name.slice(0, 4).toUpperCase();
+  if (words.length === 1) return Array.from(words[0]).slice(0, 4).join("").toUpperCase();
+  return words.map((w) => Array.from(w)[0]).join("").slice(0, 4).toUpperCase();
+}
+
+function resolveQueryPlayer(query: string, players: any[]): any | null {
+  const qTokens = gsTokens(query);
+  if (!qTokens.length) return null;
+  const qTrans = gsTranslit(query);
+  let best: any = null;
+  let bestScore = 0;
+  let secondScore = 0;
+
+  for (const p of players) {
+    if (!p || typeof p.name !== "string") continue;
+    const pNick = gsTranslit(p.nickName || "");
+    let s = Math.max(gsNameMatchScore(query, p.name), gsNameMatchScore(query, p.nickName || ""));
+    if (pNick && pNick.length >= 3 && (qTrans === pNick || qTokens.includes(pNick))) {
+      s = Math.max(s, 0.97);
+    }
+    if (s > bestScore) {
+      secondScore = bestScore;
+      bestScore = s;
+      best = p;
+    } else if (s > secondScore) {
+      secondScore = s;
+    }
+  }
+  if (!best) return null;
+  // Only bind to a specific player if unambiguous or very strong match
+  if (bestScore >= 0.88 && (bestScore - secondScore >= 0.05 || secondScore < 0.88)) return best;
+  if (bestScore >= 0.78 && bestScore - secondScore >= 0.1) return best;
+  return null;
+}
+
+function lineMatchesTarget(
+  lineName: string,
+  player: any | null,
+  query: string
+): boolean {
+  const cleanLine = lineName.replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi, "").trim();
+  if (!cleanLine) return false;
+  if (player) {
+    const pName = String(player.name || "");
+    const pNick = String(player.nickName || "").trim();
+    const sName = gsNameMatchScore(cleanLine, pName);
+    if (sName >= 0.82) return true;
+    const lineTokens = gsTokens(cleanLine);
+    const nickTrans = gsTranslit(pNick);
+    if (nickTrans.length >= 3 && lineTokens.some((t) => t === nickTrans || (t.length >= 4 && gsSim(t, nickTrans) >= 0.85))) {
+      if (sName >= 0.65 || lineTokens.length === 1) return true;
+    }
+    return false;
+  }
+  const qTokens = gsTokens(query);
+  if (!qTokens.length) return false;
+  const lineTrans = gsTranslit(cleanLine);
+  return qTokens.every((t) => t.length >= 3 && lineTrans.includes(t));
+}
+
+function analyzeMatchForSearch(
+  entry: Entry,
+  query: string,
+  player: any | null
+): { matched: boolean; item: MatchListItem } {
+  const summary = entry.full || "";
+  const raw = entry.rawMatch || {};
+  const lines = summary.replace(/\r/g, "").split("\n");
+
+  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*\(\s*(\d{1,2}\.\d)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
+  const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*(\d*)\s*\)\s+\d{1,2}\s+\d{1,2}\s*$/;
+  const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+(\d{1,3})\s+(\d{1,2})((?:\s*\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
+
+  const scores: MatchTeamLine[] = [];
+  let result = "";
+  let section: "batting" | "bowling" | "squad" | "other" = "other";
+
+  let batted = false;
+  let totalRuns = 0;
+  let totalBalls = 0;
+  let lastNotOut = false;
+  const inningsScores: string[] = [];
+
+  let bowled = false;
+  let totalWickets = 0;
+  let totalRunsConceded = 0;
+  let totalLegalBalls = 0;
+  let hatTrick = false;
+
+  let isMom = false;
+  let isCpom = false;
+  let mentionedInSquadOrFow = false;
+
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\*\*/g, "").replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, "").trim();
+    if (!line || /^[-=\s]+$/.test(line)) continue;
+
+    if (!result) {
+      const rm = line.match(/\bresults?\s*(?:[:：]|[~=>-]+)\s*(.+)$/i);
+      if (rm) result = rm[1].trim();
+    }
+
+    const momMatch = line.match(/^(?:mom|man of the match)\s*[:：]\s*(.+)$/i);
+    if (momMatch) {
+      const awardName = momMatch[1].replace(/\(\s*impact[^)]*\)/gi, "").trim();
+      if (lineMatchesTarget(awardName, player, query)) isMom = true;
+      section = "other";
+      continue;
+    }
+
+    const cpomMatch = line.match(/^(?:cpom|cool player of the match)\s*[:：]\s*(.+)$/i);
+    if (cpomMatch) {
+      const awardName = cpomMatch[1].replace(/\(\s*impact[^)]*\)/gi, "").trim();
+      if (lineMatchesTarget(awardName, player, query)) isCpom = true;
+      section = "other";
+      continue;
+    }
+
+    if (/squad\s*:/i.test(line)) {
+      section = "squad";
+      continue;
+    }
+
+    const sc = line.match(scorePattern);
+    if (sc && !/^total\b/i.test(sc[1])) {
+      const tName = sc[1].replace(/^[^\p{L}\p{N}]+/u, "").trim();
+      if (scores.length < 4) {
+        scores.push({
+          team: tName,
+          short: shortTeamCode(tName),
+          score: `${sc[2]}/${sc[3]}`,
+          overs: sc[4],
+        });
+      }
+      section = "batting";
+      continue;
+    }
+
+    if (/^bowler\b/i.test(line)) { section = "bowling"; continue; }
+    if (/^batter\b|^batsman\b/i.test(line)) { section = "batting"; continue; }
+    if (/^(?:fall of wickets|fow|target|results?|thanks|toss|total|match info|1st innings|2nd innings)\b/i.test(line)) {
+      section = "other";
+      continue;
+    }
+
+    if (section === "batting") {
+      const bm = line.match(batterPattern);
+      if (bm && lineMatchesTarget(bm[1], player, query)) {
+        const notOut = bm[1].trim().endsWith("*");
+        const r = Number(bm[2]);
+        const b = Number(bm[3] || 0);
+        batted = true;
+        totalRuns += r;
+        totalBalls += b;
+        lastNotOut = notOut;
+        inningsScores.push(`${r}${notOut ? "*" : ""}${b > 0 ? `(${b})` : ""}`);
+      }
+    } else if (section === "bowling") {
+      const bwm = line.match(bowlingPattern);
+      if (bwm && lineMatchesTarget(bwm[1], player, query)) {
+        const [ovW, ovB] = bwm[2].split(".").map(Number);
+        const rc = Number(bwm[3]);
+        const wk = Number(bwm[4]);
+        const rem = bwm[5] || "";
+        bowled = true;
+        totalLegalBalls += (ovW || 0) * 6 + (ovB || 0);
+        totalRunsConceded += rc;
+        totalWickets += wk;
+        if (/\b(?:h|hat[\s-]*trick)\b/i.test(rem)) hatTrick = true;
+      }
+    } else if (section === "squad") {
+      const sqName = line.replace(/^\s*\d+[.)]\s*/, "").trim();
+      if (sqName && lineMatchesTarget(sqName, player, query)) {
+        mentionedInSquadOrFow = true;
+      }
+    }
+  }
+
+  const hasPerf = batted || bowled || isMom || isCpom;
+
+  // Check if this match qualifies for the search query
+  let matched = hasPerf || mentionedInSquadOrFow;
+  if (!matched) {
+    const qNorm = norm(query);
+    const qTokensRaw = qNorm.split(" ").filter((t) => !GENERIC[t] && t.length >= 2);
+    const qTokensTrans = gsTokens(query);
+    const titleAndBody = `${entry.tNorm} ${entry.bNorm}`;
+    const titleAndBodyTrans = `${gsTranslit(entry.title)} ${entry.bTranslit || ""}`;
+
+    if (qTokensRaw.length > 0 && qTokensRaw.every((t) => titleAndBody.includes(t))) {
+      matched = true;
+    } else if (qTokensTrans.length > 0 && qTokensTrans.every((t) => titleAndBodyTrans.includes(t))) {
+      matched = true;
+    } else if (player) {
+      const pNameTrans = gsTranslit(player.name || "");
+      const pNickTrans = gsTranslit(player.nickName || "");
+      if (pNameTrans.length >= 4 && titleAndBodyTrans.includes(pNameTrans)) {
+        matched = true;
+      } else if (
+        pNickTrans.length >= 4 &&
+        new RegExp(`\\b${pNickTrans.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(titleAndBodyTrans)
+      ) {
+        matched = true;
+      }
+    }
+  }
+
+  const oversText = `${Math.floor(totalLegalBalls / 6)}.${totalLegalBalls % 6}`;
+  const perf: MatchPlayerPerf | null = hasPerf
+    ? {
+        batted,
+        runs: totalRuns,
+        balls: totalBalls,
+        notOut: lastNotOut,
+        inningsScores,
+        bowled,
+        wickets: totalWickets,
+        runsConceded: totalRunsConceded,
+        overs: oversText,
+        hatTrick,
+        isMom,
+        isCpom,
+      }
+    : null;
+
+  return {
+    matched,
+    item: {
+      entry,
+      id: String(raw.id ?? entry.key.replace(/^match-/, "")),
+      title: entry.title,
+      dateLabel: shortDate(raw.date) || "",
+      dateTs: entry.dateTs || 0,
+      category: entry.category || "Match",
+      scores: scores.slice(0, 2),
+      result,
+      perf,
+    },
+  };
+}
+
+function buildMatchBundle(entries: Entry[], query: string): MatchDirectoryBundle | null {
+  const nq = norm(query);
+  if (nq.length < 2) return null;
+  const meaningful = nq.split(" ").filter((t) => !GENERIC[t]);
+  if (!meaningful.length) return null;
+
+  const matchEntries = entries.filter((e) => e.kind === "match");
+  if (!matchEntries.length) return null;
+
+  const player = resolveQueryPlayer(meaningful.join(" "), cachedAllPlayers);
+  const items: MatchListItem[] = [];
+
+  for (const e of matchEntries) {
+    const { matched, item } = analyzeMatchForSearch(e, meaningful.join(" "), player);
+    if (matched) items.push(item);
+  }
+
+  if (!items.length) return null;
+
+  items.sort((a, b) => b.dateTs - a.dateTs);
+
+  const agg: MatchListAgg = {
+    totalMatches: items.length,
+    battedMatches: 0,
+    totalRuns: 0,
+    bestRuns: 0,
+    bestRunsNotOut: false,
+    fifties: 0,
+    bowledMatches: 0,
+    totalWickets: 0,
+    bestWickets: 0,
+    bestBowlRuns: 999,
+    moms: 0,
+  };
+
+  for (const it of items) {
+    const p = it.perf;
+    if (!p) continue;
+    if (p.batted) {
+      agg.battedMatches += 1;
+      agg.totalRuns += p.runs;
+      if (p.runs >= 50) agg.fifties += 1;
+      if (p.runs > agg.bestRuns || (p.runs === agg.bestRuns && p.notOut && !agg.bestRunsNotOut)) {
+        agg.bestRuns = p.runs;
+        agg.bestRunsNotOut = p.notOut;
+      }
+    }
+    if (p.bowled) {
+      agg.bowledMatches += 1;
+      agg.totalWickets += p.wickets;
+      if (
+        p.wickets > agg.bestWickets ||
+        (p.wickets === agg.bestWickets && p.runsConceded < agg.bestBowlRuns)
+      ) {
+        agg.bestWickets = p.wickets;
+        agg.bestBowlRuns = p.runsConceded;
+      }
+    }
+    if (p.isMom) agg.moms += 1;
+  }
+
+  return {
+    query: query.trim(),
+    player,
+    items,
+    agg,
+  };
+}
+
 function mk(
   partial: Omit<Entry, "tNorm" | "bNorm" | "words" | "full" | "links" | "locate"> & {
     titleText: string;
@@ -338,10 +831,12 @@ function mk(
   const { titleText, bodyText, raw, locate, ...rest } = partial;
   const tNorm = norm(titleText);
   const body = String(bodyText || "");
+  const isMatch = rest.kind === "match";
   return {
     ...rest,
     tNorm,
-    bNorm: norm(body.slice(0, 3000)),
+    bNorm: norm(isMatch ? body : body.slice(0, 3000)),
+    bTranslit: isMatch ? gsTranslit(body) : undefined,
     words: tNorm.split(" ").filter(Boolean),
     full: body.trim(),
     links: extractLinks(raw, body),
@@ -488,6 +983,8 @@ function loadIndex(): Promise<Entry[]> {
           bodyText: String(m.summary || ""),
           boost: 6,
           raw: m,
+          rawMatch: m,
+          dateTs: parseMatchTimestamp(m.date, m.year),
           category: m.category ? String(m.category) : undefined,
         })
       );
@@ -608,6 +1105,7 @@ function runSearch(entries: Entry[], query: string): Hit[] {
   const hits: Hit[] = [];
 
   for (const e of entries) {
+    if (e.kind === "match") continue;
     let score = 0;
     let ok = true;
 
@@ -644,7 +1142,48 @@ function runSearch(entries: Entry[], query: string): Hit[] {
     if (c >= 5) continue;
     perKind[h.entry.kind] = c + 1;
     final.push(h);
-    if (final.length >= 10) break;
+    if (final.length >= 9) break;
+  }
+
+  // Dedicated Match Directory single summary box (shows total matched matches + quick stats)
+  const bundle = buildMatchBundle(entries, query);
+  if (bundle) {
+    const { agg, player } = bundle;
+    const statBits: string[] = [];
+    if (player?.name) statBits.push(player.name);
+    if (agg.battedMatches > 0) {
+      statBits.push(`${agg.totalRuns} রান (সেরা ${agg.bestRuns}${agg.bestRunsNotOut ? "*" : ""})`);
+    }
+    if (agg.bowledMatches > 0) {
+      statBits.push(`${agg.totalWickets} উইকেট`);
+    }
+    if (agg.moms > 0) {
+      statBits.push(`${agg.moms} MOM`);
+    }
+    const subText = statBits.length
+      ? `${statBits.join(" • ")} — সব ম্যাচ দেখতে ক্লিক করুন`
+      : `“${bundle.query}” সম্পর্কিত সব ম্যাচের তালিকা দেখতে ক্লিক করুন`;
+
+    const summaryEntry: Entry = {
+      key: `match-bundle-${nq}`,
+      kind: "match",
+      title: `ম্যাচ ডিরেক্টরি — ${agg.totalMatches}টি ম্যাচ পাওয়া গেছে`,
+      sub: subText,
+      icon: "🏟️",
+      href: `/matches?q=${encodeURIComponent(bundle.query)}`,
+      tNorm: nq,
+      bNorm: "",
+      words: [],
+      boost: 20,
+      full: "",
+      links: [],
+      locate: "",
+      matchBundle: bundle,
+    };
+
+    const firstNonPlayerIdx = final.findIndex((h) => h.entry.kind !== "player");
+    const insertAt = firstNonPlayerIdx === -1 ? final.length : firstNonPlayerIdx;
+    final.splice(insertAt, 0, { entry: summaryEntry, score: 999 });
   }
 
   return final;
@@ -675,6 +1214,12 @@ export default function GlobalSearch({
   const [fullModalPlayer, setFullModalPlayer] = useState<any | null>(null);
 
   const [detailEntry, setDetailEntry] = useState<Entry | null>(null);
+  const [matchListModal, setMatchListModal] = useState<MatchDirectoryBundle | null>(null);
+  const [matchListVisible, setMatchListVisible] = useState(false);
+  const [matchListSort, setMatchListSort] = useState<"newest" | "runs" | "wickets" | "oldest">("newest");
+  const [matchListFilter, setMatchListFilter] = useState("");
+  const matchListScrollRef = useRef<HTMLDivElement>(null);
+  const savedMatchListScroll = useRef(0);
   const [mounted, setMounted] = useState(false);
   const popupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const locateTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -741,15 +1286,32 @@ export default function GlobalSearch({
   }, []);
 
   useEffect(() => {
-    if (!detailEntry && !popupPlayer) return;
+    const onReopenList = () => {
+      setMatchListVisible(true);
+      requestAnimationFrame(() => {
+        if (matchListScrollRef.current) {
+          matchListScrollRef.current.scrollTop = savedMatchListScroll.current;
+        }
+      });
+    };
+    window.addEventListener("fcl-reopen-search-match-list", onReopenList);
+    return () => window.removeEventListener("fcl-reopen-search-match-list", onReopenList);
+  }, []);
+
+  useEffect(() => {
+    if (!detailEntry && !popupPlayer && !matchListVisible) return;
     const onEsc = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || fullModalPlayer) return;
-      if (detailEntry) setDetailEntry(null);
+      if (matchListVisible) {
+        setMatchListVisible(false);
+        setMatchListModal(null);
+        try { sessionStorage.removeItem("fcl-gs-return-list"); } catch {}
+      } else if (detailEntry) setDetailEntry(null);
       else if (popupPlayer) setPopupPlayer(null);
     };
     window.addEventListener("keydown", onEsc);
     return () => window.removeEventListener("keydown", onEsc);
-  }, [detailEntry, popupPlayer, fullModalPlayer]);
+  }, [detailEntry, popupPlayer, fullModalPlayer, matchListVisible]);
 
   const hits = useMemo(() => runSearch(entries, query), [entries, query]);
 
@@ -807,8 +1369,56 @@ export default function GlobalSearch({
     [poll]
   );
 
+  const openMatchFromList = useCallback(
+    (item: MatchListItem) => {
+      if (matchListScrollRef.current) {
+        savedMatchListScroll.current = matchListScrollRef.current.scrollTop;
+      }
+      setMatchListVisible(false);
+      if (popupTimer.current) clearTimeout(popupTimer.current);
+      if (locateTimer.current) clearInterval(locateTimer.current);
+      setDetailEntry(null);
+
+      try {
+        sessionStorage.setItem("fcl-gs-return-list", "1");
+      } catch {
+        /* ignore storage restrictions */
+      }
+
+      const targetUrl = `/matches?match=${encodeURIComponent(item.id)}&fromSearch=1&s=${Date.now()}`;
+      const alreadyOnMatches =
+        typeof window !== "undefined" && window.location.pathname === "/matches";
+
+      if (alreadyOnMatches) {
+        window.dispatchEvent(
+          new CustomEvent("fcl-open-match", {
+            detail: { matchId: item.id, fromSearch: true },
+          })
+        );
+      } else {
+        router.push(targetUrl);
+      }
+    },
+    [router]
+  );
+
   const go = useCallback(
     (entry: Entry) => {
+      if (entry.matchBundle) {
+        setOpen(false);
+        setQuery("");
+        inputRef.current?.blur();
+        onNavigate?.();
+        if (popupTimer.current) clearTimeout(popupTimer.current);
+        setDetailEntry(null);
+        savedMatchListScroll.current = 0;
+        setMatchListSort("newest");
+        setMatchListFilter("");
+        setMatchListModal(entry.matchBundle);
+        setMatchListVisible(true);
+        return;
+      }
+
       const url = entry.kind === "page" ? entry.href : withStamp(entry.href);
 
       setOpen(false);
@@ -1114,9 +1724,15 @@ export default function GlobalSearch({
                   )}
 
                   <span
-                    className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] font-black ${t.chip}`}
+                    className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] font-black ${
+                      entry.matchBundle
+                        ? isDark
+                          ? "border-emerald-400/40 bg-emerald-500/20 !text-emerald-300"
+                          : "border-emerald-300 bg-emerald-50 !text-emerald-700"
+                        : t.chip
+                    }`}
                   >
-                    {KIND_LABEL[entry.kind]}
+                    {entry.matchBundle ? `${entry.matchBundle.agg.totalMatches} ম্যাচ ↗` : KIND_LABEL[entry.kind]}
                   </span>
                   </div>
                   {isPlayer && (
@@ -1365,6 +1981,342 @@ export default function GlobalSearch({
                   ? "📚 পুরো সিরিজ দেখুন ↗"
                   : "পুরোটা দেখুন ↗"}
               </button>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {mounted &&
+        matchListModal &&
+        matchListVisible &&
+        createPortal(
+          <div
+            data-fcl-search
+            role="dialog"
+            aria-modal="true"
+            aria-label="ম্যাচ ডিরেক্টরি সার্চ ফলাফল"
+            className="fixed inset-0 z-[99999] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm animate-in fade-in duration-200 sm:items-center sm:p-4"
+            onClick={() => {
+              setMatchListVisible(false);
+              setMatchListModal(null);
+              try { sessionStorage.removeItem("fcl-gs-return-list"); } catch {}
+            }}
+          >
+            <div
+              className={`relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border sm:rounded-[28px] ${t.popupBg}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Top Accent Bar */}
+              <div className="h-1 w-full shrink-0 bg-gradient-to-r from-emerald-400 via-sky-500 to-indigo-500" />
+
+              {/* Header */}
+              <div className="shrink-0 border-b border-white/10 px-5 pb-4 pt-5 sm:px-6">
+                <button
+                  type="button"
+                  aria-label="বন্ধ করুন"
+                  onClick={() => {
+                    setMatchListVisible(false);
+                    setMatchListModal(null);
+                    try { sessionStorage.removeItem("fcl-gs-return-list"); } catch {}
+                  }}
+                  className={`absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-xs font-black transition ${
+                    isDark
+                      ? "bg-slate-800 text-white hover:bg-rose-500/20 hover:text-rose-300"
+                      : "bg-slate-100 text-slate-700 hover:bg-rose-100 hover:text-rose-600"
+                  }`}
+                >
+                  ✕
+                </button>
+
+                <div className="flex items-center gap-3 pr-10">
+                  {matchListModal.player ? (
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border-2 border-emerald-400/70 shadow-md">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={photoPath(matchListModal.player.photo || matchListModal.player.photoUrl)}
+                        alt={matchListModal.player.name}
+                        className="h-full w-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = PLACEHOLDER;
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-2xl ${t.icon}`}
+                    >
+                      🏟️
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black ${
+                          isDark
+                            ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                            : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        🏟️ ম্যাচ ডিরেক্টরি • {matchListModal.agg.totalMatches}টি ম্যাচ
+                      </span>
+                      {matchListModal.player?.nickName && (
+                        <span className="text-[11px] font-bold text-sky-400">
+                          @{matchListModal.player.nickName}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-1 truncate text-base font-black sm:text-lg">
+                      {matchListModal.player
+                        ? `${matchListModal.player.name} — সব ম্যাচ`
+                        : `“${matchListModal.query}” — সব ম্যাচ`}
+                    </h3>
+                    <p className={`mt-0.5 text-[11px] font-semibold ${t.sub}`}>
+                      আপনি কোন ম্যাচটি দেখতে চান? যেকোনো ম্যাচে ক্লিক করলে সরাসরি ম্যাচ ডিরেক্টরিতে ওপেন হবে।
+                    </p>
+                  </div>
+                </div>
+
+                {/* Aggregate Performance Bar (when player stats exist across matched matches) */}
+                {(matchListModal.agg.battedMatches > 0 || matchListModal.agg.bowledMatches > 0) && (
+                  <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+                      <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট ম্যাচ</span>
+                      <span className="text-sm font-black">{matchListModal.agg.totalMatches}</span>
+                    </div>
+                    <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+                      <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট রান (সেরা)</span>
+                      <span className="text-sm font-black text-amber-400">
+                        {matchListModal.agg.totalRuns}{" "}
+                        <small className="text-[10px] opacity-85">
+                          ({matchListModal.agg.bestRuns}
+                          {matchListModal.agg.bestRunsNotOut ? "*" : ""})
+                        </small>
+                      </span>
+                    </div>
+                    <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+                      <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট উইকেট (সেরা)</span>
+                      <span className="text-sm font-black text-sky-400">
+                        {matchListModal.agg.totalWickets}{" "}
+                        {matchListModal.agg.bowledMatches > 0 && (
+                          <small className="text-[10px] opacity-85">
+                            ({matchListModal.agg.bestWickets}/{matchListModal.agg.bestBowlRuns})
+                          </small>
+                        )}
+                      </span>
+                    </div>
+                    <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+                      <span className={`block text-[9.5px] font-bold ${t.sub}`}>৫০+ / MOM</span>
+                      <span className="text-sm font-black text-emerald-400">
+                        {matchListModal.agg.fifties} / {matchListModal.agg.moms}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Quick Sort & Filter Controls */}
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {([
+                    ["newest", "নতুন আগে"],
+                    ...(matchListModal.agg.battedMatches > 0 ? [["runs", "🏏 সর্বোচ্চ রান"]] : []),
+                    ...(matchListModal.agg.bowledMatches > 0 ? [["wickets", "🎯 সর্বোচ্চ উইকেট"]] : []),
+                    ["oldest", "পুরনো আগে"],
+                  ] as [typeof matchListSort, string][]).map(([k, lbl]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setMatchListSort(k)}
+                      className={`rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold transition ${
+                        matchListSort === k
+                          ? "border-sky-400 bg-sky-500 text-white shadow-sm"
+                          : t.epRow
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+
+                  {matchListModal.items.length > 6 && (
+                    <input
+                      type="search"
+                      value={matchListFilter}
+                      onChange={(e) => setMatchListFilter(e.target.value)}
+                      placeholder="লিস্টে খুঁজুন…"
+                      className={`ml-auto h-7 w-36 rounded-lg border px-2.5 text-[11px] font-semibold outline-none sm:w-44 ${t.input}`}
+                    />
+                  )}
+                </div>
+              </div>
+
+              {/* Scrollable Full Match List */}
+              <div
+                ref={matchListScrollRef}
+                className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6"
+              >
+                {(() => {
+                  const qf = norm(matchListFilter);
+                  const filtered = matchListModal.items.filter((it) => {
+                    if (!qf) return true;
+                    return (
+                      norm(it.title).includes(qf) ||
+                      norm(it.dateLabel).includes(qf) ||
+                      norm(it.category).includes(qf) ||
+                      norm(it.result).includes(qf)
+                    );
+                  });
+
+                  const sorted = [...filtered].sort((a, b) => {
+                    if (matchListSort === "oldest") return a.dateTs - b.dateTs;
+                    if (matchListSort === "runs") {
+                      return (b.perf?.batted ? b.perf.runs : -1) - (a.perf?.batted ? a.perf.runs : -1) || b.dateTs - a.dateTs;
+                    }
+                    if (matchListSort === "wickets") {
+                      const bw = b.perf?.bowled ? b.perf.wickets : -1;
+                      const aw = a.perf?.bowled ? a.perf.wickets : -1;
+                      return bw - aw || (a.perf?.runsConceded ?? 999) - (b.perf?.runsConceded ?? 999) || b.dateTs - a.dateTs;
+                    }
+                    return b.dateTs - a.dateTs;
+                  });
+
+                  if (!sorted.length) {
+                    return (
+                      <p className={`py-8 text-center text-xs font-semibold ${t.empty}`}>
+                        এই ফিল্টারে কোনো ম্যাচ পাওয়া যায়নি।
+                      </p>
+                    );
+                  }
+
+                  return sorted.map((it, idx) => (
+                    <button
+                      key={`${it.id}-${idx}`}
+                      type="button"
+                      onClick={() => openMatchFromList(it)}
+                      className={`group flex w-full flex-col gap-1.5 rounded-2xl border p-3 text-left transition ${t.epRow}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                            <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 text-sky-400">
+                              #{idx + 1}
+                            </span>
+                            {it.dateLabel && (
+                              <span className={t.sub}>📅 {it.dateLabel}</span>
+                            )}
+                            {it.category && (
+                              <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${t.chip}`}>
+                                {it.category}
+                              </span>
+                            )}
+                          </div>
+                          <h4 className="mt-1 line-clamp-2 text-xs font-black leading-snug sm:text-[13.5px]">
+                            {it.title}
+                          </h4>
+                        </div>
+                        <span className="mt-1 shrink-0 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[10px] font-black text-sky-400 transition group-hover:bg-sky-500 group-hover:text-white">
+                          দেখুন ›
+                        </span>
+                      </div>
+
+                      {/* Player's Performance in THIS match */}
+                      {it.perf && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {it.perf.batted && (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-black ${
+                                it.perf.runs >= 50
+                                  ? isDark
+                                    ? "border-amber-400/50 bg-amber-500/20 text-amber-300"
+                                    : "border-amber-400 bg-amber-50 text-amber-800"
+                                  : isDark
+                                  ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+                                  : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                              }`}
+                            >
+                              🏏{" "}
+                              {it.perf.inningsScores.length > 1
+                                ? `${it.perf.runs} রান (${it.perf.inningsScores.join(" & ")})`
+                                : `${it.perf.runs}${it.perf.notOut ? "*" : ""} রান${it.perf.balls > 0 ? ` (${it.perf.balls} বল)` : ""}`}
+                            </span>
+                          )}
+                          {it.perf.bowled && (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-black ${
+                                it.perf.wickets >= 3 || it.perf.hatTrick
+                                  ? isDark
+                                    ? "border-purple-400/50 bg-purple-500/20 text-purple-200"
+                                    : "border-purple-300 bg-purple-50 text-purple-800"
+                                  : isDark
+                                  ? "border-sky-400/35 bg-sky-500/15 text-sky-300"
+                                  : "border-sky-300 bg-sky-50 text-sky-700"
+                              }`}
+                            >
+                              🎯 {it.perf.wickets} উইকেট / {it.perf.runsConceded} রান ({it.perf.overs} Ov)
+                              {it.perf.hatTrick ? " • 🎩 Hat-trick" : ""}
+                            </span>
+                          )}
+                          {it.perf.isMom && (
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-300">
+                              🏆 MOM
+                            </span>
+                          )}
+                          {it.perf.isCpom && (
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/50 bg-cyan-500/20 px-2 py-0.5 text-[10px] font-black text-cyan-300">
+                              ⭐ CPOM
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Short Score & Result Line */}
+                      {(it.scores.length > 0 || it.result) && (
+                        <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-1.5 text-[10.5px] ${isDark ? "border-white/10" : "border-slate-200"}`}>
+                          {it.scores.length > 0 && (
+                            <span className={`font-extrabold ${isDark ? "text-slate-200" : "text-slate-700"}`}>
+                              {it.scores
+                                .map((s) => `${s.short} ${s.score} (${s.overs})`)
+                                .join("  vs  ")}
+                            </span>
+                          )}
+                          {it.result && (
+                            <span className="truncate font-extrabold text-emerald-400">
+                              🏆 {it.result.replace(/!+$/, "")}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </button>
+                  ));
+                })()}
+              </div>
+
+              {/* Footer */}
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 px-5 py-3 sm:px-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const q = matchListModal.query;
+                    setMatchListVisible(false);
+                    setMatchListModal(null);
+                    try { sessionStorage.removeItem("fcl-gs-return-list"); } catch {}
+                    router.push(`/matches?q=${encodeURIComponent(q)}&s=${Date.now()}`);
+                  }}
+                  className={`rounded-xl border px-3.5 py-2 text-[11px] font-extrabold transition ${t.linkBtn}`}
+                >
+                  🏟️ ম্যাচ ডিরেক্টরি পেজে যান ↗
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMatchListVisible(false);
+                    setMatchListModal(null);
+                    try { sessionStorage.removeItem("fcl-gs-return-list"); } catch {}
+                  }}
+                  className="rounded-xl bg-slate-800 px-4 py-2 text-[11px] font-extrabold text-white transition hover:bg-slate-700"
+                >
+                  বন্ধ করুন
+                </button>
+              </div>
             </div>
           </div>,
           document.body

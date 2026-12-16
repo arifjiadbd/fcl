@@ -644,12 +644,176 @@ function matchMeta(match: MatchItem) {
   const result = summary.match(/\bresults?\s*(?:[:：]|[~=>-]+)\s*([^\r\n]+)/i)?.[1]?.trim();
   return {format, duration, result};
 }
+/* ---------- player nickname resolver (Bengali + English directory matching) ---------- */
+interface PlayerDirectoryEntry {
+  name: string;
+  nickName?: string;
+}
+
+const BN_ALIASES: Record<string, string> = {
+  'আশিকুর': 'ashikur', 'আশিক': 'ashik', 'রহমান': 'rahman', 'তন্ময়': 'tonmoy', 'তন্ময়': 'tonmoy',
+  'আরিফ': 'arif', 'জিয়াদ': 'jiad', 'জিয়াদ': 'jiad', 'রাশেদ': 'rashed', 'শাকিল': 'shakil',
+  'শোভন': 'shovon', 'সিয়াম': 'siyam', 'সিয়াম': 'siyam', 'রাকিবুল': 'rakibul', 'রাকিব': 'rakib',
+  'ইসলাম': 'islam', 'মো': 'md', 'মোহাম্মদ': 'mohammad', 'মুহাম্মদ': 'mohammad',
+  'নাহিদ': 'nahid', 'সাইফুল্লাহ': 'saifullah', 'সুস্ময়': 'susmoy', 'সুস্ময়': 'susmoy', 'পল': 'paul',
+  'জাহিদ': 'zaheed', 'হাসান': 'hasan', 'রাইয়ান': 'raian', 'রাইয়ান': 'raian', 'জাবির': 'jabir',
+  'শাহরিয়ার': 'shahriar', 'শাহরিয়ার': 'shahriar', 'খান': 'khan', 'আসিফ': 'asif', 'ইকবাল': 'iqbal',
+  'সাদরুল': 'sadrul', 'আনাম': 'anam', 'কামিল': 'kamil', 'আহমেদ': 'ahmed', 'তারেক': 'tarek',
+  'প্রিন্স': 'prince', 'সোহেল': 'sohel', 'সোহান': 'sohan', 'সোহাগ': 'shohag', 'হিটলার': 'hetlar',
+  'ফয়সাল': 'foysal', 'ফয়সাল': 'foysal', 'জুমন': 'jumon', 'তোফায়েল': 'tofayel', 'তোফায়েল': 'tofayel',
+  'সুমন': 'sumon', 'কামাল': 'kamal', 'হোসেন': 'hossain', 'শিশির': 'shishir', 'জোবায়ের': 'zobayer',
+  'জোবায়ের': 'zobayer', 'সৈয়দ': 'sayed', 'সৈয়দ': 'sayed', 'আনোয়ার': 'anwar', 'আনোয়ার': 'anwar',
+  'শান্ত': 'shanto', 'তানভীর': 'tanvir', 'জাহিন': 'jahin', 'চৌধুরী': 'chowdhury', 'খোকন': 'khokon',
+  'সানি': 'sunny', 'সাকিব': 'sakib', 'মাহবুবুর': 'mahabubur', 'আকাশ': 'akash', 'নূর': 'nur',
+};
+const BN_CONSONANTS: Record<string, string> = {
+  'ক': 'k', 'খ': 'kh', 'গ': 'g', 'ঘ': 'gh', 'ঙ': 'ng', 'চ': 'ch', 'ছ': 'ch', 'জ': 'j', 'ঝ': 'jh', 'ঞ': 'n',
+  'ট': 't', 'ঠ': 'th', 'ড': 'd', 'ঢ': 'dh', 'ণ': 'n', 'ত': 't', 'থ': 'th', 'দ': 'd', 'ধ': 'dh', 'ন': 'n',
+  'প': 'p', 'ফ': 'f', 'ব': 'b', 'ভ': 'bh', 'ম': 'm', 'য': 'y', 'র': 'r', 'ল': 'l', 'শ': 'sh', 'ষ': 'sh',
+  'স': 's', 'হ': 'h', 'য়': 'y', 'য়': 'y', 'ড়': 'r', 'ড়': 'r', 'ঢ়': 'rh', 'ঢ়': 'rh', 'ৎ': 't',
+};
+const BN_VOWELS: Record<string, string> = {
+  'া': 'a', 'ি': 'i', 'ী': 'i', 'ু': 'u', 'ূ': 'u', 'ে': 'e', 'ৈ': 'oi', 'ো': 'o', 'ৌ': 'ou',
+  'অ': 'o', 'আ': 'a', 'ই': 'i', 'ঈ': 'i', 'উ': 'u', 'ঊ': 'u', 'এ': 'e', 'ঐ': 'oi', 'ও': 'o', 'ঔ': 'ou',
+  'ং': 'ng', 'ঃ': '', 'ঁ': 'n', '়': '',
+};
+const NAME_PREFIXES = new Set(['md', 'mohammad', 'mohammed', 'muhammad', 'mr', 'sk', 'sheikh', 'dr']);
+
+function translitPlayerName(v: string): string {
+  const cleaned = (v || '')
+    .normalize('NFC')
+    .replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi, ' ')
+    .replace(/[ঃ:.]/g, ' ')
+    .replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return cleaned
+    .split(' ')
+    .map((word) => {
+      const w = word.normalize('NFC');
+      if (BN_ALIASES[w]) return BN_ALIASES[w];
+      if (!/[ঀ-৿]/.test(w)) return w;
+      let out = '';
+      const chars = Array.from(w);
+      for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i], next = chars[i + 1];
+        if (BN_CONSONANTS[ch]) {
+          out += BN_CONSONANTS[ch];
+          if (next === '্') i++;
+          else if (next && !(next in BN_VOWELS)) out += 'o';
+        } else {
+          out += BN_VOWELS[ch] ?? ch;
+        }
+      }
+      return out.replace(/়/g, '');
+    })
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function playerTokens(v: string): string[] {
+  return translitPlayerName(v)
+    .split(' ')
+    .filter((t) => t.length >= 2 && !NAME_PREFIXES.has(t));
+}
+
+function editSim(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const aa = Array.from(a), bb = Array.from(b);
+  let row = Array.from({ length: bb.length + 1 }, (_, i) => i);
+  for (let i = 0; i < aa.length; i++) {
+    const next = [i + 1];
+    for (let j = 0; j < bb.length; j++) {
+      next.push(Math.min(next[j] + 1, row[j + 1] + 1, row[j] + (aa[i] === bb[j] ? 0 : 1)));
+    }
+    row = next;
+  }
+  return 1 - row[bb.length] / Math.max(aa.length, bb.length);
+}
+
+function comparePlayerNames(a: string, b: string): number {
+  const xa = translitPlayerName(a), xb = translitPlayerName(b);
+  if (!xa || !xb) return 0;
+  if (xa === xb) return 1;
+  const ta = playerTokens(a), tb = playerTokens(b);
+  if (!ta.length || !tb.length) return editSim(xa, xb);
+  const hitA = ta.filter((t) => tb.some((u) => u === t || (t.length >= 4 && u.length >= 4 && editSim(t, u) >= 0.8))).length;
+  const hitB = tb.filter((t) => ta.some((u) => u === t || (t.length >= 4 && u.length >= 4 && editSim(t, u) >= 0.8))).length;
+  const coverage = (hitA / ta.length + hitB / tb.length) / 2;
+  const lastA = ta[ta.length - 1], lastB = tb[tb.length - 1];
+  const lastMatch = lastA === lastB || (lastA.length >= 4 && lastB.length >= 4 && editSim(lastA, lastB) >= 0.8);
+  if (hitA === ta.length && hitB === tb.length) return 0.99;
+  if (hitA === ta.length || hitB === tb.length) return lastMatch ? 0.96 : 0.91;
+  if (hitA >= 2 && hitB >= 2) return lastMatch ? 0.95 : 0.88;
+  if (hitA === 1 && ta.length > 1 && tb.length > 1) return lastMatch ? 0.86 : 0.45 + coverage * 0.25;
+  if (hitA === 1 && (ta.length === 1 || tb.length === 1)) return 0.90;
+  return Math.max(coverage * 0.85, editSim(ta.join(' '), tb.join(' ')) * 0.9);
+}
+
+function createNickResolver(directory: PlayerDirectoryEntry[]) {
+  const cache = new Map<string, { key: string; nick: string }>();
+  return (rawName: string): { key: string; nick: string } => {
+    const cleanRaw = (rawName || '').replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi, '').trim();
+    if (!cleanRaw) return { key: '', nick: 'Unknown' };
+    if (cache.has(cleanRaw)) return cache.get(cleanRaw)!;
+
+    const queryTokens = playerTokens(cleanRaw);
+    let bestEntry: PlayerDirectoryEntry | null = null;
+    let bestScore = 0;
+    let secondScore = 0;
+
+    for (const p of directory) {
+      const pNick = translitPlayerName(p.nickName || '');
+      const pNameTokens = playerTokens(p.name);
+      let s = Math.max(comparePlayerNames(cleanRaw, p.name), comparePlayerNames(cleanRaw, p.nickName || ''));
+      if (pNick && pNick.length >= 3 && queryTokens.some((t) => t === pNick || (t.length >= 4 && editSim(t, pNick) >= 0.84))) {
+        s = Math.max(s, 0.97);
+      }
+      if (s > bestScore) {
+        secondScore = bestScore;
+        bestScore = s;
+        bestEntry = p;
+      } else if (s > secondScore) {
+        secondScore = s;
+      }
+    }
+
+    const matched = bestEntry && (bestScore >= 0.85 || (bestScore >= 0.72 && bestScore - secondScore >= 0.06)) ? bestEntry : null;
+    let nick = cleanRaw;
+    let key = queryTokens.join(' ') || translitPlayerName(cleanRaw) || cleanRaw.toLowerCase();
+
+    if (matched) {
+      key = translitPlayerName(matched.name) || key;
+      const nk = (matched.nickName || '').trim();
+      if (nk && nk !== '—' && Array.from(nk).length > 2) {
+        nick = nk;
+      } else if (matched.name && !/[ঀ-৿]/.test(matched.name)) {
+        const parts = matched.name.trim().split(/\s+/).filter((w) => !NAME_PREFIXES.has(w.toLowerCase().replace(/\./g, '')));
+        nick = parts[parts.length - 1] || matched.name;
+      }
+    } else {
+      const parts = cleanRaw.split(/\s+/).filter((w) => !NAME_PREFIXES.has(w.toLowerCase().replace(/\./g, '')));
+      if (parts.length >= 2) nick = parts[parts.length - 1];
+    }
+
+    const res = { key, nick };
+    cache.set(cleanRaw, res);
+    return res;
+  };
+}
+
 /* ---------- extra sort / filter helpers (read-only analysis of the summary text) ---------- */
-type SortKey = "newest" | "oldest" | "highest" | "title";
+type SortKey = "newest" | "oldest" | "hvm" | "eom" | "highest" | "lowest" | "title";
 const SORT_LABEL: Record<SortKey, string> = {
   newest: "Newest first",
   oldest: "Oldest first",
-  highest: "Highest team total",
+  hvm: "HVM (High Voltage Match)",
+  eom: "EOM (Extra Ordinary Match)",
+  highest: "Highest Team Total",
+  lowest: "Lowest Team Total",
   title: "Title A → Z",
 };
 const RESULT_TYPES = ["Chasing win", "Defending win", "Tie / Draw", "No result", "Not recorded"] as const;
@@ -679,33 +843,351 @@ function resultTypeOf(match: MatchItem): (typeof RESULT_TYPES)[number] {
   if (/\bwon by\s+\d+\s+runs?\b/.test(r)) return "Defending win";
   return "Not recorded";
 }
-function topTotalOf(match: MatchItem): number {
-  let best = 0;
-  for (const m of (match.summary || "").matchAll(/(\d{1,3})\s*\/\s*\d{1,2}\s*\(\s*\d{1,2}\.\d/g)) best = Math.max(best, Number(m[1]));
-  return best;
+function hvmMarginOf(match: MatchItem): number | null {
+  const r = matchMeta(match).result || match.summary || "";
+  const runWin = r.match(/\bwon by\s+(\d+)\s+runs?\b/i);
+  if (runWin) {
+    const runs = Number(runWin[1]);
+    if (runs >= 1 && runs <= 10) return runs;
+  }
+  if (/\bwon by\s+1\s+wickets?\b/i.test(r)) return 1;
+  return null;
 }
-function MatchMeta({match}: {match: MatchItem}) {
+
+function isHvmMatch(match: MatchItem): boolean {
+  return hvmMarginOf(match) !== null;
+}
+
+function teamTotalsOf(match: MatchItem): number[] {
+  const totals: number[] = [];
+  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*\d{1,2}\s*\(\s*\d{1,2}\.\d\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
+  const lines = (match.summary || "").replace(/\r/g, "").split("\n");
+  for (const raw of lines) {
+    const line = raw.replace(/\*\*/g, "").replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, "").trim();
+    const m = line.match(scorePattern);
+    if (m && !/^total\b/i.test(m[1])) {
+      const val = Number(m[2]);
+      if (Number.isFinite(val)) totals.push(val);
+    }
+  }
+  if (!totals.length) {
+    const replay = getReplay(match);
+    if (replay) {
+      for (const inn of replay.innings) {
+        if (Number.isFinite(inn.total)) totals.push(inn.total);
+      }
+    }
+  }
+  return totals;
+}
+
+function highestTotalOf(match: MatchItem): number {
+  const totals = teamTotalsOf(match);
+  return totals.length ? Math.max(...totals) : -1;
+}
+
+function lowestTotalOf(match: MatchItem): number {
+  const totals = teamTotalsOf(match).filter((n) => n > 0);
+  return totals.length ? Math.min(...totals) : Number.POSITIVE_INFINITY;
+}
+
+interface TeamScoreSummary {
+  team: string;
+  short: string;
+  innings: { total: number; wickets: number; overs: string }[];
+  isWinner: boolean;
+}
+
+function shortTeamLabel(name: string): string {
+  const clean = name.replace(/\bteam\b/gi, "").trim();
+  const words = clean.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? [];
+  if (!words.length) return name.slice(0, 4).toUpperCase();
+  if (words.length === 1) return Array.from(words[0]).slice(0, 4).join("").toUpperCase();
+  return words.map((w) => Array.from(w)[0]).join("").slice(0, 4).toUpperCase();
+}
+
+function teamScoresOf(match: MatchItem): TeamScoreSummary[] {
+  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*\(\s*(\d{1,2}\.\d)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
+  const order: string[] = [];
+  const map = new Map<string, { team: string; innings: { total: number; wickets: number; overs: string }[] }>();
+
+  const addInnings = (teamRaw: string, total: number, wickets: number, overs: string) => {
+    const team = teamRaw.replace(/^[^\p{L}\p{N}]+/u, "").replace(/\s+/g, " ").trim();
+    if (!team || /^total\b/i.test(team)) return;
+    const key = team.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    if (!key) return;
+    if (!map.has(key)) {
+      order.push(key);
+      map.set(key, { team, innings: [] });
+    }
+    map.get(key)!.innings.push({ total, wickets, overs });
+  };
+
+  const lines = (match.summary || "").replace(/\r/g, "").split("\n");
+  for (const raw of lines) {
+    const line = raw.replace(/\*\*/g, "").replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, "").trim();
+    const m = line.match(scorePattern);
+    if (m) {
+      addInnings(m[1], Number(m[2]), Number(m[3]), m[4]);
+    }
+  }
+
+  if (order.length === 0) {
+    const replay = getReplay(match);
+    if (replay) {
+      for (const inn of replay.innings) {
+        addInnings(inn.team, inn.total, inn.wickets, inn.overs);
+      }
+    }
+  }
+
+  const resultStr = (matchMeta(match).result || "").toLowerCase();
+  const winnerName = resultStr.match(/^(.+?)\s+won\b/i)?.[1]?.replace(/[^\p{L}\p{N}]/gu, "") || "";
+
+  return order.slice(0, 2).map((key) => {
+    const item = map.get(key)!;
+    const isWinner =
+      !!winnerName &&
+      (key === winnerName ||
+        (key.length >= 4 && winnerName.includes(key)) ||
+        (winnerName.length >= 4 && key.includes(winnerName)));
+    return {
+      team: item.team,
+      short: shortTeamLabel(item.team),
+      innings: item.innings,
+      isWinner,
+    };
+  });
+}
+
+type NickResolverFn = (rawName: string) => { key: string; nick: string };
+interface EomTag {
+  kind: "fifty" | "wickets" | "hattrick";
+  label: string;
+}
+
+function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
+  const tags: EomTag[] = [];
+
+  // Aggregate batting & bowling across ALL innings in the match summary (supports 2, 3, or 4 innings)
+  const batMap = new Map<string, { nick: string; totalRuns: number; inningsCount: number; singleFifties: number }>();
+  const bowlMap = new Map<string, { nick: string; totalWickets: number; legalBalls: number; spells: number; hasHatTrick: boolean }>();
+
+  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*\(\s*(\d{1,2}\.\d)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
+  const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*\d*\s*\)\s+\d{1,2}\s+\d{1,2}\s*$/;
+  const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+\d{1,3}\s+(\d{1,2})((?:\s*\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
+
+  let section: "batting" | "bowling" | "other" = "other";
+  const lines = (match.summary || "").replace(/\r/g, "").split("\n");
+
+  for (const raw of lines) {
+    const line = raw.replace(/\*\*/g, "").replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, "").trim();
+    if (!line || /^[-=\s]+$/.test(line)) continue;
+    const sc = line.match(scorePattern);
+    if (sc && !/^total\b/i.test(sc[1])) {
+      section = "batting";
+      continue;
+    }
+    if (/^bowler\b/i.test(line)) { section = "bowling"; continue; }
+    if (/^batter\b|^batsman\b/i.test(line)) { section = "batting"; continue; }
+    if (/^(?:fall of wickets|fow|target|results?|mom|cpom|thanks|toss|total)\b/i.test(line)) {
+      section = "other";
+      continue;
+    }
+
+    if (section === "batting") {
+      const bm = line.match(batterPattern);
+      if (bm) {
+        const { key, nick } = resolveNick(bm[1]);
+        const runs = Number(bm[2]);
+        if (key) {
+          const rec = batMap.get(key) ?? { nick, totalRuns: 0, inningsCount: 0, singleFifties: 0 };
+          rec.nick = nick;
+          rec.totalRuns += runs;
+          rec.inningsCount += 1;
+          if (runs >= 50) rec.singleFifties += 1;
+          batMap.set(key, rec);
+        }
+      }
+    } else if (section === "bowling") {
+      const bwm = line.match(bowlingPattern);
+      if (bwm) {
+        const { key, nick } = resolveNick(bwm[1]);
+        const [ovWhole, ovBalls] = bwm[2].split(".").map(Number);
+        const wickets = Number(bwm[3]);
+        const remarkStr = bwm[4] || "";
+        const isH = /\(\s*(?:h|hat[\s-]*trick)\s*\)/i.test(remarkStr) || /\b(?:h|hat[\s-]*trick)\b/i.test(remarkStr);
+        if (key) {
+          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false };
+          rec.nick = nick;
+          rec.totalWickets += wickets;
+          rec.legalBalls += (ovWhole || 0) * 6 + (ovBalls || 0);
+          rec.spells += 1;
+          if (isH) rec.hasHatTrick = true;
+          bowlMap.set(key, rec);
+        }
+      }
+    }
+  }
+
+  // Fallback to parsed replay if summary headers weren't matched
+  if (batMap.size === 0 && bowlMap.size === 0) {
+    const replay = getReplay(match);
+    if (replay) {
+      for (const inn of replay.innings) {
+        for (const b of inn.batters) {
+          const { key, nick } = resolveNick(b.name);
+          if (!key) continue;
+          const rec = batMap.get(key) ?? { nick, totalRuns: 0, inningsCount: 0, singleFifties: 0 };
+          rec.totalRuns += b.runs;
+          rec.inningsCount += 1;
+          if (b.runs >= 50) rec.singleFifties += 1;
+          batMap.set(key, rec);
+        }
+        for (const f of inn.bowlingFigures ?? []) {
+          const { key, nick } = resolveNick(f.name);
+          if (!key) continue;
+          const [ovWhole, ovBalls] = f.overs.split(".").map(Number);
+          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false };
+          rec.totalWickets += f.wickets;
+          rec.legalBalls += (ovWhole || 0) * 6 + (ovBalls || 0);
+          rec.spells += 1;
+          if (f.hatTrick || /\b(?:h|hat[\s-]*trick)\b/i.test(f.remark || "")) rec.hasHatTrick = true;
+          bowlMap.set(key, rec);
+        }
+      }
+    }
+  }
+
+  // 1. 50+ Batting (single innings OR combined across 2/3 innings)
+  const fiftyPlayers: string[] = [];
+  for (const rec of batMap.values()) {
+    if (rec.totalRuns >= 50) {
+      if (rec.singleFifties >= 2 || (rec.singleFifties === 0 && rec.inningsCount >= 2)) {
+        fiftyPlayers.push(`${rec.nick} (${rec.inningsCount})`);
+      } else {
+        fiftyPlayers.push(rec.nick);
+      }
+    }
+  }
+  if (fiftyPlayers.length) {
+    tags.push({ kind: "fifty", label: `50+ (${fiftyPlayers.join(", ")})` });
+  }
+
+  // 2. 4W+ / 5W+ Bowling (single over OR across 2+ overs/spells)
+  const fourWicketPlayers: string[] = [];
+  let maxWicketsInMatch = 0;
+  for (const rec of bowlMap.values()) {
+    if (rec.totalWickets >= 4) {
+      maxWicketsInMatch = Math.max(maxWicketsInMatch, rec.totalWickets);
+      const oversCount = Math.max(Math.ceil(rec.legalBalls / 6), rec.spells);
+      if (oversCount >= 2) {
+        fourWicketPlayers.push(`${rec.nick} (${oversCount} Ov)`);
+      } else {
+        fourWicketPlayers.push(rec.nick);
+      }
+    }
+  }
+  if (fourWicketPlayers.length) {
+    const wPrefix = maxWicketsInMatch >= 5 ? "5W+" : "4W+";
+    tags.push({ kind: "wickets", label: `${wPrefix} (${fourWicketPlayers.join(", ")})` });
+  }
+
+  // 3. Hat-trick
+  const hatTrickPlayers: string[] = [];
+  for (const rec of bowlMap.values()) {
+    if (rec.hasHatTrick) hatTrickPlayers.push(rec.nick);
+  }
+  if (hatTrickPlayers.length) {
+    tags.push({ kind: "hattrick", label: `Hat-trick (${hatTrickPlayers.join(", ")})` });
+  }
+
+  return tags;
+}
+
+function isEomMatch(match: MatchItem, resolveNick: NickResolverFn): boolean {
+  return eomTagsOf(match, resolveNick).length > 0;
+}
+
+function MatchMeta({match, resolveNick}: {match: MatchItem; resolveNick: NickResolverFn}) {
   const {format, duration, result} = matchMeta(match);
   const displayFormat = match.format?.trim() ? formatKeyOf(match) : format;
   const replay = getReplay(match);
-  return <div className="mt-2 min-w-0">
-    <div className="flex flex-wrap items-center gap-1.5">
-      {displayFormat && <span className="match-meta-chip">🏏 {displayFormat}</span>}
-      {duration && <span className="match-meta-chip">◷ {duration}</span>}
-      {replay && <span className="match-replay-chip" title="Virtual replay available">▶ Highlights</span>}
+  const scores = teamScoresOf(match);
+  const hvm = isHvmMatch(match);
+  const eom = eomTagsOf(match, resolveNick);
+
+  return (
+    <div className="mx-meta-wrap mt-2 min-w-0 space-y-2">
+      {/* Compact 2-Team Score Summary + Result */}
+      {(scores.length > 0 || result) && (
+        <div className="mx-score-box">
+          {scores.length > 0 && (
+            <div className={`mx-score-rows ${scores.length === 2 ? "mx-score-two" : ""}`}>
+              {scores.map((s, idx) => (
+                <div key={`${s.team}-${idx}`} className={`mx-score-team ${s.isWinner ? "mx-score-win" : ""}`}>
+                  <span className="mx-score-tname" title={s.team}>
+                    {s.isWinner && <span className="mx-win-dot" aria-hidden="true" />}
+                    <span className="mx-tname-full">{s.team}</span>
+                    <span className="mx-tname-short">{s.short}</span>
+                  </span>
+                  <span className="mx-score-vals">
+                    {s.innings.map((inn, j) => (
+                      <span key={j} className="mx-score-inn">
+                        {j > 0 && <span className="mx-score-amp">&amp;</span>}
+                        <strong>{inn.total}/{inn.wickets}</strong>
+                        <small>({inn.overs})</small>
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          {result && (
+            <p className="mx-result-line" title={result}>
+              <span aria-hidden="true">🏆</span>
+              <span className="truncate">{result.replace(/!+$/, "")}</span>
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Primary Match Info Row */}
+      {(displayFormat || duration || replay || hvm) && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {displayFormat && <span className="match-meta-chip">🏏 {displayFormat}</span>}
+          {duration && <span className="match-meta-chip">◷ {duration}</span>}
+          {replay && <span className="match-replay-chip" title="Virtual replay available">▶ Highlights</span>}
+          {hvm && <span className="match-hvm-chip" title="HVM — High Voltage Match (1–10 runs or 1 wicket win)">🔥 HVM</span>}
+        </div>
+      )}
+
+      {/* Dedicated EOM Highlights Row */}
+      {eom.length > 0 && (
+        <div className="mx-eom-row" title="EOM — Extra Ordinary Match">
+          <span className="mx-eom-lead">🌟 EOM</span>
+          {eom.map((t) => (
+            <span key={t.label} className={`mx-eom-chip mx-eom-${t.kind}`}>
+              {t.kind === "fifty" ? "🏏" : t.kind === "wickets" ? "🎯" : "🎩"} {t.label}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
-    {result && <p className="match-result mt-2 truncate text-[11px] font-bold" title={result}>{result}</p>}
-  </div>;
+  );
 }
 
 function MatchCard({
   match,
   index,
   onOpen,
+  resolveNick,
 }: {
   match: MatchItem;
   index: number;
   onOpen: (match: MatchItem) => void;
+  resolveNick: NickResolverFn;
 }) {
   const style = getCategoryStyle(match.category);
 
@@ -721,39 +1203,44 @@ function MatchCard({
         } as React.CSSProperties
       }
     >
-      <DateBox match={match} size="sm" />
+      <div className="mx-card-top">
+        <DateBox match={match} size="sm" />
 
-      <div className="relative z-10 min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="mx-dot" />
-          <span
-            className="truncate text-[11px] font-extrabold"
-            style={{ color: style.color }}
-          >
-            {match.category || "Match"}
-          </span>
+        <div className="relative z-10 min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="mx-dot" />
+              <span
+                className="truncate text-[11px] font-extrabold"
+                style={{ color: style.color }}
+              >
+                {match.category || "Match"}
+              </span>
+            </div>
+
+            <div className="mx-card-actions flex shrink-0 items-center gap-1.5">
+              <span
+                className="mx-tag hidden sm:inline-flex"
+                style={{
+                  color: style.color,
+                  borderColor: `${style.color}66`,
+                  backgroundColor: `${style.color}1f`,
+                }}
+              >
+                {style.icon} {TAG_LABEL[style.key]}
+              </span>
+              <span className="mx-go">›</span>
+            </div>
+          </div>
+
+          <h3 className="mt-1 line-clamp-2 break-words text-[14.5px] font-black leading-snug text-white sm:text-[15.5px]">
+            {match.title}
+          </h3>
         </div>
-
-        <h3 className="mt-1 line-clamp-2 break-words text-[15px] font-black leading-snug text-white sm:text-base">
-          {match.title}
-        </h3>
-
-        <MatchMeta match={match} />
       </div>
 
-      <div className="relative z-10 flex shrink-0 flex-col items-end justify-center gap-3 self-stretch sm:justify-between">
-        <span
-          className="mx-tag hidden sm:inline-flex"
-          style={{
-            color: style.color,
-            borderColor: `${style.color}66`,
-            backgroundColor: `${style.color}1f`,
-          }}
-        >
-          {style.icon} {TAG_LABEL[style.key]}
-        </span>
-
-        <span className="mx-go">›</span>
+      <div className="relative z-10 w-full min-w-0">
+        <MatchMeta match={match} resolveNick={resolveNick} />
       </div>
     </button>
   );
@@ -767,10 +1254,14 @@ function MatchModal({
   match,
   onClose,
   onOpenHighlights,
+  resolveNick,
+  fromSearchList = false,
 }: {
   match: MatchItem;
   onClose: () => void;
   onOpenHighlights: (replay: ReplayMatch) => void;
+  resolveNick: NickResolverFn;
+  fromSearchList?: boolean;
 }) {
   const style = getCategoryStyle(match.category);
 
@@ -925,6 +1416,15 @@ function MatchModal({
           {/* Header Buttons */}
 
           <div className="flex shrink-0 items-center gap-2">
+            {fromSearchList && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-9 items-center gap-1 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 text-xs font-extrabold text-sky-300 transition hover:bg-sky-500 hover:text-white"
+              >
+                ← লিস্টে ফিরুন
+              </button>
+            )}
             {/* Close */}
 
             <button
@@ -941,7 +1441,7 @@ function MatchModal({
 
         <div className="shrink-0 px-5 pb-3 sm:px-8">
           <h2 id="match-modal-title" className="match-heading text-xl font-black leading-tight sm:text-2xl">{match.title}</h2>
-          <MatchMeta match={match} />
+          <MatchMeta match={match} resolveNick={resolveNick} />
           {(match.link || replay || match.summary?.trim()) && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {match.link && <a href={match.link} target="_blank" rel="noopener noreferrer" className="match-action match-facebook-btn">↗ Facebook Post</a>}
             {replay && <button type="button" onClick={() => onOpenHighlights(replay)} className="match-action match-replay-action">▶ Match Highlights</button>}
@@ -1044,6 +1544,8 @@ export default function MatchesPage() {
   const [matches, setMatches] = useState<
     MatchItem[]
   >([]);
+  const [playerDirectory, setPlayerDirectory] = useState<PlayerDirectoryEntry[]>([]);
+  const resolveNick = useMemo(() => createNickResolver(playerDirectory), [playerDirectory]);
 
   const [loading, setLoading] = useState(true);
 
@@ -1074,6 +1576,8 @@ export default function MatchesPage() {
 
   const [selectedMatch, setSelectedMatch] =
     useState<MatchItem | null>(null);
+  const [fromSearchList, setFromSearchList] = useState(false);
+  const highlightsReturnMatchRef = useRef<MatchItem | null>(null);
 
   const [activeReplay, setActiveReplay] = useState<ReplayMatch | null>(null);
 
@@ -1085,6 +1589,16 @@ export default function MatchesPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    fetch("/api/fcl-data", { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || controller.signal.aborted) return;
+        const list = Array.isArray(d) ? d : d.players;
+        if (Array.isArray(list)) {
+          setPlayerDirectory(list.filter((p) => p && typeof p.name === "string"));
+        }
+      })
+      .catch(() => {});
 
     const loadMatches = async () => {
       try {
@@ -1127,7 +1641,7 @@ export default function MatchesPage() {
           );
 
           const matchId = params.get("match");
-
+          const fromSearchParam = params.get("fromSearch") === "1";
           const query = params.get("q");
 
           if (matchId) {
@@ -1142,8 +1656,9 @@ export default function MatchesPage() {
               navigation?.type === "reload" &&
               navigation.name.split("#")[0] === currentUrl.href.split("#")[0];
 
-            // Consume only match; preserve q, other parameters and the hash.
+            // Consume only match & fromSearch; preserve q, other parameters and the hash.
             currentUrl.searchParams.delete("match");
+            currentUrl.searchParams.delete("fromSearch");
             window.history.replaceState(
               window.history.state,
               "",
@@ -1156,7 +1671,15 @@ export default function MatchesPage() {
               );
 
               if (found) {
+                let isFromList = fromSearchParam;
+                try {
+                  if (sessionStorage.getItem("fcl-gs-return-list") === "1") isFromList = true;
+                } catch {}
+                setFromSearchList(isFromList);
                 setSelectedMatch(found);
+                if (isFromList) {
+                  window.history.pushState({ fclMatchFromSearch: true }, "");
+                }
               } else if (query) {
                 setSearchQuery(query);
               }
@@ -1220,14 +1743,61 @@ export default function MatchesPage() {
   ================================================================ */
 
   const closeModal = useCallback(() => {
+    const shouldReopen = fromSearchList;
     setSelectedMatch(null);
-  }, []);
+    setFromSearchList(false);
+    highlightsReturnMatchRef.current = null;
+    if (shouldReopen) {
+      if (window.history.state && (window.history.state as any).fclMatchFromSearch) {
+        window.history.replaceState({}, "");
+      }
+      window.dispatchEvent(new CustomEvent("fcl-reopen-search-match-list"));
+    }
+  }, [fromSearchList]);
 
   const openHighlights = useCallback((replay: ReplayMatch) => {
     // Replace the details modal rather than nesting two Escape/focus handlers.
+    if (fromSearchList && selectedMatch) {
+      highlightsReturnMatchRef.current = selectedMatch;
+    }
     setSelectedMatch(null);
     setActiveReplay(replay);
-  }, []);
+  }, [fromSearchList, selectedMatch]);
+
+  // Allow GlobalSearch Match List Popup to open another match immediately when already on /matches
+  useEffect(() => {
+    const onOpenMatch = (event: Event) => {
+      const detail = (event as CustomEvent<{ matchId?: string; fromSearch?: boolean }>).detail;
+      if (!detail?.matchId) return;
+      const found = matches.find((m) => String(m.id) === String(detail.matchId));
+      if (!found) return;
+      setActiveReplay(null);
+      const isFromList = !!detail.fromSearch;
+      setFromSearchList(isFromList);
+      setSelectedMatch(found);
+      if (isFromList) {
+        window.history.pushState({ fclMatchFromSearch: true }, "");
+      }
+    };
+    window.addEventListener("fcl-open-match", onOpenMatch);
+    return () => window.removeEventListener("fcl-open-match", onOpenMatch);
+  }, [matches]);
+
+  // Browser / Phone Back button returns cleanly to the GlobalSearch Match List Popup
+  useEffect(() => {
+    if (!fromSearchList) return;
+    const onPopState = () => {
+      if (activeReplay) {
+        setActiveReplay(null);
+      }
+      setSelectedMatch(null);
+      setFromSearchList(false);
+      highlightsReturnMatchRef.current = null;
+      window.dispatchEvent(new CustomEvent("fcl-reopen-search-match-list"));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [fromSearchList, activeReplay]);
 
   /* ================================================================
      AVAILABLE YEARS
@@ -1386,6 +1956,9 @@ export default function MatchesPage() {
         resultTypeOf(match) === selectedResult;
 
       const replayMatches = !replayOnly || !!getReplay(match);
+      const hvmMatches = sortBy !== "hvm" || isHvmMatch(match);
+      const eomMatches = sortBy !== "eom" || isEomMatch(match, resolveNick);
+      const totalMatches = (sortBy !== "highest" && sortBy !== "lowest") || teamTotalsOf(match).length > 0;
 
       return (
         categoryMatches &&
@@ -1394,14 +1967,20 @@ export default function MatchesPage() {
         searchMatches &&
         formatMatches &&
         resultMatches &&
-        replayMatches
+        replayMatches &&
+        hvmMatches &&
+        eomMatches &&
+        totalMatches
       );
     });
 
     const when = (m: MatchItem) => parseMatchDate(m.date, m.year);
     list.sort((a, b) => {
       if (sortBy === "oldest") return when(a) - when(b);
-      if (sortBy === "highest") return topTotalOf(b) - topTotalOf(a) || when(b) - when(a);
+      if (sortBy === "hvm") return (hvmMarginOf(a) ?? 99) - (hvmMarginOf(b) ?? 99) || when(b) - when(a);
+      if (sortBy === "eom") return eomTagsOf(b, resolveNick).length - eomTagsOf(a, resolveNick).length || when(b) - when(a);
+      if (sortBy === "highest") return highestTotalOf(b) - highestTotalOf(a) || when(b) - when(a);
+      if (sortBy === "lowest") return lowestTotalOf(a) - lowestTotalOf(b) || when(b) - when(a);
       if (sortBy === "title") return (a.title || "").localeCompare(b.title || "") || when(b) - when(a);
       return when(b) - when(a);
     });
@@ -1417,6 +1996,7 @@ export default function MatchesPage() {
     selectedResult,
     replayOnly,
     sortBy,
+    resolveNick,
   ]);
 
   /* ================================================================
@@ -2839,6 +3419,272 @@ export default function MatchesPage() {
         @media (prefers-reduced-motion: reduce) { .match-replay-action, .match-modal { animation: none !important; } .match-action::after { display: none; } }
 
         /* ============================================================
+           V20 — STRUCTURED MATCH CARD WITH TEAM SCORES + RESULT + EOM
+        ============================================================ */
+        .mx-card {
+          flex-direction: column;
+          align-items: stretch;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 13px 14px;
+        }
+        .mx-card-top {
+          display: flex;
+          align-items: center;
+          gap: 11px;
+          width: 100%;
+          min-width: 0;
+        }
+        .mx-card .mx-go {
+          height: 26px;
+          width: 26px;
+          border-radius: 8px;
+          font-size: 17px;
+        }
+        .mx-card .mx-tag {
+          padding: 3px 8px;
+          font-size: 9.5px;
+        }
+        .mx-score-box {
+          border-radius: 11px;
+          border: 1px solid rgba(148, 163, 184, 0.16);
+          background: linear-gradient(180deg, rgba(2, 8, 23, 0.62), rgba(4, 13, 32, 0.72));
+          overflow: hidden;
+        }
+        .mx-score-rows {
+          display: flex;
+          flex-direction: column;
+        }
+        .mx-score-team {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 5.5px 10px;
+          font-size: 11.5px;
+          line-height: 1.25;
+          color: #cbd5e1;
+          border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+        }
+        .mx-score-team:last-child {
+          border-bottom: 0;
+        }
+        .mx-score-team.mx-score-win {
+          background: linear-gradient(90deg, rgba(16, 185, 129, 0.11), transparent 75%);
+          color: #ffffff;
+        }
+        .mx-score-tname {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          min-width: 0;
+          flex: 1;
+          font-weight: 800;
+          letter-spacing: 0.01em;
+        }
+        .mx-tname-full {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .mx-tname-short {
+          display: none;
+        }
+        .mx-win-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 9999px;
+          flex-shrink: 0;
+          background: #34d399;
+          box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
+        }
+        .mx-score-vals {
+          display: inline-flex;
+          align-items: baseline;
+          gap: 5px;
+          flex-shrink: 0;
+          font-variant-numeric: tabular-nums;
+        }
+        .mx-score-inn {
+          display: inline-flex;
+          align-items: baseline;
+          gap: 3px;
+        }
+        .mx-score-inn strong {
+          font-size: 12.5px;
+          font-weight: 900;
+          color: #f8fafc;
+        }
+        .mx-score-team.mx-score-win .mx-score-inn strong {
+          color: #fde68a;
+        }
+        .mx-score-inn small {
+          font-size: 10px;
+          font-weight: 700;
+          color: #94a3b8;
+        }
+        .mx-score-amp {
+          font-size: 10px;
+          color: #64748b;
+          margin-right: 1px;
+        }
+        .mx-result-line {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 5.5px 10px;
+          font-size: 10.5px;
+          font-weight: 800;
+          letter-spacing: 0.015em;
+          color: #6ee7b7;
+          background: linear-gradient(90deg, rgba(16, 185, 129, 0.14), rgba(56, 189, 248, 0.06));
+          border-top: 1px solid rgba(52, 211, 153, 0.2);
+        }
+        .match-hvm-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          border: 1px solid rgba(251, 113, 133, 0.5);
+          background: rgba(244, 63, 94, 0.16);
+          color: #fda4af;
+          border-radius: 6px;
+          padding: 3px 6px;
+          font-size: 10px;
+          font-weight: 800;
+        }
+        .mx-eom-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 5px;
+          padding-top: 2px;
+        }
+        .mx-eom-lead {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          border-radius: 6px;
+          padding: 2.5px 6px;
+          font-size: 9.5px;
+          font-weight: 900;
+          letter-spacing: 0.04em;
+          color: #fef08a;
+          background: rgba(245, 158, 11, 0.22);
+          border: 1px solid rgba(251, 191, 36, 0.5);
+        }
+        .mx-eom-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          border-radius: 6px;
+          padding: 2.5px 6px;
+          font-size: 9.5px;
+          font-weight: 800;
+          color: #fde68a;
+          background: rgba(245, 158, 11, 0.09);
+          border: 1px solid rgba(251, 191, 36, 0.26);
+        }
+        .mx-eom-chip.mx-eom-wickets {
+          color: #bae6fd;
+          background: rgba(56, 189, 248, 0.1);
+          border-color: rgba(56, 189, 248, 0.28);
+        }
+        .mx-eom-chip.mx-eom-hattrick {
+          color: #f5d0fe;
+          background: rgba(192, 132, 252, 0.13);
+          border-color: rgba(192, 132, 252, 0.34);
+        }
+
+        /* Desktop list mode: keep scores side-by-side cleanly */
+        @media (min-width: 768px) {
+          .mx-records-list .mx-score-rows.mx-score-two {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+          .mx-records-list .mx-score-rows.mx-score-two .mx-score-team {
+            border-bottom: 0;
+          }
+          .mx-records-list .mx-score-rows.mx-score-two .mx-score-team:first-child {
+            border-right: 1px solid rgba(148, 163, 184, 0.14);
+          }
+        }
+
+        /* Mobile compact refinements for both 2-col grid and full-width list */
+        @media (max-width: 640px) {
+          .match-root .mx-records-grid .mx-card {
+            min-height: 185px;
+            padding: 9px;
+            gap: 6px;
+          }
+          .match-root .mx-records-grid .mx-card-top {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 6px;
+          }
+          .match-root .mx-records-grid .mx-card > div:last-child {
+            position: static;
+            top: auto;
+            right: auto;
+            width: 100%;
+          }
+          .match-root .mx-records-grid .mx-card .mx-card-actions {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+          }
+          .match-root .mx-records-grid .mx-tname-full {
+            display: none;
+          }
+          .match-root .mx-records-grid .mx-tname-short {
+            display: inline;
+            font-weight: 900;
+            font-size: 9.5px;
+          }
+          .match-root .mx-records-grid .mx-score-team {
+            padding: 4px 6px;
+            font-size: 9.5px;
+            gap: 4px;
+          }
+          .match-root .mx-records-grid .mx-score-inn strong {
+            font-size: 10px;
+          }
+          .match-root .mx-records-grid .mx-score-inn small {
+            font-size: 8px;
+          }
+          .match-root .mx-records-grid .mx-result-line {
+            padding: 4px 6px;
+            font-size: 8.5px;
+            gap: 4px;
+          }
+          .match-root .mx-records-grid .match-hvm-chip,
+          .match-root .mx-records-grid .mx-eom-lead,
+          .match-root .mx-records-grid .mx-eom-chip {
+            font-size: 8px;
+            padding: 2px 4px;
+          }
+
+          /* Mobile list mode */
+          .match-root .mx-records-list .mx-card {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 7px;
+            padding: 10px 11px;
+          }
+          .match-root .mx-records-list .mx-card-top {
+            flex-direction: row;
+            align-items: center;
+          }
+          .match-root .mx-records-list .mx-score-team {
+            padding: 5px 8px;
+            font-size: 10.5px;
+          }
+          .match-root .mx-records-list .mx-result-line {
+            padding: 5px 8px;
+            font-size: 9.5px;
+          }
+        }
+
+        /* ============================================================
            PERFORMANCE — no live blur, no always-running paint animations
         ============================================================ */
         .mx-glass, .mx-tile { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
@@ -3173,6 +4019,7 @@ export default function MatchesPage() {
                         match={match}
                         index={index}
                         onOpen={setSelectedMatch}
+                        resolveNick={resolveNick}
                       />
                     ))}
                   </div>
@@ -3275,13 +4122,21 @@ export default function MatchesPage() {
           match={selectedMatch}
           onClose={closeModal}
           onOpenHighlights={openHighlights}
+          resolveNick={resolveNick}
+          fromSearchList={fromSearchList}
         />
       )}
       {activeReplay && (
         <MatchHighlightsModal
           match={activeReplay}
           open={true}
-          onClose={() => setActiveReplay(null)}
+          onClose={() => {
+            setActiveReplay(null);
+            if (highlightsReturnMatchRef.current) {
+              setSelectedMatch(highlightsReturnMatchRef.current);
+              highlightsReturnMatchRef.current = null;
+            }
+          }}
         />
       )}
     </div>
