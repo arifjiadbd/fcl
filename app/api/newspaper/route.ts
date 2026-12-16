@@ -20,7 +20,23 @@ async function call(body?:object){
  if(!data||data.status!=='success')throw Error(typeof data?.message==='string'?data.message:'Google Script failed');
  return data;
 }
-export async function GET(){try{return NextResponse.json(await call(),{headers:{'Cache-Control':'no-store'}});}catch(e){return fail(e instanceof Error?e.message:'Unable to load news');}}
+export async function GET(req:NextRequest){
+ const imgUrl=req.nextUrl.searchParams.get('img');
+ if(imgUrl){
+  try{
+   const u=new URL(imgUrl);
+   if(u.protocol!=='https:'&&u.protocol!=='http:')return fail('Invalid image URL',400);
+   if(/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0|::1)/i.test(u.hostname))return fail('Blocked host',403);
+   const imgRes=await fetch(u.toString(),{redirect:'follow',signal:AbortSignal.timeout(15000),headers:{'User-Agent':'Mozilla/5.0'}});
+   if(!imgRes.ok)return fail('Image fetch failed',502);
+   const ct=imgRes.headers.get('content-type')||'';
+   if(!ct.startsWith('image/'))return fail('Not an image',400);
+   const buf=await imgRes.arrayBuffer();
+   return new NextResponse(buf,{headers:{'Content-Type':ct,'Cache-Control':'public, max-age=86400'}});
+  }catch{return fail('Unable to proxy image',502);}
+ }
+ try{return NextResponse.json(await call(),{headers:{'Cache-Control':'no-store'}});}catch(e){return fail(e instanceof Error?e.message:'Unable to load news');}
+}
 export async function POST(req:NextRequest){
  const origin=req.headers.get('origin');
  if(origin&&origin!==req.nextUrl.origin&&origin!==`${req.nextUrl.protocol}//${req.headers.get('host')}`)return fail('Invalid origin',403);

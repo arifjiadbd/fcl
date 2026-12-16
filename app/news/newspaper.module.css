@@ -1150,3 +1150,357 @@
   text-align: left !important;
   white-space: pre-line !important;
 }
+
+
+/* v13: Zero-overlap 2-col grid, Drop Cap, tight image flow, and Special Edition Custom Builder */
+.patrikaLeadSpan2,
+.patrikaSideCol,
+.patrikaCol,
+.patrikaStory {
+  overflow: hidden;
+  min-width: 0;
+}
+.patrikaLeadGrid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.patrikaLeadCol {
+  min-width: 0;
+  overflow: hidden;
+}
+.patrikaLeadThumb {
+  float: none !important;
+  display: block;
+  width: 100% !important;
+  max-height: 155px !important;
+  object-fit: contain;
+  background: #f5f7fa;
+  border: 1px solid #d5d9e0;
+  border-radius: 3px;
+  margin: 0 0 6px 0 !important;
+}
+.patrikaDropCap::first-letter {
+  float: left;
+  font-size: 2.35em;
+  line-height: 0.88;
+  font-weight: 900;
+  padding: 2px 5px 0 0;
+  color: #c81e1e;
+}
+.epaperBtnSpecial {
+  padding: 7px 13px;
+  border: 1px solid #0b63a8;
+  background: var(--surface);
+  color: #0b63a8;
+  font: 800 12px/1.3 'Noto Sans Bengali', Arial, sans-serif;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.epaperBtnSpecialOn,
+.epaperBtnSpecial:hover {
+  background: #0b63a8;
+  color: #ffffff;
+}
+.specialPanel {
+  background: var(--surface);
+  border: 2px solid #0b63a8;
+  border-radius: 6px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  color: var(--ink);
+  font-family: 'Noto Sans Bengali', Arial, sans-serif;
+}
+.specialHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.specialHead strong {
+  font-size: 15px;
+  display: block;
+}
+.specialHead p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 3px 0 0;
+}
+.specialClose {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.specialInputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.specialInputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.specialInputs input,
+.specialFilters input,
+.specialFilters select {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 12.5px/1.3 'Noto Sans Bengali', Arial, sans-serif;
+}
+.specialFilters {
+  display: grid;
+  grid-template-columns: 1fr 220px;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.specialGrid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.specialListBox {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--paper);
+}
+.specialBoxTitle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 800;
+}
+.specialClearBtn {
+  background: transparent;
+  border: 0;
+  color: #c81e1e;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.specialList {
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.specialRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.specialRow:hover {
+  background: var(--surface);
+}
+.specialRowOn {
+  background: #0b63a818;
+  border-color: #0b63a855;
+}
+.specialRow strong {
+  display: block;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.specialRow small {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.specialSelItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.specialSelBtns {
+  display: flex;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.specialSelBtns button {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.specialSelBtns button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.specialEmpty {
+  padding: 16px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  margin: 0;
+}
+.specialFoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 720px) {
+  .specialInputs,
+  .specialFilters,
+  .specialGrid {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .specialPanel {
+    display: none !important;
+  }
+}
+
+
+/* v14: Entertainment/Memories structured header inside article popup content */
+.entContentHead {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 1.65;
+  white-space: normal;
+}
+.entTypeBadge {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 9px;
+  background: var(--accent);
+  color: #ffffff;
+  font: 800 11.5px/1.3 'Noto Sans Bengali', Arial, sans-serif;
+  border-radius: 3px;
+}
+
+
+/* v15: Natural-ratio floated lead photos (zero white bars!), gap-filling info box, and compact non-clipping 3-match score bar */
+.patrikaLeadFlow::after {
+  content: '';
+  display: block;
+  clear: both;
+}
+.patrikaLeadFloatImg {
+  float: left;
+  width: auto;
+  height: auto;
+  max-width: 175px;
+  max-height: 225px;
+  display: block;
+  border: 1px solid #d5d9e0;
+  border-radius: 3px;
+  margin: 2px 12px 6px 0;
+}
+.patrikaThumbNatural {
+  float: right;
+  width: auto;
+  height: auto;
+  max-width: 88px;
+  max-height: 112px;
+  display: block;
+  border: 1px solid #d5d9e0;
+  border-radius: 2px;
+  margin: 2px 0 4px 8px;
+}
+.patrikaInfoBox {
+  margin-top: 6px;
+  padding: 7px 9px;
+  background: #f4f7fb;
+  border: 1px solid #cfd8e3;
+  border-top: 3px solid #0b63a8;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.patrikaInfoBox:hover .patrikaInfoTitle {
+  color: #c81e1e;
+}
+.patrikaInfoTag {
+  display: inline-block;
+  background: #0b63a8;
+  color: #ffffff;
+  font: 800 8.5px/1.2 'Noto Sans Bengali', Arial, sans-serif;
+  padding: 1px 6px;
+  border-radius: 2px;
+  margin-bottom: 4px;
+}
+.patrikaInfoTitle {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.3;
+  margin: 0 0 4px;
+  color: #111418;
+}
+.patrikaInfoText {
+  font-size: 10px;
+  line-height: 1.48;
+  color: #252a33;
+  margin: 0;
+}
+.patrikaStripHead {
+  background: #14181f;
+  color: #ffffff;
+  padding: 3px 10px;
+  font: 800 10.5px/1.3 'Noto Sans Bengali', Arial, sans-serif;
+  letter-spacing: .02em;
+}
+.patrikaHeadlineSm {
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  margin: 0 0 2px;
+  color: #111418;
+}
+.patrikaTextSm {
+  font-size: 9.8px;
+  line-height: 1.42;
+  color: #1f242c;
+  margin: 0;
+  white-space: pre-line;
+  text-align: left;
+}
+.patrikaScoreBoxSm {
+  margin-top: 4px;
+  background: #f8f9fb;
+  border: 1px solid #d8dde6;
+  border-left: 3px solid #d9483b;
+  padding: 3px 5px;
+}
+.patrikaScoreTextSm {
+  white-space: pre-wrap;
+  font: 700 8.8px/1.32 'Noto Sans Bengali', Arial, sans-serif;
+  color: #111418;
+}
