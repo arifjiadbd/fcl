@@ -106,6 +106,7 @@ export interface LibraryDesktopProps {
   onFontChange: (delta: number) => void;
   copiedKey: string | null;
   onCopy: () => void;
+  fromSearchList?: boolean;
 }
 
 /* ───────────────────────── Helpers ───────────────────────── */
@@ -983,7 +984,7 @@ type Stage = "enter" | "opening" | "read" | "closing" | "leaving";
 
 function BookOverlay({
   item, index, total, prev, next, rect, fontSize, copied,
-  onPrev, onNext, onFontChange, onCopy, onClose,
+  onPrev, onNext, onFontChange, onCopy, onClose, fromSearchList = false,
 }: {
   item: DReaderItem;
   index: number;
@@ -998,6 +999,7 @@ function BookOverlay({
   onFontChange: (delta: number) => void;
   onCopy: () => void;
   onClose: () => void;
+  fromSearchList?: boolean;
 }) {
   const [stage, setStage] = useState<Stage>("enter");
   const [progress, setProgress] = useState(0);
@@ -1083,14 +1085,32 @@ function BookOverlay({
       className={`pc-overlay ${stage === "leaving" ? "leaving" : ""}`}
       onMouseDown={(event) => {
         const target = event.target as HTMLElement;
-        if (!target.closest(".pc-page, .pc-cover, .pc-overlay-close")) requestClose();
+        if (!target.closest(".pc-page, .pc-cover, .pc-overlay-close, .pc-overlay-back-list, .pc-overlay-top-actions")) requestClose();
       }}
     >
-      <button type="button" className="pc-overlay-close" onClick={requestClose} aria-label="বই বন্ধ করুন">
-        <Icon name="close" size={16} />
-        বই বন্ধ করুন
-        <kbd>Esc</kbd>
-      </button>
+      <div className="pc-overlay-top-actions">
+        {fromSearchList && (
+          <button
+            type="button"
+            className="pc-overlay-back-list"
+            onClick={() => {
+              stopSpeech();
+              timers.current.forEach(clearTimeout);
+              timers.current = [];
+              onClose();
+            }}
+            aria-label="সার্চ লিস্টে ফিরুন"
+          >
+            <Icon name="left" size={15} />
+            লিস্টে ফিরুন
+          </button>
+        )}
+        <button type="button" className="pc-overlay-close" onClick={requestClose} aria-label="বই বন্ধ করুন">
+          <Icon name="close" size={16} />
+          বই বন্ধ করুন
+          <kbd>Esc</kbd>
+        </button>
+      </div>
 
       <div className="pc-fly" style={flyStyle}>
         <div className={`pc-book stage-${stage}`}>
@@ -1211,7 +1231,7 @@ export function LibraryDesktop(props: LibraryDesktopProps) {
     searchQuery, onSearch, sortMode, onSort, readerItems, filteredSeries, allSeries, currentSeries,
     onOpenSeries, onCloseSeries, onResetFilters, stats, contentRef, onScrollToContent,
     open, openRect, activeIndex, onOpenItem, onCloseReader, onPage, fontSize, onFontChange,
-    copiedKey, onCopy,
+    copiedKey, onCopy, fromSearchList = false,
   } = props;
 
   const measureRef = useRef<HTMLDivElement | null>(null);
@@ -1630,6 +1650,7 @@ export function LibraryDesktop(props: LibraryDesktopProps) {
           onFontChange={onFontChange}
           onCopy={onCopy}
           onClose={onCloseReader}
+          fromSearchList={fromSearchList}
         />
       )}
 
@@ -2062,8 +2083,18 @@ const PC_STYLES = `
   animation: fclPcFade .35s ease both; overflow: hidden;
 }
 .pc-overlay.leaving { animation: fclPcFadeOut .35s ease both; }
+.pc-overlay-top-actions {
+  position: absolute; top: 14px; right: 26px; z-index: 20; display: inline-flex; align-items: center; gap: 10px;
+}
+.pc-overlay-back-list {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 14px; border: 1px solid rgba(251,191,36,.5); border-radius: 11px;
+  background: rgba(245,158,11,.18); color: #fde68a; font-size: 12px; font-weight: 900;
+  transition: background .2s, color .2s;
+}
+.pc-overlay-back-list:hover { background: #f59e0b; color: #0f172a; }
 .pc-overlay-close {
-  position: absolute; top: 20px; right: 26px; z-index: 20; display: inline-flex; align-items: center; gap: 9px;
+  position: static; display: inline-flex; align-items: center; gap: 9px;
   padding: 10px 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 11px;
   background: rgba(255,255,255,.08); color: #e2e8f0; font-size: 12px; font-weight: 850;
   transition: background .2s;
@@ -2345,7 +2376,7 @@ const PC_STYLES = `
 .pc-spine-title { font-size:14px; }.pc-spine.series .pc-spine-title { font-size:15px; }.pc-spine-author { font-size:11px; }
 .pc-shelf-books:has(.pc-skeleton) { overflow:hidden; }
 .pc-overlay { --bk-h:min(690px,calc(100dvh - 112px)); padding-top:36px; }
-.pc-overlay-close { top:12px; }
+.pc-overlay-top-actions { top:12px; }
 .fcl-memory-light .pc-case { background:linear-gradient(145deg,#d5e9df,#b6cec5); }
 .fcl-memory-light .pc-case-top,.fcl-memory-light .pc-more { color:#173f32; text-shadow:none; }
 .fcl-memory-light .pc-more { background:#f4faf6; border-color:#7ca996; }

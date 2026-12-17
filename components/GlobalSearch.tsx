@@ -45,9 +45,44 @@ interface Entry {
   epNo?: number;
   rawPlayer?: any;
   rawMatch?: any;
+  rawMemory?: any;
+  memoryId?: number;
+  author?: string;
+  dateLabel?: string;
   dateTs?: number;
   bTranslit?: string;
   matchBundle?: MatchDirectoryBundle;
+  memoryBundle?: MemoryDirectoryBundle;
+}
+
+interface MemoryListItem {
+  entry: Entry;
+  memoryId: number;
+  title: string;
+  author: string;
+  dateLabel: string;
+  dateTs: number;
+  category: string;
+  excerpt: string;
+  isSeries: boolean;
+  seriesName?: string;
+  epNo?: number;
+  matchRole: "author" | "title" | "content";
+}
+
+interface MemoryListAgg {
+  totalItems: number;
+  authoredCount: number;
+  regularCount: number;
+  seriesEpisodesCount: number;
+  categoryCounts: Record<string, number>;
+}
+
+interface MemoryDirectoryBundle {
+  query: string;
+  player: any | null;
+  items: MemoryListItem[];
+  agg: MemoryListAgg;
 }
 
 interface MatchTeamLine {
@@ -820,6 +855,189 @@ function buildMatchBundle(entries: Entry[], query: string): MatchDirectoryBundle
   };
 }
 
+function cleanMemoryExcerpt(raw: string, maxLen = 115): string {
+  const cleaned = String(raw ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/^সারসংক্ষেপ:\s*/i, "")
+    .replace(/[*#_`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, maxLen).trim()}…`;
+}
+
+function memoryCategoryToneClass(category: string, isDark: boolean): string {
+  const v = category.toLowerCase();
+  if (v.includes("স্মৃতি") || v.includes("memory")) {
+    return isDark
+      ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
+      : "border-amber-300 bg-amber-50 text-amber-800";
+  }
+  if (v.includes("গান") || v.includes("song")) {
+    return isDark
+      ? "border-pink-400/40 bg-pink-500/15 text-pink-300"
+      : "border-pink-300 bg-pink-50 text-pink-700";
+  }
+  if (v.includes("কবিতা") || v.includes("poem")) {
+    return isDark
+      ? "border-cyan-400/40 bg-cyan-500/15 text-cyan-300"
+      : "border-cyan-300 bg-cyan-50 text-cyan-700";
+  }
+  if (v.includes("গল্প") || v.includes("story")) {
+    return isDark
+      ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+      : "border-emerald-300 bg-emerald-50 text-emerald-700";
+  }
+  if (v.includes("সিরিজ") || v.includes("নাটক") || v.includes("series")) {
+    return isDark
+      ? "border-purple-400/40 bg-purple-500/15 text-purple-300"
+      : "border-purple-300 bg-purple-50 text-purple-700";
+  }
+  return isDark
+    ? "border-sky-400/40 bg-sky-500/15 text-sky-300"
+    : "border-sky-300 bg-sky-50 text-sky-700";
+}
+
+function analyzeMemoryForSearch(
+  entry: Entry,
+  query: string,
+  player: any | null,
+  isGenericStoryQuery: boolean
+): { matched: boolean; item: MemoryListItem } {
+  const raw = entry.rawMemory || {};
+  const author = entry.author || String(raw.author ?? raw.Author ?? "").trim();
+  const title = entry.title || "";
+  const category = entry.category || "আর্কাইভ";
+  const isSeries = Boolean(entry.seriesName);
+
+  const qNorm = norm(query);
+  const qTokensRaw = qNorm.split(" ").filter((t) => !GENERIC[t] && t.length >= 2);
+  const qTokensTrans = gsTokens(query);
+
+  const titleTrans = gsTranslit(title);
+  const authorTrans = gsTranslit(author);
+  const catTrans = gsTranslit(category);
+  const bodyTrans = entry.bTranslit || "";
+
+  const matchesText = (rawText: string, transText: string): boolean => {
+    const nText = norm(rawText);
+    if (qTokensRaw.length > 0 && qTokensRaw.every((t) => nText.includes(t))) return true;
+    if (qTokensTrans.length > 0 && qTokensTrans.every((t) => transText.includes(t))) return true;
+    if (player) {
+      const pName = String(player.name || "");
+      const pNick = String(player.nickName || "").trim();
+      const pNameTrans = gsTranslit(pName);
+      const pNickTrans = gsTranslit(pNick);
+      if (pNameTrans.length >= 4 && transText.includes(pNameTrans)) return true;
+      if (
+        pNickTrans.length >= 4 &&
+        new RegExp(`\\b${pNickTrans.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(transText)
+      ) {
+        return true;
+      }
+      if (norm(pName).length >= 4 && nText.includes(norm(pName))) return true;
+      if (norm(pNick).length >= 3 && new RegExp(`(^|\\s)${norm(pNick).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\s|$)`, "i").test(nText)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  let matched = false;
+  let matchRole: "author" | "title" | "content" = "content";
+
+  if (author && (lineMatchesTarget(author, player, query) || matchesText(author, authorTrans))) {
+    matched = true;
+    matchRole = "author";
+  } else if (matchesText(`${title} ${category}`, `${titleTrans} ${catTrans}`)) {
+    matched = true;
+    matchRole = "title";
+  } else if (matchesText(entry.full, bodyTrans)) {
+    matched = true;
+    matchRole = "content";
+  } else if (isGenericStoryQuery) {
+    matched = true;
+    matchRole = "title";
+  }
+
+  const rawSummary = String(raw.summary ?? "").trim();
+  const rawBody = String(raw.content ?? raw.Content ?? "").trim();
+
+  return {
+    matched,
+    item: {
+      entry,
+      memoryId: entry.memoryId ?? 0,
+      title,
+      author: author || "অজানা লেখক",
+      dateLabel: entry.dateLabel || shortDate(raw.date ?? raw.publish_date) || "",
+      dateTs: entry.dateTs || 0,
+      category,
+      excerpt: cleanMemoryExcerpt(rawSummary || rawBody, 115),
+      isSeries,
+      seriesName: entry.seriesName,
+      epNo: entry.epNo,
+      matchRole,
+    },
+  };
+}
+
+function buildMemoryBundle(entries: Entry[], query: string): MemoryDirectoryBundle | null {
+  const nq = norm(query);
+  if (nq.length < 2) return null;
+  const allTokens = nq.split(" ");
+  const meaningful = allTokens.filter((t) => !GENERIC[t]);
+  const isGenericStoryQuery =
+    meaningful.length === 0 && allTokens.some((t) => GENERIC[t] === "story");
+
+  if (!meaningful.length && !isGenericStoryQuery) return null;
+
+  const storyEntries = entries.filter((e) => e.kind === "story");
+  if (!storyEntries.length) return null;
+
+  const qForMatch = meaningful.length ? meaningful.join(" ") : nq;
+  const player = meaningful.length ? resolveQueryPlayer(qForMatch, cachedAllPlayers) : null;
+  const items: MemoryListItem[] = [];
+
+  for (const e of storyEntries) {
+    const { matched, item } = analyzeMemoryForSearch(e, qForMatch, player, isGenericStoryQuery);
+    if (matched) items.push(item);
+  }
+
+  if (!items.length) return null;
+
+  items.sort((a, b) => {
+    const rank = (r: MemoryListItem["matchRole"]) => (r === "author" ? 2 : r === "title" ? 1 : 0);
+    return b.dateTs - a.dateTs || rank(b.matchRole) - rank(a.matchRole);
+  });
+
+  const categoryCounts: Record<string, number> = {};
+  let authoredCount = 0;
+  let seriesEpisodesCount = 0;
+  let regularCount = 0;
+
+  for (const it of items) {
+    if (it.matchRole === "author") authoredCount += 1;
+    if (it.isSeries) seriesEpisodesCount += 1;
+    else regularCount += 1;
+    const cat = it.category || "আর্কাইভ";
+    categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+  }
+
+  return {
+    query: query.trim(),
+    player,
+    items,
+    agg: {
+      totalItems: items.length,
+      authoredCount,
+      regularCount,
+      seriesEpisodesCount,
+      categoryCounts,
+    },
+  };
+}
+
 function mk(
   partial: Omit<Entry, "tNorm" | "bNorm" | "words" | "full" | "links" | "locate"> & {
     titleText: string;
@@ -831,12 +1049,12 @@ function mk(
   const { titleText, bodyText, raw, locate, ...rest } = partial;
   const tNorm = norm(titleText);
   const body = String(bodyText || "");
-  const isMatch = rest.kind === "match";
+  const fullIndex = rest.kind === "match" || rest.kind === "story";
   return {
     ...rest,
     tNorm,
-    bNorm: norm(isMatch ? body : body.slice(0, 3000)),
-    bTranslit: isMatch ? gsTranslit(body) : undefined,
+    bNorm: norm(fullIndex ? body : body.slice(0, 3000)),
+    bTranslit: fullIndex ? gsTranslit(body) : undefined,
     words: tNorm.split(" ").filter(Boolean),
     full: body.trim(),
     links: extractLinks(raw, body),
@@ -994,19 +1212,25 @@ function loadIndex(): Promise<Entry[]> {
       const id = Number(m?.id) || i + 1;
       const title = String(m?.title ?? "").trim();
       if (!title) return;
+      const author = String(m?.author ?? "").trim();
       out.push(
         mk({
           key: `story-${id}-${i}`,
           kind: "story",
           title,
-          sub: [m.category, m.author].filter(Boolean).join(" • "),
+          sub: [m.category, author].filter(Boolean).join(" • "),
           icon: "🎞️",
           href: `/memories?memory=${id}`,
-          titleText: `${title} ${m.category || ""}`,
+          titleText: `${title} ${m.category || ""} ${author}`,
           bodyText: `${m.summary || ""}\n\n${m.content || ""}`,
           boost: 4,
           raw: m,
-          category: m.category ? String(m.category) : undefined,
+          rawMemory: m,
+          memoryId: id,
+          author,
+          dateLabel: shortDate(m.date),
+          dateTs: parseMatchTimestamp(m.date),
+          category: m.category ? String(m.category) : "আর্কাইভ",
         })
       );
     });
@@ -1014,20 +1238,26 @@ function loadIndex(): Promise<Entry[]> {
     toArray(series, "series").forEach((e: any, i: number) => {
       const name = String(e?.series_name ?? "").trim() || "ধারাবাহিক গল্প";
       const ep = String(e?.episode_title ?? "").trim() || `পর্ব ${e?.episode_no || 1}`;
+      const author = String(e?.Author ?? "").trim();
       out.push(
         mk({
           key: `series-${i}`,
           kind: "story",
           title: `${name} — ${ep}`,
-          sub: ["সিরিজ", e.Author].filter(Boolean).join(" • "),
+          sub: ["সিরিজ", author].filter(Boolean).join(" • "),
           icon: "📚",
           href: `/memories?memory=${900000 + i}`,
-          titleText: `${name} ${ep} সিরিজ`,
+          titleText: `${name} ${ep} সিরিজ ${author}`,
           bodyText: `${e.summary || ""}\n\n${e.Content || ""}`,
           boost: 4,
           seriesName: name,
           epNo: Number(e?.episode_no) || i + 1,
           raw: e,
+          rawMemory: e,
+          memoryId: 900000 + i,
+          author,
+          dateLabel: shortDate(e.publish_date),
+          dateTs: parseMatchTimestamp(e.publish_date),
           category: "ধারাবাহিক সিরিজ",
         })
       );
@@ -1105,7 +1335,7 @@ function runSearch(entries: Entry[], query: string): Hit[] {
   const hits: Hit[] = [];
 
   for (const e of entries) {
-    if (e.kind === "match") continue;
+    if (e.kind === "match" || e.kind === "story") continue;
     let score = 0;
     let ok = true;
 
@@ -1184,6 +1414,44 @@ function runSearch(entries: Entry[], query: string): Hit[] {
     const firstNonPlayerIdx = final.findIndex((h) => h.entry.kind !== "player");
     const insertAt = firstNonPlayerIdx === -1 ? final.length : firstNonPlayerIdx;
     final.splice(insertAt, 0, { entry: summaryEntry, score: 999 });
+  }
+
+  // Dedicated Memories Archive single summary box (shows total matched posts/stories/series)
+  const memBundle = buildMemoryBundle(entries, query);
+  if (memBundle) {
+    const { agg, player } = memBundle;
+    const bits: string[] = [];
+    if (player?.name) bits.push(player.name);
+    if (agg.authoredCount > 0) bits.push(`লেখক ${agg.authoredCount}টি`);
+    const topCats = Object.entries(agg.categoryCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([c, n]) => `${c.replace(/\s*\([^)]*\)\s*/g, "").trim()} ${n}`);
+    if (topCats.length) bits.push(topCats.join(", "));
+    const subText = bits.length
+      ? `${bits.join(" • ")} — সব লেখা দেখতে ক্লিক করুন`
+      : `“${memBundle.query}” সম্পর্কিত সব স্মৃতি ও সাহিত্য দেখতে ক্লিক করুন`;
+
+    const memSummaryEntry: Entry = {
+      key: `memory-bundle-${nq}`,
+      kind: "story",
+      title: `স্মৃতি ও সাহিত্য — ${agg.totalItems}টি লেখা পাওয়া গেছে`,
+      sub: subText,
+      icon: "🎞️",
+      href: `/memories?q=${encodeURIComponent(memBundle.query)}`,
+      tNorm: nq,
+      bNorm: "",
+      words: [],
+      boost: 19,
+      full: "",
+      links: [],
+      locate: "",
+      memoryBundle: memBundle,
+    };
+
+    const insertIdx = final.findIndex((h) => h.entry.kind !== "player" && h.entry.kind !== "match");
+    const pos = insertIdx === -1 ? final.length : insertIdx;
+    final.splice(pos, 0, { entry: memSummaryEntry, score: 998 });
   }
 
   return final;
@@ -1701,6 +1969,499 @@ export function SearchMatchListHost({ isDark: fallbackDark = true }: { isDark?: 
   );
 }
 
+type MemoryListSortKey = "newest" | "author" | "oldest";
+
+interface SharedMemoryListState {
+  bundle: MemoryDirectoryBundle | null;
+  visible: boolean;
+  sort: MemoryListSortKey;
+  category: string;
+  filter: string;
+  scrollTop: number;
+  isDark: boolean;
+  closeDrawer: (() => void) | null;
+}
+
+const sharedMemoryList: SharedMemoryListState = {
+  bundle: null,
+  visible: false,
+  sort: "newest",
+  category: "All",
+  filter: "",
+  scrollTop: 0,
+  isDark: true,
+  closeDrawer: null,
+};
+
+const memoryListListeners = new Set<() => void>();
+const memoryListHosts: number[] = [];
+let nextMemoryListHostId = 1;
+let reopenMemoryListenerBound = false;
+
+function notifyMemoryList() {
+  memoryListListeners.forEach((fn) => fn());
+}
+
+function bindReopenMemoryListenerOnce() {
+  if (reopenMemoryListenerBound || typeof window === "undefined") return;
+  reopenMemoryListenerBound = true;
+  window.addEventListener("fcl-reopen-search-memory-list", () => {
+    if (!sharedMemoryList.bundle) return;
+    sharedMemoryList.visible = true;
+    notifyMemoryList();
+  });
+}
+
+function openSharedMemoryList(
+  bundle: MemoryDirectoryBundle,
+  isDark: boolean,
+  closeDrawer?: () => void
+) {
+  sharedMemoryList.bundle = bundle;
+  sharedMemoryList.visible = true;
+  sharedMemoryList.sort = "newest";
+  sharedMemoryList.category = "All";
+  sharedMemoryList.filter = "";
+  sharedMemoryList.scrollTop = 0;
+  sharedMemoryList.isDark = isDark;
+  sharedMemoryList.closeDrawer = closeDrawer ?? null;
+  notifyMemoryList();
+}
+
+function closeSharedMemoryList(alsoCloseDrawer = true) {
+  const drawerCloser = sharedMemoryList.closeDrawer;
+  sharedMemoryList.visible = false;
+  sharedMemoryList.bundle = null;
+  sharedMemoryList.closeDrawer = null;
+  try {
+    sessionStorage.removeItem("fcl-gs-return-memory-list");
+  } catch {
+    /* ignore storage restrictions */
+  }
+  notifyMemoryList();
+  if (alsoCloseDrawer && drawerCloser) {
+    drawerCloser();
+  }
+}
+
+export function SearchMemoryListHost({ isDark: fallbackDark = true }: { isDark?: boolean }) {
+  const router = useRouter();
+  const hostIdRef = useRef<number>(0);
+  if (hostIdRef.current === 0) {
+    hostIdRef.current = nextMemoryListHostId++;
+  }
+  const [mounted, setMounted] = useState(false);
+  const [, forceUpdate] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMounted(true);
+    bindReopenMemoryListenerOnce();
+    const id = hostIdRef.current;
+    if (!memoryListHosts.includes(id)) memoryListHosts.push(id);
+    const onChange = () => forceUpdate((v) => v + 1);
+    memoryListListeners.add(onChange);
+    onChange();
+    return () => {
+      memoryListListeners.delete(onChange);
+      const idx = memoryListHosts.indexOf(id);
+      if (idx !== -1) memoryListHosts.splice(idx, 1);
+      if (memoryListHosts.length > 0 && sharedMemoryList.visible) {
+        notifyMemoryList();
+      }
+    };
+  }, []);
+
+  const isActiveHost = mounted && memoryListHosts[0] === hostIdRef.current;
+  const bundle = sharedMemoryList.bundle;
+  const visible = sharedMemoryList.visible;
+
+  useEffect(() => {
+    if (!isActiveHost || !visible) return;
+    requestAnimationFrame(() => {
+      if (scrollRef.current) {
+        scrollRef.current.scrollTop = sharedMemoryList.scrollTop;
+      }
+    });
+  }, [isActiveHost, visible, bundle]);
+
+  useEffect(() => {
+    if (!isActiveHost || !visible) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeSharedMemoryList(true);
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [isActiveHost, visible]);
+
+  const openMemoryFromList = useCallback(
+    (item: MemoryListItem) => {
+      if (scrollRef.current) {
+        sharedMemoryList.scrollTop = scrollRef.current.scrollTop;
+      }
+      const drawerCloser = sharedMemoryList.closeDrawer;
+      sharedMemoryList.visible = false;
+      sharedMemoryList.closeDrawer = null;
+      notifyMemoryList();
+
+      if (drawerCloser) {
+        drawerCloser();
+      }
+
+      try {
+        sessionStorage.setItem("fcl-gs-return-memory-list", "1");
+      } catch {
+        /* ignore storage restrictions */
+      }
+
+      const targetUrl = `/memories?memory=${encodeURIComponent(String(item.memoryId))}&fromSearch=1&s=${Date.now()}`;
+      const alreadyOnMemories =
+        typeof window !== "undefined" && window.location.pathname === "/memories";
+
+      if (alreadyOnMemories) {
+        window.dispatchEvent(
+          new CustomEvent("fcl-open-memory", {
+            detail: { memoryId: item.memoryId, fromSearch: true },
+          })
+        );
+      } else {
+        router.push(targetUrl);
+      }
+    },
+    [router]
+  );
+
+  if (!isActiveHost || !bundle || !visible) return null;
+
+  const isDark = sharedMemoryList.isDark ?? fallbackDark;
+  const t = isDark
+    ? {
+        input: "bg-slate-900 border-slate-600 !text-white placeholder:text-slate-400 focus:border-amber-400",
+        sub: "!text-slate-400",
+        chip: "bg-amber-500/15 !text-amber-300 border-amber-500/30",
+        icon: "bg-slate-800 border-slate-700",
+        empty: "!text-slate-400",
+        popupBg: "bg-[#0f172a] border-slate-700 text-white shadow-2xl",
+        detailBox: "border-white/10 bg-white/5",
+        linkBtn: "border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/30",
+        epRow: "border-white/10 bg-white/5 hover:bg-white/10 text-slate-100",
+      }
+    : {
+        input: "bg-slate-50 border-slate-300 !text-slate-900 placeholder:text-slate-500 focus:border-amber-600",
+        sub: "!text-slate-500",
+        chip: "bg-amber-50 !text-amber-700 border-amber-200",
+        icon: "bg-slate-100 border-slate-200",
+        empty: "!text-slate-500",
+        popupBg: "bg-white border-slate-200 text-slate-900 shadow-2xl",
+        detailBox: "border-slate-200 bg-slate-50",
+        linkBtn: "border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100",
+        epRow: "border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800",
+      };
+
+  const categoryEntries = Object.entries(bundle.agg.categoryCounts).sort((a, b) => b[1] - a[1]);
+
+  const qf = norm(sharedMemoryList.filter);
+  const filtered = bundle.items.filter((it) => {
+    if (sharedMemoryList.category !== "All" && it.category !== sharedMemoryList.category) {
+      return false;
+    }
+    if (!qf) return true;
+    return (
+      norm(it.title).includes(qf) ||
+      norm(it.author).includes(qf) ||
+      norm(it.category).includes(qf) ||
+      norm(it.excerpt).includes(qf) ||
+      norm(it.dateLabel).includes(qf)
+    );
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    if (sharedMemoryList.sort === "oldest") return a.dateTs - b.dateTs;
+    if (sharedMemoryList.sort === "author") {
+      const ra = a.matchRole === "author" ? 2 : a.matchRole === "title" ? 1 : 0;
+      const rb = b.matchRole === "author" ? 2 : b.matchRole === "title" ? 1 : 0;
+      return rb - ra || b.dateTs - a.dateTs;
+    }
+    return b.dateTs - a.dateTs;
+  });
+
+  return createPortal(
+    <div
+      data-fcl-search
+      role="dialog"
+      aria-modal="true"
+      aria-label="স্মৃতি ও সাহিত্য সার্চ ফলাফল"
+      className="fixed inset-0 z-[99999] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm animate-in fade-in duration-200 sm:items-center sm:p-4"
+      onClick={() => closeSharedMemoryList(true)}
+    >
+      <div
+        className={`relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border sm:rounded-[28px] ${t.popupBg}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Accent Bar */}
+        <div className="h-1 w-full shrink-0 bg-gradient-to-r from-amber-400 via-purple-500 to-emerald-400" />
+
+        {/* Header */}
+        <div className="shrink-0 border-b border-white/10 px-5 pb-4 pt-5 sm:px-6">
+          <button
+            type="button"
+            aria-label="বন্ধ করুন"
+            onClick={() => closeSharedMemoryList(true)}
+            className={`absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-xs font-black transition ${
+              isDark
+                ? "bg-slate-800 text-white hover:bg-rose-500/20 hover:text-rose-300"
+                : "bg-slate-100 text-slate-700 hover:bg-rose-100 hover:text-rose-600"
+            }`}
+          >
+            ✕
+          </button>
+
+          <div className="flex items-center gap-3 pr-10">
+            {bundle.player ? (
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border-2 border-amber-400/70 shadow-md">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photoPath(bundle.player.photo || bundle.player.photoUrl)}
+                  alt={bundle.player.name}
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = PLACEHOLDER;
+                  }}
+                />
+              </div>
+            ) : (
+              <div
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-2xl ${t.icon}`}
+              >
+                🎞️
+              </div>
+            )}
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black ${
+                    isDark
+                      ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
+                      : "border-amber-300 bg-amber-50 text-amber-700"
+                  }`}
+                >
+                  🎞️ স্মৃতি ও সাহিত্য • {bundle.agg.totalItems}টি লেখা
+                </span>
+                {bundle.player?.nickName && (
+                  <span className="text-[11px] font-bold text-amber-400">
+                    @{bundle.player.nickName}
+                  </span>
+                )}
+              </div>
+              <h3 className="mt-1 truncate text-base font-black sm:text-lg">
+                {bundle.player
+                  ? `${bundle.player.name} — স্মৃতি ও সাহিত্য`
+                  : `“${bundle.query}” — স্মৃতি ও সাহিত্য`}
+              </h3>
+              <p className={`mt-0.5 text-[11px] font-semibold ${t.sub}`}>
+                কোন লেখাটি পড়তে চান? ক্লিক করলে সরাসরি স্মৃতির বইয়ে ওপেন হবে।
+              </p>
+            </div>
+          </div>
+
+          {/* Summary Stats */}
+          <div className="mt-3.5 grid grid-cols-3 gap-2 sm:grid-cols-4">
+            <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+              <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট লেখা</span>
+              <span className="text-sm font-black">{bundle.agg.totalItems}</span>
+            </div>
+            <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+              <span className={`block text-[9.5px] font-bold ${t.sub}`}>লেখক হিসেবে</span>
+              <span className="text-sm font-black text-amber-400">{bundle.agg.authoredCount}</span>
+            </div>
+            <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+              <span className={`block text-[9.5px] font-bold ${t.sub}`}>স্মৃতি / গল্প</span>
+              <span className="text-sm font-black text-emerald-400">{bundle.agg.regularCount}</span>
+            </div>
+            <div className={`hidden rounded-xl border px-3 py-2 sm:block ${t.detailBox}`}>
+              <span className={`block text-[9.5px] font-bold ${t.sub}`}>সিরিজ পর্ব</span>
+              <span className="text-sm font-black text-purple-400">{bundle.agg.seriesEpisodesCount}</span>
+            </div>
+          </div>
+
+          {/* Category Filter Chips (when multiple categories exist) */}
+          {categoryEntries.length > 1 && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  sharedMemoryList.category = "All";
+                  notifyMemoryList();
+                }}
+                className={`rounded-lg border px-2 py-0.5 text-[10px] font-extrabold transition ${
+                  sharedMemoryList.category === "All"
+                    ? "border-amber-400 bg-amber-500 text-slate-950 shadow-sm"
+                    : t.epRow
+                }`}
+              >
+                সব ({bundle.agg.totalItems})
+              </button>
+              {categoryEntries.map(([cat, cnt]) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    sharedMemoryList.category = cat;
+                    notifyMemoryList();
+                  }}
+                  className={`rounded-lg border px-2 py-0.5 text-[10px] font-extrabold transition ${
+                    sharedMemoryList.category === cat
+                      ? "border-amber-400 bg-amber-500 text-slate-950 shadow-sm"
+                      : t.epRow
+                  }`}
+                >
+                  {cat.replace(/\s*\([^)]*\)\s*/g, "").trim()} ({cnt})
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Sort & Search Controls */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            {([
+              ["newest", "নতুন আগে"],
+              ...(bundle.agg.authoredCount > 0 ? [["author", "✍️ লেখক আগে"]] : []),
+              ["oldest", "পুরনো আগে"],
+            ] as [MemoryListSortKey, string][]).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => {
+                  sharedMemoryList.sort = k;
+                  notifyMemoryList();
+                }}
+                className={`rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold transition ${
+                  sharedMemoryList.sort === k
+                    ? "border-purple-400 bg-purple-600 text-white shadow-sm"
+                    : t.epRow
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+
+            {bundle.items.length > 6 && (
+              <input
+                type="search"
+                value={sharedMemoryList.filter}
+                onChange={(e) => {
+                  sharedMemoryList.filter = e.target.value;
+                  notifyMemoryList();
+                }}
+                placeholder="লিস্টে খুঁজুন…"
+                className={`ml-auto h-7 w-36 rounded-lg border px-2.5 text-[11px] font-semibold outline-none sm:w-44 ${t.input}`}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Scrollable Full Memories List */}
+        <div
+          ref={scrollRef}
+          className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6"
+        >
+          {!sorted.length ? (
+            <p className={`py-8 text-center text-xs font-semibold ${t.empty}`}>
+              এই ফিল্টারে কোনো লেখা পাওয়া যায়নি।
+            </p>
+          ) : (
+            sorted.map((it, idx) => (
+              <button
+                key={`${it.memoryId}-${idx}`}
+                type="button"
+                onClick={() => openMemoryFromList(it)}
+                className={`group flex w-full flex-col gap-1.5 rounded-2xl border p-3 text-left transition touch-manipulation ${t.epRow}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                      <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-amber-400">
+                        #{idx + 1}
+                      </span>
+                      <span
+                        className={`rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${memoryCategoryToneClass(
+                          it.category,
+                          isDark
+                        )}`}
+                      >
+                        {it.isSeries ? "📚 " : "📖 "}
+                        {it.category.replace(/\s*\([^)]*\)\s*/g, "").trim()}
+                      </span>
+                      {it.matchRole === "author" && (
+                        <span
+                          className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black ${
+                            isDark
+                              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                              : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          ✍️ লেখক
+                        </span>
+                      )}
+                      {it.dateLabel && <span className={t.sub}>📅 {it.dateLabel}</span>}
+                    </div>
+                    <h4 className="mt-1 line-clamp-2 text-xs font-black leading-snug sm:text-[13.5px]">
+                      {it.title}
+                    </h4>
+                  </div>
+                  <span className="mt-1 shrink-0 rounded-lg border border-amber-500/35 bg-amber-500/15 px-2 py-1 text-[10px] font-black text-amber-400 transition group-hover:bg-amber-500 group-hover:text-slate-950">
+                    পড়ুন ›
+                  </span>
+                </div>
+
+                <div className={`flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] font-bold ${t.sub}`}>
+                  <span>✦ {it.author}</span>
+                  {it.matchRole === "content" && (
+                    <span className="text-[9.5px] opacity-80">• লেখার ভেতরে উল্লেখ আছে</span>
+                  )}
+                </div>
+
+                {it.excerpt && (
+                  <p className={`line-clamp-2 text-[11px] leading-relaxed ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+                    {it.excerpt}
+                  </p>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 px-5 py-3 sm:px-6">
+          <button
+            type="button"
+            onClick={() => {
+              const q = bundle.query;
+              closeSharedMemoryList(true);
+              router.push(`/memories?q=${encodeURIComponent(q)}&s=${Date.now()}`);
+            }}
+            className={`rounded-xl border px-3.5 py-2 text-[11px] font-extrabold transition ${t.linkBtn}`}
+          >
+            🎞️ মেমোরি পেজে যান ↗
+          </button>
+          <button
+            type="button"
+            onClick={() => closeSharedMemoryList(true)}
+            className="rounded-xl bg-slate-800 px-4 py-2 text-[11px] font-extrabold text-white transition hover:bg-slate-700"
+          >
+            বন্ধ করুন
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 export default function GlobalSearch({
   isDark,
   autoFocus = false,
@@ -1869,6 +2630,16 @@ export default function GlobalSearch({
         // Do NOT call onNavigate?.() here (that would unmount the mobile search drawer before the popup opens).
         // Instead store onNavigate so the drawer closes cleanly when picking a match or closing the popup.
         openSharedMatchList(entry.matchBundle, isDark, onNavigate);
+        return;
+      }
+
+      if (entry.memoryBundle) {
+        setOpen(false);
+        setQuery("");
+        inputRef.current?.blur();
+        if (popupTimer.current) clearTimeout(popupTimer.current);
+        setDetailEntry(null);
+        openSharedMemoryList(entry.memoryBundle, isDark, onNavigate);
         return;
       }
 
@@ -2110,9 +2881,9 @@ export default function GlobalSearch({
                   role="option"
                   aria-selected={index === active}
                   onMouseEnter={() => setActive(index)}
-                  onClick={entry.matchBundle ? () => go(entry) : undefined}
+                  onClick={entry.matchBundle || entry.memoryBundle ? () => go(entry) : undefined}
                   className={`flex w-full flex-col gap-1.5 rounded-xl px-2.5 py-2 text-left transition touch-manipulation ${
-                    entry.matchBundle ? "cursor-pointer" : ""
+                    entry.matchBundle || entry.memoryBundle ? "cursor-pointer" : ""
                   } ${
                     index === active ? t.rowActive : t.row
                   }`}
@@ -2120,7 +2891,7 @@ export default function GlobalSearch({
                   <div className="flex w-full items-center gap-3">
                   <div
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-3"
-                    onClick={entry.matchBundle ? undefined : () => go(entry)}
+                    onClick={entry.matchBundle || entry.memoryBundle ? undefined : () => go(entry)}
                   >
                     <span
                       className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border text-base ${t.icon}`}
@@ -2185,10 +2956,18 @@ export default function GlobalSearch({
                         ? isDark
                           ? "border-emerald-400/40 bg-emerald-500/20 !text-emerald-300"
                           : "border-emerald-300 bg-emerald-50 !text-emerald-700"
+                        : entry.memoryBundle
+                        ? isDark
+                          ? "border-amber-400/40 bg-amber-500/20 !text-amber-300"
+                          : "border-amber-300 bg-amber-50 !text-amber-700"
                         : t.chip
                     }`}
                   >
-                    {entry.matchBundle ? `${entry.matchBundle.agg.totalMatches} ম্যাচ ↗` : KIND_LABEL[entry.kind]}
+                    {entry.matchBundle
+                      ? `${entry.matchBundle.agg.totalMatches} ম্যাচ ↗`
+                      : entry.memoryBundle
+                      ? `${entry.memoryBundle.agg.totalItems} লেখা ↗`
+                      : KIND_LABEL[entry.kind]}
                   </span>
                   </div>
                   {isPlayer && (
@@ -2443,6 +3222,7 @@ export default function GlobalSearch({
         )}
 
       <SearchMatchListHost isDark={isDark} />
+      <SearchMemoryListHost isDark={isDark} />
     </div>
   );
 }

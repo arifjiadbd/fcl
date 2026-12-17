@@ -13,6 +13,7 @@ import {
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { SearchMemoryListHost } from "@/components/GlobalSearch";
 
 import {
   LibraryDesktop,
@@ -740,6 +741,7 @@ function BookReader({
   onProgress,
   onMobileClose,
   mobileOpen,
+  fromSearchList = false,
 }: {
   item: ReaderItem;
   index: number;
@@ -755,6 +757,7 @@ function BookReader({
   onProgress: (value: number) => void;
   onMobileClose: () => void;
   mobileOpen: boolean;
+  fromSearchList?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pageNumber = String(index + 1).padStart(2, "0");
@@ -797,11 +800,12 @@ function BookReader({
         <div className="fcl-reader-toolbar-left">
           <button
             type="button"
-            className="fcl-reader-mobile-back"
+            className={fromSearchList ? "fcl-reader-search-back" : "fcl-reader-mobile-back"}
             onClick={onMobileClose}
-            aria-label="স্মৃতির তালিকায় ফিরে যান"
+            aria-label={fromSearchList ? "সার্চ লিস্টে ফিরুন" : "স্মৃতির তালিকায় ফিরে যান"}
           >
-            <Icon name="left" size={20} />
+            <Icon name="left" size={18} />
+            {fromSearchList && <span>লিস্টে ফিরুন</span>}
           </button>
           <div className="fcl-reader-toolbar-brand">
             <span className="fcl-reader-brand-icon">
@@ -1005,9 +1009,13 @@ function MemoriesPageInner() {
   const listRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [fromSearchList, setFromSearchList] = useState(false);
+
   const searchParams = useSearchParams();
   const memoryParam = searchParams.get("memory");
   const categoryParam = searchParams.get("category");
+  const queryParam = searchParams.get("q");
+  const fromSearchParam = searchParams.get("fromSearch") === "1";
   const stampParam = searchParams.get("s");
 
   const [pendingTarget, setPendingTarget] = useState<{
@@ -1322,22 +1330,14 @@ function MemoriesPageInner() {
     });
   }, []);
 
-  useEffect(() => {
-    if (loading) return;
-    if (!memoryParam && !categoryParam) return;
-
-    const token = `${memoryParam ?? ""}|${categoryParam ?? ""}|${stampParam ?? ""}`;
-    if (handledLinkRef.current === token) return;
-    handledLinkRef.current = token;
-
-    setSearchQuery("");
-    setSelectedItemKey(null);
-    setReadingProgress(0);
-    setVisibleCount(LIST_PAGE_SIZE);
-
-    if (memoryParam) {
-      const id = Number(memoryParam);
+  const openMemoryById = useCallback(
+    (id: number, fromList: boolean) => {
       if (!Number.isFinite(id)) return;
+
+      setSearchQuery("");
+      setSelectedItemKey(null);
+      setReadingProgress(0);
+      setVisibleCount(LIST_PAGE_SIZE);
 
       if (id >= 900000) {
         const episode = seriesData[id - 900000];
@@ -1348,6 +1348,10 @@ function MemoriesPageInner() {
         const epIndex = group ? group.episodes.indexOf(episode) : -1;
         if (!group || epIndex < 0) return;
 
+        setFromSearchList(fromList);
+        if (fromList) {
+          window.history.pushState({ fclMemoryFromSearch: true }, "");
+        }
         setSelectedCategory("ধারাবাহিক সিরিজ");
         setSelectedSeriesName(name);
         setPendingTarget({ kind: "episode", value: `episode-${name}-${epIndex}` });
@@ -1357,13 +1361,65 @@ function MemoriesPageInner() {
       const memory = memories.find((m) => m.id === id);
       if (!memory) return;
 
+      setFromSearchList(fromList);
+      if (fromList) {
+        window.history.pushState({ fclMemoryFromSearch: true }, "");
+      }
       setSelectedCategory(memory.category || "All");
       setSelectedSeriesName(null);
       setPendingTarget({ kind: "memory", value: String(memory.id) });
+    },
+    [memories, seriesData, seriesGroups]
+  );
+
+  useEffect(() => {
+    if (loading) return;
+    if (!memoryParam && !categoryParam && !queryParam) return;
+
+    const token = `${memoryParam ?? ""}|${categoryParam ?? ""}|${queryParam ?? ""}|${fromSearchParam ? "1" : "0"}|${stampParam ?? ""}`;
+    if (handledLinkRef.current === token) return;
+    handledLinkRef.current = token;
+
+    if (memoryParam) {
+      const id = Number(memoryParam);
+      let isFromList = fromSearchParam;
+      try {
+        if (sessionStorage.getItem("fcl-gs-return-memory-list") === "1") {
+          isFromList = true;
+        }
+      } catch {}
+
+      try {
+        const currentUrl = new URL(window.location.href);
+        if (currentUrl.searchParams.has("fromSearch")) {
+          currentUrl.searchParams.delete("fromSearch");
+          window.history.replaceState(
+            window.history.state,
+            "",
+            currentUrl.pathname + currentUrl.search + currentUrl.hash
+          );
+        }
+      } catch {}
+
+      openMemoryById(id, isFromList);
+      return;
+    }
+
+    if (queryParam) {
+      setSelectedCategory("All");
+      setSelectedSeriesName(null);
+      setSearchQuery(queryParam);
+      setMobileReaderOpen(false);
+      setPcOpen(false);
+      window.setTimeout(scrollToContent, 150);
       return;
     }
 
     if (categoryParam) {
+      setSearchQuery("");
+      setSelectedItemKey(null);
+      setReadingProgress(0);
+      setVisibleCount(LIST_PAGE_SIZE);
       const exists = categoryParam === "All" || categories.includes(categoryParam);
       setSelectedCategory(exists ? categoryParam : "All");
       setSelectedSeriesName(null);
@@ -1374,13 +1430,37 @@ function MemoriesPageInner() {
     loading,
     memoryParam,
     categoryParam,
+    queryParam,
+    fromSearchParam,
     stampParam,
-    memories,
-    seriesData,
-    seriesGroups,
     categories,
+    openMemoryById,
     scrollToContent,
   ]);
+
+  // Allow GlobalSearch Memories List Popup to open another story immediately when already on /memories
+  useEffect(() => {
+    const onOpenMemory = (event: Event) => {
+      const detail = (event as CustomEvent<{ memoryId?: number; fromSearch?: boolean }>).detail;
+      if (detail?.memoryId == null) return;
+      openMemoryById(Number(detail.memoryId), !!detail.fromSearch);
+    };
+    window.addEventListener("fcl-open-memory", onOpenMemory);
+    return () => window.removeEventListener("fcl-open-memory", onOpenMemory);
+  }, [openMemoryById]);
+
+  // Browser / Phone Back button returns cleanly to the GlobalSearch Memories List Popup
+  useEffect(() => {
+    if (!fromSearchList) return;
+    const onPopState = () => {
+      setMobileReaderOpen(false);
+      setPcOpen(false);
+      setFromSearchList(false);
+      window.dispatchEvent(new CustomEvent("fcl-reopen-search-memory-list"));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [fromSearchList]);
 
   useEffect(() => {
     if (!pendingTarget) return;
@@ -1459,6 +1539,7 @@ function MemoriesPageInner() {
       openSeries(target.seriesName);
       return;
     }
+    setFromSearchList(false);
     setSelectedItemKey(key);
     setReadingProgress(0);
     setMobileReaderOpen(true);
@@ -1504,19 +1585,31 @@ function MemoriesPageInner() {
     resetSelection();
   };
 
+  const closeMobileReader = useCallback(() => {
+    const shouldReopen = fromSearchList;
+    setMobileReaderOpen(false);
+    setFromSearchList(false);
+    if (shouldReopen) {
+      if (window.history.state && (window.history.state as { fclMemoryFromSearch?: boolean }).fclMemoryFromSearch) {
+        window.history.replaceState({}, "");
+      }
+      window.dispatchEvent(new CustomEvent("fcl-reopen-search-memory-list"));
+    }
+  }, [fromSearchList]);
+
   useEffect(() => {
     if (!mobileReaderOpen && !pcOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileReaderOpen(false);
+      if (event.key === "Escape" && mobileReaderOpen) closeMobileReader();
     };
     window.addEventListener("keydown", handleEscape);
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleEscape);
     };
-  }, [mobileReaderOpen, pcOpen]);
+  }, [mobileReaderOpen, pcOpen, closeMobileReader]);
 
   useEffect(() => {
     return () => {
@@ -1530,12 +1623,23 @@ function MemoriesPageInner() {
 
   // Desktop handlers
   const openPcItem = (key: string, rect: ShelfRect | null) => {
+    setFromSearchList(false);
     setSelectedItemKey(key);
     setReadingProgress(0);
     setPcRect(rect);
     setPcOpen(true);
   };
-  const closePc = useCallback(() => setPcOpen(false), []);
+  const closePc = useCallback(() => {
+    const shouldReopen = fromSearchList;
+    setPcOpen(false);
+    setFromSearchList(false);
+    if (shouldReopen) {
+      if (window.history.state && (window.history.state as { fclMemoryFromSearch?: boolean }).fclMemoryFromSearch) {
+        window.history.replaceState({}, "");
+      }
+      window.dispatchEvent(new CustomEvent("fcl-reopen-search-memory-list"));
+    }
+  }, [fromSearchList]);
   const changeFont = useCallback(
     (delta: number) => setFontSize((p) => Math.max(13, Math.min(22, p + delta))),
     []
@@ -1612,6 +1716,7 @@ function MemoriesPageInner() {
           onFontChange={changeFont}
           copiedKey={copiedKey}
           onCopy={handleCopy}
+          fromSearchList={fromSearchList}
         />
       ) : (
         <>
@@ -1976,7 +2081,8 @@ function MemoriesPageInner() {
                           onCopy={handleCopy}
                           onProgress={updateProgress}
                           mobileOpen={mobileReaderOpen}
-                          onMobileClose={() => setMobileReaderOpen(false)}
+                          onMobileClose={closeMobileReader}
+                          fromSearchList={fromSearchList}
                         />
                       )}
                     </div>
@@ -2002,7 +2108,7 @@ function MemoriesPageInner() {
         </>
       )}
 
-
+      <SearchMemoryListHost isDark={isDark} />
     </div>
   );
 }
@@ -4635,6 +4741,8 @@ const READER_COPY_STYLES = `
 .fcl-memory-book-page .mem-reader-text-label {flex-wrap:wrap;gap:6px;letter-spacing:0;}
 .fcl-memory-book-page .mem-reader-text-label > span {margin-left:auto;}
 @media(max-width:359px){.fcl-memory-book-page .mem-content-copy {padding:5px 7px;font-size:10px;}.fcl-memory-book-page .mem-reader-intro .fcl-reader-actions {gap:5px;}}
+.fcl-reader-search-back {display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 11px;border:1px solid rgba(245,158,11,.55);border-radius:10px;background:rgba(245,158,11,.16);color:#fbbf24;font-size:11.5px;font-weight:900;white-space:nowrap;flex-shrink:0;}
+.fcl-memory-light .fcl-reader-search-back {background:#fef3c7;border-color:#d97706;color:#92400e;}
 `;
 
 const PAGE_STYLES = MEMORY_BOOK_STYLES + SPEECH_STYLES + STADIUM_MOBILE_STYLES + MINI_SHELF_STYLES + MOBILE_BOOK_OPENING_STYLES + READER_HERITAGE_STYLES + READER_COPY_STYLES;
