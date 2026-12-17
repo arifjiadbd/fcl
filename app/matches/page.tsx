@@ -26,8 +26,24 @@ interface MatchItem {
   category: string;
   summary: string;
   link: string;
-  format?: string; // Manual archive format (Google Sheet)
+  format?: string; // Manual archive format (Google Sheet Column H)
+  event?: string; // Series / Tournament Event name (Google Sheet Column I)
   rawDateVal?: number | string;
+}
+
+interface EventGroup {
+  key: string;
+  kind: "series" | "tournament";
+  name: string;
+  homePost: MatchItem | null;
+  matches: MatchItem[];
+  latestDate: string;
+  latestTimestamp: number;
+  year: string;
+  month: string;
+  hvmCount: number;
+  eomCount: number;
+  replayCount: number;
 }
 
 type CatKey =
@@ -35,6 +51,7 @@ type CatKey =
   | "series"
   | "friendly"
   | "test"
+  | "home"
   | "other";
 
 /* ================================================================
@@ -50,6 +67,7 @@ const SIDE_LABEL: Record<string, string> = {
   series: "Series",
   friendly: "Friendlies",
   test: "Test Matches",
+  home: "Home Posts",
 };
 
 const TILE_LABEL: Record<string, string> = {
@@ -58,6 +76,7 @@ const TILE_LABEL: Record<string, string> = {
   series: "Series",
   friendly: "Friendlies",
   test: "Test",
+  home: "Home Posts",
 };
 
 const TAG_LABEL: Record<string, string> = {
@@ -65,6 +84,7 @@ const TAG_LABEL: Record<string, string> = {
   series: "Series",
   friendly: "Friendly",
   test: "Test",
+  home: "Home Post",
   other: "Match",
 };
 
@@ -147,6 +167,17 @@ const CATEGORIES = [
     short: "Test",
     icon: "🛡️",
     color: "#f43f5e",
+  },
+] as const;
+
+const SIDEBAR_CATEGORIES = [
+  ...CATEGORIES,
+  {
+    key: "home",
+    label: "Home Posts",
+    short: "Home Posts",
+    icon: "📌",
+    color: "#a855f7",
   },
 ] as const;
 
@@ -1110,6 +1141,154 @@ function isEomMatch(match: MatchItem, resolveNick: NickResolverFn): boolean {
   return eomTagsOf(match, resolveNick).length > 0;
 }
 
+function isHomePost(match: MatchItem): boolean {
+  const cat = (match.category || "").toLowerCase();
+  if (/\bhome\b/.test(cat)) return true;
+  const styleKey = getCategoryStyle(match.category).key;
+  if ((styleKey === "series" || styleKey === "tournament") && teamScoresOf(match).length === 0 && !getReplay(match)) {
+    return true;
+  }
+  return false;
+}
+
+function normalizeEventKey(name: string): string {
+  return (name || "")
+    .toLowerCase()
+    .replace(/[\s–—-]+/g, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function eventNameOf(match: MatchItem): string {
+  const ev = (match.event || "").trim();
+  if (ev) return ev;
+  if (isHomePost(match)) return (match.title || "").trim();
+  return "";
+}
+
+function homeExcerptOf(match: MatchItem, maxLen = 135): string {
+  const lines = (match.summary || "")
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((l) => l.replace(/[*#_]/g, "").trim())
+    .filter((l) => l.length > 3 && !/^https?:\/\//i.test(l));
+  const joined = lines.slice(0, 3).join(" · ").replace(/\s+/g, " ").trim();
+  if (joined.length <= maxLen) return joined;
+  return `${joined.slice(0, maxLen).trim()}…`;
+}
+
+function EventFolderCard({
+  group,
+  index,
+  onOpen,
+}: {
+  group: EventGroup;
+  index: number;
+  onOpen: (group: EventGroup) => void;
+}) {
+  const isTour = group.kind === "tournament";
+  const accent = isTour ? "#f59e0b" : "#1877F2";
+  const icon = isTour ? "🏆" : "⚡";
+  const label = isTour ? "Tournament" : "Series";
+  const fakeMatchForDate = group.matches[0] || group.homePost || ({
+    id: 0,
+    date: group.latestDate,
+    year: group.year,
+    month: group.month,
+    title: group.name,
+    category: label,
+    summary: "",
+    link: "",
+  } as MatchItem);
+  const latestMatch = group.matches[0];
+  const previewText = latestMatch
+    ? `Latest: ${latestMatch.title}`
+    : group.homePost
+    ? homeExcerptOf(group.homePost, 120)
+    : "";
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(group)}
+      className="mx-card mx-folder-card group"
+      style={
+        {
+          "--accent": accent,
+          animationDelay: `${Math.min(index, 11) * 55}ms`,
+        } as React.CSSProperties
+      }
+    >
+      <div className="mx-card-top">
+        <DateBox match={fakeMatchForDate} size="sm" />
+
+        <div className="relative z-10 min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="mx-dot" />
+              <span
+                className="truncate text-[11px] font-extrabold"
+                style={{ color: accent }}
+              >
+                {label} Hub
+              </span>
+            </div>
+
+            <div className="mx-card-actions flex shrink-0 items-center gap-1.5">
+              <span
+                className="mx-tag hidden sm:inline-flex"
+                style={{
+                  color: accent,
+                  borderColor: `${accent}66`,
+                  backgroundColor: `${accent}1f`,
+                }}
+              >
+                {icon} {label}
+              </span>
+              <span className="mx-go">›</span>
+            </div>
+          </div>
+
+          <h3 className="mt-1 line-clamp-2 break-words text-[14.5px] font-black leading-snug text-white sm:text-[15.5px]">
+            {group.name}
+          </h3>
+        </div>
+      </div>
+
+      <div className="relative z-10 w-full min-w-0 space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {group.matches.length > 0 ? (
+            <span className="mx-folder-count-chip">
+              🏏 {group.matches.length} {group.matches.length === 1 ? "Match" : "Matches"}
+            </span>
+          ) : (
+            <span className="mx-home-chip">📌 Home Post Only</span>
+          )}
+          {group.homePost && group.matches.length > 0 && (
+            <span className="mx-home-chip">📌 Home Post</span>
+          )}
+          {group.replayCount > 0 && (
+            <span className="match-replay-chip">▶ {group.replayCount} Highlights</span>
+          )}
+          {group.hvmCount > 0 && (
+            <span className="match-hvm-chip">🔥 {group.hvmCount} HVM</span>
+          )}
+          {group.eomCount > 0 && (
+            <span className="mx-eom-lead">🌟 {group.eomCount} EOM</span>
+          )}
+        </div>
+
+        {previewText && (
+          <p className="truncate text-[11px] font-semibold text-slate-300/90" title={previewText}>
+            {previewText}
+          </p>
+        )}
+      </div>
+    </button>
+  );
+}
+
 function MatchMeta({match, resolveNick}: {match: MatchItem; resolveNick: NickResolverFn}) {
   const {format, duration, result} = matchMeta(match);
   const displayFormat = match.format?.trim() ? formatKeyOf(match) : format;
@@ -1155,8 +1334,9 @@ function MatchMeta({match, resolveNick}: {match: MatchItem; resolveNick: NickRes
       )}
 
       {/* Primary Match Info Row */}
-      {(displayFormat || duration || replay || hvm) && (
+      {(displayFormat || duration || replay || hvm || isHomePost(match)) && (
         <div className="flex flex-wrap items-center gap-1.5">
+          {isHomePost(match) && <span className="mx-home-chip" title="Official Series / Tournament Home Post">📌 Home Post</span>}
           {displayFormat && <span className="match-meta-chip">🏏 {displayFormat}</span>}
           {duration && <span className="match-meta-chip">◷ {duration}</span>}
           {replay && <span className="match-replay-chip" title="Virtual replay available">▶ Highlights</span>}
@@ -1184,13 +1364,18 @@ function MatchCard({
   index,
   onOpen,
   resolveNick,
+  onOpenEvent,
+  hideEventChip = false,
 }: {
   match: MatchItem;
   index: number;
   onOpen: (match: MatchItem) => void;
   resolveNick: NickResolverFn;
+  onOpenEvent?: (match: MatchItem) => void;
+  hideEventChip?: boolean;
 }) {
   const style = getCategoryStyle(match.category);
+  const eventLabel = !hideEventChip && !isHomePost(match) ? (match.event || "").trim() : "";
 
   return (
     <button
@@ -1237,6 +1422,32 @@ function MatchCard({
           <h3 className="mt-1 line-clamp-2 break-words text-[14.5px] font-black leading-snug text-white sm:text-[15.5px]">
             {match.title}
           </h3>
+
+          {eventLabel && (
+            <div className="mt-1 flex items-center">
+              <span
+                role={onOpenEvent ? "button" : undefined}
+                tabIndex={onOpenEvent ? 0 : undefined}
+                onClick={(e) => {
+                  if (!onOpenEvent) return;
+                  e.stopPropagation();
+                  onOpenEvent(match);
+                }}
+                onKeyDown={(e) => {
+                  if (!onOpenEvent) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onOpenEvent(match);
+                  }
+                }}
+                className="mx-event-pill"
+                title={`Open ${eventLabel}`}
+              >
+                📁 <span className="truncate">{eventLabel}</span>
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1257,12 +1468,16 @@ function MatchModal({
   onOpenHighlights,
   resolveNick,
   fromSearchList = false,
+  eventGroup = null,
+  onOpenEventHub,
 }: {
   match: MatchItem;
   onClose: () => void;
   onOpenHighlights: (replay: ReplayMatch) => void;
   resolveNick: NickResolverFn;
   fromSearchList?: boolean;
+  eventGroup?: EventGroup | null;
+  onOpenEventHub?: (group: EventGroup) => void;
 }) {
   const style = getCategoryStyle(match.category);
 
@@ -1442,6 +1657,29 @@ function MatchModal({
 
         <div className="shrink-0 px-5 pb-3 sm:px-8">
           <h2 id="match-modal-title" className="match-heading text-xl font-black leading-tight sm:text-2xl">{match.title}</h2>
+          {eventGroup && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {onOpenEventHub && (
+                <button
+                  type="button"
+                  onClick={() => onOpenEventHub(eventGroup)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/15 px-2.5 py-1 text-[11px] font-extrabold text-sky-300 transition hover:bg-sky-500 hover:text-white"
+                >
+                  📁 {eventGroup.name} ({eventGroup.matches.length} Matches) ↗
+                </button>
+              )}
+              {!isHomePost(match) && eventGroup.homePost?.link && (
+                <a
+                  href={eventGroup.homePost.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-purple-400/40 bg-purple-500/15 px-2.5 py-1 text-[11px] font-extrabold text-purple-200 transition hover:bg-purple-500 hover:text-white"
+                >
+                  📌 Series Home Post ↗
+                </a>
+              )}
+            </div>
+          )}
           <MatchMeta match={match} resolveNick={resolveNick} />
           {(match.link || replay || match.summary?.trim()) && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {match.link && <a href={match.link} target="_blank" rel="noopener noreferrer" className="match-action match-facebook-btn">↗ Facebook Post</a>}
@@ -1554,6 +1792,8 @@ export default function MatchesPage() {
 
   const [selectedCategory, setSelectedCategory] =
     useState<string>("all");
+  const [selectedEventKey, setSelectedEventKey] =
+    useState<string | null>(null);
 
   const [selectedYear, setSelectedYear] =
     useState("All");
@@ -1737,6 +1977,7 @@ export default function MatchesPage() {
     selectedResult,
     replayOnly,
     sortBy,
+    selectedEventKey,
   ]);
 
   /* ================================================================
@@ -1862,30 +2103,143 @@ export default function MatchesPage() {
   }, [matches]);
 
   /* ================================================================
+     SERIES & TOURNAMENT EVENT GROUPS
+  ================================================================ */
+
+  const { allEventGroups, eventGroupByMatchId, ungroupedEventMatches } = useMemo(() => {
+    const map = new Map<string, EventGroup>();
+    const byMatchId = new Map<number, EventGroup>();
+    const ungrouped: MatchItem[] = [];
+
+    for (const match of matches) {
+      const catKey = getCategoryStyle(match.category).key;
+      if (catKey !== "series" && catKey !== "tournament") continue;
+      const evName = eventNameOf(match);
+      if (!evName) {
+        ungrouped.push(match);
+        continue;
+      }
+      const normKey = normalizeEventKey(evName);
+      const groupKey = `${catKey}:${normKey}`;
+      const ts = parseMatchDate(match.date, match.year);
+
+      let group = map.get(groupKey);
+      if (!group) {
+        group = {
+          key: groupKey,
+          kind: catKey,
+          name: evName,
+          homePost: null,
+          matches: [],
+          latestDate: match.date,
+          latestTimestamp: ts,
+          year: match.year,
+          month: match.month,
+          hvmCount: 0,
+          eomCount: 0,
+          replayCount: 0,
+        };
+        map.set(groupKey, group);
+      }
+
+      if (isHomePost(match)) {
+        if (!group.homePost) group.homePost = match;
+        if (match.event?.trim()) group.name = match.event.trim();
+        else if (match.title?.trim()) group.name = match.title.trim();
+      } else {
+        group.matches.push(match);
+        if (isHvmMatch(match)) group.hvmCount += 1;
+        if (isEomMatch(match, resolveNick)) group.eomCount += 1;
+        if (getReplay(match)) group.replayCount += 1;
+      }
+
+      if (ts > group.latestTimestamp) {
+        group.latestTimestamp = ts;
+        group.latestDate = match.date;
+        group.year = match.year;
+        group.month = match.month;
+      }
+    }
+
+    const groups = Array.from(map.values());
+    for (const g of groups) {
+      g.matches.sort((a, b) => parseMatchDate(b.date, b.year) - parseMatchDate(a.date, a.year));
+      if (g.homePost) byMatchId.set(g.homePost.id, g);
+      for (const m of g.matches) byMatchId.set(m.id, g);
+    }
+
+    return {
+      allEventGroups: groups,
+      eventGroupByMatchId: byMatchId,
+      ungroupedEventMatches: ungrouped,
+    };
+  }, [matches, resolveNick]);
+
+  const activeEventGroup = useMemo(
+    () => (selectedEventKey ? allEventGroups.find((g) => g.key === selectedEventKey) ?? null : null),
+    [allEventGroups, selectedEventKey]
+  );
+
+  const selectCategory = useCallback((catKey: string) => {
+    setSelectedCategory(catKey);
+    setSelectedEventKey(null);
+  }, []);
+
+  const openEventHub = useCallback((group: EventGroup) => {
+    setSelectedCategory(group.kind);
+    setSelectedEventKey(group.key);
+    setSelectedMatch(null);
+    setFromSearchList(false);
+    setPage(1);
+    setShowAll(false);
+  }, []);
+
+  const openEventForMatch = useCallback((match: MatchItem) => {
+    const group = eventGroupByMatchId.get(match.id);
+    if (group) openEventHub(group);
+  }, [eventGroupByMatchId, openEventHub]);
+
+  const isEventFolderView =
+    (selectedCategory === "series" || selectedCategory === "tournament") &&
+    !activeEventGroup &&
+    (sortBy === "newest" || sortBy === "oldest" || sortBy === "title") &&
+    !replayOnly &&
+    selectedFormat === "All" &&
+    selectedResult === "All";
+
+  /* ================================================================
      CATEGORY COUNTS
   ================================================================ */
 
   const counts = useMemo(() => {
+    const seriesGroupsCount = allEventGroups.filter((g) => g.kind === "series").length;
+    const tourGroupsCount = allEventGroups.filter((g) => g.kind === "tournament").length;
+    const ungroupedSeries = ungroupedEventMatches.filter((m) => getCategoryStyle(m.category).key === "series").length;
+    const ungroupedTours = ungroupedEventMatches.filter((m) => getCategoryStyle(m.category).key === "tournament").length;
+
     const result: Record<string, number> = {
-      all: matches.length,
-      tournament: 0,
-      series: 0,
+      all: 0,
+      tournament: tourGroupsCount + ungroupedTours,
+      series: seriesGroupsCount + ungroupedSeries,
       friendly: 0,
       test: 0,
+      home: 0,
     };
 
     matches.forEach((match) => {
-      const key = getCategoryStyle(
-        match.category
-      ).key;
-
-      if (key !== "other") {
+      if (isHomePost(match)) {
+        result.home += 1;
+        return;
+      }
+      result.all += 1;
+      const key = getCategoryStyle(match.category).key;
+      if (key === "friendly" || key === "test") {
         result[key] += 1;
       }
     });
 
     return result;
-  }, [matches]);
+  }, [matches, allEventGroups, ungroupedEventMatches]);
 
   /* ================================================================
      LATEST MATCH
@@ -1893,15 +2247,11 @@ export default function MatchesPage() {
 
   const latestLabel = useMemo(() => {
     let best: MatchItem | null = null;
-
     let bestTimestamp = 0;
 
     matches.forEach((match) => {
-      const timestamp = parseMatchDate(
-        match.date,
-        match.year
-      );
-
+      if (isHomePost(match)) return;
+      const timestamp = parseMatchDate(match.date, match.year);
       if (timestamp > bestTimestamp) {
         bestTimestamp = timestamp;
         best = match;
@@ -1909,26 +2259,71 @@ export default function MatchesPage() {
     });
 
     const latest = best as MatchItem | null;
-
-    return latest
-      ? formatExcelDate(latest.date)
-      : "";
+    return latest ? formatExcelDate(latest.date) : "";
   }, [matches]);
+
+  /* ================================================================
+     FILTERED EVENT FOLDERS (Series / Tournaments Step 1)
+  ================================================================ */
+
+  const filteredEventGroups = useMemo(() => {
+    if (!isEventFolderView) return [];
+    const query = searchQuery.toLowerCase().trim();
+
+    const list = allEventGroups.filter((g) => {
+      if (g.kind !== selectedCategory) return false;
+
+      const allItems = [...g.matches, ...(g.homePost ? [g.homePost] : [])];
+      const yearMatches =
+        selectedYear === "All" ||
+        g.year === selectedYear ||
+        allItems.some((m) => m.year === selectedYear);
+
+      const monthMatches =
+        selectedMonth === "All" ||
+        (g.month || "").toLowerCase() === selectedMonth.toLowerCase() ||
+        allItems.some((m) => (m.month || "").toLowerCase() === selectedMonth.toLowerCase());
+
+      const searchMatches =
+        !query ||
+        g.name.toLowerCase().includes(query) ||
+        allItems.some(
+          (m) =>
+            (m.title || "").toLowerCase().includes(query) ||
+            (m.summary || "").toLowerCase().includes(query)
+        );
+
+      return yearMatches && monthMatches && searchMatches;
+    });
+
+    list.sort((a, b) => {
+      if (sortBy === "oldest") return a.latestTimestamp - b.latestTimestamp;
+      if (sortBy === "title") return a.name.localeCompare(b.name) || b.latestTimestamp - a.latestTimestamp;
+      return b.latestTimestamp - a.latestTimestamp;
+    });
+
+    return list;
+  }, [isEventFolderView, allEventGroups, selectedCategory, selectedYear, selectedMonth, searchQuery, sortBy]);
 
   /* ================================================================
      FILTERED MATCHES
   ================================================================ */
 
   const filteredMatches = useMemo(() => {
-    const query = searchQuery
-      .toLowerCase()
-      .trim();
+    const query = searchQuery.toLowerCase().trim();
 
-    const list = matches.filter((match) => {
+    const pool = activeEventGroup
+      ? activeEventGroup.matches
+      : selectedCategory === "home"
+      ? matches.filter((m) => isHomePost(m))
+      : matches.filter((m) => !isHomePost(m));
+
+    const list = pool.filter((match) => {
       const categoryMatches =
+        !!activeEventGroup ||
         selectedCategory === "all" ||
-        getCategoryStyle(match.category).key ===
-          selectedCategory;
+        selectedCategory === "home" ||
+        getCategoryStyle(match.category).key === selectedCategory;
 
       const yearMatches =
         selectedYear === "All" ||
@@ -1941,12 +2336,9 @@ export default function MatchesPage() {
 
       const searchMatches =
         !query ||
-        (match.title || "")
-          .toLowerCase()
-          .includes(query) ||
-        (match.summary || "")
-          .toLowerCase()
-          .includes(query);
+        (match.title || "").toLowerCase().includes(query) ||
+        (match.summary || "").toLowerCase().includes(query) ||
+        (match.event || "").toLowerCase().includes(query);
 
       const formatMatches =
         selectedFormat === "All" ||
@@ -1989,6 +2381,7 @@ export default function MatchesPage() {
     return list;
   }, [
     matches,
+    activeEventGroup,
     selectedCategory,
     selectedYear,
     selectedMonth,
@@ -2004,9 +2397,11 @@ export default function MatchesPage() {
      PAGINATION
   ================================================================ */
 
+  const activeListLength = isEventFolderView ? filteredEventGroups.length : filteredMatches.length;
+
   const totalPages = Math.max(
     1,
-    Math.ceil(filteredMatches.length / pageSize)
+    Math.ceil(activeListLength / pageSize)
   );
 
   const safePage = Math.min(page, totalPages);
@@ -2022,13 +2417,24 @@ export default function MatchesPage() {
     [filteredMatches, safePage, pageSize, showAll]
   );
 
-  const rangeStart = filteredMatches.length
+  const visibleEventGroups = useMemo(
+    () =>
+      showAll
+        ? filteredEventGroups
+        : filteredEventGroups.slice(
+            (safePage - 1) * pageSize,
+            safePage * pageSize
+          ),
+    [filteredEventGroups, safePage, pageSize, showAll]
+  );
+
+  const rangeStart = activeListLength
     ? (showAll ? 1 : (safePage - 1) * pageSize + 1)
     : 0;
 
   const rangeEnd = showAll
-    ? filteredMatches.length
-    : Math.min(safePage * pageSize, filteredMatches.length);
+    ? activeListLength
+    : Math.min(safePage * pageSize, activeListLength);
 
   /* ================================================================
      ACTIVE FILTERS
@@ -2040,7 +2446,7 @@ export default function MatchesPage() {
   }[] = [];
 
   if (selectedCategory !== "all") {
-    const category = CATEGORIES.find(
+    const category = SIDEBAR_CATEGORIES.find(
       (cat) => cat.key === selectedCategory
     );
 
@@ -2048,7 +2454,14 @@ export default function MatchesPage() {
       label: `${category?.icon ?? ""} ${
         category?.short ?? ""
       }`,
-      clear: () => setSelectedCategory("all"),
+      clear: () => selectCategory("all"),
+    });
+  }
+
+  if (activeEventGroup) {
+    activeFilters.push({
+      label: `📁 ${activeEventGroup.name}`,
+      clear: () => setSelectedEventKey(null),
     });
   }
 
@@ -2097,6 +2510,7 @@ export default function MatchesPage() {
 
   const resetAll = () => {
     setSelectedCategory("all");
+    setSelectedEventKey(null);
     setSelectedYear("All");
     setSelectedMonth("All");
     setSearchQuery("");
@@ -3686,6 +4100,151 @@ export default function MatchesPage() {
         }
 
         /* ============================================================
+           V26 — SERIES & TOURNAMENT EVENT HUB + HOME POST BANNER
+        ============================================================ */
+        .mx-event-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          max-width: 100%;
+          border-radius: 7px;
+          padding: 2px 7px;
+          font-size: 10px;
+          font-weight: 800;
+          color: #93c5fd;
+          background: rgba(56, 189, 248, 0.12);
+          border: 1px solid rgba(56, 189, 248, 0.28);
+          cursor: pointer;
+          transition: background 0.2s, border-color 0.2s, color 0.2s;
+        }
+        .mx-event-pill:hover {
+          background: rgba(56, 189, 248, 0.24);
+          border-color: rgba(125, 211, 252, 0.55);
+          color: #ffffff;
+        }
+        .mx-folder-count-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          border-radius: 6px;
+          padding: 3px 7px;
+          font-size: 10px;
+          font-weight: 900;
+          color: #e0f2fe;
+          background: rgba(14, 165, 233, 0.18);
+          border: 1px solid rgba(56, 189, 248, 0.42);
+        }
+        .mx-home-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          border-radius: 6px;
+          padding: 3px 7px;
+          font-size: 10px;
+          font-weight: 900;
+          color: #f3e8ff;
+          background: rgba(168, 85, 247, 0.22);
+          border: 1px solid rgba(192, 132, 252, 0.48);
+        }
+        .mx-hub-bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 10px 12px;
+          border-radius: 14px;
+          border: 1px solid rgba(148, 163, 184, 0.2);
+          background: rgba(15, 23, 42, 0.65);
+        }
+        .mx-hub-back {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          border-radius: 10px;
+          padding: 6px 12px;
+          font-size: 11.5px;
+          font-weight: 900;
+          color: #e0f2fe;
+          background: rgba(24, 119, 242, 0.24);
+          border: 1px solid rgba(96, 165, 250, 0.48);
+          transition: background 0.2s, transform 0.2s;
+        }
+        .mx-hub-back:hover {
+          background: #1877f2;
+          color: #ffffff;
+          transform: translateX(-2px);
+        }
+        .mx-home-banner {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          padding: 14px 16px;
+          border-radius: 16px;
+          border: 1px solid rgba(192, 132, 252, 0.42);
+          background: linear-gradient(135deg, rgba(88, 28, 135, 0.32), rgba(15, 23, 42, 0.88) 65%, rgba(24, 119, 242, 0.18));
+          box-shadow: 0 12px 32px rgba(15, 23, 42, 0.45);
+        }
+        @media (min-width: 640px) {
+          .mx-home-banner {
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+          }
+        }
+        .mx-home-fb-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          border-radius: 11px;
+          padding: 9px 14px;
+          font-size: 11.5px;
+          font-weight: 900;
+          color: #ffffff;
+          background: linear-gradient(135deg, #3b9bff, #1877f2 60%, #0f56c4);
+          border: 1px solid rgba(147, 197, 253, 0.45);
+          box-shadow: 0 8px 20px rgba(24, 119, 242, 0.35);
+          text-decoration: none;
+          white-space: nowrap;
+          transition: transform 0.2s, filter 0.2s;
+        }
+        .mx-home-fb-btn:hover {
+          transform: translateY(-1px);
+          filter: brightness(1.08);
+        }
+        .mx-home-detail-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          border-radius: 11px;
+          padding: 8px 14px;
+          font-size: 11.5px;
+          font-weight: 850;
+          color: #f3e8ff;
+          background: rgba(168, 85, 247, 0.2);
+          border: 1px solid rgba(192, 132, 252, 0.45);
+          white-space: nowrap;
+          transition: background 0.2s, color 0.2s;
+        }
+        .mx-home-detail-btn:hover {
+          background: rgba(168, 85, 247, 0.38);
+          color: #ffffff;
+        }
+        @media (max-width: 640px) {
+          .match-root .mx-records-grid .mx-event-pill {
+            font-size: 8px;
+            padding: 1.5px 5px;
+          }
+          .match-root .mx-records-grid .mx-folder-count-chip,
+          .match-root .mx-records-grid .mx-home-chip {
+            font-size: 8px;
+            padding: 2px 5px;
+          }
+        }
+
+        /* ============================================================
            PERFORMANCE — no live blur, no always-running paint animations
         ============================================================ */
         .mx-glass, .mx-tile { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
@@ -3749,7 +4308,7 @@ export default function MatchesPage() {
                 category={category}
                 count={loading ? 0 : counts[category.key] ?? 0}
                 active={selectedCategory === category.key}
-                onClick={() => setSelectedCategory(category.key)}
+                onClick={() => selectCategory(category.key)}
               />
             ))}
           </div>
@@ -3775,11 +4334,11 @@ export default function MatchesPage() {
             </div>
 
             <nav className="mx-category-grid hidden grid-cols-2 gap-2 pb-1 lg:flex lg:flex-col lg:gap-1.5 lg:overflow-visible lg:pb-0">
-              {CATEGORIES.map((category) => (
+              {SIDEBAR_CATEGORIES.map((category) => (
                 <button
                   key={category.key}
                   type="button"
-                  onClick={() => setSelectedCategory(category.key)}
+                  onClick={() => selectCategory(category.key)}
                   aria-pressed={selectedCategory === category.key}
                   className={`mx-cat ${
                     selectedCategory === category.key
@@ -3897,6 +4456,16 @@ export default function MatchesPage() {
 
                 <button
                   type="button"
+                  aria-pressed={selectedCategory === "home"}
+                  onClick={() => selectCategory(selectedCategory === "home" ? "all" : "home")}
+                  className="mx-toggle lg:hidden"
+                >
+                  <span className="mx-toggle-dot" />
+                  📌 Home Posts ({loading ? 0 : counts.home ?? 0})
+                </button>
+
+                <button
+                  type="button"
                   onClick={resetAll}
                   disabled={!hasFilters}
                   className="mx-green-btn disabled:cursor-default disabled:opacity-60"
@@ -3917,7 +4486,15 @@ export default function MatchesPage() {
                 </span>
 
                 <h2 className="text-lg font-black text-white sm:text-xl">
-                  Match Records{" "}
+                  {activeEventGroup
+                    ? activeEventGroup.name
+                    : isEventFolderView
+                    ? selectedCategory === "tournament"
+                      ? "Tournaments"
+                      : "Series"
+                    : selectedCategory === "home"
+                    ? "Home Posts"
+                    : "Match Records"}{" "}
                   <span className="text-sm font-bold text-slate-300">
                     ({periodLabel})
                   </span>
@@ -3983,31 +4560,217 @@ export default function MatchesPage() {
                   🔄 Try Again
                 </button>
               </div>
-            ) : filteredMatches.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-sky-400/20 bg-sky-400/5 px-5 py-12 text-center">
-                <div className="mb-4 text-4xl">📭</div>
+            ) : isEventFolderView ? (
+              filteredEventGroups.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-2xl border border-sky-400/20 bg-sky-400/5 px-5 py-12 text-center">
+                  <div className="mb-4 text-4xl">📭</div>
+                  <h3 className="text-lg font-black text-white">
+                    No {selectedCategory === "tournament" ? "Tournaments" : "Series"} Found
+                  </h3>
+                  <p className="mt-2 max-w-md text-xs leading-6 text-slate-300">
+                    আপনার নির্বাচিত ফিল্টার অনুযায়ী কোনো {selectedCategory === "tournament" ? "টুর্নামেন্ট" : "সিরিজ"} পাওয়া যায়নি।
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resetAll}
+                    className="mx-green-btn mt-5 !w-auto px-6"
+                  >
+                    ✕ Clear All Filters
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className={showAll ? "mx-scroll" : ""}>
+                    <div
+                      className={`mx-records-layout grid gap-3 ${
+                        viewMode === "grid" ? "mx-records-grid md:grid-cols-2" : "mx-records-list"
+                      }`}
+                    >
+                      {visibleEventGroups.map((group, index) => (
+                        <EventFolderCard
+                          key={group.key}
+                          group={group}
+                          index={index}
+                          onOpen={openEventHub}
+                        />
+                      ))}
+                    </div>
+                  </div>
 
-                <h3 className="text-lg font-black text-white">
-                  No Match Records Found
-                </h3>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-[11px] font-semibold text-slate-300">
+                      Showing{" "}
+                      <span className="font-black text-white">
+                        {rangeStart}–{rangeEnd}
+                      </span>{" "}
+                      of{" "}
+                      <span className="font-black text-white">
+                        {filteredEventGroups.length}
+                      </span>{" "}
+                      {selectedCategory === "tournament" ? "tournaments" : "series"}
+                    </p>
 
-                <p className="mt-2 max-w-md text-xs leading-6 text-slate-300">
-                  আপনার নির্বাচিত ফিল্টার অথবা সার্চ অনুযায়ী
-                  কোনো ম্যাচ রেকর্ড পাওয়া যায়নি। অন্য
-                  ক্যাটাগরি, বছর বা মাস নির্বাচন করে আবার
-                  চেষ্টা করুন।
-                </p>
+                    {!showAll && totalPages > 1 && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          className="mx-pg"
+                          disabled={safePage === 1}
+                          onClick={() => setPage(safePage - 1)}
+                          aria-label="Previous page"
+                        >
+                          ‹
+                        </button>
 
-                <button
-                  type="button"
-                  onClick={resetAll}
-                  className="mx-green-btn mt-5 !w-auto px-6"
-                >
-                  ✕ Clear All Filters
-                </button>
-              </div>
+                        {pageList(safePage, totalPages).map(
+                          (item, index) =>
+                            item === "…" ? (
+                              <span key={`gap-ev-${index}`} className="px-1 text-slate-400">…</span>
+                            ) : (
+                              <button
+                                key={item}
+                                type="button"
+                                onClick={() => setPage(item)}
+                                aria-current={item === safePage ? "page" : undefined}
+                                className={`mx-pg ${item === safePage ? "mx-pg-active" : ""}`}
+                              >
+                                {item}
+                              </button>
+                            )
+                        )}
+
+                        <button
+                          type="button"
+                          className="mx-pg"
+                          disabled={safePage === totalPages}
+                          onClick={() => setPage(safePage + 1)}
+                          aria-label="Next page"
+                        >
+                          ›
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {totalPages > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAll((value) => !value)}
+                      className="mx-viewall mt-3"
+                    >
+                      <span>{selectedCategory === "tournament" ? "🏆" : "⚡"}</span>
+                      {showAll
+                        ? "Show Less"
+                        : `View All ${selectedCategory === "tournament" ? "Tournaments" : "Series"} (${filteredEventGroups.length})`}
+                      <span className="arrow">{showAll ? "↑" : "→"}</span>
+                    </button>
+                  )}
+                </>
+              )
             ) : (
               <>
+                {/* Dedicated Event Hub Header + Pinned Official Home Post Banner */}
+                {activeEventGroup && (
+                  <div className="mx-hub-wrap mb-4 space-y-3">
+                    <div className="mx-hub-bar">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedEventKey(null)}
+                        className="mx-hub-back"
+                      >
+                        ← {activeEventGroup.kind === "tournament" ? "All Tournaments" : "All Series"}
+                      </button>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="mx-folder-count-chip">
+                          🏏 {activeEventGroup.matches.length} {activeEventGroup.matches.length === 1 ? "Match" : "Matches"}
+                        </span>
+                        {activeEventGroup.replayCount > 0 && (
+                          <span className="match-replay-chip">▶ {activeEventGroup.replayCount} Highlights</span>
+                        )}
+                        {activeEventGroup.hvmCount > 0 && (
+                          <span className="match-hvm-chip">🔥 {activeEventGroup.hvmCount} HVM</span>
+                        )}
+                        {activeEventGroup.eomCount > 0 && (
+                          <span className="mx-eom-lead">🌟 {activeEventGroup.eomCount} EOM</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {activeEventGroup.homePost && (
+                      <div className="mx-home-banner">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="mx-home-chip">📌 OFFICIAL HOME POST</span>
+                            {activeEventGroup.homePost.date && (
+                              <span className="text-[10.5px] font-bold text-slate-300">
+                                📅 {formatExcelDate(activeEventGroup.homePost.date)}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="mt-1.5 text-sm font-black text-white sm:text-base">
+                            {activeEventGroup.homePost.title}
+                          </h3>
+                          <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-300">
+                            {homeExcerptOf(activeEventGroup.homePost, 180) ||
+                              "এই সিরিজ/টুর্নামেন্টের ফিকচার, পয়েন্ট টেবিল, প্লেয়ার পারফরম্যান্স ও অ্যাওয়ার্ডস লিংক।"}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-stretch">
+                          {activeEventGroup.homePost.link && (
+                            <a
+                              href={activeEventGroup.homePost.link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mx-home-fb-btn"
+                            >
+                              ↗ Facebook Home Post
+                            </a>
+                          )}
+                          {activeEventGroup.homePost.summary?.trim() && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedMatch(activeEventGroup.homePost)}
+                              className="mx-home-detail-btn"
+                            >
+                              📖 View Home Post
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {filteredMatches.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-sky-400/20 bg-sky-400/5 px-5 py-10 text-center">
+                    <div className="mb-3 text-3xl">{activeEventGroup ? "📋" : "📭"}</div>
+
+                    <h3 className="text-base font-black text-white sm:text-lg">
+                      {activeEventGroup && activeEventGroup.matches.length === 0
+                        ? "এখনো আলাদা ম্যাচ সামারি যোগ করা হয়নি"
+                        : "No Match Records Found"}
+                    </h3>
+
+                    <p className="mt-1.5 max-w-md text-xs leading-6 text-slate-300">
+                      {activeEventGroup && activeEventGroup.matches.length === 0
+                        ? "এই সিরিজ/টুর্নামেন্টের সব তথ্য, ফিকচার ও ম্যাচ লিংক উপরের Official Home Post-এ পাবেন। পরবর্তীতে প্রতিটি ম্যাচের সামারি যোগ করলে সেগুলো এখানে দেখাবে।"
+                        : "আপনার নির্বাচিত ফিল্টার অথবা সার্চ অনুযায়ী কোনো ম্যাচ রেকর্ড পাওয়া যায়নি। অন্য ক্যাটাগরি, বছর বা মাস নির্বাচন করে আবার চেষ্টা করুন।"}
+                    </p>
+
+                    {!(activeEventGroup && activeEventGroup.matches.length === 0) && (
+                      <button
+                        type="button"
+                        onClick={resetAll}
+                        className="mx-green-btn mt-5 !w-auto px-6"
+                      >
+                        ✕ Clear All Filters
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <>
                 <div className={showAll ? "mx-scroll" : ""}>
                   <div
                     className={`mx-records-layout grid gap-3 ${
@@ -4021,6 +4784,8 @@ export default function MatchesPage() {
                         index={index}
                         onOpen={setSelectedMatch}
                         resolveNick={resolveNick}
+                        onOpenEvent={openEventForMatch}
+                        hideEventChip={!!activeEventGroup}
                       />
                     ))}
                   </div>
@@ -4036,7 +4801,7 @@ export default function MatchesPage() {
                     <span className="font-black text-white">
                       {filteredMatches.length}
                     </span>{" "}
-                    matches
+                    {selectedCategory === "home" ? "home posts" : "matches"}
                   </p>
 
                   {!showAll && totalPages > 1 && (
@@ -4107,6 +4872,8 @@ export default function MatchesPage() {
                     </span>
                   </button>
                 )}
+                  </>
+                )}
               </>
             )}
           </section>
@@ -4125,6 +4892,8 @@ export default function MatchesPage() {
           onOpenHighlights={openHighlights}
           resolveNick={resolveNick}
           fromSearchList={fromSearchList}
+          eventGroup={eventGroupByMatchId.get(selectedMatch.id) ?? null}
+          onOpenEventHub={openEventHub}
         />
       )}
       {activeReplay && (

@@ -154,12 +154,13 @@ export default function SuperAdminHub() {
     matchTitle: '',
     category: 'Friendly Match', // ডিফল্ট ফিক্সড ক্যাটাগরি
     format: '', // Blank = automatic detection
+    event: '', // Series / Tournament Event name (Column I)
     summary: '',
     link: ''
   });
 
   const categoriesList = ["স্মৃতিচারণ (Memories / Nostalgia)", "গান (Song)", "কবিতা (Poem)", "গল্প (Story)", "কৌতুক (Humor)"];
-  const matchCategoriesList = ["Friendly Match", "Tournament", "Series", "Test Match", "Special Match"];
+  const matchCategoriesList = ["Friendly Match", "Series Match", "Series Home", "Tournament Match", "Tournament Home", "Test Match", "Special Match"];
 
   useEffect(() => {
     if (isAuthenticated && selectedForm !== 'newspaper') {
@@ -201,11 +202,31 @@ export default function SuperAdminHub() {
     return matchFormatOptions.find(f => f.toLowerCase() === v.toLowerCase()) || v;
   };
 
+  const matchEventOptions = selectedForm === 'fcl_matches'
+    ? Array.from(new Set(
+        existingRecords.flatMap(r => {
+          const ev = String(r.Event ?? r.event ?? '').trim();
+          const cat = String(r.Category ?? r.category ?? '').toLowerCase();
+          const title = String(r['Match Title'] ?? r.matchTitle ?? '').trim();
+          const vals = [];
+          if (ev) vals.push(ev);
+          if ((cat.includes('home') || cat === 'series' || cat === 'tournament') && title) vals.push(title);
+          return vals;
+        }).filter(v => v && v.toLowerCase() !== 'all')
+      ))
+    : [];
+
+  const normalizeEventName = (value) => {
+    const v = String(value || '').trim().replace(/\s+/g, ' ');
+    return matchEventOptions.find(ev => ev.toLowerCase() === v.toLowerCase()) || v;
+  };
+
   // 🌟 ফিল্টার করা রেকর্ডস (সার্চ কুয়েরির জন্য)
   const filteredRecords = existingRecords.filter((rec) => {
     const titleText = rec['title'] || rec['Performance Title'] || rec['Match Title'] || rec['Full Name'] || rec['name'] || rec['PLAYERS'] || rec['matchTitle'] || '';
-    const authorText = rec['author'] || rec['Player Name'] || rec['Tournament'] || rec['summary'] || '';
-    const combined = `${titleText} (${authorText})`.toLowerCase();
+    const authorText = rec['author'] || rec['Player Name'] || rec['Tournament'] || rec['event'] || rec['Event'] || rec['category'] || rec['summary'] || '';
+    const dateText = formatDateDisplay(rec['date'] || rec['Date'] || '');
+    const combined = `${dateText} ${titleText} (${authorText})`.toLowerCase();
     return combined.includes(searchQuery.toLowerCase());
   });
 
@@ -316,6 +337,7 @@ export default function SuperAdminHub() {
           matchTitle: record['matchTitle'] || '',
           category: record['category'] || matchCategoriesList[0],
           format: String(record.Format ?? record.format ?? record['Match Format'] ?? '').trim(),
+          event: String(record.Event ?? record.event ?? '').trim(),
           summary: record['summary'] || '',
           link: record['link'] || ''
         });
@@ -333,7 +355,7 @@ export default function SuperAdminHub() {
     setFclTourData({
       sheetType: 'Tournaments', 'Name': '', 'PLAYERS': '', 'TOURNAMENT': '', 'Team Name Of The Player': '', 'M': '', 'RUN': '', 'W': '', 'IN': '', 'NO': '', "4's": '', "6's": '', 'Hat-Trick': '', 'MOM': '', 'CPOM/SAPOM': '', 'MOT/CPOT': '', 'Cham/RU': '', 'TOURNAMENT TIME (Month-Year)': '', 'TOP SCORER': '', 'TOP WICKET': ''
     });
-    setFclMatchesData({ date: '', year: '', month: '', matchTitle: '', category: matchCategoriesList[0], format: '', summary: '', link: '' });
+    setFclMatchesData({ date: '', year: '', month: '', matchTitle: '', category: matchCategoriesList[0], format: '', event: '', summary: '', link: '' });
   };
 
   const getTargetUrl = () => {
@@ -353,8 +375,14 @@ export default function SuperAdminHub() {
     const bodyData = { ...payload, action: mode, rowIndex: selectedRowIndex };
     if (selectedForm === 'fcl_matches') {
       bodyData.format = normalizeManualFormat(payload.format);
+      bodyData.event = normalizeEventName(payload.event);
       if (bodyData.format.toLowerCase() === 'all' || /^[=+@-]/.test(bodyData.format)) {
         setMessage('এই Format নামটি গ্রহণযোগ্য নয়। অন্য নাম লিখুন।');
+        setLoading(false);
+        return;
+      }
+      if (bodyData.event.length > 160 || bodyData.event.toLowerCase() === 'all' || /^[=+@-]/.test(bodyData.event)) {
+        setMessage('এই Event নামটি গ্রহণযোগ্য নয়। অন্য নাম লিখুন (সর্বোচ্চ ১৬০ অক্ষর)।');
         setLoading(false);
         return;
       }
@@ -368,8 +396,8 @@ export default function SuperAdminHub() {
         body: JSON.stringify(bodyData),
       });
 
-      // no-cors returns an opaque response; confirm the saved format by reading it back.
-      if (selectedForm === 'fcl_matches' && (bodyData.format || mode === 'edit')) {
+      // no-cors returns an opaque response; confirm the saved format & event by reading it back.
+      if (selectedForm === 'fcl_matches' && (bodyData.format || bodyData.event || mode === 'edit')) {
         const previousRows = new Set(existingRecords.map(r => String(r.rowIndex)));
         let confirmed = false;
         for (let attempt = 0; attempt < 4; attempt++) {
@@ -380,6 +408,7 @@ export default function SuperAdminHub() {
               (mode === 'edit' ? String(r.rowIndex) === String(selectedRowIndex) : !previousRows.has(String(r.rowIndex))) &&
               r.title === String(payload.matchTitle).trim() &&
               String(r.format || '').trim() === bodyData.format &&
+              String(r.event || '').trim() === bodyData.event &&
               String(r.summary || '').trim() === String(payload.summary || '').trim()
             );
           } catch { /* retry read-back */ }
@@ -697,7 +726,10 @@ export default function SuperAdminHub() {
               let displayLabel = `Record #${existingRecords.length - i}`;
               if (selectedForm === 'fcl_matches') {
                 const datePart = dateVal ? `📅 [${dateVal}${yearVal ? `, ${yearVal}` : ''}]` : '';
-                displayLabel = `${datePart} - ${titleVal}`;
+                const evVal = String(rec['event'] || rec['Event'] || '').trim();
+                const catVal = String(rec['category'] || rec['Category'] || '').trim();
+                const extraTag = [catVal, evVal].filter(Boolean).join(' · ');
+                displayLabel = `${datePart} - ${titleVal}${extraTag ? ` [${extraTag}]` : ''}`;
               } else if (selectedForm === 'fcl_overall') {
                 const fullName = rec['Full Name'] || rec['name'] || '';
                 const nickName = rec['FCL Player Nick Name'] || rec['nickName'] || '';
@@ -903,11 +935,44 @@ export default function SuperAdminHub() {
                 required
                 style={{ width: '100%', padding: '10px', background: '#fff', color: '#000', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box' }}
               >
+                {fclMatchesData.category && !matchCategoriesList.includes(fclMatchesData.category) && (
+                  <option value={fclMatchesData.category}>{fclMatchesData.category}</option>
+                )}
                 {matchCategoriesList.map((cat, idx) => (
                   <option key={idx} value={cat}>{cat}</option>
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* 🏆 Event / Series / Tournament Grouping (Column I) */}
+          <div style={{ padding: '12px', border: '1px solid #fde68a', borderRadius: '8px', background: '#fffbeb' }}>
+            <label htmlFor="archive-event" style={{ display: 'block', marginBottom: '6px', fontWeight: '700', fontSize: '13px', color: '#92400e' }}>🏆 Event / Series / Tournament Name (Column I)</label>
+            <select
+              aria-label="Choose existing event or series"
+              value={matchEventOptions.includes(fclMatchesData.event) ? fclMatchesData.event : ''}
+              onChange={e => setFclMatchesData(prev => ({ ...prev, event: e.target.value }))}
+              style={{ width: '100%', padding: '10px', background: '#fff', color: '#000', border: '1px solid #cbd5e1', borderRadius: '6px', marginBottom: '8px' }}
+            >
+              <option value="">— কোনো Event নেই / নতুন নাম নিচে লিখুন —</option>
+              {matchEventOptions.map(ev => <option key={ev} value={ev}>{ev}</option>)}
+            </select>
+            <input
+              id="archive-event"
+              type="text"
+              maxLength={160}
+              placeholder="যেমন: FCL Birthday Special Series 2026 (October Month)"
+              value={fclMatchesData.event}
+              onChange={e => setFclMatchesData(prev => ({ ...prev, event: e.target.value }))}
+              style={{ width: '100%', padding: '10px', background: '#fff', color: '#000', border: '1px solid #cbd5e1', borderRadius: '6px', boxSizing: 'border-box', fontSize: '15px' }}
+            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '8px', flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => setFclMatchesData(prev => ({ ...prev, event: '' }))} style={{ color: '#b45309', fontSize: '12px', fontWeight: 'bold', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>↺ Clear Event</button>
+              {fclMatchesData.matchTitle && /home/i.test(fclMatchesData.category) && !fclMatchesData.event && (
+                <button type="button" onClick={() => setFclMatchesData(prev => ({ ...prev, event: prev.matchTitle.trim() }))} style={{ color: '#1d4ed8', fontSize: '12px', fontWeight: 'bold', background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>✨ Use Match Title as Event</button>
+              )}
+            </div>
+            <p style={{ margin: '8px 0 0', fontSize: '12px', color: '#78350f' }}>Series Match / Tournament Match এবং ওই সিরিজের Home Post-এ একই Event নাম দিন—তাহলে ম্যাচ ডিরেক্টরিতে অটোমেটিক একই ফোল্ডারে গ্রুপ হবে। Friendly বা Test Match-এ ফাঁকা রাখুন।</p>
           </div>
 
           <div style={{ padding: '12px', border: '1px solid #bfdbfe', borderRadius: '8px', background: '#eff6ff' }}>

@@ -45,6 +45,8 @@ interface Entry {
   epNo?: number;
   rawPlayer?: any;
   rawMatch?: any;
+  event?: string;
+  isHomePost?: boolean;
   rawMemory?: any;
   memoryId?: number;
   author?: string;
@@ -114,6 +116,8 @@ interface MatchListItem {
   dateLabel: string;
   dateTs: number;
   category: string;
+  event?: string;
+  isHomePost?: boolean;
   scores: MatchTeamLine[];
   result: string;
   perf: MatchPlayerPerf | null;
@@ -779,6 +783,8 @@ function analyzeMatchForSearch(
       dateLabel: shortDate(raw.date) || "",
       dateTs: entry.dateTs || 0,
       category: entry.category || "Match",
+      event: entry.event,
+      isHomePost: entry.isHomePost,
       scores: scores.slice(0, 2),
       result,
       perf,
@@ -796,13 +802,18 @@ function buildMatchBundle(entries: Entry[], query: string): MatchDirectoryBundle
   if (!matchEntries.length) return null;
 
   const player = resolveQueryPlayer(meaningful.join(" "), cachedAllPlayers);
-  const items: MatchListItem[] = [];
+  const realItems: MatchListItem[] = [];
+  const homeItems: MatchListItem[] = [];
 
   for (const e of matchEntries) {
+    if (player && e.isHomePost) continue;
     const { matched, item } = analyzeMatchForSearch(e, meaningful.join(" "), player);
-    if (matched) items.push(item);
+    if (!matched) continue;
+    if (e.isHomePost) homeItems.push(item);
+    else realItems.push(item);
   }
 
+  const items = realItems.length > 0 ? realItems : homeItems;
   if (!items.length) return null;
 
   items.sort((a, b) => b.dateTs - a.dateTs);
@@ -1189,21 +1200,30 @@ function loadIndex(): Promise<Entry[]> {
 
     toArray(matches, "matches").forEach((m: any) => {
       if (!m || !m.title) return;
+      const catStr = String(m.category || "").trim();
+      const evStr = String(m.event || m.Event || "").trim();
+      const sumStr = String(m.summary || "");
+      const hasScoreLine = /\d{1,3}\s*\/\s*\d{1,2}\s*\(\s*\d{1,2}\.\d/i.test(sumStr);
+      const isHome =
+        /\bhome\b/i.test(catStr) ||
+        (/\b(?:series|tournament)\b/i.test(catStr) && !hasScoreLine);
       out.push(
         mk({
           key: `match-${m.id}`,
           kind: "match",
           title: String(m.title),
-          sub: [m.category, shortDate(m.date)].filter(Boolean).join(" • "),
-          icon: "🏟️",
+          sub: [evStr || catStr, shortDate(m.date)].filter(Boolean).join(" • "),
+          icon: isHome ? "📌" : "🏟️",
           href: `/matches?match=${encodeURIComponent(String(m.id))}`,
-          titleText: String(m.title),
-          bodyText: String(m.summary || ""),
-          boost: 6,
+          titleText: `${String(m.title)} ${evStr}`,
+          bodyText: sumStr,
+          boost: isHome ? 4 : 6,
           raw: m,
           rawMatch: m,
+          event: evStr || undefined,
+          isHomePost: isHome,
           dateTs: parseMatchTimestamp(m.date, m.year),
-          category: m.category ? String(m.category) : undefined,
+          category: catStr || undefined,
         })
       );
     });
@@ -1654,6 +1674,7 @@ export function SearchMatchListHost({ isDark: fallbackDark = true }: { isDark?: 
       norm(it.title).includes(qf) ||
       norm(it.dateLabel).includes(qf) ||
       norm(it.category).includes(qf) ||
+      norm(it.event || "").includes(qf) ||
       norm(it.result).includes(qf)
     );
   });
@@ -1857,7 +1878,16 @@ export function SearchMatchListHost({ isDark: fallbackDark = true }: { isDark?: 
                       )}
                       {it.category && (
                         <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${t.chip}`}>
-                          {it.category}
+                          {it.isHomePost ? "📌 " : ""}{it.category}
+                        </span>
+                      )}
+                      {it.event && !it.isHomePost && (
+                        <span className={`max-w-[190px] truncate rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${
+                          isDark
+                            ? "border-purple-400/35 bg-purple-500/15 text-purple-200"
+                            : "border-purple-200 bg-purple-50 text-purple-700"
+                        }`}>
+                          📁 {it.event}
                         </span>
                       )}
                     </div>
