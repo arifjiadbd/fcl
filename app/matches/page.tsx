@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import MatchHighlightsModal from "@/components/MatchHighlightsModal";
+import { SearchMatchListHost } from "@/components/GlobalSearch";
 import type { ReplayMatch } from "@/lib/matchReplay";
 import { summaryToReplay } from "@/lib/summaryToReplay";
 
@@ -4139,6 +4140,7 @@ export default function MatchesPage() {
           }}
         />
       )}
+      <SearchMatchListHost isDark={true} />
     </div>
   );
 }

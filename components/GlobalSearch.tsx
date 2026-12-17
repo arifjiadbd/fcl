@@ -1189,6 +1189,518 @@ function runSearch(entries: Entry[], query: string): Hit[] {
   return final;
 }
 
+type MatchListSortKey = "newest" | "runs" | "wickets" | "oldest";
+
+interface SharedMatchListState {
+  bundle: MatchDirectoryBundle | null;
+  visible: boolean;
+  sort: MatchListSortKey;
+  filter: string;
+  scrollTop: number;
+  isDark: boolean;
+  closeDrawer: (() => void) | null;
+}
+
+const sharedMatchList: SharedMatchListState = {
+  bundle: null,
+  visible: false,
+  sort: "newest",
+  filter: "",
+  scrollTop: 0,
+  isDark: true,
+  closeDrawer: null,
+};
+
+const matchListListeners = new Set<() => void>();
+const matchListHosts: number[] = [];
+let nextMatchListHostId = 1;
+let reopenListenerBound = false;
+
+function notifyMatchList() {
+  matchListListeners.forEach((fn) => fn());
+}
+
+function bindReopenListenerOnce() {
+  if (reopenListenerBound || typeof window === "undefined") return;
+  reopenListenerBound = true;
+  window.addEventListener("fcl-reopen-search-match-list", () => {
+    if (!sharedMatchList.bundle) return;
+    sharedMatchList.visible = true;
+    notifyMatchList();
+  });
+}
+
+function openSharedMatchList(
+  bundle: MatchDirectoryBundle,
+  isDark: boolean,
+  closeDrawer?: () => void
+) {
+  sharedMatchList.bundle = bundle;
+  sharedMatchList.visible = true;
+  sharedMatchList.sort = "newest";
+  sharedMatchList.filter = "";
+  sharedMatchList.scrollTop = 0;
+  sharedMatchList.isDark = isDark;
+  sharedMatchList.closeDrawer = closeDrawer ?? null;
+  notifyMatchList();
+}
+
+function closeSharedMatchList(alsoCloseDrawer = true) {
+  const drawerCloser = sharedMatchList.closeDrawer;
+  sharedMatchList.visible = false;
+  sharedMatchList.bundle = null;
+  sharedMatchList.closeDrawer = null;
+  try {
+    sessionStorage.removeItem("fcl-gs-return-list");
+  } catch {
+    /* ignore storage restrictions */
+  }
+  notifyMatchList();
+  if (alsoCloseDrawer && drawerCloser) {
+    drawerCloser();
+  }
+}
+
+export function SearchMatchListHost({ isDark: fallbackDark = true }: { isDark?: boolean }) {
+  const router = useRouter();
+  const hostIdRef = useRef<number>(0);
+  if (hostIdRef.current === 0) {
+    hostIdRef.current = nextMatchListHostId++;
+  }
+  const [mounted, setMounted] = useState(false);
+  const [, forceUpdate] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMounted(true);
+    bindReopenListenerOnce();
+    const id = hostIdRef.current;
+    if (!matchListHosts.includes(id)) matchListHosts.push(id);
+    const onChange = () => forceUpdate((v) => v + 1);
+    matchListListeners.add(onChange);
+    // Sync immediately in case state changed before mount
+    onChange();
+    return () => {
+      matchListListeners.delete(onChange);
+      const idx = matchListHosts.indexOf(id);
+      if (idx !== -1) matchListHosts.splice(idx, 1);
+      // Hand off portal ownership to any remaining mounted host
+      if (matchListHosts.length > 0 && sharedMatchList.visible) {
+        notifyMatchList();
+      }
+    };
+  }, []);
+
+  const isActiveHost = mounted && matchListHosts[0] === hostIdRef.current;
+  const bundle = sharedMatchList.bundle;
+  const visible = sharedMatchList.visible;
+
+  useEffect(() => {
+    if (!isActiveHost || !visible) return;
+    requestAnimationFrame(() => {
+      if (scrollRef.current) {
+        scrollRef.current.scrollTop = sharedMatchList.scrollTop;
+      }
+    });
+  }, [isActiveHost, visible, bundle]);
+
+  useEffect(() => {
+    if (!isActiveHost || !visible) return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeSharedMatchList(true);
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [isActiveHost, visible]);
+
+  const openMatchFromList = useCallback(
+    (item: MatchListItem) => {
+      if (scrollRef.current) {
+        sharedMatchList.scrollTop = scrollRef.current.scrollTop;
+      }
+      const drawerCloser = sharedMatchList.closeDrawer;
+      sharedMatchList.visible = false;
+      sharedMatchList.closeDrawer = null;
+      notifyMatchList();
+
+      if (drawerCloser) {
+        drawerCloser();
+      }
+
+      try {
+        sessionStorage.setItem("fcl-gs-return-list", "1");
+      } catch {
+        /* ignore storage restrictions */
+      }
+
+      const targetUrl = `/matches?match=${encodeURIComponent(item.id)}&fromSearch=1&s=${Date.now()}`;
+      const alreadyOnMatches =
+        typeof window !== "undefined" && window.location.pathname === "/matches";
+
+      if (alreadyOnMatches) {
+        window.dispatchEvent(
+          new CustomEvent("fcl-open-match", {
+            detail: { matchId: item.id, fromSearch: true },
+          })
+        );
+      } else {
+        router.push(targetUrl);
+      }
+    },
+    [router]
+  );
+
+  if (!isActiveHost || !bundle || !visible) return null;
+
+  const isDark = sharedMatchList.isDark ?? fallbackDark;
+  const t = isDark
+    ? {
+        input: "bg-slate-900 border-slate-600 !text-white placeholder:text-slate-400 focus:border-sky-400",
+        sub: "!text-slate-400",
+        chip: "bg-sky-500/15 !text-sky-300 border-sky-500/30",
+        icon: "bg-slate-800 border-slate-700",
+        empty: "!text-slate-400",
+        popupBg: "bg-[#0f172a] border-slate-700 text-white shadow-2xl",
+        detailBox: "border-white/10 bg-white/5",
+        linkBtn: "border-sky-500/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/30",
+        epRow: "border-white/10 bg-white/5 hover:bg-white/10 text-slate-100",
+      }
+    : {
+        input: "bg-slate-50 border-slate-300 !text-slate-900 placeholder:text-slate-500 focus:border-blue-600",
+        sub: "!text-slate-500",
+        chip: "bg-blue-50 !text-blue-700 border-blue-200",
+        icon: "bg-slate-100 border-slate-200",
+        empty: "!text-slate-500",
+        popupBg: "bg-white border-slate-200 text-slate-900 shadow-2xl",
+        detailBox: "border-slate-200 bg-slate-50",
+        linkBtn: "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100",
+        epRow: "border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800",
+      };
+
+  const qf = norm(sharedMatchList.filter);
+  const filtered = bundle.items.filter((it) => {
+    if (!qf) return true;
+    return (
+      norm(it.title).includes(qf) ||
+      norm(it.dateLabel).includes(qf) ||
+      norm(it.category).includes(qf) ||
+      norm(it.result).includes(qf)
+    );
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    if (sharedMatchList.sort === "oldest") return a.dateTs - b.dateTs;
+    if (sharedMatchList.sort === "runs") {
+      return (b.perf?.batted ? b.perf.runs : -1) - (a.perf?.batted ? a.perf.runs : -1) || b.dateTs - a.dateTs;
+    }
+    if (sharedMatchList.sort === "wickets") {
+      const bw = b.perf?.bowled ? b.perf.wickets : -1;
+      const aw = a.perf?.bowled ? a.perf.wickets : -1;
+      return bw - aw || (a.perf?.runsConceded ?? 999) - (b.perf?.runsConceded ?? 999) || b.dateTs - a.dateTs;
+    }
+    return b.dateTs - a.dateTs;
+  });
+
+  return createPortal(
+    <div
+      data-fcl-search
+      role="dialog"
+      aria-modal="true"
+      aria-label="ম্যাচ ডিরেক্টরি সার্চ ফলাফল"
+      className="fixed inset-0 z-[99999] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm animate-in fade-in duration-200 sm:items-center sm:p-4"
+      onClick={() => closeSharedMatchList(true)}
+    >
+      <div
+        className={`relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border sm:rounded-[28px] ${t.popupBg}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Accent Bar */}
+        <div className="h-1 w-full shrink-0 bg-gradient-to-r from-emerald-400 via-sky-500 to-indigo-500" />
+
+        {/* Header */}
+        <div className="shrink-0 border-b border-white/10 px-5 pb-4 pt-5 sm:px-6">
+          <button
+            type="button"
+            aria-label="বন্ধ করুন"
+            onClick={() => closeSharedMatchList(true)}
+            className={`absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-xs font-black transition ${
+              isDark
+                ? "bg-slate-800 text-white hover:bg-rose-500/20 hover:text-rose-300"
+                : "bg-slate-100 text-slate-700 hover:bg-rose-100 hover:text-rose-600"
+            }`}
+          >
+            ✕
+          </button>
+
+          <div className="flex items-center gap-3 pr-10">
+            {bundle.player ? (
+              <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border-2 border-emerald-400/70 shadow-md">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photoPath(bundle.player.photo || bundle.player.photoUrl)}
+                  alt={bundle.player.name}
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = PLACEHOLDER;
+                  }}
+                />
+              </div>
+            ) : (
+              <div
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-2xl ${t.icon}`}
+              >
+                🏟️
+              </div>
+            )}
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black ${
+                    isDark
+                      ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                      : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  🏟️ ম্যাচ ডিরেক্টরি • {bundle.agg.totalMatches}টি ম্যাচ
+                </span>
+                {bundle.player?.nickName && (
+                  <span className="text-[11px] font-bold text-sky-400">
+                    @{bundle.player.nickName}
+                  </span>
+                )}
+              </div>
+              <h3 className="mt-1 truncate text-base font-black sm:text-lg">
+                {bundle.player
+                  ? `${bundle.player.name} — সব ম্যাচ`
+                  : `“${bundle.query}” — সব ম্যাচ`}
+              </h3>
+              <p className={`mt-0.5 text-[11px] font-semibold ${t.sub}`}>
+                আপনি কোন ম্যাচটি দেখতে চান? যেকোনো ম্যাচে ক্লিক করলে সরাসরি ম্যাচ ডিরেক্টরিতে ওপেন হবে।
+              </p>
+            </div>
+          </div>
+
+          {/* Aggregate Performance Bar */}
+          {(bundle.agg.battedMatches > 0 || bundle.agg.bowledMatches > 0) && (
+            <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+                <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট ম্যাচ</span>
+                <span className="text-sm font-black">{bundle.agg.totalMatches}</span>
+              </div>
+              <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+                <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট রান (সেরা)</span>
+                <span className="text-sm font-black text-amber-400">
+                  {bundle.agg.totalRuns}{" "}
+                  <small className="text-[10px] opacity-85">
+                    ({bundle.agg.bestRuns}
+                    {bundle.agg.bestRunsNotOut ? "*" : ""})
+                  </small>
+                </span>
+              </div>
+              <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+                <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট উইকেট (সেরা)</span>
+                <span className="text-sm font-black text-sky-400">
+                  {bundle.agg.totalWickets}{" "}
+                  {bundle.agg.bowledMatches > 0 && (
+                    <small className="text-[10px] opacity-85">
+                      ({bundle.agg.bestWickets}/{bundle.agg.bestBowlRuns})
+                    </small>
+                  )}
+                </span>
+              </div>
+              <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
+                <span className={`block text-[9.5px] font-bold ${t.sub}`}>৫০+ / MOM</span>
+                <span className="text-sm font-black text-emerald-400">
+                  {bundle.agg.fifties} / {bundle.agg.moms}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Quick Sort & Filter Controls */}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {([
+              ["newest", "নতুন আগে"],
+              ...(bundle.agg.battedMatches > 0 ? [["runs", "🏏 সর্বোচ্চ রান"]] : []),
+              ...(bundle.agg.bowledMatches > 0 ? [["wickets", "🎯 সর্বোচ্চ উইকেট"]] : []),
+              ["oldest", "পুরনো আগে"],
+            ] as [MatchListSortKey, string][]).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => {
+                  sharedMatchList.sort = k;
+                  notifyMatchList();
+                }}
+                className={`rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold transition ${
+                  sharedMatchList.sort === k
+                    ? "border-sky-400 bg-sky-500 text-white shadow-sm"
+                    : t.epRow
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+
+            {bundle.items.length > 6 && (
+              <input
+                type="search"
+                value={sharedMatchList.filter}
+                onChange={(e) => {
+                  sharedMatchList.filter = e.target.value;
+                  notifyMatchList();
+                }}
+                placeholder="লিস্টে খুঁজুন…"
+                className={`ml-auto h-7 w-36 rounded-lg border px-2.5 text-[11px] font-semibold outline-none sm:w-44 ${t.input}`}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Scrollable Full Match List */}
+        <div
+          ref={scrollRef}
+          className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6"
+        >
+          {!sorted.length ? (
+            <p className={`py-8 text-center text-xs font-semibold ${t.empty}`}>
+              এই ফিল্টারে কোনো ম্যাচ পাওয়া যায়নি।
+            </p>
+          ) : (
+            sorted.map((it, idx) => (
+              <button
+                key={`${it.id}-${idx}`}
+                type="button"
+                onClick={() => openMatchFromList(it)}
+                className={`group flex w-full flex-col gap-1.5 rounded-2xl border p-3 text-left transition touch-manipulation ${t.epRow}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                      <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 text-sky-400">
+                        #{idx + 1}
+                      </span>
+                      {it.dateLabel && (
+                        <span className={t.sub}>📅 {it.dateLabel}</span>
+                      )}
+                      {it.category && (
+                        <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${t.chip}`}>
+                          {it.category}
+                        </span>
+                      )}
+                    </div>
+                    <h4 className="mt-1 line-clamp-2 text-xs font-black leading-snug sm:text-[13.5px]">
+                      {it.title}
+                    </h4>
+                  </div>
+                  <span className="mt-1 shrink-0 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[10px] font-black text-sky-400 transition group-hover:bg-sky-500 group-hover:text-white">
+                    দেখুন ›
+                  </span>
+                </div>
+
+                {/* Player's Performance in THIS match */}
+                {it.perf && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {it.perf.batted && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-black ${
+                          it.perf.runs >= 50
+                            ? isDark
+                              ? "border-amber-400/50 bg-amber-500/20 text-amber-300"
+                              : "border-amber-400 bg-amber-50 text-amber-800"
+                            : isDark
+                            ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+                            : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        🏏{" "}
+                        {it.perf.inningsScores.length > 1
+                          ? `${it.perf.runs} রান (${it.perf.inningsScores.join(" & ")})`
+                          : `${it.perf.runs}${it.perf.notOut ? "*" : ""} রান${it.perf.balls > 0 ? ` (${it.perf.balls} বল)` : ""}`}
+                      </span>
+                    )}
+                    {it.perf.bowled && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-black ${
+                          it.perf.wickets >= 3 || it.perf.hatTrick
+                            ? isDark
+                              ? "border-purple-400/50 bg-purple-500/20 text-purple-200"
+                              : "border-purple-300 bg-purple-50 text-purple-800"
+                            : isDark
+                            ? "border-sky-400/35 bg-sky-500/15 text-sky-300"
+                            : "border-sky-300 bg-sky-50 text-sky-700"
+                        }`}
+                      >
+                        🎯 {it.perf.wickets} উইকেট / {it.perf.runsConceded} রান ({it.perf.overs} Ov)
+                        {it.perf.hatTrick ? " • 🎩 Hat-trick" : ""}
+                      </span>
+                    )}
+                    {it.perf.isMom && (
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-300">
+                        🏆 MOM
+                      </span>
+                    )}
+                    {it.perf.isCpom && (
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/50 bg-cyan-500/20 px-2 py-0.5 text-[10px] font-black text-cyan-300">
+                        ⭐ CPOM
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Short Score & Result Line */}
+                {(it.scores.length > 0 || it.result) && (
+                  <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-1.5 text-[10.5px] ${isDark ? "border-white/10" : "border-slate-200"}`}>
+                    {it.scores.length > 0 && (
+                      <span className={`font-extrabold ${isDark ? "text-slate-200" : "text-slate-700"}`}>
+                        {it.scores
+                          .map((s) => `${s.short} ${s.score} (${s.overs})`)
+                          .join("  vs  ")}
+                      </span>
+                    )}
+                    {it.result && (
+                      <span className="truncate font-extrabold text-emerald-400">
+                        🏆 {it.result.replace(/!+$/, "")}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 px-5 py-3 sm:px-6">
+          <button
+            type="button"
+            onClick={() => {
+              const q = bundle.query;
+              closeSharedMatchList(true);
+              router.push(`/matches?q=${encodeURIComponent(q)}&s=${Date.now()}`);
+            }}
+            className={`rounded-xl border px-3.5 py-2 text-[11px] font-extrabold transition ${t.linkBtn}`}
+          >
+            🏟️ ম্যাচ ডিরেক্টরি পেজে যান ↗
+          </button>
+          <button
+            type="button"
+            onClick={() => closeSharedMatchList(true)}
+            className="rounded-xl bg-slate-800 px-4 py-2 text-[11px] font-extrabold text-white transition hover:bg-slate-700"
+          >
+            বন্ধ করুন
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 export default function GlobalSearch({
   isDark,
   autoFocus = false,
@@ -1214,12 +1726,6 @@ export default function GlobalSearch({
   const [fullModalPlayer, setFullModalPlayer] = useState<any | null>(null);
 
   const [detailEntry, setDetailEntry] = useState<Entry | null>(null);
-  const [matchListModal, setMatchListModal] = useState<MatchDirectoryBundle | null>(null);
-  const [matchListVisible, setMatchListVisible] = useState(false);
-  const [matchListSort, setMatchListSort] = useState<"newest" | "runs" | "wickets" | "oldest">("newest");
-  const [matchListFilter, setMatchListFilter] = useState("");
-  const matchListScrollRef = useRef<HTMLDivElement>(null);
-  const savedMatchListScroll = useRef(0);
   const [mounted, setMounted] = useState(false);
   const popupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const locateTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -1286,32 +1792,15 @@ export default function GlobalSearch({
   }, []);
 
   useEffect(() => {
-    const onReopenList = () => {
-      setMatchListVisible(true);
-      requestAnimationFrame(() => {
-        if (matchListScrollRef.current) {
-          matchListScrollRef.current.scrollTop = savedMatchListScroll.current;
-        }
-      });
-    };
-    window.addEventListener("fcl-reopen-search-match-list", onReopenList);
-    return () => window.removeEventListener("fcl-reopen-search-match-list", onReopenList);
-  }, []);
-
-  useEffect(() => {
-    if (!detailEntry && !popupPlayer && !matchListVisible) return;
+    if (!detailEntry && !popupPlayer) return;
     const onEsc = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || fullModalPlayer) return;
-      if (matchListVisible) {
-        setMatchListVisible(false);
-        setMatchListModal(null);
-        try { sessionStorage.removeItem("fcl-gs-return-list"); } catch {}
-      } else if (detailEntry) setDetailEntry(null);
+      if (detailEntry) setDetailEntry(null);
       else if (popupPlayer) setPopupPlayer(null);
     };
     window.addEventListener("keydown", onEsc);
     return () => window.removeEventListener("keydown", onEsc);
-  }, [detailEntry, popupPlayer, fullModalPlayer, matchListVisible]);
+  }, [detailEntry, popupPlayer, fullModalPlayer]);
 
   const hits = useMemo(() => runSearch(entries, query), [entries, query]);
 
@@ -1369,53 +1858,17 @@ export default function GlobalSearch({
     [poll]
   );
 
-  const openMatchFromList = useCallback(
-    (item: MatchListItem) => {
-      if (matchListScrollRef.current) {
-        savedMatchListScroll.current = matchListScrollRef.current.scrollTop;
-      }
-      setMatchListVisible(false);
-      if (popupTimer.current) clearTimeout(popupTimer.current);
-      if (locateTimer.current) clearInterval(locateTimer.current);
-      setDetailEntry(null);
-
-      try {
-        sessionStorage.setItem("fcl-gs-return-list", "1");
-      } catch {
-        /* ignore storage restrictions */
-      }
-
-      const targetUrl = `/matches?match=${encodeURIComponent(item.id)}&fromSearch=1&s=${Date.now()}`;
-      const alreadyOnMatches =
-        typeof window !== "undefined" && window.location.pathname === "/matches";
-
-      if (alreadyOnMatches) {
-        window.dispatchEvent(
-          new CustomEvent("fcl-open-match", {
-            detail: { matchId: item.id, fromSearch: true },
-          })
-        );
-      } else {
-        router.push(targetUrl);
-      }
-    },
-    [router]
-  );
-
   const go = useCallback(
     (entry: Entry) => {
       if (entry.matchBundle) {
         setOpen(false);
         setQuery("");
         inputRef.current?.blur();
-        onNavigate?.();
         if (popupTimer.current) clearTimeout(popupTimer.current);
         setDetailEntry(null);
-        savedMatchListScroll.current = 0;
-        setMatchListSort("newest");
-        setMatchListFilter("");
-        setMatchListModal(entry.matchBundle);
-        setMatchListVisible(true);
+        // Do NOT call onNavigate?.() here (that would unmount the mobile search drawer before the popup opens).
+        // Instead store onNavigate so the drawer closes cleanly when picking a match or closing the popup.
+        openSharedMatchList(entry.matchBundle, isDark, onNavigate);
         return;
       }
 
@@ -1445,7 +1898,7 @@ export default function GlobalSearch({
         }, POPUP_DELAY_MS);
       }
     },
-    [router, onNavigate]
+    [router, onNavigate, isDark]
   );
 
   // Navigate to the destination's own search, without opening a second modal.
@@ -1657,14 +2110,17 @@ export default function GlobalSearch({
                   role="option"
                   aria-selected={index === active}
                   onMouseEnter={() => setActive(index)}
-                  className={`flex w-full flex-col gap-1.5 rounded-xl px-2.5 py-2 text-left transition ${
+                  onClick={entry.matchBundle ? () => go(entry) : undefined}
+                  className={`flex w-full flex-col gap-1.5 rounded-xl px-2.5 py-2 text-left transition touch-manipulation ${
+                    entry.matchBundle ? "cursor-pointer" : ""
+                  } ${
                     index === active ? t.rowActive : t.row
                   }`}
                 >
                   <div className="flex w-full items-center gap-3">
                   <div
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-3"
-                    onClick={() => go(entry)}
+                    onClick={entry.matchBundle ? undefined : () => go(entry)}
                   >
                     <span
                       className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border text-base ${t.icon}`}
@@ -1986,341 +2442,7 @@ export default function GlobalSearch({
           document.body
         )}
 
-      {mounted &&
-        matchListModal &&
-        matchListVisible &&
-        createPortal(
-          <div
-            data-fcl-search
-            role="dialog"
-            aria-modal="true"
-            aria-label="ম্যাচ ডিরেক্টরি সার্চ ফলাফল"
-            className="fixed inset-0 z-[99999] flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm animate-in fade-in duration-200 sm:items-center sm:p-4"
-            onClick={() => {
-              setMatchListVisible(false);
-              setMatchListModal(null);
-              try { sessionStorage.removeItem("fcl-gs-return-list"); } catch {}
-            }}
-          >
-            <div
-              className={`relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] border sm:rounded-[28px] ${t.popupBg}`}
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Top Accent Bar */}
-              <div className="h-1 w-full shrink-0 bg-gradient-to-r from-emerald-400 via-sky-500 to-indigo-500" />
-
-              {/* Header */}
-              <div className="shrink-0 border-b border-white/10 px-5 pb-4 pt-5 sm:px-6">
-                <button
-                  type="button"
-                  aria-label="বন্ধ করুন"
-                  onClick={() => {
-                    setMatchListVisible(false);
-                    setMatchListModal(null);
-                    try { sessionStorage.removeItem("fcl-gs-return-list"); } catch {}
-                  }}
-                  className={`absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-xs font-black transition ${
-                    isDark
-                      ? "bg-slate-800 text-white hover:bg-rose-500/20 hover:text-rose-300"
-                      : "bg-slate-100 text-slate-700 hover:bg-rose-100 hover:text-rose-600"
-                  }`}
-                >
-                  ✕
-                </button>
-
-                <div className="flex items-center gap-3 pr-10">
-                  {matchListModal.player ? (
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border-2 border-emerald-400/70 shadow-md">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={photoPath(matchListModal.player.photo || matchListModal.player.photoUrl)}
-                        alt={matchListModal.player.name}
-                        className="h-full w-full object-cover"
-                        onError={(e) => {
-                          e.currentTarget.onerror = null;
-                          e.currentTarget.src = PLACEHOLDER;
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border text-2xl ${t.icon}`}
-                    >
-                      🏟️
-                    </div>
-                  )}
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-black ${
-                          isDark
-                            ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
-                            : "border-emerald-300 bg-emerald-50 text-emerald-700"
-                        }`}
-                      >
-                        🏟️ ম্যাচ ডিরেক্টরি • {matchListModal.agg.totalMatches}টি ম্যাচ
-                      </span>
-                      {matchListModal.player?.nickName && (
-                        <span className="text-[11px] font-bold text-sky-400">
-                          @{matchListModal.player.nickName}
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="mt-1 truncate text-base font-black sm:text-lg">
-                      {matchListModal.player
-                        ? `${matchListModal.player.name} — সব ম্যাচ`
-                        : `“${matchListModal.query}” — সব ম্যাচ`}
-                    </h3>
-                    <p className={`mt-0.5 text-[11px] font-semibold ${t.sub}`}>
-                      আপনি কোন ম্যাচটি দেখতে চান? যেকোনো ম্যাচে ক্লিক করলে সরাসরি ম্যাচ ডিরেক্টরিতে ওপেন হবে।
-                    </p>
-                  </div>
-                </div>
-
-                {/* Aggregate Performance Bar (when player stats exist across matched matches) */}
-                {(matchListModal.agg.battedMatches > 0 || matchListModal.agg.bowledMatches > 0) && (
-                  <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
-                      <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট ম্যাচ</span>
-                      <span className="text-sm font-black">{matchListModal.agg.totalMatches}</span>
-                    </div>
-                    <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
-                      <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট রান (সেরা)</span>
-                      <span className="text-sm font-black text-amber-400">
-                        {matchListModal.agg.totalRuns}{" "}
-                        <small className="text-[10px] opacity-85">
-                          ({matchListModal.agg.bestRuns}
-                          {matchListModal.agg.bestRunsNotOut ? "*" : ""})
-                        </small>
-                      </span>
-                    </div>
-                    <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
-                      <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট উইকেট (সেরা)</span>
-                      <span className="text-sm font-black text-sky-400">
-                        {matchListModal.agg.totalWickets}{" "}
-                        {matchListModal.agg.bowledMatches > 0 && (
-                          <small className="text-[10px] opacity-85">
-                            ({matchListModal.agg.bestWickets}/{matchListModal.agg.bestBowlRuns})
-                          </small>
-                        )}
-                      </span>
-                    </div>
-                    <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
-                      <span className={`block text-[9.5px] font-bold ${t.sub}`}>৫০+ / MOM</span>
-                      <span className="text-sm font-black text-emerald-400">
-                        {matchListModal.agg.fifties} / {matchListModal.agg.moms}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Quick Sort & Filter Controls */}
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  {([
-                    ["newest", "নতুন আগে"],
-                    ...(matchListModal.agg.battedMatches > 0 ? [["runs", "🏏 সর্বোচ্চ রান"]] : []),
-                    ...(matchListModal.agg.bowledMatches > 0 ? [["wickets", "🎯 সর্বোচ্চ উইকেট"]] : []),
-                    ["oldest", "পুরনো আগে"],
-                  ] as [typeof matchListSort, string][]).map(([k, lbl]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => setMatchListSort(k)}
-                      className={`rounded-lg border px-2.5 py-1 text-[10.5px] font-extrabold transition ${
-                        matchListSort === k
-                          ? "border-sky-400 bg-sky-500 text-white shadow-sm"
-                          : t.epRow
-                      }`}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-
-                  {matchListModal.items.length > 6 && (
-                    <input
-                      type="search"
-                      value={matchListFilter}
-                      onChange={(e) => setMatchListFilter(e.target.value)}
-                      placeholder="লিস্টে খুঁজুন…"
-                      className={`ml-auto h-7 w-36 rounded-lg border px-2.5 text-[11px] font-semibold outline-none sm:w-44 ${t.input}`}
-                    />
-                  )}
-                </div>
-              </div>
-
-              {/* Scrollable Full Match List */}
-              <div
-                ref={matchListScrollRef}
-                className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6"
-              >
-                {(() => {
-                  const qf = norm(matchListFilter);
-                  const filtered = matchListModal.items.filter((it) => {
-                    if (!qf) return true;
-                    return (
-                      norm(it.title).includes(qf) ||
-                      norm(it.dateLabel).includes(qf) ||
-                      norm(it.category).includes(qf) ||
-                      norm(it.result).includes(qf)
-                    );
-                  });
-
-                  const sorted = [...filtered].sort((a, b) => {
-                    if (matchListSort === "oldest") return a.dateTs - b.dateTs;
-                    if (matchListSort === "runs") {
-                      return (b.perf?.batted ? b.perf.runs : -1) - (a.perf?.batted ? a.perf.runs : -1) || b.dateTs - a.dateTs;
-                    }
-                    if (matchListSort === "wickets") {
-                      const bw = b.perf?.bowled ? b.perf.wickets : -1;
-                      const aw = a.perf?.bowled ? a.perf.wickets : -1;
-                      return bw - aw || (a.perf?.runsConceded ?? 999) - (b.perf?.runsConceded ?? 999) || b.dateTs - a.dateTs;
-                    }
-                    return b.dateTs - a.dateTs;
-                  });
-
-                  if (!sorted.length) {
-                    return (
-                      <p className={`py-8 text-center text-xs font-semibold ${t.empty}`}>
-                        এই ফিল্টারে কোনো ম্যাচ পাওয়া যায়নি।
-                      </p>
-                    );
-                  }
-
-                  return sorted.map((it, idx) => (
-                    <button
-                      key={`${it.id}-${idx}`}
-                      type="button"
-                      onClick={() => openMatchFromList(it)}
-                      className={`group flex w-full flex-col gap-1.5 rounded-2xl border p-3 text-left transition ${t.epRow}`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                            <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 text-sky-400">
-                              #{idx + 1}
-                            </span>
-                            {it.dateLabel && (
-                              <span className={t.sub}>📅 {it.dateLabel}</span>
-                            )}
-                            {it.category && (
-                              <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${t.chip}`}>
-                                {it.category}
-                              </span>
-                            )}
-                          </div>
-                          <h4 className="mt-1 line-clamp-2 text-xs font-black leading-snug sm:text-[13.5px]">
-                            {it.title}
-                          </h4>
-                        </div>
-                        <span className="mt-1 shrink-0 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[10px] font-black text-sky-400 transition group-hover:bg-sky-500 group-hover:text-white">
-                          দেখুন ›
-                        </span>
-                      </div>
-
-                      {/* Player's Performance in THIS match */}
-                      {it.perf && (
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {it.perf.batted && (
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-black ${
-                                it.perf.runs >= 50
-                                  ? isDark
-                                    ? "border-amber-400/50 bg-amber-500/20 text-amber-300"
-                                    : "border-amber-400 bg-amber-50 text-amber-800"
-                                  : isDark
-                                  ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
-                                  : "border-emerald-300 bg-emerald-50 text-emerald-700"
-                              }`}
-                            >
-                              🏏{" "}
-                              {it.perf.inningsScores.length > 1
-                                ? `${it.perf.runs} রান (${it.perf.inningsScores.join(" & ")})`
-                                : `${it.perf.runs}${it.perf.notOut ? "*" : ""} রান${it.perf.balls > 0 ? ` (${it.perf.balls} বল)` : ""}`}
-                            </span>
-                          )}
-                          {it.perf.bowled && (
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-black ${
-                                it.perf.wickets >= 3 || it.perf.hatTrick
-                                  ? isDark
-                                    ? "border-purple-400/50 bg-purple-500/20 text-purple-200"
-                                    : "border-purple-300 bg-purple-50 text-purple-800"
-                                  : isDark
-                                  ? "border-sky-400/35 bg-sky-500/15 text-sky-300"
-                                  : "border-sky-300 bg-sky-50 text-sky-700"
-                              }`}
-                            >
-                              🎯 {it.perf.wickets} উইকেট / {it.perf.runsConceded} রান ({it.perf.overs} Ov)
-                              {it.perf.hatTrick ? " • 🎩 Hat-trick" : ""}
-                            </span>
-                          )}
-                          {it.perf.isMom && (
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-300">
-                              🏆 MOM
-                            </span>
-                          )}
-                          {it.perf.isCpom && (
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/50 bg-cyan-500/20 px-2 py-0.5 text-[10px] font-black text-cyan-300">
-                              ⭐ CPOM
-                            </span>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Short Score & Result Line */}
-                      {(it.scores.length > 0 || it.result) && (
-                        <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-1.5 text-[10.5px] ${isDark ? "border-white/10" : "border-slate-200"}`}>
-                          {it.scores.length > 0 && (
-                            <span className={`font-extrabold ${isDark ? "text-slate-200" : "text-slate-700"}`}>
-                              {it.scores
-                                .map((s) => `${s.short} ${s.score} (${s.overs})`)
-                                .join("  vs  ")}
-                            </span>
-                          )}
-                          {it.result && (
-                            <span className="truncate font-extrabold text-emerald-400">
-                              🏆 {it.result.replace(/!+$/, "")}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </button>
-                  ));
-                })()}
-              </div>
-
-              {/* Footer */}
-              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-white/10 px-5 py-3 sm:px-6">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const q = matchListModal.query;
-                    setMatchListVisible(false);
-                    setMatchListModal(null);
-                    try { sessionStorage.removeItem("fcl-gs-return-list"); } catch {}
-                    router.push(`/matches?q=${encodeURIComponent(q)}&s=${Date.now()}`);
-                  }}
-                  className={`rounded-xl border px-3.5 py-2 text-[11px] font-extrabold transition ${t.linkBtn}`}
-                >
-                  🏟️ ম্যাচ ডিরেক্টরি পেজে যান ↗
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMatchListVisible(false);
-                    setMatchListModal(null);
-                    try { sessionStorage.removeItem("fcl-gs-return-list"); } catch {}
-                  }}
-                  className="rounded-xl bg-slate-800 px-4 py-2 text-[11px] font-extrabold text-white transition hover:bg-slate-700"
-                >
-                  বন্ধ করুন
-                </button>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      <SearchMatchListHost isDark={isDark} />
     </div>
   );
 }
