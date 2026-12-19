@@ -1001,23 +1001,66 @@ function teamScoresOf(match: MatchItem): TeamScoreSummary[] {
 }
 
 type NickResolverFn = (rawName: string) => { key: string; nick: string };
+type PerfFilterKey =
+  | "All"
+  | "hattrick"
+  | "century"
+  | "fifty"
+  | "maiden"
+  | "wickets3"
+  | "sixes4"
+  | "allround"
+  | "duck3"
+  | "hvm";
+
+const PERF_FILTER_LABEL: Record<PerfFilterKey, string> = {
+  All: "All Performances",
+  hattrick: "🎩 Hat-trick",
+  century: "💯 Century (100+)",
+  fifty: "🏏 Fifty (50+ / Combined)",
+  maiden: "🛡️ Maiden Over",
+  wickets3: "🎯 3+ Wickets (Over / 4+ Match)",
+  sixes4: "💥 Power Hitting (4+ Sixes)",
+  allround: "🌟 All-Rounder (20+ R & 2+ W)",
+  duck3: "🦆 Bowling Collapse (3+ Ducks)",
+  hvm: "🔥 High Voltage (Close Finish)",
+};
+
 interface EomTag {
-  kind: "fifty" | "wickets" | "hattrick";
+  kind: "century" | "fifty" | "wickets" | "hattrick" | "maiden";
   label: string;
 }
 
-function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
+interface MatchPerfAnalysis {
+  tags: EomTag[];
+  hasHatTrick: boolean;
+  hasCentury: boolean;
+  hasFifty: boolean;
+  hasMaiden: boolean;
+  hasThreeWickets: boolean;
+  hasPowerHitting: boolean;
+  hasAllRounder: boolean;
+  hasCollapse: boolean;
+}
+
+function analyzeMatchPerformance(match: MatchItem, resolveNick: NickResolverFn): MatchPerfAnalysis {
   const tags: EomTag[] = [];
 
-  // Aggregate batting & bowling across ALL innings in the match summary (supports 2, 3, or 4 innings)
-  const batMap = new Map<string, { nick: string; totalRuns: number; inningsCount: number; singleFifties: number }>();
-  const bowlMap = new Map<string, { nick: string; totalWickets: number; legalBalls: number; spells: number; hasHatTrick: boolean }>();
+  const batMap = new Map<
+    string,
+    { nick: string; totalRuns: number; maxInningsRuns: number; inningsCount: number; singleFifties: number; singleHundreds: number; totalSixes: number }
+  >();
+  const bowlMap = new Map<
+    string,
+    { nick: string; totalWickets: number; maxSpellWickets: number; legalBalls: number; spells: number; hasHatTrick: boolean; maidens: number }
+  >();
+  let totalDucks = 0;
 
   const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*\(\s*(\d{1,2}\.\d)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
-  const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*\d*\s*\)\s+\d{1,2}\s+\d{1,2}\s*$/;
-  const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+\d{1,3}\s+(\d{1,2})((?:\s*\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
+  const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*(\d*)\s*\)\s+(\d{1,2})\s+(\d{1,2})\s*$/;
+  const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+(\d{1,3})\s+(\d{1,2})((?:\s*\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
 
-  let section: "batting" | "bowling" | "special" | "other" = "other";
+  let section: "batting" | "bowling" | "maidens" | "special" | "other" = "other";
   const lines = (match.summary || "").replace(/\r/g, "").split("\n");
 
   for (const raw of lines) {
@@ -1030,9 +1073,40 @@ function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
     }
     if (/^bowler\b/i.test(line)) { section = "bowling"; continue; }
     if (/^batter\b|^batsman\b/i.test(line)) { section = "batting"; continue; }
+    if (/^maidens?\s*:?/i.test(line)) {
+      section = "maidens";
+      const inline = line.replace(/^maidens?\s*:?\s*/i, "").trim();
+      if (inline) {
+        const mm = inline.match(/^(.+?)\s*[:\-–]\s*(\d+)\s*$/);
+        if (mm) {
+          const { key, nick } = resolveNick(mm[1].trim());
+          if (key) {
+            const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, maxSpellWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false, maidens: 0 };
+            rec.nick = nick;
+            rec.maidens = Math.max(rec.maidens, Number(mm[2]) || 1);
+            bowlMap.set(key, rec);
+          }
+        }
+      }
+      continue;
+    }
     if (/^special\s*performers?\s*:?/i.test(line)) { section = "special"; continue; }
-    if (/^(?:maidens?|fall of wickets|fow|target|results?|mom|cpom|thanks|toss|total)\b/i.test(line)) {
+    if (/^(?:fall of wickets|fow|target|results?|mom|cpom|thanks|toss|total)\b/i.test(line)) {
       section = "other";
+      continue;
+    }
+
+    if (section === "maidens") {
+      const mm = line.match(/^(.+?)\s*[:\-–]\s*(\d+)\s*$/);
+      if (mm) {
+        const { key, nick } = resolveNick(mm[1].trim());
+        if (key) {
+          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, maxSpellWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false, maidens: 0 };
+          rec.nick = nick;
+          rec.maidens = Math.max(rec.maidens, Number(mm[2]) || 1);
+          bowlMap.set(key, rec);
+        }
+      }
       continue;
     }
 
@@ -1041,7 +1115,7 @@ function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
       if (htLine) {
         const { key, nick } = resolveNick(htLine[1].trim());
         if (key) {
-          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false };
+          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, maxSpellWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false, maidens: 0 };
           rec.nick = nick;
           rec.hasHatTrick = true;
           bowlMap.set(key, rec);
@@ -1053,14 +1127,21 @@ function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
     if (section === "batting") {
       const bm = line.match(batterPattern);
       if (bm) {
-        const { key, nick } = resolveNick(bm[1]);
+        const rawBat = bm[1].trim();
+        const notOut = rawBat.endsWith("*");
+        const { key, nick } = resolveNick(rawBat);
         const runs = Number(bm[2]);
+        const sixes = Number(bm[5] || 0);
+        if (runs === 0 && !notOut) totalDucks += 1;
         if (key) {
-          const rec = batMap.get(key) ?? { nick, totalRuns: 0, inningsCount: 0, singleFifties: 0 };
+          const rec = batMap.get(key) ?? { nick, totalRuns: 0, maxInningsRuns: 0, inningsCount: 0, singleFifties: 0, singleHundreds: 0, totalSixes: 0 };
           rec.nick = nick;
           rec.totalRuns += runs;
+          rec.maxInningsRuns = Math.max(rec.maxInningsRuns, runs);
           rec.inningsCount += 1;
+          rec.totalSixes += sixes;
           if (runs >= 50) rec.singleFifties += 1;
+          if (runs >= 100) rec.singleHundreds += 1;
           batMap.set(key, rec);
         }
       }
@@ -1069,16 +1150,20 @@ function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
       if (bwm) {
         const { key, nick } = resolveNick(bwm[1]);
         const [ovWhole, ovBalls] = bwm[2].split(".").map(Number);
-        const wickets = Number(bwm[3]);
-        const remarkStr = bwm[4] || "";
+        const runsConceded = Number(bwm[3]);
+        const wickets = Number(bwm[4]);
+        const remarkStr = bwm[5] || "";
         const isH = /\(\s*(?:h|hat[\s-]*trick)\s*\)/i.test(remarkStr) || /\b(?:h|hat[\s-]*trick)\b/i.test(remarkStr);
+        const isMaiden = (ovWhole || 0) >= 1 && (ovBalls || 0) === 0 && runsConceded === 0;
         if (key) {
-          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false };
+          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, maxSpellWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false, maidens: 0 };
           rec.nick = nick;
           rec.totalWickets += wickets;
+          rec.maxSpellWickets = Math.max(rec.maxSpellWickets, wickets);
           rec.legalBalls += (ovWhole || 0) * 6 + (ovBalls || 0);
           rec.spells += 1;
           if (isH) rec.hasHatTrick = true;
+          if (isMaiden) rec.maidens += ovWhole || 1;
           bowlMap.set(key, rec);
         }
       }
@@ -1091,33 +1176,45 @@ function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
     if (replay) {
       for (const inn of replay.innings) {
         for (const b of inn.batters) {
+          if (b.runs === 0 && b.out !== false) totalDucks += 1;
           const { key, nick } = resolveNick(b.name);
           if (!key) continue;
-          const rec = batMap.get(key) ?? { nick, totalRuns: 0, inningsCount: 0, singleFifties: 0 };
+          const rec = batMap.get(key) ?? { nick, totalRuns: 0, maxInningsRuns: 0, inningsCount: 0, singleFifties: 0, singleHundreds: 0, totalSixes: 0 };
           rec.totalRuns += b.runs;
+          rec.maxInningsRuns = Math.max(rec.maxInningsRuns, b.runs);
           rec.inningsCount += 1;
+          rec.totalSixes += b.sixes || 0;
           if (b.runs >= 50) rec.singleFifties += 1;
+          if (b.runs >= 100) rec.singleHundreds += 1;
           batMap.set(key, rec);
         }
         for (const f of inn.bowlingFigures ?? []) {
           const { key, nick } = resolveNick(f.name);
           if (!key) continue;
           const [ovWhole, ovBalls] = f.overs.split(".").map(Number);
-          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false };
+          const isMaiden = (ovWhole || 0) >= 1 && (ovBalls || 0) === 0 && f.runs === 0;
+          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, maxSpellWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false, maidens: 0 };
           rec.totalWickets += f.wickets;
+          rec.maxSpellWickets = Math.max(rec.maxSpellWickets, f.wickets);
           rec.legalBalls += (ovWhole || 0) * 6 + (ovBalls || 0);
           rec.spells += 1;
           if ((f as { hatTrick?: boolean }).hatTrick || /\b(?:h|hat[\s-]*trick)\b/i.test(f.remark || "")) rec.hasHatTrick = true;
+          if (isMaiden) rec.maidens += ovWhole || 1;
           bowlMap.set(key, rec);
         }
       }
     }
   }
 
-  // 1. 50+ Batting (single innings OR combined across 2/3 innings)
+  // 1. 100+ Century & 50+ Batting (single innings OR combined across 2+ innings)
+  const centuryPlayers: string[] = [];
   const fiftyPlayers: string[] = [];
+  let hasPowerHitting = false;
   for (const rec of batMap.values()) {
-    if (rec.totalRuns >= 50) {
+    if (rec.totalSixes >= 4) hasPowerHitting = true;
+    if (rec.totalRuns >= 100) {
+      centuryPlayers.push(rec.singleHundreds === 0 && rec.inningsCount >= 2 ? `${rec.nick} (${rec.inningsCount})` : rec.nick);
+    } else if (rec.totalRuns >= 50) {
       if (rec.singleFifties >= 2 || (rec.singleFifties === 0 && rec.inningsCount >= 2)) {
         fiftyPlayers.push(`${rec.nick} (${rec.inningsCount})`);
       } else {
@@ -1125,14 +1222,19 @@ function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
       }
     }
   }
+  if (centuryPlayers.length) {
+    tags.push({ kind: "century", label: `100+ (${centuryPlayers.join(", ")})` });
+  }
   if (fiftyPlayers.length) {
     tags.push({ kind: "fifty", label: `50+ (${fiftyPlayers.join(", ")})` });
   }
 
-  // 2. 4W+ / 5W+ Bowling (single over OR across 2+ overs/spells)
+  // 2. 4W+ / 5W+ Bowling & 3W+ spell check
   const fourWicketPlayers: string[] = [];
   let maxWicketsInMatch = 0;
+  let hasThreeWickets = false;
   for (const rec of bowlMap.values()) {
+    if (rec.maxSpellWickets >= 3 || rec.totalWickets >= 4) hasThreeWickets = true;
     if (rec.totalWickets >= 4) {
       maxWicketsInMatch = Math.max(maxWicketsInMatch, rec.totalWickets);
       const oversCount = Math.max(Math.ceil(rec.legalBalls / 6), rec.spells);
@@ -1157,7 +1259,59 @@ function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
     tags.push({ kind: "hattrick", label: `Hat-trick (${hatTrickPlayers.join(", ")})` });
   }
 
-  return tags;
+  // 4. Maiden Over
+  const maidenPlayers: string[] = [];
+  for (const rec of bowlMap.values()) {
+    if (rec.maidens > 0) {
+      maidenPlayers.push(rec.maidens >= 2 ? `${rec.nick} (${rec.maidens}M)` : rec.nick);
+    }
+  }
+  if (maidenPlayers.length) {
+    tags.push({ kind: "maiden", label: `Maiden (${maidenPlayers.join(", ")})` });
+  }
+
+  // 5. All-Rounder (20+ runs AND 2+ wickets by same player)
+  let hasAllRounder = false;
+  for (const [key, bRec] of batMap.entries()) {
+    if (bRec.totalRuns >= 20) {
+      const bwRec = bowlMap.get(key);
+      if (bwRec && bwRec.totalWickets >= 2) {
+        hasAllRounder = true;
+        break;
+      }
+    }
+  }
+
+  return {
+    tags,
+    hasHatTrick: hatTrickPlayers.length > 0,
+    hasCentury: centuryPlayers.length > 0,
+    hasFifty: centuryPlayers.length > 0 || fiftyPlayers.length > 0,
+    hasMaiden: maidenPlayers.length > 0,
+    hasThreeWickets,
+    hasPowerHitting,
+    hasAllRounder,
+    hasCollapse: totalDucks >= 3,
+  };
+}
+
+function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
+  return analyzeMatchPerformance(match, resolveNick).tags;
+}
+
+function matchesPerfFilter(match: MatchItem, perfKey: PerfFilterKey, resolveNick: NickResolverFn): boolean {
+  if (perfKey === "All") return true;
+  if (perfKey === "hvm") return isHvmMatch(match);
+  const a = analyzeMatchPerformance(match, resolveNick);
+  if (perfKey === "hattrick") return a.hasHatTrick;
+  if (perfKey === "century") return a.hasCentury;
+  if (perfKey === "fifty") return a.hasFifty;
+  if (perfKey === "maiden") return a.hasMaiden;
+  if (perfKey === "wickets3") return a.hasThreeWickets;
+  if (perfKey === "sixes4") return a.hasPowerHitting;
+  if (perfKey === "allround") return a.hasAllRounder;
+  if (perfKey === "duck3") return a.hasCollapse;
+  return true;
 }
 
 function isEomMatch(match: MatchItem, resolveNick: NickResolverFn): boolean {
@@ -1402,7 +1556,7 @@ function MatchMeta({match, resolveNick}: {match: MatchItem; resolveNick: NickRes
           <span className="mx-eom-lead">🌟 EOM</span>
           {eom.map((t) => (
             <span key={t.label} className={`mx-eom-chip mx-eom-${t.kind}`}>
-              {t.kind === "fifty" ? "🏏" : t.kind === "wickets" ? "🎯" : "🎩"} {t.label}
+              {t.kind === "century" ? "💯" : t.kind === "fifty" ? "🏏" : t.kind === "wickets" ? "🎯" : t.kind === "maiden" ? "🛡️" : "🎩"} {t.label}
             </span>
           ))}
         </div>
@@ -1880,6 +2034,7 @@ export default function MatchesPage() {
 
   const [selectedFormat, setSelectedFormat] = useState("All");
   const [selectedResult, setSelectedResult] = useState("All");
+  const [selectedPerf, setSelectedPerf] = useState<PerfFilterKey>("All");
   const [replayOnly, setReplayOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortKey>("newest");
 
@@ -2049,6 +2204,7 @@ export default function MatchesPage() {
     searchQuery,
     selectedFormat,
     selectedResult,
+    selectedPerf,
     replayOnly,
     sortBy,
     selectedEventKey,
@@ -2173,7 +2329,33 @@ export default function MatchesPage() {
       const k = formatKeyOf(m);
       counts.set(k, (counts.get(k) || 0) + 1);
     });
-    return ["All", ...Array.from(counts.keys()).sort((a, b) => (counts.get(b)! - counts.get(a)!) || a.localeCompare(b))];
+    const formatRank = (fmt: string): [number, number, string] => {
+      const low = fmt.toLowerCase().trim();
+      if (low === "odi") return [0, 0, low];
+      if (low === "odi+") return [0, 1, low];
+      if (low.startsWith("odi")) return [0, 2, low];
+      if (low === "t20") return [1, 0, low];
+      if (low === "t20+") return [1, 1, low];
+      if (low.startsWith("t20")) return [1, 2, low];
+      if (/^t\d+/.test(low)) {
+        const num = parseInt(low.slice(1), 10) || 0;
+        const plus = low.endsWith("+") ? 1 : 0;
+        return [2, (100 - num) * 2 + plus, low];
+      }
+      if (low === "test" || low.startsWith("test")) return [3, 0, low];
+      if (low === "series") return [4, 0, low];
+      if (low === "tournament") return [4, 1, low];
+      if (low === "not recorded") return [6, 0, low];
+      return [5, 0, low];
+    };
+    const sorted = Array.from(counts.keys()).sort((a, b) => {
+      const ra = formatRank(a);
+      const rb = formatRank(b);
+      if (ra[0] !== rb[0]) return ra[0] - rb[0];
+      if (ra[1] !== rb[1]) return ra[1] - rb[1];
+      return ra[2].localeCompare(rb[2]);
+    });
+    return ["All", ...sorted];
   }, [matches]);
 
   /* ================================================================
@@ -2279,7 +2461,8 @@ export default function MatchesPage() {
     (sortBy === "newest" || sortBy === "oldest" || sortBy === "title") &&
     !replayOnly &&
     selectedFormat === "All" &&
-    selectedResult === "All";
+    selectedResult === "All" &&
+    selectedPerf === "All";
 
   /* ================================================================
      CATEGORY COUNTS
@@ -2422,6 +2605,10 @@ export default function MatchesPage() {
         selectedResult === "All" ||
         resultTypeOf(match) === selectedResult;
 
+      const perfMatches =
+        selectedPerf === "All" ||
+        matchesPerfFilter(match, selectedPerf, resolveNick);
+
       const replayMatches = !replayOnly || !!getReplay(match);
       const hvmMatches = sortBy !== "hvm" || isHvmMatch(match);
       const eomMatches = sortBy !== "eom" || isEomMatch(match, resolveNick);
@@ -2434,6 +2621,7 @@ export default function MatchesPage() {
         searchMatches &&
         formatMatches &&
         resultMatches &&
+        perfMatches &&
         replayMatches &&
         hvmMatches &&
         eomMatches &&
@@ -2462,6 +2650,7 @@ export default function MatchesPage() {
     searchQuery,
     selectedFormat,
     selectedResult,
+    selectedPerf,
     replayOnly,
     sortBy,
     resolveNick,
@@ -2560,6 +2749,9 @@ export default function MatchesPage() {
   if (selectedResult !== "All") {
     activeFilters.push({ label: `🏁 ${selectedResult}`, clear: () => setSelectedResult("All") });
   }
+  if (selectedPerf !== "All") {
+    activeFilters.push({ label: PERF_FILTER_LABEL[selectedPerf], clear: () => setSelectedPerf("All") });
+  }
 
   if (replayOnly) {
     activeFilters.push({ label: "▶ Highlights only", clear: () => setReplayOnly(false) });
@@ -2590,6 +2782,7 @@ export default function MatchesPage() {
     setSearchQuery("");
     setSelectedFormat("All");
     setSelectedResult("All");
+    setSelectedPerf("All");
     setReplayOnly(false);
     setSortBy("newest");
   };
@@ -4083,6 +4276,16 @@ export default function MatchesPage() {
           background: rgba(192, 132, 252, 0.13);
           border-color: rgba(192, 132, 252, 0.34);
         }
+        .mx-eom-chip.mx-eom-maiden {
+          color: #a5f3fc;
+          background: rgba(6, 182, 212, 0.16);
+          border-color: rgba(34, 211, 238, 0.42);
+        }
+        .mx-eom-chip.mx-eom-century {
+          color: #fef08a;
+          background: rgba(234, 179, 8, 0.22);
+          border-color: rgba(250, 204, 21, 0.52);
+        }
 
         /* Desktop list mode: keep scores side-by-side cleanly */
         @media (min-width: 768px) {
@@ -4505,6 +4708,20 @@ export default function MatchesPage() {
                     ))}
                   </select>
                 </div>
+
+                <select
+                  id="match-perf"
+                  aria-label="Filter by performance"
+                  value={selectedPerf}
+                  onChange={(event) => setSelectedPerf(event.target.value as PerfFilterKey)}
+                  className="mx-select w-full rounded-xl px-3 py-2.5 text-xs font-bold outline-none"
+                >
+                  {(Object.keys(PERF_FILTER_LABEL) as PerfFilterKey[]).map((k) => (
+                    <option key={k} value={k}>
+                      {k === "All" ? "⚡ All Performances" : PERF_FILTER_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
 
                 <select
                   id="match-sort"
