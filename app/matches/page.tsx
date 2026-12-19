@@ -780,7 +780,7 @@ function comparePlayerNames(a: string, b: string): number {
   if (hitA === ta.length && hitB === tb.length) return 0.99;
   if (hitA === ta.length || hitB === tb.length) return lastMatch ? 0.96 : 0.91;
   if (hitA >= 2 && hitB >= 2) return lastMatch ? 0.95 : 0.88;
-  if (hitA === 1 && ta.length > 1 && tb.length > 1) return lastMatch ? 0.86 : 0.45 + coverage * 0.25;
+  if (hitA === 1 && ta.length > 1 && tb.length > 1) return lastMatch ? 0.56 : 0.42 + coverage * 0.22;
   if (hitA === 1 && (ta.length === 1 || tb.length === 1)) return 0.90;
   return Math.max(coverage * 0.85, editSim(ta.join(' '), tb.join(' ')) * 0.9);
 }
@@ -817,18 +817,26 @@ function createNickResolver(directory: PlayerDirectoryEntry[]) {
     let nick = cleanRaw;
     let key = queryTokens.join(' ') || translitPlayerName(cleanRaw) || cleanRaw.toLowerCase();
 
+    const genericSurnames = /^(?:khan|ahmed|ahmad|islam|hossain|hossen|hossin|rahman|hasan|hassan|alam|mia|miah|uddin|ali|sheikh|chowdhury|sarkar|sarker|mahmud|karim|খান|আহমেদ|ইসলাম|হোসেন|রহমান|হাসান|আলম|মিয়া|মিয়া|উদ্দিন|আলী|শেখ|চৌধুরী|সরকার)$/i;
+    const pickFallbackNick = (src: string) => {
+      const parts = src.trim().split(/\s+/).filter((w) => !NAME_PREFIXES.has(w.toLowerCase().replace(/\./g, '')));
+      if (!parts.length) return src;
+      const nonGen = parts.filter((w) => !genericSurnames.test(w));
+      const pool = nonGen.length ? nonGen : parts;
+      const chosen = pool[pool.length - 1] || pool[0];
+      return /^[a-z]{2,}$/.test(chosen) ? chosen[0].toUpperCase() + chosen.slice(1) : chosen;
+    };
+
     if (matched) {
       key = translitPlayerName(matched.name) || key;
       const nk = (matched.nickName || '').trim();
-      if (nk && nk !== '—' && Array.from(nk).length > 2) {
+      if (nk && nk !== '—' && Array.from(nk).length >= 2) {
         nick = nk;
       } else if (matched.name && !/[ঀ-৿]/.test(matched.name)) {
-        const parts = matched.name.trim().split(/\s+/).filter((w) => !NAME_PREFIXES.has(w.toLowerCase().replace(/\./g, '')));
-        nick = parts[parts.length - 1] || matched.name;
+        nick = pickFallbackNick(matched.name);
       }
     } else {
-      const parts = cleanRaw.split(/\s+/).filter((w) => !NAME_PREFIXES.has(w.toLowerCase().replace(/\./g, '')));
-      if (parts.length >= 2) nick = parts[parts.length - 1];
+      nick = pickFallbackNick(cleanRaw);
     }
 
     const res = { key, nick };

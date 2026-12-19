@@ -70,10 +70,16 @@ interface MemoryListItem {
   seriesName?: string;
   epNo?: number;
   matchRole: "author" | "title" | "content";
+  matchTier: SearchMatchTier;
+  matchedHint?: string;
 }
+
+type SearchMatchTier = "exact" | "related";
 
 interface MemoryListAgg {
   totalItems: number;
+  exactItems: number;
+  relatedItems: number;
   authoredCount: number;
   regularCount: number;
   seriesEpisodesCount: number;
@@ -121,10 +127,14 @@ interface MatchListItem {
   scores: MatchTeamLine[];
   result: string;
   perf: MatchPlayerPerf | null;
+  matchTier: SearchMatchTier;
+  matchedNames: string[];
 }
 
 interface MatchListAgg {
   totalMatches: number;
+  exactMatches: number;
+  relatedMatches: number;
   battedMatches: number;
   totalRuns: number;
   bestRuns: number;
@@ -431,15 +441,38 @@ const GS_BN_ALIASES: Record<string, string> = {
   "শোভন": "shovon", "সিয়াম": "siyam", "সিয়াম": "siyam", "রাকিবুল": "rakibul", "রাকিব": "rakib",
   "ইসলাম": "islam", "মো": "md", "মোহাম্মদ": "mohammad", "মুহাম্মদ": "mohammad",
   "নাহিদ": "nahid", "সাইফুল্লাহ": "saifullah", "সুস্ময়": "susmoy", "সুস্ময়": "susmoy", "পল": "paul",
-  "জাহিদ": "zaheed", "হাসান": "hasan", "রাইয়ান": "raian", "রাইয়ান": "raian", "জাবির": "jabir",
+  "জাহিদ": "zaheed", "জাহীদ": "zaheed", "হাসান": "hasan", "রাইয়ান": "raian", "রাইয়ান": "raian", "জাবির": "jabir",
   "শাহরিয়ার": "shahriar", "শাহরিয়ার": "shahriar", "খান": "khan", "আসিফ": "asif", "ইকবাল": "iqbal",
-  "সাদরুল": "sadrul", "আনাম": "anam", "কামিল": "kamil", "আহমেদ": "ahmed", "তারেক": "tarek",
+  "সাদরুল": "sadrul", "সদরুল": "sadrul", "আনাম": "anam", "কামিল": "kamil", "আহমেদ": "ahmed", "তারেক": "tarek",
   "প্রিন্স": "prince", "সোহেল": "sohel", "সোহান": "sohan", "সোহাগ": "shohag", "হিটলার": "hetlar",
   "ফয়সাল": "foysal", "ফয়সাল": "foysal", "জুমন": "jumon", "তোফায়েল": "tofayel", "তোফায়েল": "tofayel",
   "সুমন": "sumon", "কামাল": "kamal", "হোসেন": "hossain", "শিশির": "shishir", "জোবায়ের": "zobayer",
   "জোবায়ের": "zobayer", "সৈয়দ": "sayed", "সৈয়দ": "sayed", "আনোয়ার": "anwar", "আনোয়ার": "anwar",
-  "শান্ত": "shanto", "তানভীর": "tanvir", "জাহিন": "jahin", "চৌধুরী": "chowdhury", "খোকন": "khokon",
-  "সানি": "sunny", "সাকিব": "sakib", "মাহবুবুর": "mahabubur", "আকাশ": "akash", "নূর": "nur",
+  "শান্ত": "shanto", "তানভীর": "tanvir", "তানভির": "tanvir", "জাহিন": "jahin", "চৌধুরী": "chowdhury", "খোকন": "khokon",
+  "সানি": "sunny", "সানী": "sunny", "সান্নী": "sunny", "সাকিব": "sakib", "শাকিব": "shakib",
+  "মাহবুবুর": "mahabubur", "মাহবুব": "mahabub", "আকাশ": "akash", "নূর": "nur", "নুর": "nur",
+};
+const GS_EN_CANON: Record<string, string> = {
+  sani: "sunny", sanee: "sunny", sanny: "sunny",
+  zahid: "zaheed", jahid: "zaheed", zahed: "zaheed",
+  ziad: "jiad", ziyaad: "jiad", jiyaad: "jiad",
+  tanmoy: "tonmoy", tanmay: "tonmoy", tonmay: "tonmoy",
+  siam: "siyam", syam: "siyam",
+  faisal: "foysal", faysal: "foysal",
+  tofael: "tofayel", tufayel: "tofayel",
+  rayan: "raian", rayhan: "raihan",
+  sohag: "shohag", shohagh: "shohag",
+  shobhon: "shovon", sovon: "shovon",
+  sushmoy: "susmoy", sushmay: "susmoy",
+  shakib: "sakib", saqib: "sakib", shaqib: "sakib",
+  tanveer: "tanvir",
+  ashiq: "ashik", ashiqur: "ashikur",
+  raqib: "rakib",
+  jobayer: "zobayer", jubayer: "zobayer",
+  syed: "sayed", saiyed: "sayed",
+  santo: "shanto",
+  naheed: "nahid",
+  mahbubur: "mahabubur", mahbub: "mahabub",
 };
 const GS_BN_CONS: Record<string, string> = {
   "ক": "k", "খ": "kh", "গ": "g", "ঘ": "gh", "ঙ": "ng", "চ": "ch", "ছ": "ch", "জ": "j", "ঝ": "jh", "ঞ": "n",
@@ -453,6 +486,10 @@ const GS_BN_VOWS: Record<string, string> = {
   "ং": "ng", "ঃ": "", "ঁ": "n", "়": "",
 };
 const GS_PREFIXES = new Set(["md", "mohammad", "mohammed", "muhammad", "mr", "sk", "sheikh", "dr"]);
+
+function gsCanonToken(token: string): string {
+  return GS_EN_CANON[token] || token;
+}
 
 function gsTranslit(input: unknown): string {
   const cleaned = String(input ?? "")
@@ -469,21 +506,25 @@ function gsTranslit(input: unknown): string {
     .map((word) => {
       const w = word.normalize("NFC");
       if (GS_BN_ALIASES[w]) return GS_BN_ALIASES[w];
-      if (!/[\u0980-\u09ff]/.test(w)) return w;
-      let out = "";
-      const chars = Array.from(w);
-      for (let i = 0; i < chars.length; i++) {
-        const ch = chars[i];
-        const next = chars[i + 1];
-        if (GS_BN_CONS[ch]) {
-          out += GS_BN_CONS[ch];
-          if (next === "্") i++;
-          else if (next && !(next in GS_BN_VOWS)) out += "o";
-        } else {
-          out += GS_BN_VOWS[ch] ?? ch;
+      if (/[\u0980-\u09ff]/.test(w)) {
+        const bnStem = w.replace(/(?:দের|ের|কে|রা|টা|টি|গুলো|গুলা|র|ও|ই)$/, "");
+        if (bnStem.length >= 2 && GS_BN_ALIASES[bnStem]) return GS_BN_ALIASES[bnStem];
+        let out = "";
+        const chars = Array.from(w);
+        for (let i = 0; i < chars.length; i++) {
+          const ch = chars[i];
+          const next = chars[i + 1];
+          if (GS_BN_CONS[ch]) {
+            out += GS_BN_CONS[ch];
+            if (next === "্") i++;
+            else if (next && !(next in GS_BN_VOWS)) out += "o";
+          } else {
+            out += GS_BN_VOWS[ch] ?? ch;
+          }
         }
+        return out.replace(/\u09bc/g, "");
       }
-      return out.replace(/\u09bc/g, "");
+      return w.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     })
     .join(" ")
     .replace(/\s+/g, " ")
@@ -511,22 +552,29 @@ function gsSim(a: string, b: string): number {
   return 1 - row[bb.length] / Math.max(aa.length, bb.length);
 }
 
+function gsTokEq(a: string, b: string): boolean {
+  const ca = gsCanonToken(a);
+  const cb = gsCanonToken(b);
+  if (ca === cb) return true;
+  return ca.length >= 5 && cb.length >= 5 && gsSim(ca, cb) >= 0.84;
+}
+
 function gsNameMatchScore(a: string, b: string): number {
   const xa = gsTranslit(a), xb = gsTranslit(b);
   if (!xa || !xb) return 0;
   if (xa === xb) return 1;
   const ta = gsTokens(a), tb = gsTokens(b);
   if (!ta.length || !tb.length) return gsSim(xa, xb);
-  const hitA = ta.filter((t) => tb.some((u) => u === t || (t.length >= 4 && u.length >= 4 && gsSim(t, u) >= 0.8))).length;
-  const hitB = tb.filter((t) => ta.some((u) => u === t || (t.length >= 4 && u.length >= 4 && gsSim(t, u) >= 0.8))).length;
+  const hitA = ta.filter((t) => tb.some((u) => gsTokEq(t, u))).length;
+  const hitB = tb.filter((t) => ta.some((u) => gsTokEq(t, u))).length;
   const cov = (hitA / ta.length + hitB / tb.length) / 2;
   const lastA = ta[ta.length - 1], lastB = tb[tb.length - 1];
-  const lastMatch = lastA === lastB || (lastA.length >= 4 && lastB.length >= 4 && gsSim(lastA, lastB) >= 0.8);
+  const lastMatch = gsTokEq(lastA, lastB);
   if (hitA === ta.length && hitB === tb.length) return 0.99;
-  if (hitA === ta.length || hitB === tb.length) return lastMatch ? 0.96 : 0.9;
+  if (hitA === ta.length || hitB === tb.length) return lastMatch ? 0.96 : 0.91;
   if (hitA >= 2 && hitB >= 2) return lastMatch ? 0.95 : 0.88;
-  if (hitA === 1 && ta.length > 1 && tb.length > 1) return lastMatch ? 0.86 : 0.44 + cov * 0.24;
-  if (hitA === 1 && (ta.length === 1 || tb.length === 1)) return 0.89;
+  if (hitA === 1 && ta.length > 1 && tb.length > 1) return lastMatch ? 0.72 : 0.42 + cov * 0.24;
+  if (hitA === 1 && (ta.length === 1 || tb.length === 1)) return 0.9;
   return Math.max(cov * 0.84, gsSim(ta.join(" "), tb.join(" ")) * 0.88);
 }
 
@@ -558,6 +606,7 @@ function resolveQueryPlayer(query: string, players: any[]): any | null {
   const qTokens = gsTokens(query);
   if (!qTokens.length) return null;
   const qTrans = gsTranslit(query);
+  const qCanon = gsCanonToken(qTrans);
   let best: any = null;
   let bestScore = 0;
   let secondScore = 0;
@@ -565,8 +614,13 @@ function resolveQueryPlayer(query: string, players: any[]): any | null {
   for (const p of players) {
     if (!p || typeof p.name !== "string") continue;
     const pNick = gsTranslit(p.nickName || "");
+    const pNickCanon = gsCanonToken(pNick);
     let s = Math.max(gsNameMatchScore(query, p.name), gsNameMatchScore(query, p.nickName || ""));
-    if (pNick && pNick.length >= 3 && (qTrans === pNick || qTokens.includes(pNick))) {
+    if (
+      pNickCanon &&
+      pNickCanon.length >= 3 &&
+      (qCanon === pNickCanon || qTokens.some((t) => gsCanonToken(t) === pNickCanon))
+    ) {
       s = Math.max(s, 0.97);
     }
     if (s > bestScore) {
@@ -578,35 +632,173 @@ function resolveQueryPlayer(query: string, players: any[]): any | null {
     }
   }
   if (!best) return null;
-  // Only bind to a specific player if unambiguous or very strong match
   if (bestScore >= 0.88 && (bestScore - secondScore >= 0.05 || secondScore < 0.88)) return best;
   if (bestScore >= 0.78 && bestScore - secondScore >= 0.1) return best;
   return null;
 }
 
-function lineMatchesTarget(
+/**
+ * Classifies whether a scorecard/author line name is an EXACT match for the searched
+ * player/query (including Bangla ↔ English transliteration) or only a RELATED/nearby match
+ * (e.g. "Tanvir Shakib" sharing only the surname with "Sunny Sakib").
+ */
+function classifyLineMatch(
   lineName: string,
   player: any | null,
   query: string
-): boolean {
+): SearchMatchTier | null {
   const cleanLine = lineName.replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi, "").trim();
-  if (!cleanLine) return false;
+  if (!cleanLine) return null;
+
+  const lt = gsTokens(cleanLine);
+  const qt = gsTokens(query);
+  if (!lt.length) return null;
+
+  const lineHasAllQ =
+    qt.length > 0 && qt.every((q) => lt.some((l) => gsTokEq(l, q)));
+
+  if (player) {
+    const pt = gsTokens(String(player.name || ""));
+    const nt = gsTokens(String(player.nickName || ""));
+    const pAll = [...pt, ...nt];
+    const hitLine = lt.filter((l) => pAll.some((p) => gsTokEq(l, p))).length;
+    const hitPlayer = pt.filter((p) => lt.some((l) => gsTokEq(l, p))).length;
+    const conflicts = lt.length - hitLine;
+    const nickExact =
+      nt.length > 0 && nt.every((n) => lt.some((l) => gsTokEq(l, n)));
+
+    // 1. All line tokens belong to this player without conflicting first/last names
+    if (conflicts === 0 && hitLine > 0) {
+      if (hitLine >= 2 || lineHasAllQ || nickExact || (pt.length > 0 && hitPlayer === pt.length)) {
+        return "exact";
+      }
+    }
+    // 2. Every token of the player's full name is present in the line
+    if (pt.length >= 2 && hitPlayer === pt.length) {
+      return "exact";
+    }
+    // 3. The actual searched word(s) appear in the line AND (multi-word query, no conflict, or exact nick)
+    if (lineHasAllQ && (qt.length >= 2 || conflicts === 0 || nickExact)) {
+      return "exact";
+    }
+
+    // RELATED: shares a meaningful token (e.g. surname Sakib/Shakib) or close spelling
+    const sharedMeaningful = lt.some(
+      (l) => l.length >= 4 && pAll.some((p) => gsTokEq(l, p))
+    );
+    if (sharedMeaningful) return "related";
+
+    const fuzzyQuery = qt.some(
+      (q) =>
+        q.length >= 4 &&
+        lt.some((l) => l.length >= 4 && gsSim(gsCanonToken(l), gsCanonToken(q)) >= 0.75)
+    );
+    if (fuzzyQuery) return "related";
+
+    return null;
+  }
+
+  if (lineHasAllQ) return "exact";
+  const lineTrans = gsTranslit(cleanLine);
+  if (qt.length > 0 && qt.every((q) => q.length >= 3 && lineTrans.includes(q))) {
+    return "exact";
+  }
+  const fuzzyNoPlayer = qt.some(
+    (q) =>
+      q.length >= 4 &&
+      lt.some((l) => l.length >= 4 && gsSim(gsCanonToken(l), gsCanonToken(q)) >= 0.75)
+  );
+  if (fuzzyNoPlayer) return "related";
+  return null;
+}
+
+function textWordMatch(transText: string, token: string): boolean {
+  const c = gsCanonToken(token);
+  if (!c) return false;
+  const escaped = c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (new RegExp(`\\b${escaped}\\b`, "i").test(transText)) return true;
+  if (token !== c) {
+    const escRaw = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`\\b${escRaw}\\b`, "i").test(transText)) return true;
+  }
+  return false;
+}
+
+function classifyBodyTextMatch(
+  rawText: string,
+  transText: string,
+  player: any | null,
+  query: string
+): { tier: SearchMatchTier | null; hint?: string } {
+  const nText = norm(rawText);
+  const qNorm = norm(query);
+  const qTokensRaw = qNorm.split(" ").filter((t) => !GENERIC[t] && t.length >= 2);
+  const qTokensTrans = gsTokens(query);
+
+  // 1. Direct query match (raw Bangla/English or transliterated word match)
+  if (qTokensRaw.length > 0 && qTokensRaw.every((t) => nText.includes(t))) {
+    return { tier: "exact" };
+  }
+  if (qTokensTrans.length > 0 && qTokensTrans.every((t) => textWordMatch(transText, t))) {
+    return { tier: "exact" };
+  }
+
+  // 2. Resolved player's full name or exact nickname (in English or Bangla transliteration)
   if (player) {
     const pName = String(player.name || "");
     const pNick = String(player.nickName || "").trim();
-    const sName = gsNameMatchScore(cleanLine, pName);
-    if (sName >= 0.82) return true;
-    const lineTokens = gsTokens(cleanLine);
-    const nickTrans = gsTranslit(pNick);
-    if (nickTrans.length >= 3 && lineTokens.some((t) => t === nickTrans || (t.length >= 4 && gsSim(t, nickTrans) >= 0.85))) {
-      if (sName >= 0.65 || lineTokens.length === 1) return true;
+    const pNameTokens = gsTokens(pName);
+    const pNickTokens = gsTokens(pNick);
+
+    if (pNameTokens.length >= 2 && pNameTokens.every((t) => textWordMatch(transText, t))) {
+      return { tier: "exact" };
     }
-    return false;
+    if (pNickTokens.length > 0 && pNickTokens.every((t) => t.length >= 3 && textWordMatch(transText, t))) {
+      return { tier: "exact" };
+    }
+    if (norm(pName).length >= 4 && nText.includes(norm(pName))) {
+      return { tier: "exact" };
+    }
+    if (
+      norm(pNick).length >= 3 &&
+      new RegExp(`(^|\\s)${norm(pNick).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\s|$)`, "i").test(nText)
+    ) {
+      return { tier: "exact" };
+    }
+
+    // 3. Related: any individual 4+ char surname/part of player's name appears
+    const sharedPart = pNameTokens.find((t) => t.length >= 4 && textWordMatch(transText, t));
+    if (sharedPart) {
+      return { tier: "related", hint: sharedPart };
+    }
   }
-  const qTokens = gsTokens(query);
-  if (!qTokens.length) return false;
-  const lineTrans = gsTranslit(cleanLine);
-  return qTokens.every((t) => t.length >= 3 && lineTrans.includes(t));
+
+  // 4. Related: partial multi-word query match in transliterated body
+  if (qTokensTrans.length > 1 && qTokensTrans.some((t) => t.length >= 4 && textWordMatch(transText, t))) {
+    const hit = qTokensTrans.find((t) => t.length >= 4 && textWordMatch(transText, t));
+    return { tier: "related", hint: hit };
+  }
+
+  return { tier: null };
+}
+
+function emptyPerfBucket() {
+  return {
+    batted: false,
+    totalRuns: 0,
+    totalBalls: 0,
+    lastNotOut: false,
+    inningsScores: [] as string[],
+    bowled: false,
+    totalWickets: 0,
+    totalRunsConceded: 0,
+    totalLegalBalls: 0,
+    hatTrick: false,
+    isMom: false,
+    isCpom: false,
+    mentionedInSquad: false,
+    names: new Set<string>(),
+  };
 }
 
 function analyzeMatchForSearch(
@@ -626,21 +818,10 @@ function analyzeMatchForSearch(
   let result = "";
   let section: "batting" | "bowling" | "squad" | "other" = "other";
 
-  let batted = false;
-  let totalRuns = 0;
-  let totalBalls = 0;
-  let lastNotOut = false;
-  const inningsScores: string[] = [];
+  const exactB = emptyPerfBucket();
+  const relB = emptyPerfBucket();
 
-  let bowled = false;
-  let totalWickets = 0;
-  let totalRunsConceded = 0;
-  let totalLegalBalls = 0;
-  let hatTrick = false;
-
-  let isMom = false;
-  let isCpom = false;
-  let mentionedInSquadOrFow = false;
+  const pickBucket = (tier: SearchMatchTier) => (tier === "exact" ? exactB : relB);
 
   for (const rawLine of lines) {
     const line = rawLine.replace(/\*\*/g, "").replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, "").trim();
@@ -654,7 +835,12 @@ function analyzeMatchForSearch(
     const momMatch = line.match(/^(?:mom|man of the match)\s*[:：]\s*(.+)$/i);
     if (momMatch) {
       const awardName = momMatch[1].replace(/\(\s*impact[^)]*\)/gi, "").trim();
-      if (lineMatchesTarget(awardName, player, query)) isMom = true;
+      const tier = classifyLineMatch(awardName, player, query);
+      if (tier) {
+        const bkt = pickBucket(tier);
+        bkt.isMom = true;
+        bkt.names.add(awardName.replace(/\*$/, "").trim());
+      }
       section = "other";
       continue;
     }
@@ -662,7 +848,12 @@ function analyzeMatchForSearch(
     const cpomMatch = line.match(/^(?:cpom|cool player of the match)\s*[:：]\s*(.+)$/i);
     if (cpomMatch) {
       const awardName = cpomMatch[1].replace(/\(\s*impact[^)]*\)/gi, "").trim();
-      if (lineMatchesTarget(awardName, player, query)) isCpom = true;
+      const tier = classifyLineMatch(awardName, player, query);
+      if (tier) {
+        const bkt = pickBucket(tier);
+        bkt.isCpom = true;
+        bkt.names.add(awardName.replace(/\*$/, "").trim());
+      }
       section = "other";
       continue;
     }
@@ -694,93 +885,120 @@ function analyzeMatchForSearch(
       continue;
     }
     const spHt = line.match(/^hat[\s-]*trick\s*:\s*([^(]+)/i);
-    if (spHt && lineMatchesTarget(spHt[1].trim(), player, query)) {
-      hatTrick = true;
+    if (spHt) {
+      const spName = spHt[1].trim();
+      const tier = classifyLineMatch(spName, player, query);
+      if (tier) {
+        const bkt = pickBucket(tier);
+        bkt.hatTrick = true;
+        bkt.names.add(spName);
+      }
       continue;
     }
 
     if (section === "batting") {
       const bm = line.match(batterPattern);
-      if (bm && lineMatchesTarget(bm[1], player, query)) {
-        const notOut = bm[1].trim().endsWith("*");
-        const r = Number(bm[2]);
-        const b = Number(bm[3] || 0);
-        batted = true;
-        totalRuns += r;
-        totalBalls += b;
-        lastNotOut = notOut;
-        inningsScores.push(`${r}${notOut ? "*" : ""}${b > 0 ? `(${b})` : ""}`);
+      if (bm) {
+        const cleanBat = bm[1].replace(/\*$/, "").trim();
+        const tier = classifyLineMatch(cleanBat, player, query);
+        if (tier) {
+          const bkt = pickBucket(tier);
+          const notOut = bm[1].trim().endsWith("*");
+          const r = Number(bm[2]);
+          const b = Number(bm[3] || 0);
+          bkt.batted = true;
+          bkt.totalRuns += r;
+          bkt.totalBalls += b;
+          bkt.lastNotOut = notOut;
+          bkt.inningsScores.push(`${r}${notOut ? "*" : ""}${b > 0 ? `(${b})` : ""}`);
+          bkt.names.add(cleanBat);
+        }
       }
     } else if (section === "bowling") {
       const bwm = line.match(bowlingPattern);
-      if (bwm && lineMatchesTarget(bwm[1], player, query)) {
-        const [ovW, ovB] = bwm[2].split(".").map(Number);
-        const rc = Number(bwm[3]);
-        const wk = Number(bwm[4]);
-        const rem = bwm[5] || "";
-        bowled = true;
-        totalLegalBalls += (ovW || 0) * 6 + (ovB || 0);
-        totalRunsConceded += rc;
-        totalWickets += wk;
-        if (/\b(?:h|hat[\s-]*trick)\b/i.test(rem)) hatTrick = true;
+      if (bwm) {
+        const cleanBowl = bwm[1].trim();
+        const tier = classifyLineMatch(cleanBowl, player, query);
+        if (tier) {
+          const bkt = pickBucket(tier);
+          const [ovW, ovB] = bwm[2].split(".").map(Number);
+          const rc = Number(bwm[3]);
+          const wk = Number(bwm[4]);
+          const rem = bwm[5] || "";
+          bkt.bowled = true;
+          bkt.totalLegalBalls += (ovW || 0) * 6 + (ovB || 0);
+          bkt.totalRunsConceded += rc;
+          bkt.totalWickets += wk;
+          if (/\b(?:h|hat[\s-]*trick)\b/i.test(rem)) bkt.hatTrick = true;
+          bkt.names.add(cleanBowl);
+        }
       }
     } else if (section === "squad") {
-      const sqName = line.replace(/^\s*\d+[.)]\s*/, "").trim();
-      if (sqName && lineMatchesTarget(sqName, player, query)) {
-        mentionedInSquadOrFow = true;
+      const sqName = line.replace(/^\s*\d+[.)]\s*/, "").replace(/\((?:c|vc|wk|c\/wk)\)/gi, "").trim();
+      if (sqName) {
+        const tier = classifyLineMatch(sqName, player, query);
+        if (tier) {
+          const bkt = pickBucket(tier);
+          bkt.mentionedInSquad = true;
+          bkt.names.add(sqName);
+        }
       }
     }
   }
 
-  const hasPerf = batted || bowled || isMom || isCpom;
+  const exactHasPerf = exactB.batted || exactB.bowled || exactB.isMom || exactB.isCpom;
+  const relHasPerf = relB.batted || relB.bowled || relB.isMom || relB.isCpom;
 
-  // Check if this match qualifies for the search query
-  let matched = hasPerf || mentionedInSquadOrFow;
-  if (!matched) {
-    const qNorm = norm(query);
-    const qTokensRaw = qNorm.split(" ").filter((t) => !GENERIC[t] && t.length >= 2);
-    const qTokensTrans = gsTokens(query);
-    const titleAndBody = `${entry.tNorm} ${entry.bNorm}`;
-    const titleAndBodyTrans = `${gsTranslit(entry.title)} ${entry.bTranslit || ""}`;
+  let matchTier: SearchMatchTier | null = null;
+  let chosenBucket = exactB;
+  const matchedNames: string[] = [];
 
-    if (qTokensRaw.length > 0 && qTokensRaw.every((t) => titleAndBody.includes(t))) {
-      matched = true;
-    } else if (qTokensTrans.length > 0 && qTokensTrans.every((t) => titleAndBodyTrans.includes(t))) {
-      matched = true;
-    } else if (player) {
-      const pNameTrans = gsTranslit(player.name || "");
-      const pNickTrans = gsTranslit(player.nickName || "");
-      if (pNameTrans.length >= 4 && titleAndBodyTrans.includes(pNameTrans)) {
-        matched = true;
-      } else if (
-        pNickTrans.length >= 4 &&
-        new RegExp(`\\b${pNickTrans.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(titleAndBodyTrans)
-      ) {
-        matched = true;
-      }
+  if (exactHasPerf || exactB.mentionedInSquad) {
+    matchTier = "exact";
+    chosenBucket = exactB;
+    matchedNames.push(...Array.from(exactB.names));
+  } else {
+    const titleAndBodyRaw = `${entry.title} ${entry.event || ""} ${summary}`;
+    const titleAndBodyTrans = `${gsTranslit(entry.title)} ${gsTranslit(entry.event || "")} ${entry.bTranslit || ""}`;
+    const bodyCheck = classifyBodyTextMatch(titleAndBodyRaw, titleAndBodyTrans, player, query);
+
+    if (bodyCheck.tier === "exact") {
+      matchTier = "exact";
+      chosenBucket = exactB;
+    } else if (relHasPerf || relB.mentionedInSquad) {
+      matchTier = "related";
+      chosenBucket = relB;
+      matchedNames.push(...Array.from(relB.names));
+    } else if (bodyCheck.tier === "related") {
+      matchTier = "related";
+      chosenBucket = relB;
+      if (bodyCheck.hint) matchedNames.push(bodyCheck.hint);
     }
   }
 
-  const oversText = `${Math.floor(totalLegalBalls / 6)}.${totalLegalBalls % 6}`;
-  const perf: MatchPlayerPerf | null = hasPerf
+  const chosenHasPerf =
+    chosenBucket.batted || chosenBucket.bowled || chosenBucket.isMom || chosenBucket.isCpom;
+  const oversText = `${Math.floor(chosenBucket.totalLegalBalls / 6)}.${chosenBucket.totalLegalBalls % 6}`;
+
+  const perf: MatchPlayerPerf | null = chosenHasPerf
     ? {
-        batted,
-        runs: totalRuns,
-        balls: totalBalls,
-        notOut: lastNotOut,
-        inningsScores,
-        bowled,
-        wickets: totalWickets,
-        runsConceded: totalRunsConceded,
+        batted: chosenBucket.batted,
+        runs: chosenBucket.totalRuns,
+        balls: chosenBucket.totalBalls,
+        notOut: chosenBucket.lastNotOut,
+        inningsScores: chosenBucket.inningsScores,
+        bowled: chosenBucket.bowled,
+        wickets: chosenBucket.totalWickets,
+        runsConceded: chosenBucket.totalRunsConceded,
         overs: oversText,
-        hatTrick,
-        isMom,
-        isCpom,
+        hatTrick: chosenBucket.hatTrick,
+        isMom: chosenBucket.isMom,
+        isCpom: chosenBucket.isCpom,
       }
     : null;
 
   return {
-    matched,
+    matched: matchTier !== null,
     item: {
       entry,
       id: String(raw.id ?? entry.key.replace(/^match-/, "")),
@@ -793,6 +1011,8 @@ function analyzeMatchForSearch(
       scores: scores.slice(0, 2),
       result,
       perf,
+      matchTier: matchTier ?? "related",
+      matchedNames: Array.from(new Set(matchedNames)).slice(0, 3),
     },
   };
 }
@@ -821,10 +1041,19 @@ function buildMatchBundle(entries: Entry[], query: string): MatchDirectoryBundle
   const items = realItems.length > 0 ? realItems : homeItems;
   if (!items.length) return null;
 
-  items.sort((a, b) => b.dateTs - a.dateTs);
+  items.sort((a, b) => {
+    if (a.matchTier !== b.matchTier) return a.matchTier === "exact" ? -1 : 1;
+    return b.dateTs - a.dateTs;
+  });
 
+  const exactItems = items.filter((it) => it.matchTier === "exact");
+  const relatedItems = items.filter((it) => it.matchTier === "related");
+
+  // Calculate aggregate stats strictly from EXACT matches so nearby players never inflate stats
   const agg: MatchListAgg = {
     totalMatches: items.length,
+    exactMatches: exactItems.length,
+    relatedMatches: relatedItems.length,
     battedMatches: 0,
     totalRuns: 0,
     bestRuns: 0,
@@ -837,7 +1066,7 @@ function buildMatchBundle(entries: Entry[], query: string): MatchDirectoryBundle
     moms: 0,
   };
 
-  for (const it of items) {
+  for (const it of exactItems) {
     const p = it.perf;
     if (!p) continue;
     if (p.batted) {
@@ -926,61 +1155,48 @@ function analyzeMemoryForSearch(
   const category = entry.category || "আর্কাইভ";
   const isSeries = Boolean(entry.seriesName);
 
-  const qNorm = norm(query);
-  const qTokensRaw = qNorm.split(" ").filter((t) => !GENERIC[t] && t.length >= 2);
-  const qTokensTrans = gsTokens(query);
-
   const titleTrans = gsTranslit(title);
   const authorTrans = gsTranslit(author);
   const catTrans = gsTranslit(category);
   const bodyTrans = entry.bTranslit || "";
 
-  const matchesText = (rawText: string, transText: string): boolean => {
-    const nText = norm(rawText);
-    if (qTokensRaw.length > 0 && qTokensRaw.every((t) => nText.includes(t))) return true;
-    if (qTokensTrans.length > 0 && qTokensTrans.every((t) => transText.includes(t))) return true;
-    if (player) {
-      const pName = String(player.name || "");
-      const pNick = String(player.nickName || "").trim();
-      const pNameTrans = gsTranslit(pName);
-      const pNickTrans = gsTranslit(pNick);
-      if (pNameTrans.length >= 4 && transText.includes(pNameTrans)) return true;
-      if (
-        pNickTrans.length >= 4 &&
-        new RegExp(`\\b${pNickTrans.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(transText)
-      ) {
-        return true;
-      }
-      if (norm(pName).length >= 4 && nText.includes(norm(pName))) return true;
-      if (norm(pNick).length >= 3 && new RegExp(`(^|\\s)${norm(pNick).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\s|$)`, "i").test(nText)) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  let matched = false;
+  let matchTier: SearchMatchTier | null = null;
   let matchRole: "author" | "title" | "content" = "content";
+  let matchedHint: string | undefined;
 
-  if (author && (lineMatchesTarget(author, player, query) || matchesText(author, authorTrans))) {
-    matched = true;
+  const authorLineTier = author ? classifyLineMatch(author, player, query) : null;
+  const authorTextCheck = author ? classifyBodyTextMatch(author, authorTrans, player, query) : { tier: null };
+  const titleCheck = classifyBodyTextMatch(`${title} ${category}`, `${titleTrans} ${catTrans}`, player, query);
+  const bodyCheck = classifyBodyTextMatch(entry.full, bodyTrans, player, query);
+
+  if (authorLineTier === "exact" || authorTextCheck.tier === "exact") {
+    matchTier = "exact";
     matchRole = "author";
-  } else if (matchesText(`${title} ${category}`, `${titleTrans} ${catTrans}`)) {
-    matched = true;
+  } else if (titleCheck.tier === "exact" || isGenericStoryQuery) {
+    matchTier = "exact";
     matchRole = "title";
-  } else if (matchesText(entry.full, bodyTrans)) {
-    matched = true;
+  } else if (bodyCheck.tier === "exact") {
+    matchTier = "exact";
     matchRole = "content";
-  } else if (isGenericStoryQuery) {
-    matched = true;
+  } else if (authorLineTier === "related" || authorTextCheck.tier === "related") {
+    matchTier = "related";
+    matchRole = "author";
+    matchedHint = author || authorTextCheck.hint;
+  } else if (titleCheck.tier === "related") {
+    matchTier = "related";
     matchRole = "title";
+    matchedHint = titleCheck.hint;
+  } else if (bodyCheck.tier === "related") {
+    matchTier = "related";
+    matchRole = "content";
+    matchedHint = bodyCheck.hint;
   }
 
   const rawSummary = String(raw.summary ?? "").trim();
   const rawBody = String(raw.content ?? raw.Content ?? "").trim();
 
   return {
-    matched,
+    matched: matchTier !== null,
     item: {
       entry,
       memoryId: entry.memoryId ?? 0,
@@ -994,6 +1210,8 @@ function analyzeMemoryForSearch(
       seriesName: entry.seriesName,
       epNo: entry.epNo,
       matchRole,
+      matchTier: matchTier ?? "related",
+      matchedHint,
     },
   };
 }
@@ -1023,21 +1241,27 @@ function buildMemoryBundle(entries: Entry[], query: string): MemoryDirectoryBund
   if (!items.length) return null;
 
   items.sort((a, b) => {
+    if (a.matchTier !== b.matchTier) return a.matchTier === "exact" ? -1 : 1;
     const rank = (r: MemoryListItem["matchRole"]) => (r === "author" ? 2 : r === "title" ? 1 : 0);
     return b.dateTs - a.dateTs || rank(b.matchRole) - rank(a.matchRole);
   });
 
+  const exactItems = items.filter((it) => it.matchTier === "exact");
+  const relatedItems = items.filter((it) => it.matchTier === "related");
+
   const categoryCounts: Record<string, number> = {};
+  for (const it of items) {
+    const cat = it.category || "আর্কাইভ";
+    categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
+  }
+
   let authoredCount = 0;
   let seriesEpisodesCount = 0;
   let regularCount = 0;
-
-  for (const it of items) {
+  for (const it of exactItems) {
     if (it.matchRole === "author") authoredCount += 1;
     if (it.isSeries) seriesEpisodesCount += 1;
     else regularCount += 1;
-    const cat = it.category || "আর্কাইভ";
-    categoryCounts[cat] = (categoryCounts[cat] || 0) + 1;
   }
 
   return {
@@ -1046,6 +1270,8 @@ function buildMemoryBundle(entries: Entry[], query: string): MemoryDirectoryBund
     items,
     agg: {
       totalItems: items.length,
+      exactItems: exactItems.length,
+      relatedItems: relatedItems.length,
       authoredCount,
       regularCount,
       seriesEpisodesCount,
@@ -1400,7 +1626,7 @@ function runSearch(entries: Entry[], query: string): Hit[] {
     if (final.length >= 9) break;
   }
 
-  // Dedicated Match Directory single summary box (shows total matched matches + quick stats)
+  // Dedicated Match Directory single summary box (shows exact count + nearby count + real exact stats)
   const bundle = buildMatchBundle(entries, query);
   if (bundle) {
     const { agg, player } = bundle;
@@ -1415,14 +1641,21 @@ function runSearch(entries: Entry[], query: string): Hit[] {
     if (agg.moms > 0) {
       statBits.push(`${agg.moms} MOM`);
     }
+    if (agg.relatedMatches > 0) {
+      statBits.push(`+${agg.relatedMatches} কাছাকাছি`);
+    }
+    const titleText =
+      agg.exactMatches > 0
+        ? `ম্যাচ ডিরেক্টরি — ${agg.exactMatches}টি ম্যাচ${agg.relatedMatches > 0 ? ` (+${agg.relatedMatches} কাছাকাছি)` : ""}`
+        : `ম্যাচ ডিরেক্টরি — ${agg.relatedMatches}টি কাছাকাছি ম্যাচ`;
     const subText = statBits.length
-      ? `${statBits.join(" • ")} — সব ম্যাচ দেখতে ক্লিক করুন`
-      : `“${bundle.query}” সম্পর্কিত সব ম্যাচের তালিকা দেখতে ক্লিক করুন`;
+      ? `${statBits.join(" • ")} — তালিকা দেখতে ক্লিক করুন`
+      : `“${bundle.query}” সম্পর্কিত ম্যাচের তালিকা দেখতে ক্লিক করুন`;
 
     const summaryEntry: Entry = {
       key: `match-bundle-${nq}`,
       kind: "match",
-      title: `ম্যাচ ডিরেক্টরি — ${agg.totalMatches}টি ম্যাচ পাওয়া গেছে`,
+      title: titleText,
       sub: subText,
       icon: "🏟️",
       href: `/matches?q=${encodeURIComponent(bundle.query)}`,
@@ -1441,26 +1674,31 @@ function runSearch(entries: Entry[], query: string): Hit[] {
     final.splice(insertAt, 0, { entry: summaryEntry, score: 999 });
   }
 
-  // Dedicated Memories Archive single summary box (shows total matched posts/stories/series)
+  // Dedicated Memories Archive single summary box (shows exact count + nearby count)
   const memBundle = buildMemoryBundle(entries, query);
   if (memBundle) {
     const { agg, player } = memBundle;
     const bits: string[] = [];
     if (player?.name) bits.push(player.name);
     if (agg.authoredCount > 0) bits.push(`লেখক ${agg.authoredCount}টি`);
+    if (agg.relatedItems > 0) bits.push(`+${agg.relatedItems} কাছাকাছি`);
     const topCats = Object.entries(agg.categoryCounts)
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
+      .slice(0, 2)
       .map(([c, n]) => `${c.replace(/\s*\([^)]*\)\s*/g, "").trim()} ${n}`);
     if (topCats.length) bits.push(topCats.join(", "));
+    const memTitleText =
+      agg.exactItems > 0
+        ? `স্মৃতি ও সাহিত্য — ${agg.exactItems}টি লেখা${agg.relatedItems > 0 ? ` (+${agg.relatedItems} কাছাকাছি)` : ""}`
+        : `স্মৃতি ও সাহিত্য — ${agg.relatedItems}টি কাছাকাছি লেখা`;
     const subText = bits.length
-      ? `${bits.join(" • ")} — সব লেখা দেখতে ক্লিক করুন`
-      : `“${memBundle.query}” সম্পর্কিত সব স্মৃতি ও সাহিত্য দেখতে ক্লিক করুন`;
+      ? `${bits.join(" • ")} — তালিকা দেখতে ক্লিক করুন`
+      : `“${memBundle.query}” সম্পর্কিত স্মৃতি ও সাহিত্য দেখতে ক্লিক করুন`;
 
     const memSummaryEntry: Entry = {
       key: `memory-bundle-${nq}`,
       kind: "story",
-      title: `স্মৃতি ও সাহিত্য — ${agg.totalItems}টি লেখা পাওয়া গেছে`,
+      title: memTitleText,
       sub: subText,
       icon: "🎞️",
       href: `/memories?q=${encodeURIComponent(memBundle.query)}`,
@@ -1684,18 +1922,153 @@ export function SearchMatchListHost({ isDark: fallbackDark = true }: { isDark?: 
     );
   });
 
-  const sorted = [...filtered].sort((a, b) => {
-    if (sharedMatchList.sort === "oldest") return a.dateTs - b.dateTs;
-    if (sharedMatchList.sort === "runs") {
-      return (b.perf?.batted ? b.perf.runs : -1) - (a.perf?.batted ? a.perf.runs : -1) || b.dateTs - a.dateTs;
-    }
-    if (sharedMatchList.sort === "wickets") {
-      const bw = b.perf?.bowled ? b.perf.wickets : -1;
-      const aw = a.perf?.bowled ? a.perf.wickets : -1;
-      return bw - aw || (a.perf?.runsConceded ?? 999) - (b.perf?.runsConceded ?? 999) || b.dateTs - a.dateTs;
-    }
-    return b.dateTs - a.dateTs;
-  });
+  const sortMatchItems = (list: MatchListItem[]) =>
+    [...list].sort((a, b) => {
+      if (sharedMatchList.sort === "oldest") return a.dateTs - b.dateTs;
+      if (sharedMatchList.sort === "runs") {
+        return (b.perf?.batted ? b.perf.runs : -1) - (a.perf?.batted ? a.perf.runs : -1) || b.dateTs - a.dateTs;
+      }
+      if (sharedMatchList.sort === "wickets") {
+        const bw = b.perf?.bowled ? b.perf.wickets : -1;
+        const aw = a.perf?.bowled ? a.perf.wickets : -1;
+        return bw - aw || (a.perf?.runsConceded ?? 999) - (b.perf?.runsConceded ?? 999) || b.dateTs - a.dateTs;
+      }
+      return b.dateTs - a.dateTs;
+    });
+
+  const exactSorted = sortMatchItems(filtered.filter((it) => it.matchTier === "exact"));
+  const relatedSorted = sortMatchItems(filtered.filter((it) => it.matchTier === "related"));
+
+  const renderMatchCard = (it: MatchListItem, idx: number, isRelated: boolean) => (
+    <button
+      key={`${it.matchTier}-${it.id}-${idx}`}
+      type="button"
+      onClick={() => openMatchFromList(it)}
+      className={`group flex w-full flex-col gap-1.5 rounded-2xl border p-3 text-left transition touch-manipulation ${
+        isRelated
+          ? isDark
+            ? "border-slate-700/80 bg-slate-900/55 hover:bg-white/10 text-slate-200"
+            : "border-slate-200 bg-slate-50/80 hover:bg-slate-100 text-slate-700"
+          : t.epRow
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            <span
+              className={`rounded-md px-1.5 py-0.5 ${
+                isRelated
+                  ? "bg-slate-500/20 text-slate-300"
+                  : "bg-sky-500/15 text-sky-400"
+              }`}
+            >
+              #{idx + 1}
+            </span>
+            {it.dateLabel && (
+              <span className={t.sub}>📅 {it.dateLabel}</span>
+            )}
+            {it.category && (
+              <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${t.chip}`}>
+                {it.isHomePost ? "📌 " : ""}{it.category}
+              </span>
+            )}
+            {it.event && !it.isHomePost && (
+              <span className={`max-w-[190px] truncate rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${
+                isDark
+                  ? "border-purple-400/35 bg-purple-500/15 text-purple-200"
+                  : "border-purple-200 bg-purple-50 text-purple-700"
+              }`}>
+                📁 {it.event}
+              </span>
+            )}
+            {isRelated && it.matchedNames.length > 0 && (
+              <span className={`max-w-[200px] truncate rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${
+                isDark
+                  ? "border-amber-400/35 bg-amber-500/15 text-amber-200"
+                  : "border-amber-300 bg-amber-50 text-amber-800"
+              }`}>
+                ≈ {it.matchedNames.join(", ")}
+              </span>
+            )}
+          </div>
+          <h4 className="mt-1 line-clamp-2 text-xs font-black leading-snug sm:text-[13.5px]">
+            {it.title}
+          </h4>
+        </div>
+        <span className="mt-1 shrink-0 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[10px] font-black text-sky-400 transition group-hover:bg-sky-500 group-hover:text-white">
+          দেখুন ›
+        </span>
+      </div>
+
+      {/* Player's Performance in THIS match */}
+      {it.perf && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {it.perf.batted && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-black ${
+                it.perf.runs >= 50
+                  ? isDark
+                    ? "border-amber-400/50 bg-amber-500/20 text-amber-300"
+                    : "border-amber-400 bg-amber-50 text-amber-800"
+                  : isDark
+                  ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+                  : "border-emerald-300 bg-emerald-50 text-emerald-700"
+              }`}
+            >
+              🏏{" "}
+              {it.perf.inningsScores.length > 1
+                ? `${it.perf.runs} রান (${it.perf.inningsScores.join(" & ")})`
+                : `${it.perf.runs}${it.perf.notOut ? "*" : ""} রান${it.perf.balls > 0 ? ` (${it.perf.balls} বল)` : ""}`}
+            </span>
+          )}
+          {it.perf.bowled && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-black ${
+                it.perf.wickets >= 3 || it.perf.hatTrick
+                  ? isDark
+                    ? "border-purple-400/50 bg-purple-500/20 text-purple-200"
+                    : "border-purple-300 bg-purple-50 text-purple-800"
+                  : isDark
+                  ? "border-sky-400/35 bg-sky-500/15 text-sky-300"
+                  : "border-sky-300 bg-sky-50 text-sky-700"
+              }`}
+            >
+              🎯 {it.perf.wickets} উইকেট / {it.perf.runsConceded} রান ({it.perf.overs} Ov)
+              {it.perf.hatTrick ? " • 🎩 Hat-trick" : ""}
+            </span>
+          )}
+          {it.perf.isMom && (
+            <span className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-300">
+              🏆 MOM
+            </span>
+          )}
+          {it.perf.isCpom && (
+            <span className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/50 bg-cyan-500/20 px-2 py-0.5 text-[10px] font-black text-cyan-300">
+              ⭐ CPOM
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Short Score & Result Line */}
+      {(it.scores.length > 0 || it.result) && (
+        <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-1.5 text-[10.5px] ${isDark ? "border-white/10" : "border-slate-200"}`}>
+          {it.scores.length > 0 && (
+            <span className={`font-extrabold ${isDark ? "text-slate-200" : "text-slate-700"}`}>
+              {it.scores
+                .map((s) => `${s.short} ${s.score} (${s.overs})`)
+                .join("  vs  ")}
+            </span>
+          )}
+          {it.result && (
+            <span className="truncate font-extrabold text-emerald-400">
+              🏆 {it.result.replace(/!+$/, "")}
+            </span>
+          )}
+        </div>
+      )}
+    </button>
+  );
 
   return createPortal(
     <div
@@ -1759,8 +2132,19 @@ export function SearchMatchListHost({ isDark: fallbackDark = true }: { isDark?: 
                       : "border-emerald-300 bg-emerald-50 text-emerald-700"
                   }`}
                 >
-                  🏟️ ম্যাচ ডিরেক্টরি • {bundle.agg.totalMatches}টি ম্যাচ
+                  🏟️ ম্যাচ ডিরেক্টরি • {bundle.agg.exactMatches}টি সরাসরি ম্যাচ
                 </span>
+                {bundle.agg.relatedMatches > 0 && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black ${
+                      isDark
+                        ? "border-amber-400/35 bg-amber-500/15 text-amber-300"
+                        : "border-amber-300 bg-amber-50 text-amber-700"
+                    }`}
+                  >
+                    +{bundle.agg.relatedMatches} কাছাকাছি
+                  </span>
+                )}
                 {bundle.player?.nickName && (
                   <span className="text-[11px] font-bold text-sky-400">
                     @{bundle.player.nickName}
@@ -1782,8 +2166,8 @@ export function SearchMatchListHost({ isDark: fallbackDark = true }: { isDark?: 
           {(bundle.agg.battedMatches > 0 || bundle.agg.bowledMatches > 0) && (
             <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
-                <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট ম্যাচ</span>
-                <span className="text-sm font-black">{bundle.agg.totalMatches}</span>
+                <span className={`block text-[9.5px] font-bold ${t.sub}`}>সরাসরি ম্যাচ</span>
+                <span className="text-sm font-black">{bundle.agg.exactMatches}</span>
               </div>
               <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
                 <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট রান (সেরা)</span>
@@ -1855,125 +2239,65 @@ export function SearchMatchListHost({ isDark: fallbackDark = true }: { isDark?: 
           </div>
         </div>
 
-        {/* Scrollable Full Match List */}
+        {/* Scrollable Full Match List (Exact Matches + Separate Related Section) */}
         <div
           ref={scrollRef}
-          className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6"
+          className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6"
         >
-          {!sorted.length ? (
+          {!exactSorted.length && !relatedSorted.length ? (
             <p className={`py-8 text-center text-xs font-semibold ${t.empty}`}>
               এই ফিল্টারে কোনো ম্যাচ পাওয়া যায়নি।
             </p>
           ) : (
-            sorted.map((it, idx) => (
-              <button
-                key={`${it.id}-${idx}`}
-                type="button"
-                onClick={() => openMatchFromList(it)}
-                className={`group flex w-full flex-col gap-1.5 rounded-2xl border p-3 text-left transition touch-manipulation ${t.epRow}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                      <span className="rounded-md bg-sky-500/15 px-1.5 py-0.5 text-sky-400">
-                        #{idx + 1}
-                      </span>
-                      {it.dateLabel && (
-                        <span className={t.sub}>📅 {it.dateLabel}</span>
-                      )}
-                      {it.category && (
-                        <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${t.chip}`}>
-                          {it.isHomePost ? "📌 " : ""}{it.category}
-                        </span>
-                      )}
-                      {it.event && !it.isHomePost && (
-                        <span className={`max-w-[190px] truncate rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${
-                          isDark
-                            ? "border-purple-400/35 bg-purple-500/15 text-purple-200"
-                            : "border-purple-200 bg-purple-50 text-purple-700"
-                        }`}>
-                          📁 {it.event}
-                        </span>
-                      )}
-                    </div>
-                    <h4 className="mt-1 line-clamp-2 text-xs font-black leading-snug sm:text-[13.5px]">
-                      {it.title}
-                    </h4>
-                  </div>
-                  <span className="mt-1 shrink-0 rounded-lg border border-sky-500/30 bg-sky-500/15 px-2 py-1 text-[10px] font-black text-sky-400 transition group-hover:bg-sky-500 group-hover:text-white">
-                    দেখুন ›
+            <>
+              {/* Part 1: Actual / Exact Matches */}
+              <div className="space-y-2">
+                <div
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+                    isDark
+                      ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
+                      : "border-emerald-300 bg-emerald-50 text-emerald-800"
+                  }`}
+                >
+                  <span className="text-[11px] font-black">
+                    ✅ সরাসরি মিল ({exactSorted.length}টি ম্যাচ)
+                  </span>
+                  <span className="text-[10px] font-bold opacity-85">
+                    {bundle.player ? bundle.player.name : `“${bundle.query}”`}
                   </span>
                 </div>
 
-                {/* Player's Performance in THIS match */}
-                {it.perf && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {it.perf.batted && (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-black ${
-                          it.perf.runs >= 50
-                            ? isDark
-                              ? "border-amber-400/50 bg-amber-500/20 text-amber-300"
-                              : "border-amber-400 bg-amber-50 text-amber-800"
-                            : isDark
-                            ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
-                            : "border-emerald-300 bg-emerald-50 text-emerald-700"
-                        }`}
-                      >
-                        🏏{" "}
-                        {it.perf.inningsScores.length > 1
-                          ? `${it.perf.runs} রান (${it.perf.inningsScores.join(" & ")})`
-                          : `${it.perf.runs}${it.perf.notOut ? "*" : ""} রান${it.perf.balls > 0 ? ` (${it.perf.balls} বল)` : ""}`}
-                      </span>
-                    )}
-                    {it.perf.bowled && (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10.5px] font-black ${
-                          it.perf.wickets >= 3 || it.perf.hatTrick
-                            ? isDark
-                              ? "border-purple-400/50 bg-purple-500/20 text-purple-200"
-                              : "border-purple-300 bg-purple-50 text-purple-800"
-                            : isDark
-                            ? "border-sky-400/35 bg-sky-500/15 text-sky-300"
-                            : "border-sky-300 bg-sky-50 text-sky-700"
-                        }`}
-                      >
-                        🎯 {it.perf.wickets} উইকেট / {it.perf.runsConceded} রান ({it.perf.overs} Ov)
-                        {it.perf.hatTrick ? " • 🎩 Hat-trick" : ""}
-                      </span>
-                    )}
-                    {it.perf.isMom && (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-300">
-                        🏆 MOM
-                      </span>
-                    )}
-                    {it.perf.isCpom && (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/50 bg-cyan-500/20 px-2 py-0.5 text-[10px] font-black text-cyan-300">
-                        ⭐ CPOM
-                      </span>
-                    )}
-                  </div>
+                {exactSorted.length > 0 ? (
+                  exactSorted.map((it, idx) => renderMatchCard(it, idx, false))
+                ) : (
+                  <p className={`rounded-xl border px-3 py-3 text-center text-[11px] font-semibold ${t.detailBox} ${t.empty}`}>
+                    সরাসরি নামের সাথে মিলে এমন কোনো ম্যাচ পাওয়া যায়নি — নিচে কাছাকাছি ফলাফল দেখুন।
+                  </p>
                 )}
+              </div>
 
-                {/* Short Score & Result Line */}
-                {(it.scores.length > 0 || it.result) && (
-                  <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t pt-1.5 text-[10.5px] ${isDark ? "border-white/10" : "border-slate-200"}`}>
-                    {it.scores.length > 0 && (
-                      <span className={`font-extrabold ${isDark ? "text-slate-200" : "text-slate-700"}`}>
-                        {it.scores
-                          .map((s) => `${s.short} ${s.score} (${s.overs})`)
-                          .join("  vs  ")}
-                      </span>
-                    )}
-                    {it.result && (
-                      <span className="truncate font-extrabold text-emerald-400">
-                        🏆 {it.result.replace(/!+$/, "")}
-                      </span>
-                    )}
+              {/* Part 2: Nearby / Similar Matches under Separate Heading */}
+              {relatedSorted.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+                      isDark
+                        ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
+                        : "border-amber-300 bg-amber-50 text-amber-800"
+                    }`}
+                  >
+                    <span className="text-[11px] font-black">
+                      🔎 কাছাকাছি / সংশ্লিষ্ট ম্যাচ ({relatedSorted.length}টি)
+                    </span>
+                    <span className="text-[10px] font-semibold opacity-80">
+                      নামের আংশিক মিল — চাইলে খুলে দেখতে পারেন
+                    </span>
                   </div>
-                )}
-              </button>
-            ))
+
+                  {relatedSorted.map((it, idx) => renderMatchCard(it, idx, true))}
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -2212,15 +2536,101 @@ export function SearchMemoryListHost({ isDark: fallbackDark = true }: { isDark?:
     );
   });
 
-  const sorted = [...filtered].sort((a, b) => {
-    if (sharedMemoryList.sort === "oldest") return a.dateTs - b.dateTs;
-    if (sharedMemoryList.sort === "author") {
-      const ra = a.matchRole === "author" ? 2 : a.matchRole === "title" ? 1 : 0;
-      const rb = b.matchRole === "author" ? 2 : b.matchRole === "title" ? 1 : 0;
-      return rb - ra || b.dateTs - a.dateTs;
-    }
-    return b.dateTs - a.dateTs;
-  });
+  const sortMemoryItems = (list: MemoryListItem[]) =>
+    [...list].sort((a, b) => {
+      if (sharedMemoryList.sort === "oldest") return a.dateTs - b.dateTs;
+      if (sharedMemoryList.sort === "author") {
+        const ra = a.matchRole === "author" ? 2 : a.matchRole === "title" ? 1 : 0;
+        const rb = b.matchRole === "author" ? 2 : b.matchRole === "title" ? 1 : 0;
+        return rb - ra || b.dateTs - a.dateTs;
+      }
+      return b.dateTs - a.dateTs;
+    });
+
+  const exactMemSorted = sortMemoryItems(filtered.filter((it) => it.matchTier === "exact"));
+  const relatedMemSorted = sortMemoryItems(filtered.filter((it) => it.matchTier === "related"));
+
+  const renderMemoryCard = (it: MemoryListItem, idx: number, isRelated: boolean) => (
+    <button
+      key={`${it.matchTier}-${it.memoryId}-${idx}`}
+      type="button"
+      onClick={() => openMemoryFromList(it)}
+      className={`group flex w-full flex-col gap-1.5 rounded-2xl border p-3 text-left transition touch-manipulation ${
+        isRelated
+          ? isDark
+            ? "border-slate-700/80 bg-slate-900/55 hover:bg-white/10 text-slate-200"
+            : "border-slate-200 bg-slate-50/80 hover:bg-slate-100 text-slate-700"
+          : t.epRow
+      }`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            <span
+              className={`rounded-md px-1.5 py-0.5 ${
+                isRelated
+                  ? "bg-slate-500/20 text-slate-300"
+                  : "bg-amber-500/15 text-amber-400"
+              }`}
+            >
+              #{idx + 1}
+            </span>
+            <span
+              className={`rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${memoryCategoryToneClass(
+                it.category,
+                isDark
+              )}`}
+            >
+              {it.isSeries ? "📚 " : "📖 "}
+              {it.category.replace(/\s*\([^)]*\)\s*/g, "").trim()}
+            </span>
+            {it.matchRole === "author" && !isRelated && (
+              <span
+                className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black ${
+                  isDark
+                    ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                    : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                }`}
+              >
+                ✍️ লেখক
+              </span>
+            )}
+            {isRelated && it.matchedHint && (
+              <span
+                className={`max-w-[190px] truncate rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${
+                  isDark
+                    ? "border-amber-400/35 bg-amber-500/15 text-amber-200"
+                    : "border-amber-300 bg-amber-50 text-amber-800"
+                }`}
+              >
+                ≈ {it.matchedHint}
+              </span>
+            )}
+            {it.dateLabel && <span className={t.sub}>📅 {it.dateLabel}</span>}
+          </div>
+          <h4 className="mt-1 line-clamp-2 text-xs font-black leading-snug sm:text-[13.5px]">
+            {it.title}
+          </h4>
+        </div>
+        <span className="mt-1 shrink-0 rounded-lg border border-amber-500/35 bg-amber-500/15 px-2 py-1 text-[10px] font-black text-amber-400 transition group-hover:bg-amber-500 group-hover:text-slate-950">
+          পড়ুন ›
+        </span>
+      </div>
+
+      <div className={`flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] font-bold ${t.sub}`}>
+        <span>✦ {it.author}</span>
+        {it.matchRole === "content" && (
+          <span className="text-[9.5px] opacity-80">• লেখার ভেতরে উল্লেখ আছে</span>
+        )}
+      </div>
+
+      {it.excerpt && (
+        <p className={`line-clamp-2 text-[11px] leading-relaxed ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+          {it.excerpt}
+        </p>
+      )}
+    </button>
+  );
 
   return createPortal(
     <div
@@ -2284,8 +2694,19 @@ export function SearchMemoryListHost({ isDark: fallbackDark = true }: { isDark?:
                       : "border-amber-300 bg-amber-50 text-amber-700"
                   }`}
                 >
-                  🎞️ স্মৃতি ও সাহিত্য • {bundle.agg.totalItems}টি লেখা
+                  🎞️ স্মৃতি ও সাহিত্য • {bundle.agg.exactItems}টি সরাসরি লেখা
                 </span>
+                {bundle.agg.relatedItems > 0 && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black ${
+                      isDark
+                        ? "border-slate-500/40 bg-slate-700/40 text-slate-200"
+                        : "border-slate-300 bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    +{bundle.agg.relatedItems} কাছাকাছি
+                  </span>
+                )}
                 {bundle.player?.nickName && (
                   <span className="text-[11px] font-bold text-amber-400">
                     @{bundle.player.nickName}
@@ -2306,8 +2727,8 @@ export function SearchMemoryListHost({ isDark: fallbackDark = true }: { isDark?:
           {/* Summary Stats */}
           <div className="mt-3.5 grid grid-cols-3 gap-2 sm:grid-cols-4">
             <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
-              <span className={`block text-[9.5px] font-bold ${t.sub}`}>মোট লেখা</span>
-              <span className="text-sm font-black">{bundle.agg.totalItems}</span>
+              <span className={`block text-[9.5px] font-bold ${t.sub}`}>সরাসরি লেখা</span>
+              <span className="text-sm font-black">{bundle.agg.exactItems}</span>
             </div>
             <div className={`rounded-xl border px-3 py-2 ${t.detailBox}`}>
               <span className={`block text-[9.5px] font-bold ${t.sub}`}>লেখক হিসেবে</span>
@@ -2399,74 +2820,65 @@ export function SearchMemoryListHost({ isDark: fallbackDark = true }: { isDark?:
           </div>
         </div>
 
-        {/* Scrollable Full Memories List */}
+        {/* Scrollable Full Memories List (Exact Matches + Separate Related Section) */}
         <div
           ref={scrollRef}
-          className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6"
+          className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6"
         >
-          {!sorted.length ? (
+          {!exactMemSorted.length && !relatedMemSorted.length ? (
             <p className={`py-8 text-center text-xs font-semibold ${t.empty}`}>
               এই ফিল্টারে কোনো লেখা পাওয়া যায়নি।
             </p>
           ) : (
-            sorted.map((it, idx) => (
-              <button
-                key={`${it.memoryId}-${idx}`}
-                type="button"
-                onClick={() => openMemoryFromList(it)}
-                className={`group flex w-full flex-col gap-1.5 rounded-2xl border p-3 text-left transition touch-manipulation ${t.epRow}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                      <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-amber-400">
-                        #{idx + 1}
-                      </span>
-                      <span
-                        className={`rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${memoryCategoryToneClass(
-                          it.category,
-                          isDark
-                        )}`}
-                      >
-                        {it.isSeries ? "📚 " : "📖 "}
-                        {it.category.replace(/\s*\([^)]*\)\s*/g, "").trim()}
-                      </span>
-                      {it.matchRole === "author" && (
-                        <span
-                          className={`rounded-md border px-1.5 py-0.5 text-[9px] font-black ${
-                            isDark
-                              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
-                              : "border-emerald-300 bg-emerald-50 text-emerald-700"
-                          }`}
-                        >
-                          ✍️ লেখক
-                        </span>
-                      )}
-                      {it.dateLabel && <span className={t.sub}>📅 {it.dateLabel}</span>}
-                    </div>
-                    <h4 className="mt-1 line-clamp-2 text-xs font-black leading-snug sm:text-[13.5px]">
-                      {it.title}
-                    </h4>
-                  </div>
-                  <span className="mt-1 shrink-0 rounded-lg border border-amber-500/35 bg-amber-500/15 px-2 py-1 text-[10px] font-black text-amber-400 transition group-hover:bg-amber-500 group-hover:text-slate-950">
-                    পড়ুন ›
+            <>
+              {/* Part 1: Actual / Exact Memories */}
+              <div className="space-y-2">
+                <div
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+                    isDark
+                      ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
+                      : "border-emerald-300 bg-emerald-50 text-emerald-800"
+                  }`}
+                >
+                  <span className="text-[11px] font-black">
+                    ✅ সরাসরি মিল ({exactMemSorted.length}টি লেখা)
+                  </span>
+                  <span className="text-[10px] font-bold opacity-85">
+                    {bundle.player ? bundle.player.name : `“${bundle.query}”`}
                   </span>
                 </div>
 
-                <div className={`flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10.5px] font-bold ${t.sub}`}>
-                  <span>✦ {it.author}</span>
-                  {it.matchRole === "content" && (
-                    <span className="text-[9.5px] opacity-80">• লেখার ভেতরে উল্লেখ আছে</span>
-                  )}
-                </div>
-
-                {it.excerpt && (
-                  <p className={`line-clamp-2 text-[11px] leading-relaxed ${isDark ? "text-slate-300" : "text-slate-600"}`}>
-                    {it.excerpt}
+                {exactMemSorted.length > 0 ? (
+                  exactMemSorted.map((it, idx) => renderMemoryCard(it, idx, false))
+                ) : (
+                  <p className={`rounded-xl border px-3 py-3 text-center text-[11px] font-semibold ${t.detailBox} ${t.empty}`}>
+                    সরাসরি নামের সাথে মিলে এমন কোনো লেখা পাওয়া যায়নি — নিচে কাছাকাছি ফলাফল দেখুন।
                   </p>
                 )}
-              </button>
-            ))
+              </div>
+
+              {/* Part 2: Nearby / Similar Memories under Separate Heading */}
+              {relatedMemSorted.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+                      isDark
+                        ? "border-amber-400/30 bg-amber-500/10 text-amber-200"
+                        : "border-amber-300 bg-amber-50 text-amber-800"
+                    }`}
+                  >
+                    <span className="text-[11px] font-black">
+                      🔎 কাছাকাছি / সংশ্লিষ্ট লেখা ({relatedMemSorted.length}টি)
+                    </span>
+                    <span className="text-[10px] font-semibold opacity-80">
+                      নামের আংশিক মিল — চাইলে খুলে পড়তে পারেন
+                    </span>
+                  </div>
+
+                  {relatedMemSorted.map((it, idx) => renderMemoryCard(it, idx, true))}
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -2999,9 +3411,13 @@ export default function GlobalSearch({
                     }`}
                   >
                     {entry.matchBundle
-                      ? `${entry.matchBundle.agg.totalMatches} ম্যাচ ↗`
+                      ? entry.matchBundle.agg.exactMatches > 0
+                        ? `${entry.matchBundle.agg.exactMatches} ম্যাচ ↗`
+                        : `${entry.matchBundle.agg.relatedMatches} কাছাকাছি ↗`
                       : entry.memoryBundle
-                      ? `${entry.memoryBundle.agg.totalItems} লেখা ↗`
+                      ? entry.memoryBundle.agg.exactItems > 0
+                        ? `${entry.memoryBundle.agg.exactItems} লেখা ↗`
+                        : `${entry.memoryBundle.agg.relatedItems} কাছাকাছি ↗`
                       : KIND_LABEL[entry.kind]}
                   </span>
                   </div>

@@ -1271,9 +1271,13 @@
   white-space: pre-wrap;
 }
 .presentationSummaryCard {
-  top: 12%;
-  bottom: 20%;
-  overflow: auto;
+  top: 10%;
+  bottom: 18%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  align-content: safe center;
+  scrollbar-width: thin;
 }
 
 /* ---------- broadcast strip emphasis ---------- */
