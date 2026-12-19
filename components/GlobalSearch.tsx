@@ -689,8 +689,13 @@ function analyzeMatchForSearch(
 
     if (/^bowler\b/i.test(line)) { section = "bowling"; continue; }
     if (/^batter\b|^batsman\b/i.test(line)) { section = "batting"; continue; }
-    if (/^(?:fall of wickets|fow|target|results?|thanks|toss|total|match info|1st innings|2nd innings)\b/i.test(line)) {
+    if (/^(?:maidens?|special\s*performers?|fall of wickets|fow|target|results?|thanks|toss|total|match info|1st innings|2nd innings)\b/i.test(line)) {
       section = "other";
+      continue;
+    }
+    const spHt = line.match(/^hat[\s-]*trick\s*:\s*([^(]+)/i);
+    if (spHt && lineMatchesTarget(spHt[1].trim(), player, query)) {
+      hatTrick = true;
       continue;
     }
 

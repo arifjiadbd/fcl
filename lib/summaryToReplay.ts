@@ -32,13 +32,14 @@ export function summaryToReplay(match: {
   const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*\(\s*(\d{1,2}\.\d)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
   // Example: Asif Iqbal Khan* 57 (13) 5 5
   const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*(\d{1,3})\s*\)\s+(\d{1,2})\s+(\d{1,2})\s*$/;
-  // Example bowling line: আরিফ জিয়াদ 1.0 16 1
-  const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+(\d{1,3})\s+(\d{1,2})\s*(?:\(([^)]*)\))?\s*$/;
+  // Example bowling line: আরিফ জিয়াদ 1.0 16 1 or Md Siyam Islam 1.0 16 3 (H) (bat pp)
+  const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+(\d{1,3})\s+(\d{1,2})((?:\s*(?:[-–—]\s*)?\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
   const warnings: string[] = [];
   const innings: ReplayInnings[] = [];
+  const specialPerformers: { label: string; text: string }[] = [];
   let current: ReplayInnings | null = null;
   const missing = new Set<ReplayBatter>();
-  let section: 'batting' | 'bowling' | 'fow' | 'other' = 'other';
+  let section: 'batting' | 'bowling' | 'maidens' | 'fow' | 'special' | 'other' = 'other';
 
   for (const line of lines) {
     if (!line || /^[-=\s]+$/.test(line)) continue;
@@ -51,15 +52,40 @@ export function summaryToReplay(match: {
         wickets: Number(score[3]),
         overs: score[4],
         batters: [],
-        bowlers: [], bowlingFigures: [], fallOfWickets: [],
+        bowlers: [], bowlingFigures: [], maidens: [], fallOfWickets: [],
       };
       innings.push(current);
       section = 'batting';
       continue;
     }
+    if (/^special\s*performers?\s*:?/i.test(line)) {
+      section = 'special';
+      const inline = line.replace(/^special\s*performers?\s*:?\s*/i, '').trim();
+      if (inline) specialPerformers.push({ label: 'Special', text: inline });
+      continue;
+    }
+    if (section === 'special') {
+      if (/^(?:thanks|results?|mom|cpom|target|toss|[12](?:st|nd)\s+innings|>{2,}|={3,})/i.test(line)) {
+        section = 'other';
+      } else {
+        const sp = line.match(/^([^:]{2,36}):\s*(.+)$/);
+        if (sp) specialPerformers.push({ label: sp[1].trim(), text: sp[2].trim() });
+        else if (/\p{L}/u.test(line)) specialPerformers.push({ label: 'Special', text: line });
+        continue;
+      }
+    }
     if (!current) continue;
     if (/^bowler\b/i.test(line)) { section = 'bowling'; continue; }
     if (/^batter\b|^batsman\b/i.test(line)) { section = 'batting'; continue; }
+    if (/^maidens?\s*:?/i.test(line)) {
+      section = 'maidens';
+      const inline = line.replace(/^maidens?\s*:?\s*/i, '').trim();
+      if (inline) {
+        const mm = inline.match(/^(.+?)\s*[:\-–]\s*(\d+)\s*$/);
+        if (mm) current.maidens!.push({ name: mm[1].trim(), count: Number(mm[2]) });
+      }
+      continue;
+    }
     if (/^(?:fall of wickets|fow)\b/i.test(line)) { section = 'fow'; continue; }
     if (/^(?:target|results?|mom|cpom|thanks|toss|[12](?:st|nd) innings)\b/i.test(line)) {
       section = 'other';
@@ -88,7 +114,22 @@ export function summaryToReplay(match: {
     } else if (section === 'bowling') {
       const row = line.match(bowlingPattern);
       if (!row) warnings.push(`Unparsed bowling line: ${line}`);
-      if (row) { current.bowlers!.push(row[1].trim()); current.bowlingFigures!.push({name: row[1].trim(), overs: row[2], runs: Number(row[3]), wickets: Number(row[4]), remark: row[5]?.trim()}); }
+      if (row) {
+        const rawTags = Array.from((row[5] || '').matchAll(/\(([^)]*)\)/g))
+          .flatMap(m => m[1].split(/[,;|/]+/))
+          .map(t => t.trim())
+          .filter(Boolean);
+        const hatTrick = rawTags.some(t => /^(?:h|hat[\s-]*trick)$/i.test(t));
+        const cleanTags = rawTags.map(t => (/^(?:h|hat[\s-]*trick)$/i.test(t) ? 'H' : t));
+        const remark = cleanTags.length ? cleanTags.join(' · ') : undefined;
+        current.bowlers!.push(row[1].trim());
+        current.bowlingFigures!.push({ name: row[1].trim(), overs: row[2], runs: Number(row[3]), wickets: Number(row[4]), remark, hatTrick });
+      }
+    } else if (section === 'maidens') {
+      const mm = line.match(/^(.+?)\s*[:\-–]\s*(\d+)\s*$/);
+      if (mm) {
+        current.maidens!.push({ name: mm[1].trim(), count: Number(mm[2]) });
+      }
     } else if (section === 'fow') {
       const f = line.match(/^\*?\s*(?:\d+)\s*[-–]\s*(\d+)\s*\((.+?),\s*(\d+\.\d)\s*(?:ov(?:ers?)?\.?)?\)/i);
       if (!f) warnings.push(`Unparsed FOW line: ${line}`);
@@ -97,6 +138,23 @@ export function summaryToReplay(match: {
   }
 
   if (innings.length !== 2) return null;
+  if (specialPerformers.length) {
+    const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    for (const sp of specialPerformers) {
+      if (/hat[\s-]*trick/i.test(sp.label)) {
+        const spNorm = fold(sp.text);
+        for (const inn of innings) {
+          for (const f of inn.bowlingFigures ?? []) {
+            const bNorm = fold(f.name);
+            if (bNorm && spNorm.includes(bNorm) && !f.hatTrick) {
+              f.hatTrick = true;
+              f.remark = f.remark ? `H · ${f.remark}` : 'H';
+            }
+          }
+        }
+      }
+    }
+  }
   for (const inn of innings) {
     if (!inn.team || !inn.batters.length || inn.wickets > 11 || inn.wickets < 0) return null;
     const unknown = inn.batters.filter(b => missing.has(b));
@@ -161,12 +219,12 @@ export function summaryToReplay(match: {
     if (!candidate) return undefined;
     try { const u = new URL(candidate); return /^(?:[\w-]+\.)?(?:facebook\.com|fb\.com|fb\.watch)$/i.test(u.hostname) ? u.href : undefined; } catch { return undefined; }
   };
-  const heading = lines.find(l => /\b(?:series|tournament|special match)\b/i.test(l) && !/^(?:format|venue|result)/i.test(l));
+  const heading = lines.find(l => /\b(?:series|tournament|cup|special match)\b/i.test(l) && !/^(?:format|venue|result)/i.test(l));
   const season = match.season || text.match(/\bseason\s*[: -]?\s*(\d+)/i)?.[1] || match.title.match(/\bseason\s*[: -]?\s*(\d+)/i)?.[1];
-  const matchNumber = match.matchNumber != null ? String(match.matchNumber) : text.match(/\bmatch\s*(?:no\.?|number|#)\s*[: -]?\s*(\d+[^\n]*)/i)?.[1]?.trim() || match.title.match(/\bmatch\s*(?:no\.?|number|#)\s*[: -]?\s*(\d+)/i)?.[1];
+  const matchNumber = match.matchNumber != null ? String(match.matchNumber) : text.match(/\bmatch\s*(?:no\.?|number|#)\s*[: -]?\s*(\d+[^\n]*)/i)?.[1]?.trim() || text.match(/\bmatch\s+(\d+)\b/i)?.[1] || match.title.match(/\bmatch\s*(?:no\.?|number|#)?\s*[: -]?\s*(\d+)/i)?.[1];
   return {
     matchLink: [match.matchLink, match.facebookLink, match.facebookUrl, match.link, match.url, meta('Match Link')].map(fb).find(Boolean),
-    matchNumber, season, seriesTitle: match.seriesTitle || heading?.replace(/[^\p{L}\p{N})]+$/u,'').replace(/\s*\(?season\s*\d+\)?/i,'').trim(),
+    matchNumber, season, seriesTitle: match.seriesTitle || heading?.replace(/\s*[•·\-–]\s*match\s*\d+.*$/i,'').replace(/[^\p{L}\p{N})]+$/u,'').replace(/\s*\(?season\s*\d+\)?/i,'').trim(),
     toss: toss?.trim(),
     id: String(match.id),
     title: match.title,
@@ -176,6 +234,7 @@ export function summaryToReplay(match: {
     squads,
     mom: awards('MOM'),
     cpom: awards('CPOM'),
+    specialPerformers: specialPerformers.length ? specialPerformers : undefined,
     warnings,
     powerplay: lines.find(line => /\b(?:power\s*play|super\s*pp|spp|pp)\b/i.test(line) && /\d+(?:st|nd|rd|th)\s+over/i.test(line)),
     maxWickets: Number(text.match(/(\d+)\s*wickets\b/i)?.[1]) || undefined,

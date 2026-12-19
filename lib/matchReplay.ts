@@ -29,7 +29,8 @@ export type ReplayInnings = {
   overs: string;
   batters: ReplayBatter[];
   bowlers?: string[];
-  bowlingFigures?: { name: string; overs: string; runs: number; wickets: number; remark?: string }[];
+  bowlingFigures?: { name: string; overs: string; runs: number; wickets: number; remark?: string; hatTrick?: boolean }[];
+  maidens?: { name: string; count: number }[];
   fallOfWickets?: { batter: string; score: number; over: string }[];
   /** When available, exact ball-by-ball events override the illustrative sequence. */
   deliveries?: ReplayDelivery[];
@@ -55,6 +56,7 @@ export type ReplayMatch = {
   squads?: Record<string, string[]>;
   mom?: { name: string; impact?: string };
   cpom?: { name: string; impact?: string };
+  specialPerformers?: { label: string; text: string }[];
   toss?: string;
   startTime?: string;
   endTime?: string;
@@ -116,7 +118,7 @@ export function powerplayAt(match: ReplayMatch, overIndex: number, inningsIndex?
   }
   return undefined;
 }
-function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false): Draft[] | null {
+function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false, enforceHatTrick = true, enforceChaseFinish = true): Draft[] | null {
   const [o,b] = inn.overs.split('.').map(Number), length=o*6+b;
   if (!length || inn.batters.reduce((n,x)=>n+x.balls,0)!==length) return null;
   const figures=inn.bowlingFigures??[], checkpoints=inn.fallOfWickets??[];
@@ -127,23 +129,80 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
   // An aggregated bowling table does not establish the individual over order.
   // Do not assign it a fictitious order unless an explicit schedule is provided.
   if (!relaxed && figures.length && !fullFigures && inn.bowlers?.length !== Math.ceil(length/6)) return null;
-  const modes=Array.from({length:Math.ceil(length/6)},(_,i)=>powerplayAt(match,i,match.innings.indexOf(inn)));
+  const inningsIndex = match.innings.indexOf(inn);
+  const target = inningsIndex === 1 && match.innings[0] ? match.innings[0].total + 1 : null;
+  const isWinningChase = target !== null && inn.total >= target;
+  const finalOverIndex = Math.floor((length - 1) / 6);
+  const modes=Array.from({length:Math.ceil(length/6)},(_,i)=>powerplayAt(match,i,inningsIndex));
+
+  // If a bowling figure is marked with (H) (hat-trick), guide wicket placement so the
+  // replay shows consecutive wickets (in-over, cross-over, or cross-match opening ball).
+  const mustWicket = new Set<number>();
+  const singleOverHatTrickOvers = new Set<number>();
+  if (!relaxed && fullFigures && enforceHatTrick) {
+    figures.forEach((fig, oi) => {
+      const isH = fig.hatTrick || /\b(?:h|hat[\s-]*trick)\b/i.test(fig.remark || '');
+      if (!isH) return;
+      const start = oi * 6;
+      const end = Math.min(length, (oi + 1) * 6);
+      if (fig.wickets >= 3 && end - start >= 3) {
+        singleOverHatTrickOvers.add(oi);
+      } else if (fig.wickets === 2 && end - start >= 2) {
+        // Cross-over hat-trick: last ball of previous over by same bowler + first 2 balls of this over
+        const prevOi = [...Array(oi).keys()].reverse().find(p => figures[p].name.trim().toLowerCase() === fig.name.trim().toLowerCase() && figures[p].wickets >= 1);
+        if (prevOi !== undefined) {
+          const prevEnd = Math.min(length, (prevOi + 1) * 6);
+          if (prevEnd - 1 >= prevOi * 6) mustWicket.add(prevEnd - 1);
+        }
+        mustWicket.add(start);
+        mustWicket.add(start + 1);
+      } else if (fig.wickets === 1 && start < end) {
+        // Cross-match hat-trick: 1st ball of this over continues from previous match
+        mustWicket.add(start);
+      }
+    });
+    for (const pos of mustWicket) {
+      if (pos >= 0 && pos < slots.length && !slots[pos].wicket) return null;
+    }
+  }
+
   const memo=new Set<string>(); let budget=240000;
   const path:Draft[]=[];
   function visit(pos:number, br:number, f:number, s:number, raw:number, ow:number, score:number, wk:number, boundaries:number):boolean {
     if (--budget<0) return false;
     if(pos===length) return score===inn.total&&wk===inn.wickets;
     const slot=slots[pos], batter=inn.batters[slot.i], oi=Math.floor(pos/6), mode=modes[oi];
+    if (mustWicket.has(pos) && !slot.wicket) return false;
     const key=[pos,br,f,s,raw,ow,score,wk,boundaries].join(','); if(memo.has(key))return false;
     const credited=(n:number)=>mode==='bat-spp'?n*2:mode==='bowl-spp'?Math.round(n/2):n;
-    for(const n of slot.wicket?[0]:[6,4,3,2,1,0]) {
+    // In a winning 2nd-innings chase, build tension naturally in the final over so scoring shots
+    // are spread out and the winning runs ALWAYS land on the exact final recorded delivery.
+    const candidates = slot.wicket
+      ? [0]
+      : (enforceChaseFinish && isWinningChase && oi === finalOverIndex && pos < length - 1)
+        ? ((pos % 6 === 0 || pos % 6 === 1 || pos % 6 === 3) ? [0, 1, 2, 3, 4, 6] : [4, 3, 2, 1, 6, 0])
+        : [6, 4, 3, 2, 1, 0];
+    for(const n of candidates) {
       const r=credited(raw+n)-credited(raw), nr=br+r,nf=f+(n===4?1:0),ns=s+(n===6?1:0),nw=wk+(slot.wicket?1:0), no=ow+(slot.wicket?1:0), total=score+r, nb=boundaries+(n===4||n===6?1:0);
       if(nr>batter.runs||nf>batter.fours||ns>batter.sixes||total>inn.total||(mode==='bowl-pp'&&nb>3))continue;
+      if(enforceChaseFinish && isWinningChase && target !== null && pos < length - 1 && total >= target)continue;
       if(slot.last&&(nr!==batter.runs||nf!==batter.fours||ns!==batter.sixes))continue;
       const cp=slot.wicket?checkpoints[wk]:undefined;
       if(cp&&(cp.score!==total||Number(cp.over.split('.')[0])*6+Number(cp.over.split('.')[1])!==pos+1))continue;
       const end=(pos+1)%6===0||pos+1===length;
       if(!relaxed&&fullFigures&&(credited(raw+n)>figures[oi].runs||no>figures[oi].wickets||(end&&(credited(raw+n)!==figures[oi].runs||no!==figures[oi].wickets))))continue;
+      if (end && singleOverHatTrickOvers.has(oi)) {
+        const overStart = oi * 6;
+        const wkPositions: number[] = [];
+        for (let k = overStart; k < pos; k++) if (path[k]?.wicket) wkPositions.push(k);
+        if (slot.wicket) wkPositions.push(pos);
+        let maxRun = 1, curRun = 1;
+        for (let k = 1; k < wkPositions.length; k++) {
+          if (wkPositions[k] === wkPositions[k - 1] + 1) { curRun++; maxRun = Math.max(maxRun, curRun); }
+          else curRun = 1;
+        }
+        if (maxRun < 3) continue;
+      }
       path.push({batter:batter.name,batterIndex:slot.i,runs:n,creditedRuns:r,wicket:slot.wicket,bowler:fullFigures?figures[oi].name:relaxed?'Bowler (unverified)':undefined});
       if(visit(pos+1,slot.last?0:nr,slot.last?0:nf,slot.last?0:ns,end?0:raw+n,end?0:no,total,nw,end?0:nb))return true;
       path.pop();
@@ -162,7 +221,14 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
 }
 
 export function buildReplayBalls(match: ReplayMatch): ReplayBall[] {
-  const reconstructed = match.innings.map(inn => inn.deliveries?.length ? null : (solveFclInnings(inn, match) ?? solveFclInnings(inn, match, true)));
+  const reconstructed = match.innings.map(inn => inn.deliveries?.length ? null : (
+    solveFclInnings(inn, match, false, true, true) ??
+    solveFclInnings(inn, match, false, false, true) ??
+    solveFclInnings(inn, match, false, true, false) ??
+    solveFclInnings(inn, match, false, false, false) ??
+    solveFclInnings(inn, match, true, false, true) ??
+    solveFclInnings(inn, match, true, false, false)
+  ));
   // No invented extras or impossible balls: keep the recorded scorecard accessible.
   if (match.innings.some((inn,i)=>!inn.deliveries?.length && !reconstructed[i])) return [];
   return match.innings.flatMap((inn, inningsIndex) => {

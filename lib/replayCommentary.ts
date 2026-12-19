@@ -107,6 +107,20 @@ export function milestoneAt(ball:ReplayBall, balls:ReplayBall[], match:ReplayMat
       add('HAT-TRICK',ball.bowler,'3 CONSECUTIVE WICKETS',`${ball.bowler} takes a hat-trick in this replay! Three in a row.`,`হ্যাটট্রিক! ${ball.bowler} পরপর তিন বলে তিন উইকেট!`);
     }
   }
+  if (ball.legal && ball.ballInOver === 6) {
+    const overBalls = balls.filter(b => b.inningsIndex === ball.inningsIndex && b.overIndex === ball.overIndex && b.ballInInnings <= ball.ballInInnings);
+    const overRuns = overBalls.reduce((s, b) => s + b.teamRuns, 0);
+    const overWkts = overBalls.filter(b => b.wicket).length;
+    if (overBalls.filter(b => b.legal).length === 6 && overRuns === 0) {
+      add(
+        overWkts > 0 ? 'WICKET MAIDEN' : 'MAIDEN OVER',
+        ball.bowler,
+        `1.0 - 1 - 0 - ${overWkts}`,
+        `Brilliant discipline! ${ball.bowler} bowls a ${overWkts > 0 ? 'wicket maiden' : 'maiden over'} without conceding a single run!`,
+        `দুর্দান্ত নিয়ন্ত্রণ! ${ball.bowler} কোনো রান না দিয়েই ${overWkts > 0 ? 'উইকেট মেডেন' : 'মেডেন ওভার'} পূর্ণ করলেন!`
+      );
+    }
+  }
   return events;
 }
 // Each event type advances independently in chronological order, not render order.

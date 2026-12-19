@@ -1009,7 +1009,7 @@ function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
   const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*\d*\s*\)\s+\d{1,2}\s+\d{1,2}\s*$/;
   const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+\d{1,3}\s+(\d{1,2})((?:\s*\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
 
-  let section: "batting" | "bowling" | "other" = "other";
+  let section: "batting" | "bowling" | "special" | "other" = "other";
   const lines = (match.summary || "").replace(/\r/g, "").split("\n");
 
   for (const raw of lines) {
@@ -1022,8 +1022,23 @@ function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
     }
     if (/^bowler\b/i.test(line)) { section = "bowling"; continue; }
     if (/^batter\b|^batsman\b/i.test(line)) { section = "batting"; continue; }
-    if (/^(?:fall of wickets|fow|target|results?|mom|cpom|thanks|toss|total)\b/i.test(line)) {
+    if (/^special\s*performers?\s*:?/i.test(line)) { section = "special"; continue; }
+    if (/^(?:maidens?|fall of wickets|fow|target|results?|mom|cpom|thanks|toss|total)\b/i.test(line)) {
       section = "other";
+      continue;
+    }
+
+    if (section === "special") {
+      const htLine = line.match(/^hat[\s-]*trick\s*:\s*([^(]+)/i);
+      if (htLine) {
+        const { key, nick } = resolveNick(htLine[1].trim());
+        if (key) {
+          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false };
+          rec.nick = nick;
+          rec.hasHatTrick = true;
+          bowlMap.set(key, rec);
+        }
+      }
       continue;
     }
 
@@ -1165,6 +1180,35 @@ function eventNameOf(match: MatchItem): string {
   if (ev) return ev;
   if (isHomePost(match)) return (match.title || "").trim();
   return "";
+}
+
+function specialPerformersOf(match: MatchItem): { label: string; text: string }[] {
+  const out: { label: string; text: string }[] = [];
+  const lines = (match.summary || "").replace(/\r/g, "").split("\n");
+  let inSpecial = false;
+  for (const raw of lines) {
+    const line = raw.replace(/\*\*/g, "").replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, "").trim();
+    if (!line || /^[-=\s>]+$/.test(line)) {
+      if (/^>{2,}/.test(line)) inSpecial = false;
+      continue;
+    }
+    if (/^special\s*performers?\s*:?/i.test(line)) {
+      inSpecial = true;
+      const inline = line.replace(/^special\s*performers?\s*:?\s*/i, "").trim();
+      if (inline) out.push({ label: "Special", text: inline });
+      continue;
+    }
+    if (inSpecial) {
+      if (/^(?:thanks|results?|mom|cpom|target|toss|[12](?:st|nd)\s+innings)\b/i.test(line)) {
+        inSpecial = false;
+        continue;
+      }
+      const m = line.match(/^([^:]{2,36}):\s*(.+)$/);
+      if (m) out.push({ label: m[1].trim(), text: m[2].trim() });
+      else if (/\p{L}/u.test(line)) out.push({ label: "Special", text: line });
+    }
+  }
+  return out;
 }
 
 function homeExcerptOf(match: MatchItem, maxLen = 135): string {
@@ -1707,6 +1751,28 @@ function MatchModal({
 
             <span className="h-px flex-1 bg-[#1877F2]/15" />
           </div>
+
+          {(() => {
+            const specials = specialPerformersOf(match);
+            if (!specials.length) return null;
+            return (
+              <div className="mb-4 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-4 py-3">
+                <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-amber-300">
+                  <span>🌟</span> Special Performers
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {specials.map((sp, i) => (
+                    <span
+                      key={`${sp.label}-${i}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-xs font-extrabold text-amber-100"
+                    >
+                      <strong className="text-amber-300">{sp.label}:</strong> {sp.text}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Summary Header */}
 
