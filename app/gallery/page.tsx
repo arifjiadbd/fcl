@@ -108,9 +108,9 @@ function useIsDark() {
 ================================================================ */
 
 function getPhotoPath(player: Player) {
-  const raw = player.photo || player.photoUrl;
+  const raw = (player.photo || player.photoUrl || "").trim();
 
-  if (!raw || raw === "—" || raw.trim() === "") {
+  if (!raw || raw === "—") {
     return FALLBACK_PHOTO;
   }
 
@@ -123,7 +123,12 @@ function getPhotoPath(player: Player) {
     return raw;
   }
 
-  return `/players/${raw}`;
+  const encoded = raw
+    .split("/")
+    .map((part) => encodeURIComponent(part))
+    .join("/");
+
+  return `/players/${encoded}`;
 }
 
 /* ================================================================
@@ -336,6 +341,7 @@ export default function PhotoGalleryPage() {
 
         const response = await fetch("/api/fcl-data", {
           signal: controller.signal,
+          cache: "no-store",
         });
 
         if (!response.ok) {
@@ -352,16 +358,21 @@ export default function PhotoGalleryPage() {
           list = data;
         }
 
-        const withPhotos = list.filter((player) => {
-          const raw = player.photo || player.photoUrl;
+        const withPhotos = list
+          .map((player) => ({
+            ...player,
+            name: (player.name || player.nickName || "FCL Player").trim(),
+          }))
+          .filter((player) => {
+            const raw = player.photo || player.photoUrl;
 
-          return (
-            typeof raw === "string" &&
-            raw.trim() !== "" &&
-            raw !== "—" &&
-            raw !== FALLBACK_PHOTO
-          );
-        });
+            return (
+              typeof raw === "string" &&
+              raw.trim() !== "" &&
+              raw.trim() !== "—" &&
+              raw.trim() !== FALLBACK_PHOTO
+            );
+          });
 
         setPlayers(withPhotos);
       } catch (err) {
