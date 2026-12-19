@@ -698,8 +698,8 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
   const extraMaiden1 = d.maidens[1].length > 0 && d.bowling[1].length >= n1;
 
   const base = isFullView
-    ? { hdr: 54, kick: 26, teams: 46, meta: 44, pp: 24, toss: 29, innHdr: 38, th: 22, fow1: 58, fow2: 90, fow0: 28, target: 28, result: 48, bottom: 150, sp: 28, foot: 20, gap: 6.5, bodyPad: 6, maidenStrip: 18 }
-    : { hdr: 50, kick: 24, teams: 44, meta: 42, pp: 23, toss: 27, innHdr: 36, th: 21, fow1: 56, fow2: 80, fow0: 26, target: 26, result: 44, bottom: 140, sp: 26, foot: 19, gap: 5.6, bodyPad: 5.5, maidenStrip: 17 };
+    ? { hdr: 54, kick: 26, teams: 46, meta: 44, pp: 24, toss: 29, innHdr: 38, th: 22, fow1: 64, fow2: 100, fow0: 28, target: 28, result: 48, bottom: 150, sp: 28, foot: 20, gap: 6.5, bodyPad: 6, maidenStrip: 18 }
+    : { hdr: 48, kick: 23, teams: 42, meta: 40, pp: 22, toss: 26, innHdr: 35, th: 20, fow1: 62, fow2: 92, fow0: 26, target: 25, result: 43, bottom: 136, sp: 26, foot: 18, gap: 5.2, bodyPad: 5.0, maidenStrip: 17 };
 
   const fowH = (i: number, sc: number) => {
     const cnt = d.fow[i].length;
@@ -1232,26 +1232,27 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
       rr(x, cy0, cwid, chH, rad);
       c.stroke();
 
-      // Top bar: Wicket-Score pill (left) + Over badge (right)
-      const pillH = compact ? Math.max(9.8, Math.min(13.2, chH * .36)) : Math.max(12.0, Math.min(15.5, chH * .34));
+      // Top bar: Standard-size Wicket-Score pill (left) + high-contrast Over label (right)
+      const fsTop = compact ? Math.max(11.4, Math.min(13.6, chH * .36)) : Math.max(12.0, Math.min(14.2, chH * .31));
+      const pillH = fsTop + (compact ? 3.2 : 3.8);
       const pillY = cy0 + (compact ? 2.0 : 3.0);
-      const fsTop = compact ? Math.max(8.2, Math.min(10.5, pillH * .80)) : Math.max(9.0, Math.min(11.4, pillH * .78));
       const scoreTxtChip = `${e.wicket}-${e.score}`;
       c.font = font(fsTop, 900);
-      const pillPadX = compact ? 5 : 6;
+      const pillPadX = compact ? 5.5 : 6.5;
       const pillW = Math.min(cwid * .50, c.measureText(scoreTxtChip).width + pillPadX * 2);
       const pillX = x + 7.5;
       c.fillStyle = pal.pillBg;
-      rr(pillX, pillY, pillW, pillH, pillH * .45);
+      rr(pillX, pillY, pillW, pillH, pillH * .42);
       c.fill();
-      T(scoreTxtChip, pillX + pillW / 2, pillY + pillH * .78, { size: fsTop, w: 900, color: pal.pillText, align: 'center', max: pillW - 4, min: 7 });
+      T(scoreTxtChip, pillX + pillW / 2, pillY + pillH * .77, { size: fsTop, w: 900, color: pal.pillText, align: 'center', max: pillW - 4, min: 9.5 });
 
-      T(`${e.over} Ov`, x + cwid - 6.5, pillY + pillH * .79, { size: fsTop * .94, w: 800, color: P.muted, align: 'right', max: Math.max(24, cwid - pillW - 18), min: 7 });
+      const ovColor = dark ? '#cbeeff' : '#164566';
+      T(`${e.over} Ov`, x + cwid - 6.5, pillY + pillH * .78, { size: fsTop * .96, w: 800, color: ovColor, align: 'right', max: Math.max(34, cwid - pillW - 18), min: 9 });
 
-      // Bottom centerpiece: BIG, bold Batter Name
-      const fsBat = compact ? Math.max(11.6, Math.min(16.4, chH * .48)) : Math.max(13.0, Math.min(18.5, chH * .45));
-      const batBaseY = cy0 + chH * (compact ? .88 : .85);
-      T(e.batter, x + 2 + cwid / 2, batBaseY, { size: fsBat, w: 900, color: dark ? '#ffffff' : '#08233b', align: 'center', max: cwid - 14, min: 9 });
+      // Bottom centerpiece: Bold, clear Batter Name
+      const fsBat = compact ? Math.max(13.0, Math.min(16.8, chH * .42)) : Math.max(14.5, Math.min(18.2, chH * .40));
+      const batBaseY = cy0 + chH * (compact ? .90 : .86);
+      T(e.batter, x + 2 + cwid / 2, batBaseY, { size: fsBat, w: 900, color: dark ? '#ffffff' : '#08233b', align: 'center', max: cwid - 14, min: 10 });
     };
 
     if (!fw.length) {
@@ -1260,10 +1261,10 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
       const capped = fw.slice(0, 12);
       const r1Count = Math.ceil(capped.length / 2);
       const fowRows = [capped.slice(0, r1Count), capped.slice(r1Count)];
-      const rowGap = 4;
-      const topPad = tabH * .5 + 2.5 * f;
-      const botPad = 3.0 * f;
-      const chH = Math.max(25, (hf - topPad - botPad - rowGap) / 2);
+      const rowGap = 4.5;
+      const topPad = tabH * .5 + 4.0 * f;
+      const botPad = 3.5 * f;
+      const chH = Math.max(29, (hf - topPad - botPad - rowGap) / 2);
       const cg = 6;
       const maxPerRow = Math.max(fowRows[0].length, fowRows[1].length);
       const cwid = Math.min(194, (IW - 18 - cg * (maxPerRow - 1)) / maxPerRow);
@@ -1281,9 +1282,9 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
       const per = Math.min(fw.length, 8), cg = 6;
       const cwid = Math.min(184, (IW - 18 - cg * (per - 1)) / per);
       const totalW = cwid * per + cg * (per - 1);
-      const topPad = tabH * .5 + 3.0 * f;
+      const topPad = tabH * .5 + 4.0 * f;
       const botPad = 3.5 * f;
-      const cx0 = X0 + (IW - totalW) / 2, chH = Math.max(34, hf - topPad - botPad), cy0 = y + topPad;
+      const cx0 = X0 + (IW - totalW) / 2, chH = Math.max(38, hf - topPad - botPad), cy0 = y + topPad;
       fw.slice(0, 8).forEach((e, k) => {
         drawFowChip(cx0 + k * (cwid + cg), cy0, cwid, chH, e, k, false);
       });
