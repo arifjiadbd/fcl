@@ -220,15 +220,49 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
   return path;
 }
 
+function expandCombinedOvers(inn: ReplayInnings): string[] | null {
+  const figures = inn.bowlingFigures ?? [];
+  if (!figures.length) return null;
+  const [o, b] = inn.overs.split('.').map(Number);
+  const totalOvers = Math.ceil((o * 6 + b) / 6);
+  if (totalOvers <= 0) return null;
+
+  const schedule: string[] = [];
+  for (const fig of figures) {
+    const [fo, fb] = String(fig.overs || '0.0').split('.').map(Number);
+    const fullCount = Math.max(0, fo || 0);
+    for (let k = 0; k < fullCount; k++) schedule.push(fig.name);
+    if ((fb || 0) > 0) schedule.push(fig.name);
+  }
+  if (schedule.length !== totalOvers) return null;
+  return schedule;
+}
+
 export function buildReplayBalls(match: ReplayMatch): ReplayBall[] {
-  const reconstructed = match.innings.map(inn => inn.deliveries?.length ? null : (
-    solveFclInnings(inn, match, false, true, true) ??
-    solveFclInnings(inn, match, false, false, true) ??
-    solveFclInnings(inn, match, false, true, false) ??
-    solveFclInnings(inn, match, false, false, false) ??
-    solveFclInnings(inn, match, true, false, true) ??
-    solveFclInnings(inn, match, true, false, false)
-  ));
+  const reconstructed = match.innings.map(inn => {
+    if (inn.deliveries?.length) return null;
+    const direct =
+      solveFclInnings(inn, match, false, true, true) ??
+      solveFclInnings(inn, match, false, false, true) ??
+      solveFclInnings(inn, match, false, true, false) ??
+      solveFclInnings(inn, match, false, false, false) ??
+      solveFclInnings(inn, match, true, false, true) ??
+      solveFclInnings(inn, match, true, false, false);
+    if (direct) return direct;
+
+    // Fallback strictly for combined bowling figures (e.g., 2.0 overs in one line)
+    const expanded = expandCombinedOvers(inn);
+    if (!expanded) return null;
+    const withBowlers: ReplayInnings = { ...inn, bowlers: expanded };
+    return (
+      solveFclInnings(withBowlers, match, false, true, true) ??
+      solveFclInnings(withBowlers, match, false, false, true) ??
+      solveFclInnings(withBowlers, match, false, true, false) ??
+      solveFclInnings(withBowlers, match, false, false, false) ??
+      solveFclInnings(withBowlers, match, true, false, true) ??
+      solveFclInnings(withBowlers, match, true, false, false)
+    );
+  });
   // No invented extras or impossible balls: keep the recorded scorecard accessible.
   if (match.innings.some((inn,i)=>!inn.deliveries?.length && !reconstructed[i])) return [];
   return match.innings.flatMap((inn, inningsIndex) => {

@@ -1061,8 +1061,23 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
       cols.forEach((col, k) => T(col.k, edges[k], y + pad * .6 + hTh * .72, { size: hs, w: 800, color: P.muted, align: 'right' }));
       return edges;
     };
-    const bCols = [{ k: 'R', w: 44 }, { k: 'B', w: 40 }, { k: '4s', w: 36 }, { k: '6s', w: 32 }, { k: 'SR', w: 60 }];
-    const oCols = [{ k: 'O', w: 44 }, { k: 'R', w: 42 }, { k: 'W', w: 34 }, { k: 'ECON', w: 56 }];
+    c.font = font(fs, 800);
+    const numGap = Math.max(11, Math.round(fs * 0.78));
+    const colW = (sample: string, minW: number, extra = 0) =>
+      Math.max(minW, Math.ceil(c.measureText(sample).width) + numGap + extra);
+    const bCols = [
+      { k: 'R', w: colW('199', 44) },
+      { k: 'B', w: colW('99', 40) },
+      { k: '4s', w: colW('19', 38) },
+      { k: '6s', w: colW('19', 38) },
+      { k: 'SR', w: colW('600.00', 68, 4) },
+    ];
+    const oCols = [
+      { k: 'O', w: colW('10.0', 46) },
+      { k: 'R', w: colW('99', 44) },
+      { k: 'W', w: colW('10', 36) },
+      { k: 'ECON', w: colW('36.00', 62, 4) },
+    ];
     const bE = head(bxL, bw, 'BATTING', bCols, P.cyan);
     const oE = head(bxR, ow, `BOWLING · ${d.bowlingTeams[i]}`.toUpperCase(), oCols, P.gold);
     const ry0 = y + pad * .6 + hTh + pad * .4;
@@ -1138,7 +1153,7 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
           }
         }
         const vals = [b.runs, b.balls, b.fours, b.sixes, b.balls ? two(b.runs * 100 / b.balls) : '—'];
-        vals.forEach((v, q) => T(String(v), bE[q], tb, { size: fs, w: q === 0 ? 900 : 700, color: q === 0 && k === topIdx ? P.gold : P.text, align: 'right', alpha: q > 1 && !v ? .45 : 1 }));
+        vals.forEach((v, q) => T(String(v), bE[q], tb, { size: fs, w: q === 0 ? 900 : 700, color: q === 0 && k === topIdx ? P.gold : P.text, align: 'right', alpha: q > 1 && !v ? .45 : 1, max: Math.max(20, bCols[q].w - numGap + 2), min: 9 }));
       }
       const o = bowl[k];
       if (o) {
@@ -1160,7 +1175,7 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
         }
         const [whole, part] = String(o.overs).split('.').map(Number);
         const legal = (whole || 0) * 6 + (part || 0);
-        [o.overs, o.runs, o.wickets, legal ? two(o.runs * 6 / legal) : '—'].forEach((v, q) => T(String(v), oE[q], tb, { size: fs, w: q === 2 ? 900 : 700, color: q === 2 && o.wickets > 0 ? P.gold : P.text, align: 'right' }));
+        [o.overs, o.runs, o.wickets, legal ? two(o.runs * 6 / legal) : '—'].forEach((v, q) => T(String(v), oE[q], tb, { size: fs, w: q === 2 ? 900 : 700, color: q === 2 && o.wickets > 0 ? P.gold : P.text, align: 'right', max: Math.max(20, oCols[q].w - numGap + 2), min: 9 }));
       }
     }
     if (!bowl.length) T('Bowling figures not recorded', bxR + 10, ry0 + rowH * .7, { size: fs * .8, w: 600, color: P.dim, italic: true, max: ow - 20 });

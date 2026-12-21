@@ -23,6 +23,7 @@ export function summaryToReplay(match: {
   const lines = match.summary
     .replace(/\r/g, '')
     .replace(/\u00a0/g, ' ')
+    .replace(/😎/g, '8)')
     .replace(/\\([*~=\-])/g, '$1')
     .split('\n')
     .map(line => line.replace(/\*\*/g, '').replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, '').trim());
