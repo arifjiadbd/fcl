@@ -44,6 +44,7 @@ interface EventGroup {
   hvmCount: number;
   eomCount: number;
   replayCount: number;
+  formats: { name: string; count: number }[];
 }
 
 type CatKey =
@@ -874,6 +875,116 @@ function formatKeyOf(match: MatchItem): string {
   return overs ? `${overs[1]} Overs` : normalize(token);
 }
 
+function formatSortRank(fmt: string): [number, number, string] {
+  const low = fmt.toLowerCase().trim();
+  if (low === "odi") return [0, 0, low];
+  if (low === "odi+") return [0, 1, low];
+  if (low.startsWith("odi")) return [0, 2, low];
+  if (low === "t20") return [1, 0, low];
+  if (low === "t20+") return [1, 1, low];
+  if (low.startsWith("t20")) return [1, 2, low];
+  if (/^t\d+/.test(low)) {
+    const num = parseInt(low.slice(1), 10) || 0;
+    const plus = low.endsWith("+") ? 1 : 0;
+    return [2, (100 - num) * 2 + plus, low];
+  }
+  if (low === "test" || low.startsWith("test")) return [3, 0, low];
+  if (low === "series") return [4, 0, low];
+  if (low === "tournament") return [4, 1, low];
+  if (low === "not recorded") return [6, 0, low];
+  return [5, 0, low];
+}
+
+function sortFormatNames(names: string[]): string[] {
+  return [...names].sort((a, b) => {
+    const ra = formatSortRank(a);
+    const rb = formatSortRank(b);
+    if (ra[0] !== rb[0]) return ra[0] - rb[0];
+    if (ra[1] !== rb[1]) return ra[1] - rb[1];
+    return ra[2].localeCompare(rb[2]);
+  });
+}
+
+function formatToneOf(fmt: string): { icon: string; tone: "all" | "odi" | "t20" | "test" | "other" } {
+  const low = fmt.toLowerCase().trim();
+  if (low === "all") return { icon: "✨", tone: "all" };
+  if (low.startsWith("odi")) return { icon: "🏏", tone: "odi" };
+  if (low.startsWith("t20") || /^t\d+/.test(low)) return { icon: "🔥", tone: "t20" };
+  if (low.startsWith("test")) return { icon: "🛡️", tone: "test" };
+  return { icon: "🎯", tone: "other" };
+}
+
+interface MatchNumberInfo {
+  label: string;
+  order: number;
+  knockout: boolean;
+}
+
+const BN_DIGITS: Record<string, string> = {
+  "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4",
+  "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9",
+};
+const toAsciiDigits = (s: string) => s.replace(/[০-৯]/g, (d) => BN_DIGITS[d] ?? d);
+
+function matchNumberInfoOf(match: MatchItem): MatchNumberInfo | null {
+  if (isHomePost(match)) return null;
+  const rawLines = (match.summary || "").replace(/\r/g, "").split("\n");
+  const headLines: string[] = [];
+  for (const raw of rawLines) {
+    const ln = raw.trim();
+    if (!ln) continue;
+    if (/^(?:1st|first)\s*innings\b|\bbatter\b|\bbatsman\b|\bsquad\b|\btoss\s*:/i.test(ln)) break;
+    headLines.push(ln);
+    if (headLines.length >= 12) break;
+  }
+  const headText = toAsciiDigits(headLines.join("\n"));
+  const titleText = toAsciiDigits(match.title || "");
+
+  const parseFrom = (src: string, allowBareM: boolean): MatchNumberInfo | null => {
+    if (!src) return null;
+    // 1. Knockout / Playoff stage badges
+    const km = src.match(
+      /\b(grand\s*final|super\s*final|(?:1st|2nd|first|second)\s*semi[\s-]*final|semi[\s-]*final(?:\s*\d+)?|qualifier\s*\d+|eliminator(?:\s*\d+)?|3rd\s*place(?:\s*playoff)?|final(?:\s*match)?)\b(?!\s*(?:over|ball|scorecard|summary))/i
+    );
+    if (km) {
+      const cleaned = km[1].replace(/\s+/g, " ").trim().toUpperCase().replace(/\s+MATCH$/, "");
+      if (cleaned.includes("GRAND FINAL")) return { label: "GRAND FINAL", order: 999, knockout: true };
+      if (cleaned.includes("SUPER FINAL")) return { label: "SUPER FINAL", order: 999, knockout: true };
+      if (cleaned === "FINAL") return { label: "FINAL", order: 998, knockout: true };
+      const qm = cleaned.match(/(\d+)$/);
+      return { label: cleaned, order: 900 + (qm ? Number(qm[1]) : 0), knockout: true };
+    }
+
+    // 2. Numbered matches: "MATCH 1", "Match No: 2", "1st Match", "2nd T20+", "(ODI-M3)", "ম্যাচ ২"
+    const mm =
+      src.match(/(?:\bmatch|ম্যাচ)\s*(?:no\.?\s*)?[:\-–#]?\s*0*(\d{1,2})\b/i) ||
+      src.match(/\b0*(\d{1,2})(?:st|nd|rd|th)\s+(?:match|odi\+?|t20\+?|t\d+\+?|test)\b/i) ||
+      src.match(/\((?:odi|t20|t10|test|dhamaka)[\w+\s]*[-–\s]m0*(\d{1,2})\)/i) ||
+      (allowBareM ? src.match(/\bm0*(\d{1,2})\b/i) : null);
+
+    if (mm) {
+      const num = Number(mm[1]);
+      if (num >= 1 && num <= 99) {
+        return { label: `MATCH ${num}`, order: num, knockout: false };
+      }
+    }
+    return null;
+  };
+
+  return parseFrom(headText, false) || parseFrom(titleText, true);
+}
+
+function cleanCardTitleOf(match: MatchItem, hasMatchNo: boolean): string {
+  let t = (match.title || "").trim();
+  if (hasMatchNo) {
+    t = t
+      .replace(/\s*\((?:odi|t20|t10|test|dhamaka|match)[^)]*[-–\s]?m?\d{1,2}\)\s*$/i, "")
+      .replace(/\s*\(\s*match\s*#?\d{1,2}\s*\)\s*$/i, "")
+      .trim();
+  }
+  return t || match.title || "";
+}
+
 function resultTypeOf(match: MatchItem): (typeof RESULT_TYPES)[number] {
   const r = (matchMeta(match).result || "").toLowerCase();
   if (!r) return "Not recorded";
@@ -1483,6 +1594,15 @@ function EventFolderCard({
           {group.eomCount > 0 && (
             <span className="mx-eom-lead">🌟 {group.eomCount} EOM</span>
           )}
+          {group.formats.length > 1 &&
+            group.formats.map((f) => {
+              const ft = formatToneOf(f.name);
+              return (
+                <span key={f.name} className={`mx-folder-fmt-chip mx-fmt-${ft.tone}`}>
+                  {ft.icon} {f.name} ({f.count})
+                </span>
+              );
+            })}
         </div>
 
         {previewText && (
@@ -1495,23 +1615,34 @@ function EventFolderCard({
   );
 }
 
-function MatchMeta({match, resolveNick}: {match: MatchItem; resolveNick: NickResolverFn}) {
-  const {format, duration, result} = matchMeta(match);
+function MatchMeta({
+  match,
+  resolveNick,
+  formatShownInHeader = false,
+}: {
+  match: MatchItem;
+  resolveNick: NickResolverFn;
+  formatShownInHeader?: boolean;
+}) {
+  const { format, duration, result } = matchMeta(match);
   const displayFormat = match.format?.trim() ? formatKeyOf(match) : format;
   const replay = getReplay(match);
   const scores = teamScoresOf(match);
   const hvm = isHvmMatch(match);
   const eom = eomTagsOf(match, resolveNick);
+  const home = isHomePost(match);
+  const showFooterFormat = !formatShownInHeader && !!displayFormat;
+  const hasUtilityRow = home || showFooterFormat || !!replay || hvm || !!duration;
 
   return (
-    <div className="mx-meta-wrap mt-2 min-w-0 space-y-2">
+    <div className="mx-meta-wrap mt-2 min-w-0 flex-1 flex flex-col gap-2">
       {/* Compact 2-Team Score Summary + Result */}
       {(scores.length > 0 || result) && (
         <div className="mx-score-box">
           {scores.length > 0 && (
             <div className={`mx-score-rows ${scores.length === 2 ? "mx-score-two" : ""}`}>
               {scores.map((s, idx) => (
-                <div key={`${s.team}-${idx}`} className={`mx-score-team ${s.isWinner ? "mx-score-win" : ""}`}>
+                <div key={`${s.team}-${idx}`} className={`mx-score-team ${s.isWinner ? "mx-score-win" : "mx-score-other"}`}>
                   <span className="mx-score-tname" title={s.team}>
                     {s.isWinner && <span className="mx-win-dot" aria-hidden="true" />}
                     <span className="mx-tname-full">{s.team}</span>
@@ -1539,26 +1670,35 @@ function MatchMeta({match, resolveNick}: {match: MatchItem; resolveNick: NickRes
         </div>
       )}
 
-      {/* Primary Match Info Row */}
-      {(displayFormat || duration || replay || hvm || isHomePost(match)) && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {isHomePost(match) && <span className="mx-home-chip" title="Official Series / Tournament Home Post">📌 Home Post</span>}
-          {displayFormat && <span className="match-meta-chip">🏏 {displayFormat}</span>}
-          {duration && <span className="match-meta-chip">◷ {duration}</span>}
-          {replay && <span className="match-replay-chip" title="Virtual replay available">▶ Highlights</span>}
-          {hvm && <span className="match-hvm-chip" title="HVM — High Voltage Match (1–10 runs or 1 wicket win)">🔥 HVM</span>}
-        </div>
-      )}
+      {/* Clean Footer: Status / Action Pills on Left, Subtle Duration on Right + Separated EOM Strip */}
+      {(hasUtilityRow || eom.length > 0) && (
+        <div className="mx-card-footer mt-auto space-y-1.5">
+          {hasUtilityRow && (
+            <div className="mx-utility-row">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {home && <span className="mx-home-chip" title="Official Series / Tournament Home Post">📌 Home Post</span>}
+                {showFooterFormat && <span className="match-meta-chip">🏏 {displayFormat}</span>}
+                {replay && <span className="match-replay-chip" title="Virtual replay available">▶ Highlights</span>}
+                {hvm && <span className="match-hvm-chip" title="HVM — High Voltage Match (1–10 runs or 1 wicket win)">🔥 HVM</span>}
+              </div>
+              {duration && (
+                <span className="mx-duration-tag" title="Match duration">
+                  ◷ {duration}
+                </span>
+              )}
+            </div>
+          )}
 
-      {/* Dedicated EOM Highlights Row */}
-      {eom.length > 0 && (
-        <div className="mx-eom-row" title="EOM — Extra Ordinary Match">
-          <span className="mx-eom-lead">🌟 EOM</span>
-          {eom.map((t) => (
-            <span key={t.label} className={`mx-eom-chip mx-eom-${t.kind}`}>
-              {t.kind === "century" ? "💯" : t.kind === "fifty" ? "🏏" : t.kind === "wickets" ? "🎯" : t.kind === "maiden" ? "🛡️" : "🎩"} {t.label}
-            </span>
-          ))}
+          {eom.length > 0 && (
+            <div className="mx-eom-row" title="EOM — Extra Ordinary Match">
+              <span className="mx-eom-lead">🌟 EOM</span>
+              {eom.map((t) => (
+                <span key={t.label} className={`mx-eom-chip mx-eom-${t.kind}`}>
+                  {t.kind === "century" ? "💯" : t.kind === "fifty" ? "🏏" : t.kind === "wickets" ? "🎯" : t.kind === "maiden" ? "🛡️" : "🎩"} {t.label}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -1581,7 +1721,14 @@ function MatchCard({
   hideEventChip?: boolean;
 }) {
   const style = getCategoryStyle(match.category);
-  const eventLabel = !hideEventChip && !isHomePost(match) ? (match.event || "").trim() : "";
+  const home = isHomePost(match);
+  const eventLabel = !hideEventChip && !home ? (match.event || "").trim() : "";
+  const matchNo = matchNumberInfoOf(match);
+  const rawFormat = formatKeyOf(match);
+  const focusFormat = !home && rawFormat && rawFormat !== "Not recorded" ? rawFormat : "";
+  const fmtTone = focusFormat ? formatToneOf(focusFormat) : null;
+  const cleanTitle = cleanCardTitleOf(match, !!matchNo);
+  const vsParts = cleanTitle.match(/^(.+?)\s+vs\.?\s+(.+)$/i);
 
   return (
     <button
@@ -1599,34 +1746,56 @@ function MatchCard({
         <DateBox match={match} size="sm" />
 
         <div className="relative z-10 min-w-0 flex-1">
+          {/* Focus Point Row: Match Number + Format Badge (zero redundant category clutter) */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="mx-dot" />
-              <span
-                className="truncate text-[11px] font-extrabold"
-                style={{ color: style.color }}
-              >
-                {match.category || "Match"}
-              </span>
+            <div className="mx-focus-strip flex min-w-0 flex-wrap items-center gap-1.5">
+              {matchNo && (
+                <span className={`mx-focus-mno${matchNo.knockout ? " is-knockout" : ""}`}>
+                  {matchNo.knockout ? "🏆" : "#"} {matchNo.label}
+                </span>
+              )}
+              {focusFormat && fmtTone && (
+                <span className={`mx-focus-fmt mx-fmt-${fmtTone.tone}`}>
+                  {fmtTone.icon} {focusFormat}
+                </span>
+              )}
+              {!matchNo && !focusFormat && (
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <span className="mx-dot" />
+                  <span className="truncate text-[11px] font-extrabold" style={{ color: style.color }}>
+                    {match.category || "Match"}
+                  </span>
+                </span>
+              )}
             </div>
 
             <div className="mx-card-actions flex shrink-0 items-center gap-1.5">
-              <span
-                className="mx-tag hidden sm:inline-flex"
-                style={{
-                  color: style.color,
-                  borderColor: `${style.color}66`,
-                  backgroundColor: `${style.color}1f`,
-                }}
-              >
-                {style.icon} {TAG_LABEL[style.key]}
-              </span>
+              {!hideEventChip && (
+                <span
+                  className="mx-tag hidden sm:inline-flex"
+                  style={{
+                    color: style.color,
+                    borderColor: `${style.color}55`,
+                    backgroundColor: `${style.color}1a`,
+                  }}
+                >
+                  {style.icon} {TAG_LABEL[style.key]}
+                </span>
+              )}
               <span className="mx-go">›</span>
             </div>
           </div>
 
-          <h3 className="mt-1 line-clamp-2 break-words text-[14.5px] font-black leading-snug text-white sm:text-[15.5px]">
-            {match.title}
+          <h3 className="mx-card-title mt-1.5 line-clamp-2 break-words text-[14.5px] font-black leading-snug text-white sm:text-[15.5px]" title={match.title}>
+            {vsParts ? (
+              <>
+                <span>{vsParts[1].trim()}</span>
+                <span className="mx-vs-sep">vs</span>
+                <span>{vsParts[2].trim()}</span>
+              </>
+            ) : (
+              cleanTitle
+            )}
           </h3>
 
           {eventLabel && (
@@ -1657,8 +1826,8 @@ function MatchCard({
         </div>
       </div>
 
-      <div className="relative z-10 w-full min-w-0">
-        <MatchMeta match={match} resolveNick={resolveNick} />
+      <div className="relative z-10 flex w-full min-w-0 flex-1 flex-col">
+        <MatchMeta match={match} resolveNick={resolveNick} formatShownInHeader={!!focusFormat} />
       </div>
     </button>
   );
@@ -2329,33 +2498,7 @@ export default function MatchesPage() {
       const k = formatKeyOf(m);
       counts.set(k, (counts.get(k) || 0) + 1);
     });
-    const formatRank = (fmt: string): [number, number, string] => {
-      const low = fmt.toLowerCase().trim();
-      if (low === "odi") return [0, 0, low];
-      if (low === "odi+") return [0, 1, low];
-      if (low.startsWith("odi")) return [0, 2, low];
-      if (low === "t20") return [1, 0, low];
-      if (low === "t20+") return [1, 1, low];
-      if (low.startsWith("t20")) return [1, 2, low];
-      if (/^t\d+/.test(low)) {
-        const num = parseInt(low.slice(1), 10) || 0;
-        const plus = low.endsWith("+") ? 1 : 0;
-        return [2, (100 - num) * 2 + plus, low];
-      }
-      if (low === "test" || low.startsWith("test")) return [3, 0, low];
-      if (low === "series") return [4, 0, low];
-      if (low === "tournament") return [4, 1, low];
-      if (low === "not recorded") return [6, 0, low];
-      return [5, 0, low];
-    };
-    const sorted = Array.from(counts.keys()).sort((a, b) => {
-      const ra = formatRank(a);
-      const rb = formatRank(b);
-      if (ra[0] !== rb[0]) return ra[0] - rb[0];
-      if (ra[1] !== rb[1]) return ra[1] - rb[1];
-      return ra[2].localeCompare(rb[2]);
-    });
-    return ["All", ...sorted];
+    return ["All", ...sortFormatNames(Array.from(counts.keys()))];
   }, [matches]);
 
   /* ================================================================
@@ -2394,6 +2537,7 @@ export default function MatchesPage() {
           hvmCount: 0,
           eomCount: 0,
           replayCount: 0,
+          formats: [],
         };
         map.set(groupKey, group);
       }
@@ -2417,9 +2561,50 @@ export default function MatchesPage() {
       }
     }
 
+    // Also fold in Test matches that explicitly share an existing Series/Tournament event name
+    for (const match of matches) {
+      const catKey = getCategoryStyle(match.category).key;
+      if (catKey !== "test" || isHomePost(match)) continue;
+      const evName = eventNameOf(match);
+      if (!evName) continue;
+      const normKey = normalizeEventKey(evName);
+      const parentGroup = map.get(`series:${normKey}`) ?? map.get(`tournament:${normKey}`);
+      if (!parentGroup) continue;
+      if (!parentGroup.matches.some((m) => m.id === match.id)) {
+        parentGroup.matches.push(match);
+        if (isHvmMatch(match)) parentGroup.hvmCount += 1;
+        if (isEomMatch(match, resolveNick)) parentGroup.eomCount += 1;
+        if (getReplay(match)) parentGroup.replayCount += 1;
+        const ts = parseMatchDate(match.date, match.year);
+        if (ts > parentGroup.latestTimestamp) {
+          parentGroup.latestTimestamp = ts;
+          parentGroup.latestDate = match.date;
+          parentGroup.year = match.year;
+          parentGroup.month = match.month;
+        }
+      }
+    }
+
     const groups = Array.from(map.values());
     for (const g of groups) {
-      g.matches.sort((a, b) => parseMatchDate(b.date, b.year) - parseMatchDate(a.date, a.year));
+      g.matches.sort((a, b) => {
+        const dt = parseMatchDate(b.date, b.year) - parseMatchDate(a.date, a.year);
+        if (dt !== 0) return dt;
+        const ma = matchNumberInfoOf(a)?.order ?? 0;
+        const mb = matchNumberInfoOf(b)?.order ?? 0;
+        if (ma !== mb) return mb - ma;
+        return b.id - a.id;
+      });
+      const fMap = new Map<string, number>();
+      for (const m of g.matches) {
+        const fk = formatKeyOf(m);
+        fMap.set(fk, (fMap.get(fk) || 0) + 1);
+      }
+      const rawFmtNames = Array.from(fMap.keys());
+      const realFmtNames = rawFmtNames.filter((n) => n !== "Not recorded");
+      const orderedFmts = sortFormatNames(realFmtNames.length > 0 ? realFmtNames : rawFmtNames);
+      g.formats = orderedFmts.map((name) => ({ name, count: fMap.get(name) || 0 }));
+
       if (g.homePost) byMatchId.set(g.homePost.id, g);
       for (const m of g.matches) byMatchId.set(m.id, g);
     }
@@ -2439,11 +2624,13 @@ export default function MatchesPage() {
   const selectCategory = useCallback((catKey: string) => {
     setSelectedCategory(catKey);
     setSelectedEventKey(null);
+    setSelectedFormat("All");
   }, []);
 
   const openEventHub = useCallback((group: EventGroup) => {
     setSelectedCategory(group.kind);
     setSelectedEventKey(group.key);
+    setSelectedFormat("All");
     setSelectedMatch(null);
     setFromSearchList(false);
     setPage(1);
@@ -2630,14 +2817,17 @@ export default function MatchesPage() {
     });
 
     const when = (m: MatchItem) => parseMatchDate(m.date, m.year);
+    const mnoOrder = (m: MatchItem) => matchNumberInfoOf(m)?.order ?? 0;
+    const newestCmp = (a: MatchItem, b: MatchItem) =>
+      (when(b) - when(a)) || (mnoOrder(b) - mnoOrder(a)) || (b.id - a.id);
     list.sort((a, b) => {
-      if (sortBy === "oldest") return when(a) - when(b);
-      if (sortBy === "hvm") return (hvmMarginOf(a) ?? 99) - (hvmMarginOf(b) ?? 99) || when(b) - when(a);
-      if (sortBy === "eom") return eomTagsOf(b, resolveNick).length - eomTagsOf(a, resolveNick).length || when(b) - when(a);
-      if (sortBy === "highest") return highestTotalOf(b) - highestTotalOf(a) || when(b) - when(a);
-      if (sortBy === "lowest") return lowestTotalOf(a) - lowestTotalOf(b) || when(b) - when(a);
-      if (sortBy === "title") return (a.title || "").localeCompare(b.title || "") || when(b) - when(a);
-      return when(b) - when(a);
+      if (sortBy === "oldest") return (when(a) - when(b)) || (mnoOrder(a) - mnoOrder(b)) || (a.id - b.id);
+      if (sortBy === "hvm") return (hvmMarginOf(a) ?? 99) - (hvmMarginOf(b) ?? 99) || newestCmp(a, b);
+      if (sortBy === "eom") return eomTagsOf(b, resolveNick).length - eomTagsOf(a, resolveNick).length || newestCmp(a, b);
+      if (sortBy === "highest") return highestTotalOf(b) - highestTotalOf(a) || newestCmp(a, b);
+      if (sortBy === "lowest") return lowestTotalOf(a) - lowestTotalOf(b) || newestCmp(a, b);
+      if (sortBy === "title") return (a.title || "").localeCompare(b.title || "") || newestCmp(a, b);
+      return newestCmp(a, b);
     });
 
     return list;
@@ -4106,9 +4296,95 @@ export default function MatchesPage() {
         .mx-card {
           flex-direction: column;
           align-items: stretch;
-          justify-content: space-between;
-          gap: 8px;
+          justify-content: flex-start;
+          gap: 9px;
           padding: 13px 14px;
+        }
+        .mx-focus-strip {
+          line-height: 1;
+        }
+        .mx-focus-mno {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          border-radius: 7px;
+          padding: 3.5px 8.5px;
+          font-size: 10.5px;
+          font-weight: 900;
+          letter-spacing: 0.05em;
+          color: #1c1202;
+          background: linear-gradient(135deg, #fde047, #f59e0b 70%, #d97706);
+          border: 1px solid rgba(254, 240, 138, 0.9);
+          box-shadow: 0 3px 10px rgba(245, 158, 11, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+          white-space: nowrap;
+        }
+        .mx-focus-mno.is-knockout {
+          color: #fffbeb;
+          background: linear-gradient(135deg, #f43f5e, #d97706 75%, #b45309);
+          border-color: rgba(253, 224, 71, 0.85);
+          box-shadow: 0 3px 12px rgba(244, 63, 94, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        }
+        .mx-focus-fmt {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          border-radius: 7px;
+          padding: 3px 8.5px;
+          font-size: 10.5px;
+          font-weight: 900;
+          letter-spacing: 0.02em;
+          border: 1px solid rgba(148, 163, 184, 0.4);
+          background: rgba(30, 41, 59, 0.8);
+          color: #e2e8f0;
+          white-space: nowrap;
+        }
+        .mx-focus-fmt.mx-fmt-odi {
+          color: #a7f3d0;
+          background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(6, 182, 212, 0.16));
+          border-color: rgba(52, 211, 153, 0.58);
+          box-shadow: 0 2px 8px rgba(16, 185, 129, 0.2);
+        }
+        .mx-focus-fmt.mx-fmt-t20 {
+          color: #fed7aa;
+          background: linear-gradient(135deg, rgba(249, 115, 22, 0.26), rgba(225, 29, 72, 0.18));
+          border-color: rgba(251, 146, 60, 0.62);
+          box-shadow: 0 2px 8px rgba(249, 115, 22, 0.22);
+        }
+        .mx-focus-fmt.mx-fmt-test {
+          color: #f5d0fe;
+          background: linear-gradient(135deg, rgba(168, 85, 247, 0.28), rgba(219, 39, 119, 0.18));
+          border-color: rgba(192, 132, 252, 0.6);
+          box-shadow: 0 2px 8px rgba(168, 85, 247, 0.22);
+        }
+        .mx-focus-fmt.mx-fmt-other {
+          color: #bae6fd;
+          background: rgba(14, 165, 233, 0.2);
+          border-color: rgba(56, 189, 248, 0.5);
+        }
+        .mx-vs-sep {
+          display: inline-block;
+          margin: 0 6px;
+          font-size: 0.78em;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+          color: #7dd3fc;
+          opacity: 0.9;
+        }
+        .mx-utility-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 6px;
+        }
+        .mx-duration-tag {
+          font-size: 10.5px;
+          font-weight: 700;
+          color: #94a3b8;
+          letter-spacing: 0.01em;
+          white-space: nowrap;
+          margin-left: auto;
         }
         .mx-card-top {
           display: flex;
@@ -4151,8 +4427,16 @@ export default function MatchesPage() {
         .mx-score-team:last-child {
           border-bottom: 0;
         }
+        .mx-score-team.mx-score-other {
+          color: #94a3b8;
+        }
+        .mx-score-team.mx-score-other .mx-score-inn strong {
+          color: #cbd5e1;
+          font-weight: 800;
+        }
         .mx-score-team.mx-score-win {
-          background: linear-gradient(90deg, rgba(16, 185, 129, 0.11), transparent 75%);
+          background: linear-gradient(90deg, rgba(16, 185, 129, 0.15), rgba(16, 185, 129, 0.03) 75%);
+          box-shadow: inset 3px 0 0 #10b981;
           color: #ffffff;
         }
         .mx-score-tname {
@@ -4239,7 +4523,8 @@ export default function MatchesPage() {
           flex-wrap: wrap;
           align-items: center;
           gap: 5px;
-          padding-top: 2px;
+          padding-top: 6px;
+          border-top: 1px dashed rgba(148, 163, 184, 0.16);
         }
         .mx-eom-lead {
           display: inline-flex;
@@ -4353,6 +4638,18 @@ export default function MatchesPage() {
           .match-root .mx-records-grid .mx-eom-chip {
             font-size: 8px;
             padding: 2px 4px;
+          }
+          .match-root .mx-records-grid .mx-focus-mno,
+          .match-root .mx-records-grid .mx-focus-fmt {
+            font-size: 8.5px;
+            padding: 2px 5.5px;
+            border-radius: 5px;
+          }
+          .match-root .mx-records-grid .mx-duration-tag {
+            font-size: 8.5px;
+          }
+          .match-root .mx-records-grid .mx-card-title {
+            font-size: 12px;
           }
 
           /* Mobile list mode */
@@ -4508,6 +4805,182 @@ export default function MatchesPage() {
         .mx-home-detail-btn:hover {
           background: rgba(168, 85, 247, 0.38);
           color: #ffffff;
+        }
+        .mx-folder-fmt-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          border-radius: 999px;
+          padding: 3px 8px;
+          font-size: 10px;
+          font-weight: 850;
+          letter-spacing: 0.01em;
+          border: 1px solid rgba(148, 163, 184, 0.35);
+          background: rgba(30, 41, 59, 0.65);
+          color: #e2e8f0;
+        }
+        .mx-folder-fmt-chip.mx-fmt-odi {
+          color: #a7f3d0;
+          background: rgba(16, 185, 129, 0.16);
+          border-color: rgba(52, 211, 153, 0.42);
+        }
+        .mx-folder-fmt-chip.mx-fmt-t20 {
+          color: #fde68a;
+          background: rgba(245, 158, 11, 0.16);
+          border-color: rgba(251, 191, 36, 0.45);
+        }
+        .mx-folder-fmt-chip.mx-fmt-test {
+          color: #f5d0fe;
+          background: rgba(168, 85, 247, 0.18);
+          border-color: rgba(192, 132, 252, 0.45);
+        }
+        .mx-hub-formats {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          padding: 12px 14px;
+          border-radius: 16px;
+          border: 1px solid rgba(56, 189, 248, 0.32);
+          background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(14, 34, 68, 0.88) 55%, rgba(23, 37, 84, 0.85));
+          box-shadow: 0 12px 28px rgba(2, 6, 23, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+        .mx-hub-formats-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .mx-hub-formats-kicker {
+          font-size: 10px;
+          font-weight: 900;
+          letter-spacing: 0.12em;
+          color: #7dd3fc;
+          text-transform: uppercase;
+        }
+        .mx-hub-formats-sub {
+          font-size: 10.5px;
+          font-weight: 700;
+          color: #94a3b8;
+        }
+        .mx-hub-formats-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .mx-hub-fmt-btn {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 9px 14px;
+          border-radius: 12px;
+          border: 1px solid rgba(148, 163, 184, 0.28);
+          background: rgba(15, 23, 42, 0.72);
+          color: #cbd5e1;
+          font-size: 12.5px;
+          font-weight: 850;
+          cursor: pointer;
+          transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+        }
+        .mx-hub-fmt-btn:hover {
+          transform: translateY(-2px);
+          color: #ffffff;
+          border-color: rgba(125, 211, 252, 0.55);
+          background: rgba(30, 41, 59, 0.92);
+        }
+        .mx-hub-fmt-icon {
+          font-size: 14px;
+          line-height: 1;
+        }
+        .mx-hub-fmt-label {
+          white-space: nowrap;
+        }
+        .mx-hub-fmt-count {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 22px;
+          height: 20px;
+          padding: 0 6px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 900;
+          background: rgba(255, 255, 255, 0.1);
+          color: #e2e8f0;
+        }
+        .mx-hub-fmt-btn.mx-fmt-all.is-active {
+          background: linear-gradient(135deg, #2563eb, #0284c7 55%, #06b6d4);
+          border-color: rgba(125, 211, 252, 0.85);
+          color: #ffffff;
+          box-shadow: 0 8px 22px rgba(2, 132, 199, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+        .mx-hub-fmt-btn.mx-fmt-odi:hover {
+          border-color: rgba(52, 211, 153, 0.65);
+        }
+        .mx-hub-fmt-btn.mx-fmt-odi.is-active {
+          background: linear-gradient(135deg, #059669, #0d9488 55%, #0284c7);
+          border-color: rgba(110, 231, 183, 0.85);
+          color: #ffffff;
+          box-shadow: 0 8px 22px rgba(16, 185, 129, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+        .mx-hub-fmt-btn.mx-fmt-t20:hover {
+          border-color: rgba(251, 191, 36, 0.65);
+        }
+        .mx-hub-fmt-btn.mx-fmt-t20.is-active {
+          background: linear-gradient(135deg, #f59e0b, #ea580c 60%, #e11d48);
+          border-color: rgba(253, 224, 71, 0.85);
+          color: #ffffff;
+          box-shadow: 0 8px 22px rgba(245, 158, 11, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+        .mx-hub-fmt-btn.mx-fmt-test:hover {
+          border-color: rgba(192, 132, 252, 0.65);
+        }
+        .mx-hub-fmt-btn.mx-fmt-test.is-active {
+          background: linear-gradient(135deg, #7c3aed, #9333ea 55%, #db2777);
+          border-color: rgba(233, 213, 255, 0.85);
+          color: #ffffff;
+          box-shadow: 0 8px 22px rgba(147, 51, 234, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+        .mx-hub-fmt-btn.mx-fmt-other.is-active {
+          background: linear-gradient(135deg, #4f46e5, #0284c7);
+          border-color: rgba(165, 180, 252, 0.85);
+          color: #ffffff;
+          box-shadow: 0 8px 22px rgba(79, 70, 229, 0.42);
+        }
+        .mx-hub-fmt-btn.is-active .mx-hub-fmt-count {
+          background: rgba(2, 6, 23, 0.32);
+          color: #ffffff;
+        }
+        @media (max-width: 640px) {
+          .mx-hub-formats {
+            padding: 10px 10px;
+            gap: 8px;
+          }
+          .mx-hub-formats-row {
+            gap: 6px;
+          }
+          .mx-hub-fmt-btn {
+            padding: 7px 10px;
+            font-size: 11px;
+            gap: 6px;
+            border-radius: 10px;
+            flex: 1 1 auto;
+            justify-content: center;
+          }
+          .mx-hub-fmt-icon {
+            font-size: 12px;
+          }
+          .mx-hub-fmt-count {
+            min-width: 18px;
+            height: 17px;
+            font-size: 10px;
+            padding: 0 5px;
+          }
+          .match-root .mx-records-grid .mx-folder-fmt-chip {
+            font-size: 8px;
+            padding: 2px 5px;
+          }
         }
         @media (max-width: 640px) {
           .match-root .mx-records-grid .mx-event-pill {
@@ -4966,7 +5439,10 @@ export default function MatchesPage() {
                     <div className="mx-hub-bar">
                       <button
                         type="button"
-                        onClick={() => setSelectedEventKey(null)}
+                        onClick={() => {
+                          setSelectedEventKey(null);
+                          setSelectedFormat("All");
+                        }}
                         className="mx-hub-back"
                       >
                         ← {activeEventGroup.kind === "tournament" ? "All Tournaments" : "All Series"}
@@ -4976,6 +5452,11 @@ export default function MatchesPage() {
                         <span className="mx-folder-count-chip">
                           🏏 {activeEventGroup.matches.length} {activeEventGroup.matches.length === 1 ? "Match" : "Matches"}
                         </span>
+                        {activeEventGroup.formats.length === 1 && (
+                          <span className={`mx-folder-fmt-chip mx-fmt-${formatToneOf(activeEventGroup.formats[0].name).tone}`}>
+                            {formatToneOf(activeEventGroup.formats[0].name).icon} {activeEventGroup.formats[0].name}
+                          </span>
+                        )}
                         {activeEventGroup.replayCount > 0 && (
                           <span className="match-replay-chip">▶ {activeEventGroup.replayCount} Highlights</span>
                         )}
@@ -5028,6 +5509,58 @@ export default function MatchesPage() {
                               📖 View Home Post
                             </button>
                           )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Dynamic Multi-Format Focus Switcher Bar (auto-appears when event has 2+ formats) */}
+                    {activeEventGroup.formats.length > 1 && (
+                      <div className="mx-hub-formats" role="tablist" aria-label="Event format filter">
+                        <div className="mx-hub-formats-head">
+                          <span className="mx-hub-formats-kicker">⚡ FORMAT SERIES</span>
+                          <span className="mx-hub-formats-sub">
+                            {selectedFormat === "All"
+                              ? `Showing all ${activeEventGroup.formats.length} formats`
+                              : `Filtered: ${selectedFormat}`}
+                          </span>
+                        </div>
+                        <div className="mx-hub-formats-row">
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={selectedFormat === "All"}
+                            onClick={() => {
+                              setSelectedFormat("All");
+                              setPage(1);
+                            }}
+                            className={`mx-hub-fmt-btn mx-fmt-all${selectedFormat === "All" ? " is-active" : ""}`}
+                          >
+                            <span className="mx-hub-fmt-icon">✨</span>
+                            <span className="mx-hub-fmt-label">All Matches</span>
+                            <span className="mx-hub-fmt-count">{activeEventGroup.matches.length}</span>
+                          </button>
+
+                          {activeEventGroup.formats.map((f) => {
+                            const ft = formatToneOf(f.name);
+                            const active = selectedFormat === f.name;
+                            return (
+                              <button
+                                key={f.name}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                onClick={() => {
+                                  setSelectedFormat(active ? "All" : f.name);
+                                  setPage(1);
+                                }}
+                                className={`mx-hub-fmt-btn mx-fmt-${ft.tone}${active ? " is-active" : ""}`}
+                              >
+                                <span className="mx-hub-fmt-icon">{ft.icon}</span>
+                                <span className="mx-hub-fmt-label">{f.name}</span>
+                                <span className="mx-hub-fmt-count">{f.count}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
