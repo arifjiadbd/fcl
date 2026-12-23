@@ -9,6 +9,12 @@ export type ReplayBatter = {
 
 export type ReplayExtraType = 'wide' | 'noball' | 'bye' | 'legbye';
 
+export type ReplayPenalty = {
+  overIndex?: number;
+  runs: number;
+  reason?: string;
+};
+
 export type ReplayDelivery = {
   batter: string;
   bowler?: string;
@@ -18,6 +24,8 @@ export type ReplayDelivery = {
   /** Extra runs on this delivery (wide / no-ball / bye / leg-bye). */
   extras?: number;
   extraType?: ReplayExtraType;
+  /** True when this delivery represents a non-legal penalty adjustment. */
+  penaltyEvent?: boolean;
   /** Optional: real delivery event label or commentary */
   commentary?: string;
 };
@@ -31,6 +39,8 @@ export type ReplayInnings = {
   bowlers?: string[];
   bowlingFigures?: { name: string; overs: string; runs: number; wickets: number; remark?: string; hatTrick?: boolean }[];
   maidens?: { name: string; count: number }[];
+  penalties?: ReplayPenalty[];
+  extras?: number;
   fallOfWickets?: { batter: string; score: number; over: string }[];
   /** When available, exact ball-by-ball events override the illustrative sequence. */
   deliveries?: ReplayDelivery[];
@@ -124,7 +134,9 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
   const figures=inn.bowlingFigures??[], checkpoints=inn.fallOfWickets??[];
   const slots=inn.batters.flatMap((x,i)=>Array.from({length:x.balls},(_,j)=>({i,last:j===x.balls-1,wicket:j===x.balls-1&&x.out===true})));
   const count=slots.filter(x=>x.wicket).length;
-  if(count!==inn.wickets || inn.batters.reduce((n,x)=>n+x.runs,0)!==inn.total) return null;
+  const penalties = inn.penalties ?? [];
+  const netExtras = inn.extras ?? penalties.reduce((sum, p) => sum + p.runs, 0);
+  if(count!==inn.wickets || inn.batters.reduce((n,x)=>n+x.runs,0) + netExtras !== inn.total) return null;
   const fullFigures=figures.length===Math.ceil(length/6)&&figures.every((f,i)=>f.overs===(i===figures.length-1&&b?`0.${b}`:'1.0'));
   // An aggregated bowling table does not establish the individual over order.
   // Do not assign it a fictitious order unless an explicit schedule is provided.
@@ -166,6 +178,27 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
     }
   }
 
+  // Map penalty adjustments to specific end-of-over positions so FOW checkpoints reconcile cleanly
+  const totalOversCount = Math.ceil(length / 6);
+  const penaltyAtPos = new Map<number, ReplayPenalty[]>();
+  const addPenAt = (posIdx: number, pen: ReplayPenalty) => {
+    const clamped = Math.max(0, Math.min(length - 1, posIdx));
+    const arr = penaltyAtPos.get(clamped) ?? [];
+    arr.push(pen);
+    penaltyAtPos.set(clamped, arr);
+  };
+  for (const pen of penalties) {
+    if (pen.overIndex !== undefined && pen.overIndex >= 0 && pen.overIndex < totalOversCount) {
+      addPenAt(Math.min(length - 1, (pen.overIndex + 1) * 6 - 1), pen);
+    } else if (pen.runs !== 0) {
+      // Unlocated penalty (e.g. "Extras (penalty): 5"): place at end of Over 2 (or last over if shorter)
+      const fallbackOver = Math.min(totalOversCount - 1, 1);
+      addPenAt(Math.min(length - 1, (fallbackOver + 1) * 6 - 1), pen);
+    }
+  }
+  const hasNegativePenalty = penalties.some(p => p.runs < 0);
+  const maxAllowedScore = inn.total + (hasNegativePenalty ? penalties.reduce((s, p) => s + (p.runs < 0 ? -p.runs : 0), 0) : 0);
+
   const memo=new Set<string>(); let budget=240000;
   const path:Draft[]=[];
   function visit(pos:number, br:number, f:number, s:number, raw:number, ow:number, score:number, wk:number, boundaries:number):boolean {
@@ -175,17 +208,17 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
     if (mustWicket.has(pos) && !slot.wicket) return false;
     const key=[pos,br,f,s,raw,ow,score,wk,boundaries].join(','); if(memo.has(key))return false;
     const credited=(n:number)=>mode==='bat-spp'?n*2:mode==='bowl-spp'?Math.round(n/2):n;
-    // In a winning 2nd-innings chase, build tension naturally in the final over so scoring shots
-    // are spread out and the winning runs ALWAYS land on the exact final recorded delivery.
+    const penList = penaltyAtPos.get(pos);
+    const penDelta = penList ? penList.reduce((sum, p) => sum + p.runs, 0) : 0;
     const candidates = slot.wicket
       ? [0]
       : (enforceChaseFinish && isWinningChase && oi === finalOverIndex && pos < length - 1)
         ? ((pos % 6 === 0 || pos % 6 === 1 || pos % 6 === 3) ? [0, 1, 2, 3, 4, 6] : [4, 3, 2, 1, 6, 0])
         : [6, 4, 3, 2, 1, 0];
     for(const n of candidates) {
-      const r=credited(raw+n)-credited(raw), nr=br+r,nf=f+(n===4?1:0),ns=s+(n===6?1:0),nw=wk+(slot.wicket?1:0), no=ow+(slot.wicket?1:0), total=score+r, nb=boundaries+(n===4||n===6?1:0);
-      if(nr>batter.runs||nf>batter.fours||ns>batter.sixes||total>inn.total||(mode==='bowl-pp'&&nb>3))continue;
-      if(enforceChaseFinish && isWinningChase && target !== null && pos < length - 1 && total >= target)continue;
+      const r=credited(raw+n)-credited(raw), nr=br+r,nf=f+(n===4?1:0),ns=s+(n===6?1:0),nw=wk+(slot.wicket?1:0), no=ow+(slot.wicket?1:0), total=score+r+penDelta, nb=boundaries+(n===4||n===6?1:0);
+      if(nr>batter.runs||nf>batter.fours||ns>batter.sixes||total>maxAllowedScore||total<0||(mode==='bowl-pp'&&nb>3))continue;
+      if(enforceChaseFinish && isWinningChase && target !== null && pos < length - 1 && total >= target && !hasNegativePenalty)continue;
       if(slot.last&&(nr!==batter.runs||nf!==batter.fours||ns!==batter.sixes))continue;
       const cp=slot.wicket?checkpoints[wk]:undefined;
       if(cp&&(cp.score!==total||Number(cp.over.split('.')[0])*6+Number(cp.over.split('.')[1])!==pos+1))continue;
@@ -216,6 +249,28 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
     const recorded = new Map<string,{runs:number;balls:number;wickets:number}>();
     for(const f of figures){const [o,b]=f.overs.split('.').map(Number);const a=recorded.get(f.name)??{runs:0,balls:0,wickets:0};a.runs+=f.runs;a.balls+=o*6+b;a.wickets+=f.wickets;recorded.set(f.name,a);}
     if (actual.size!==recorded.size || [...recorded].some(([name,r])=>{const a=actual.get(name);return !a||a.runs!==r.runs||a.balls!==r.balls||a.wickets!==r.wickets;})) return null;
+  }
+  if (penaltyAtPos.size > 0) {
+    const withPenalties: Draft[] = [];
+    path.forEach((d, pos) => {
+      withPenalties.push(d);
+      const pens = penaltyAtPos.get(pos);
+      if (pens) {
+        for (const p of pens) {
+          withPenalties.push({
+            batter: d.batter,
+            batterIndex: d.batterIndex,
+            runs: 0,
+            creditedRuns: 0,
+            extras: p.runs,
+            extraType: p.runs > 0 ? 'wide' : 'bye',
+            penaltyEvent: true,
+            bowler: d.bowler,
+          });
+        }
+      }
+    });
+    return withPenalties;
   }
   return path;
 }
@@ -280,7 +335,7 @@ export function buildReplayBalls(match: ReplayMatch): ReplayBall[] {
 
     return scripted.map((delivery, index): ReplayBall => {
       const extras = delivery.extras ?? 0;
-      const legal = delivery.extraType !== 'wide' && delivery.extraType !== 'noball';
+      const legal = delivery.extraType !== 'wide' && delivery.extraType !== 'noball' && !delivery.penaltyEvent;
       const overIndex = Math.floor(legalCount / 6);
       const ballInOver = (legalCount % 6) + 1;
       const teamRuns = (delivery.creditedRuns ?? delivery.runs) + extras;
@@ -290,7 +345,7 @@ export function buildReplayBalls(match: ReplayMatch): ReplayBall[] {
 
       const key = delivery.batterIndex >= 0 ? `#${delivery.batterIndex}` : `n:${delivery.batter}`;
       const st = stats.get(key) ?? { runs: 0, balls: 0, fours: 0, sixes: 0 };
-      if (delivery.extraType !== 'wide') st.balls++;
+      if (delivery.extraType !== 'wide' && !delivery.penaltyEvent) st.balls++;
       st.runs += delivery.creditedRuns ?? delivery.runs;
       if (delivery.runs === 4) st.fours++;
       if (delivery.runs === 6) st.sixes++;

@@ -268,6 +268,39 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
     verdictTitle=`${kind==='golden'?'GOLDEN DUCK':kind==='duck'?'DUCK':kind==='good'?(r>=100?'CENTURY':r>=50?'HALF CENTURY':'EXPLOSIVE INNINGS'):kind==='slow'?'SLOW INNINGS':'INNINGS VERDICT'} · ${r} (${b}) · SR ${sr.toFixed(2)}`;
     verdictTone=kind==='good'?'good':kind==='support'?'support':'funny';
   }
+  if (ball.penaltyEvent) {
+    const seed = Math.abs(ball.ballInInnings * 13 + ball.overIndex * 7 + (ball.score || 0) * 3);
+    if ((ball.extras ?? 0) >= 5) {
+      const enPool = [
+        `Wide and four byes! Way down the leg side, beats the keeper and races to the rope — 5 bonus runs (Penalty) to the batting side!`,
+        `Oh, wayward delivery! Wide plus four byes — the keeper had no chance, 5 extra runs (Penalty) added!`,
+        `Five wides! Strays well down leg and runs away for four more — costly 5-run Penalty extra!`,
+        `Bonus five runs! Wide and four byes through the keeper's gloves — huge boost (Penalty) for the chasing side!`,
+        `Way too wide and past the keeper for four! Five extra runs (Penalty) gifted to the batting team!`,
+      ];
+      const bnPool = [
+        `ওয়াইড আর চার বাই! কিপারের নাগালের বাইরে দিয়ে বাউন্ডারি — ব্যাটিং দল পেল ৫টি অতিরিক্ত রান (পেনাল্টি)!`,
+        `নিয়ন্ত্রণহীন বল! ওয়াইডের সাথে চার রান বাই — বিনা বলেই স্কোরে যোগ হলো ৫ রান (পেনাল্টি)!`,
+        `পাঁচ ওয়াইড! লেগ সাইডের অনেক বাইরে দিয়ে বল চলে গেল বাউন্ডারিতে — ৫ রানের পেনাল্টি এক্সট্রা!`,
+        `বোনাস ৫ রান! ওয়াইড ও চার বাই মিলিয়ে ব্যাটিং দলের খাতায় দারুণ ৫ রান (পেনাল্টি) যোগ!`,
+        `কিপারের পাশ দিয়ে সোজা চার, সাথে ওয়াইড! অতিরিক্ত ৫ রান (পেনাল্টি) পেল ব্যাটিং দল!`,
+      ];
+      detail = (bn ? bnPool : enPool)[seed % enPool.length];
+    } else if ((ball.extras ?? 0) < 0) {
+      const absEx = Math.abs(ball.extras ?? 5);
+      const enNeg = [
+        `Penalty alert! ${absEx} runs deducted from the batting team's total for slow batting.`,
+        `Umpire signals a ${absEx}-run batting penalty — ${absEx} runs taken off the scoreboard!`,
+        `Costly delay at the crease! ${absEx} runs deducted (Penalty) from the team score.`,
+      ];
+      const bnNeg = [
+        `পেনাল্টি অ্যালার্ট! স্লো ব্যাটিংয়ের কারণে ব্যাটিং দলের স্কোর থেকে ${absEx} রান কাটা হলো।`,
+        `আম্পায়ারের পেনাল্টি সিগন্যাল — দলীয় স্কোর থেকে ${absEx} রান মাইনাস করা হয়েছে!`,
+        `সময়ের মধ্যে ব্যাটিং না করায় ${absEx} রান পেনাল্টি কাটা হলো দলীয় সংগ্রহ থেকে।`,
+      ];
+      detail = (bn ? bnNeg : enNeg)[seed % enNeg.length];
+    }
+  }
   if(ball.commentary) detail=ball.commentary;
   if(tag==='six' && !ball.commentary){
     big+=` · ${tele.distance}m`;

@@ -40,7 +40,8 @@ export function summaryToReplay(match: {
   const specialPerformers: { label: string; text: string }[] = [];
   let current: ReplayInnings | null = null;
   const missing = new Set<ReplayBatter>();
-  let section: 'batting' | 'bowling' | 'maidens' | 'fow' | 'special' | 'other' = 'other';
+  let section: 'batting' | 'bowling' | 'maidens' | 'fow' | 'special' | 'penalty' | 'other' = 'other';
+  const matchPenalties: { inningsIndex?: number; overIndex?: number; runs: number; reason: string }[] = [];
 
   for (const line of lines) {
     if (!line || /^[-=\s]+$/.test(line)) continue;
@@ -53,7 +54,7 @@ export function summaryToReplay(match: {
         wickets: Number(score[3]),
         overs: score[4],
         batters: [],
-        bowlers: [], bowlingFigures: [], maidens: [], fallOfWickets: [],
+        bowlers: [], bowlingFigures: [], maidens: [], penalties: [], extras: 0, fallOfWickets: [],
       };
       innings.push(current);
       section = 'batting';
@@ -88,8 +89,33 @@ export function summaryToReplay(match: {
       continue;
     }
     if (/^(?:fall of wickets|fow)\b/i.test(line)) { section = 'fow'; continue; }
-    if (/^(?:target|results?|mom|cpom|thanks|toss|[12](?:st|nd) innings)\b/i.test(line)) {
+    const extrasPen = line.match(/^extras?\s*(?:\(([^)]*)\))?\s*[:\-–]\s*([+-]?\d+)/i);
+    if (extrasPen && current) {
+      const val = Number(extrasPen[2]);
+      if (Number.isFinite(val) && val !== 0) {
+        current.penalties!.push({ runs: val, reason: (extrasPen[1] || 'Penalty').trim() });
+        current.extras = (current.extras ?? 0) + val;
+      }
+      continue;
+    }
+    if (/^penalt(?:y|ies)\s*:?/i.test(line)) {
+      section = 'penalty';
+      continue;
+    }
+    if (/^(?:notes?|remarks?|extras?|target|results?|mom|cpom|thanks|toss|[12](?:st|nd) innings)\b/i.test(line)) {
       section = 'other';
+      continue;
+    }
+    if (section === 'penalty') {
+      const runsMatch = line.match(/([+-]\s*\d+)\s*(?:runs?|to\b)?/i);
+      if (runsMatch) {
+        const val = Number(runsMatch[1].replace(/\s+/g, ''));
+        const innMatch = line.match(/\b(1st|2nd|first|second)\s*innings\b/i);
+        const innIdx = innMatch ? (/^(?:1st|first)$/i.test(innMatch[1]) ? 0 : 1) : (innings.length > 0 ? innings.length - 1 : undefined);
+        const ovMatch = line.match(/\b(\d+)(?:st|nd|rd|th)?\s*over\b/i);
+        const overIndex = ovMatch ? Math.max(0, Number(ovMatch[1]) - 1) : undefined;
+        matchPenalties.push({ inningsIndex: innIdx, overIndex, runs: val, reason: line });
+      }
       continue;
     }
     if (/^total\s*:/i.test(line) || /^total\s+\d+\s*\//i.test(line)) {
@@ -139,6 +165,14 @@ export function summaryToReplay(match: {
   }
 
   if (innings.length !== 2) return null;
+  for (const p of matchPenalties) {
+    const targetInn = innings[p.inningsIndex ?? 1];
+    if (targetInn) {
+      targetInn.penalties = targetInn.penalties ?? [];
+      targetInn.penalties.push({ overIndex: p.overIndex, runs: p.runs, reason: p.reason });
+      targetInn.extras = (targetInn.extras ?? 0) + p.runs;
+    }
+  }
   if (specialPerformers.length) {
     const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
     for (const sp of specialPerformers) {
@@ -170,11 +204,12 @@ export function summaryToReplay(match: {
     const balls = inn.batters.reduce((sum, batter) => sum + batter.balls, 0);
     // Require sufficiently complete aggregates; some innings contain extras.
     // Reject unsupported/inconsistent text rather than show another match's data.
-    if (runs !== inn.total) warnings.push(`${inn.team}: batting runs ${runs}, recorded ${inn.total}`);
+    const netExtras = inn.extras ?? 0;
+    if (runs + netExtras !== inn.total) warnings.push(`${inn.team}: batting runs ${runs}, recorded ${inn.total}`);
     const figs = inn.bowlingFigures ?? [];
     const sum = (key: 'runs' | 'wickets') => figs.reduce((n, f) => n + f[key], 0);
     const legal = figs.reduce((n,f)=>{const [a,b]=f.overs.split('.').map(Number);return n+a*6+b;},0);
-    if (sum('runs') !== inn.total || sum('wickets') !== inn.wickets || legal !== o*6+b) warnings.push(`${inn.team}: bowling totals differ from recorded innings`);
+    if (sum('runs') + netExtras !== inn.total || sum('wickets') !== inn.wickets || legal !== o*6+b) warnings.push(`${inn.team}: bowling totals differ from recorded innings`);
     if (inn.fallOfWickets?.length !== inn.wickets) warnings.push(`${inn.team}: FOW count differs`);
     if (balls !== o*6+b) warnings.push(`${inn.team}: batting balls differ from recorded overs`);
     const [wholeOvers, extraBalls] = inn.overs.split('.').map(Number);
