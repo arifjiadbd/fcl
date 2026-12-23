@@ -727,6 +727,8 @@ function translitPlayerName(v: string): string {
       const w = word.normalize('NFC');
       if (BN_ALIASES[w]) return BN_ALIASES[w];
       if (!/[ঀ-৿]/.test(w)) return w;
+      const bnStem = w.replace(/(?:দের|ের|কে|রা|টা|টি|গুলো|গুলা|র|ও|ই)$/, '');
+      if (bnStem.length >= 2 && BN_ALIASES[bnStem]) return BN_ALIASES[bnStem];
       let out = '';
       const chars = Array.from(w);
       for (let i = 0; i < chars.length; i++) {
@@ -844,6 +846,312 @@ function createNickResolver(directory: PlayerDirectoryEntry[]) {
     cache.set(cleanRaw, res);
     return res;
   };
+}
+
+/* ---------- Dual-layer Exact vs. Related search engine (Bangla ↔ English) ---------- */
+type SearchMatchTier = "exact" | "related";
+
+const SEARCH_EN_CANON: Record<string, string> = {
+  ziad: "jiad", jiad: "jiad", zia: "jiad",
+  siam: "siyam", siyam: "siyam",
+  zahid: "zaheed", zaheed: "zaheed",
+  shakib: "sakib", sakib: "sakib",
+  shovon: "shovon", shuvon: "shovon", shobhon: "shovon",
+  tofael: "tofayel", tofayel: "tofayel", tufayel: "tofayel",
+  tonmay: "tonmoy", tonmoy: "tonmoy", tanmoy: "tonmoy",
+  hasan: "hasan", hassan: "hasan",
+  hossen: "hossain", hossin: "hossain", husain: "hossain", hussain: "hossain", hossain: "hossain",
+  ahmad: "ahmed", ahammed: "ahmed", ahammad: "ahmed", ahmed: "ahmed",
+  mahmud: "mahmud", mahmood: "mahmud",
+  faisal: "foysal", foysal: "foysal", foysol: "foysal",
+  nayem: "naieem", naeem: "naieem", nayim: "naieem", naieem: "naieem",
+  ridoy: "ridoy", hridoy: "ridoy",
+  rakib: "rakib", raqib: "rakib",
+  raiyan: "raian", raian: "raian",
+  rayhan: "raihan", raihan: "raihan",
+  jobayer: "zobayer", jubayer: "zobayer", zubayer: "zobayer", zobayer: "zobayer",
+  sohag: "shohag", shohag: "shohag",
+  sagar: "sagar", sagor: "sagar", shagor: "sagar",
+  sumon: "sumon", shumon: "sumon",
+  susmoy: "susmoy", shusmoy: "susmoy",
+  niamul: "niamul", neyamul: "niamul",
+  noor: "nur", nur: "nur",
+  ashik: "ashik", ashiq: "ashik",
+  ashikur: "ashikur", ashiqur: "ashikur",
+  tanvir: "tanvir", tanveer: "tanvir",
+  shahriar: "shahriar", sahriar: "shahriar",
+  saifullah: "saifullah", saifulla: "saifullah",
+};
+
+function canonSearchToken(token: string): string {
+  return SEARCH_EN_CANON[token] || token;
+}
+
+function searchTokEq(a: string, b: string): boolean {
+  const ca = canonSearchToken(a);
+  const cb = canonSearchToken(b);
+  if (ca === cb) return true;
+  return ca.length >= 5 && cb.length >= 5 && editSim(ca, cb) >= 0.85;
+}
+
+function searchQueryTokens(input: string): string[] {
+  return playerTokens(input).map(canonSearchToken);
+}
+
+function resolveSearchPlayer(query: string, directory: PlayerDirectoryEntry[]): PlayerDirectoryEntry | null {
+  const cleanQ = query.trim();
+  if (cleanQ.length < 2 || !directory.length) return null;
+  const qTokens = searchQueryTokens(cleanQ);
+  if (!qTokens.length) return null;
+  const qTrans = translitPlayerName(cleanQ);
+  const qCanon = canonSearchToken(qTrans);
+
+  let best: PlayerDirectoryEntry | null = null;
+  let bestScore = 0;
+  let secondScore = 0;
+
+  for (const p of directory) {
+    if (!p?.name) continue;
+    const pNickTrans = translitPlayerName(p.nickName || "");
+    const pNickTokens = searchQueryTokens(p.nickName || "");
+    const pNameTokens = searchQueryTokens(p.name);
+    const pNickCanon = canonSearchToken(pNickTrans);
+
+    let s = 0;
+    if (pNickCanon && pNickCanon.length >= 3 && qCanon === pNickCanon) {
+      s = 0.98;
+    } else if (
+      pNickTokens.length > 0 &&
+      pNickTokens.length === qTokens.length &&
+      qTokens.every((qt) => pNickTokens.some((nt) => searchTokEq(qt, nt)))
+    ) {
+      s = 0.97;
+    } else if (
+      pNameTokens.length > 0 &&
+      qTokens.every((qt) => pNameTokens.some((pt) => searchTokEq(qt, pt)))
+    ) {
+      s = qTokens.length === pNameTokens.length ? 0.99 : qTokens.length >= 2 ? 0.95 : 0.91;
+    } else {
+      const hitQ = qTokens.filter((qt) =>
+        pNameTokens.some((pt) => searchTokEq(qt, pt)) || pNickTokens.some((nt) => searchTokEq(qt, nt))
+      ).length;
+      if (hitQ > 0) {
+        s = hitQ === qTokens.length ? 0.92 : 0.45 + (hitQ / Math.max(qTokens.length, pNameTokens.length)) * 0.35;
+      }
+    }
+
+    if (s > bestScore) {
+      secondScore = bestScore;
+      bestScore = s;
+      best = p;
+    } else if (s > secondScore) {
+      secondScore = s;
+    }
+  }
+
+  if (!best) return null;
+  if (bestScore >= 0.9 && (bestScore - secondScore >= 0.04 || secondScore < 0.88)) return best;
+  if (bestScore >= 0.84 && bestScore - secondScore >= 0.1) return best;
+  return null;
+}
+
+interface MatchSearchRecord {
+  rawLower: string;
+  rawWordSet: Set<string>;
+  rawWords: string[];
+  bodyWordSet: Set<string>;
+  bodyWords: string[];
+  playerLines: { raw: string; tokens: string[] }[];
+}
+
+function buildMatchSearchRecord(match: MatchItem): MatchSearchRecord {
+  const combinedRaw = `${match.title || ""} ${match.event || ""} ${match.summary || ""}`;
+  const rawLower = combinedRaw.normalize("NFC").toLowerCase();
+  const rawWords = rawLower.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const rawWordSet = new Set(rawWords);
+
+  const bodyTrans = translitPlayerName(combinedRaw);
+  const bodyWords = Array.from(
+    new Set(
+      bodyTrans
+        .split(" ")
+        .filter((w) => w.length >= 2)
+        .map(canonSearchToken)
+    )
+  );
+  const bodyWordSet = new Set(bodyWords);
+
+  const playerLines: { raw: string; tokens: string[] }[] = [];
+  const seenNames = new Set<string>();
+  const addPlayerLine = (rawName: string) => {
+    const cleaned = rawName
+      .replace(/^\s*\d+[.)]\s*/, "")
+      .replace(/\*|\((?:c|vc|wk|c\/wk|impact[^)]*)\)/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!cleaned || cleaned.length < 2) return;
+    const key = cleaned.toLowerCase();
+    if (seenNames.has(key)) return;
+    const tokens = searchQueryTokens(cleaned);
+    if (!tokens.length) return;
+    seenNames.add(key);
+    playerLines.push({ raw: cleaned, tokens });
+  };
+
+  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*\(\s*(\d{1,2}\.\d)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
+  const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*\d*\s*\)\s+\d{1,2}\s+\d{1,2}\s*$/;
+  const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+\d{1,3}\s+\d{1,2}(?:\s*\([^)]*\))*\s*[^\p{L}\p{N}]*$/u;
+
+  let section: "batting" | "bowling" | "squad" | "fow" | "other" = "other";
+  const lines = (match.summary || "").replace(/\r/g, "").split("\n");
+  for (const rawLine of lines) {
+    const line = rawLine.replace(/\*\*/g, "").replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, "").trim();
+    if (!line || /^[-=\s]+$/.test(line)) continue;
+
+    const momM = line.match(/^(?:mom|man of the match|cpom|cool player of the match)\s*[:：]\s*(.+)$/i);
+    if (momM) {
+      addPlayerLine(momM[1]);
+      section = "other";
+      continue;
+    }
+    if (/squad\s*:/i.test(line)) { section = "squad"; continue; }
+    const sc = line.match(scorePattern);
+    if (sc && !/^total\b/i.test(sc[1])) { section = "batting"; continue; }
+    if (/^bowler\b/i.test(line)) { section = "bowling"; continue; }
+    if (/^batter\b|^batsman\b/i.test(line)) { section = "batting"; continue; }
+    if (/^(?:fall of wickets|fow)\b/i.test(line)) { section = "fow"; continue; }
+    if (/^(?:maidens?|special\s*performers?|target|results?|thanks|toss|total|match info|1st innings|2nd innings|penalt)/i.test(line)) {
+      section = "other";
+      continue;
+    }
+
+    if (section === "batting") {
+      const bm = line.match(batterPattern);
+      if (bm) addPlayerLine(bm[1]);
+    } else if (section === "bowling") {
+      const bwm = line.match(bowlingPattern);
+      if (bwm) addPlayerLine(bwm[1]);
+    } else if (section === "squad") {
+      if (/^\d+[.)]\s*/.test(line)) addPlayerLine(line);
+    } else if (section === "fow") {
+      const fm = line.match(/\(\s*([^,]+?)\s*,/);
+      if (fm) addPlayerLine(fm[1]);
+    }
+  }
+
+  return { rawLower, rawWordSet, rawWords, bodyWordSet, bodyWords, playerLines };
+}
+
+function classifyPlayerLine(
+  lt: string[],
+  qTokens: string[],
+  resolvedPlayer: PlayerDirectoryEntry | null
+): SearchMatchTier | null {
+  if (!lt.length || !qTokens.length) return null;
+  const lineHasAllQ = qTokens.every((q) => lt.some((l) => searchTokEq(l, q)));
+
+  if (resolvedPlayer) {
+    const pt = searchQueryTokens(resolvedPlayer.name);
+    const nt = searchQueryTokens(resolvedPlayer.nickName || "");
+    const pAll = [...pt, ...nt];
+    const hitLine = lt.filter((l) => pAll.some((p) => searchTokEq(l, p))).length;
+    const hitPlayer = pt.filter((p) => lt.some((l) => searchTokEq(l, p))).length;
+    const conflicts = lt.length - hitLine;
+    const nickExact = nt.length > 0 && nt.every((n) => lt.some((l) => searchTokEq(l, n)));
+
+    // Exact: line cleanly belongs to the resolved player
+    if (conflicts === 0 && hitLine > 0) {
+      if (hitLine >= 2 || lineHasAllQ || nickExact || (pt.length > 0 && hitPlayer === pt.length)) {
+        return "exact";
+      }
+    }
+    if (pt.length >= 2 && hitPlayer === pt.length) return "exact";
+    if (lineHasAllQ && (qTokens.length >= 2 || conflicts === 0 || nickExact)) return "exact";
+
+    // Related: shares a meaningful token (e.g. shared surname), substring inside longer name (e.g. Arif -> Ariful/Sharif), or close spelling
+    if (lt.some((l) => l.length >= 4 && pAll.some((p) => searchTokEq(l, p)))) return "related";
+    if (qTokens.some((q) => q.length >= 3 && lt.some((l) => l !== q && (l.includes(q) || q.includes(l))))) {
+      return "related";
+    }
+    if (qTokens.some((q) => q.length >= 4 && lt.some((l) => l.length >= 4 && editSim(l, q) >= 0.72))) {
+      return "related";
+    }
+    return null;
+  }
+
+  // No single resolved player (e.g. shared name "Shanto", or general term)
+  if (lineHasAllQ) return "exact";
+  if (qTokens.some((q) => q.length >= 3 && lt.some((l) => l !== q && (l.includes(q) || q.includes(l))))) {
+    return "related";
+  }
+  if (qTokens.some((q) => q.length >= 4 && lt.some((l) => l.length >= 4 && editSim(l, q) >= 0.74))) {
+    return "related";
+  }
+  return null;
+}
+
+function classifyMatchSearch(
+  rec: MatchSearchRecord,
+  query: string,
+  resolvedPlayer: PlayerDirectoryEntry | null
+): { tier: SearchMatchTier; hint?: string } | null {
+  const qClean = query.normalize("NFC").trim().toLowerCase();
+  if (!qClean) return { tier: "exact" };
+
+  const qRawWords = qClean.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const qTokens = searchQueryTokens(qClean);
+
+  // 1. Check extracted player lines first (Squad / Batting / Bowling / MOM / CPOM / FOW)
+  let relatedHint: string | undefined;
+  for (const pl of rec.playerLines) {
+    const tier = classifyPlayerLine(pl.tokens, qTokens, resolvedPlayer);
+    if (tier === "exact") return { tier: "exact" };
+    if (tier === "related" && !relatedHint) relatedHint = pl.raw;
+  }
+
+  // 2. Whole-word exact check on Title / Event / Full Summary (never matches substrings like Arif inside Ariful/Sharif)
+  const rawWholeHit =
+    qRawWords.length > 0 &&
+    qRawWords.every((w) => rec.rawWordSet.has(w));
+  const transWholeHit =
+    qTokens.length > 0 &&
+    qTokens.every((t) => rec.bodyWordSet.has(t));
+
+  if (resolvedPlayer) {
+    const pt = searchQueryTokens(resolvedPlayer.name);
+    const nt = searchQueryTokens(resolvedPlayer.nickName || "");
+    const fullNameInBody = pt.length >= 2 && pt.every((t) => rec.bodyWordSet.has(t));
+    const nickInBody = nt.length > 0 && nt.every((t) => t.length >= 3 && rec.bodyWordSet.has(t));
+
+    if (fullNameInBody || nickInBody || (rawWholeHit && !relatedHint) || (transWholeHit && !relatedHint)) {
+      return { tier: "exact" };
+    }
+  } else if (rawWholeHit || transWholeHit) {
+    return { tier: "exact" };
+  }
+
+  // 3. Related / Nearby matches (separate tab & pagination)
+  if (relatedHint) return { tier: "related", hint: relatedHint };
+
+  if (qClean.length >= 2 && rec.rawLower.includes(qClean)) {
+    const subWord = rec.rawWords.find((w) => w.includes(qClean) && w !== qClean);
+    return { tier: "related", hint: subWord };
+  }
+
+  if (qTokens.length > 0) {
+    for (const qt of qTokens) {
+      if (qt.length < 3) continue;
+      const subTrans = rec.bodyWords.find((bw) => bw !== qt && (bw.includes(qt) || qt.includes(bw)));
+      if (subTrans) return { tier: "related", hint: subTrans };
+    }
+  }
+
+  if (qTokens.length > 1) {
+    const partialWord = qTokens.find((qt) => qt.length >= 4 && rec.bodyWordSet.has(qt));
+    if (partialWord) return { tier: "related", hint: partialWord };
+  }
+
+  return null;
 }
 
 /* ---------- extra sort / filter helpers (read-only analysis of the summary text) ---------- */
@@ -1712,6 +2020,7 @@ function MatchCard({
   resolveNick,
   onOpenEvent,
   hideEventChip = false,
+  relatedHint,
 }: {
   match: MatchItem;
   index: number;
@@ -1719,6 +2028,7 @@ function MatchCard({
   resolveNick: NickResolverFn;
   onOpenEvent?: (match: MatchItem) => void;
   hideEventChip?: boolean;
+  relatedHint?: string;
 }) {
   const style = getCategoryStyle(match.category);
   const home = isHomePost(match);
@@ -1825,6 +2135,14 @@ function MatchCard({
           )}
         </div>
       </div>
+
+      {relatedHint && (
+        <div className="relative z-10 mt-0.5 flex items-center">
+          <span className="mx-related-hint-pill" title={`কাছাকাছি মিল: ${relatedHint}`}>
+            🔎 কাছাকাছি মিল: <strong className="truncate">{relatedHint}</strong>
+          </span>
+        </div>
+      )}
 
       <div className="relative z-10 flex w-full min-w-0 flex-1 flex-col">
         <MatchMeta match={match} resolveNick={resolveNick} formatShownInHeader={!!focusFormat} />
@@ -2200,6 +2518,7 @@ export default function MatchesPage() {
 
   const [searchQuery, setSearchQuery] =
     useState("");
+  const [searchTab, setSearchTab] = useState<SearchMatchTier>("exact");
 
   const [selectedFormat, setSelectedFormat] = useState("All");
   const [selectedResult, setSelectedResult] = useState("All");
@@ -2364,6 +2683,10 @@ export default function MatchesPage() {
   ================================================================ */
 
   useEffect(() => {
+    setSearchTab("exact");
+  }, [searchQuery]);
+
+  useEffect(() => {
     setPage(1);
     setShowAll(false);
   }, [
@@ -2371,6 +2694,7 @@ export default function MatchesPage() {
     selectedYear,
     selectedMonth,
     searchQuery,
+    searchTab,
     selectedFormat,
     selectedResult,
     selectedPerf,
@@ -2707,15 +3031,36 @@ export default function MatchesPage() {
   }, [matches]);
 
   /* ================================================================
+     PRECOMPUTED SEARCH INDEX & RESOLVED PLAYER
+  ================================================================ */
+
+  const matchSearchIndex = useMemo(() => {
+    const map = new Map<number, MatchSearchRecord>();
+    for (const m of matches) {
+      map.set(m.id, buildMatchSearchRecord(m));
+    }
+    return map;
+  }, [matches]);
+
+  const trimmedSearch = searchQuery.trim();
+  const hasActiveSearch = trimmedSearch.length > 0;
+
+  const resolvedSearchPlayer = useMemo(
+    () => (hasActiveSearch ? resolveSearchPlayer(trimmedSearch, playerDirectory) : null),
+    [hasActiveSearch, trimmedSearch, playerDirectory]
+  );
+
+  /* ================================================================
      FILTERED EVENT FOLDERS (Series / Tournaments Step 1)
   ================================================================ */
 
   const filteredEventGroups = useMemo(() => {
     if (!isEventFolderView) return [];
-    const query = searchQuery.toLowerCase().trim();
 
-    const list = allEventGroups.filter((g) => {
-      if (g.kind !== selectedCategory) return false;
+    const scored: { group: EventGroup; tier: SearchMatchTier }[] = [];
+
+    for (const g of allEventGroups) {
+      if (g.kind !== selectedCategory) continue;
 
       const allItems = [...g.matches, ...(g.homePost ? [g.homePost] : [])];
       const yearMatches =
@@ -2728,116 +3073,174 @@ export default function MatchesPage() {
         (g.month || "").toLowerCase() === selectedMonth.toLowerCase() ||
         allItems.some((m) => (m.month || "").toLowerCase() === selectedMonth.toLowerCase());
 
-      const searchMatches =
-        !query ||
-        g.name.toLowerCase().includes(query) ||
-        allItems.some(
-          (m) =>
-            (m.title || "").toLowerCase().includes(query) ||
-            (m.summary || "").toLowerCase().includes(query)
-        );
+      if (!yearMatches || !monthMatches) continue;
 
-      return yearMatches && monthMatches && searchMatches;
+      if (!hasActiveSearch) {
+        scored.push({ group: g, tier: "exact" });
+        continue;
+      }
+
+      const nameRec = buildMatchSearchRecord({
+        id: -1,
+        date: "",
+        year: "",
+        month: "",
+        title: g.name,
+        category: g.kind,
+        summary: "",
+        link: "",
+      });
+      const nameHit = classifyMatchSearch(nameRec, trimmedSearch, resolvedSearchPlayer);
+      if (nameHit?.tier === "exact") {
+        scored.push({ group: g, tier: "exact" });
+        continue;
+      }
+
+      let bestTier: SearchMatchTier | null = nameHit?.tier ?? null;
+      for (const m of allItems) {
+        const rec = matchSearchIndex.get(m.id);
+        if (!rec) continue;
+        const hit = classifyMatchSearch(rec, trimmedSearch, resolvedSearchPlayer);
+        if (hit?.tier === "exact") {
+          bestTier = "exact";
+          break;
+        }
+        if (hit?.tier === "related" && !bestTier) {
+          bestTier = "related";
+        }
+      }
+      if (bestTier) scored.push({ group: g, tier: bestTier });
+    }
+
+    scored.sort((a, b) => {
+      if (a.tier !== b.tier) return a.tier === "exact" ? -1 : 1;
+      if (sortBy === "oldest") return a.group.latestTimestamp - b.group.latestTimestamp;
+      if (sortBy === "title") return a.group.name.localeCompare(b.group.name) || b.group.latestTimestamp - a.group.latestTimestamp;
+      return b.group.latestTimestamp - a.group.latestTimestamp;
     });
 
-    list.sort((a, b) => {
-      if (sortBy === "oldest") return a.latestTimestamp - b.latestTimestamp;
-      if (sortBy === "title") return a.name.localeCompare(b.name) || b.latestTimestamp - a.latestTimestamp;
-      return b.latestTimestamp - a.latestTimestamp;
-    });
-
-    return list;
-  }, [isEventFolderView, allEventGroups, selectedCategory, selectedYear, selectedMonth, searchQuery, sortBy]);
+    return scored.map((s) => s.group);
+  }, [
+    isEventFolderView,
+    allEventGroups,
+    selectedCategory,
+    selectedYear,
+    selectedMonth,
+    hasActiveSearch,
+    trimmedSearch,
+    resolvedSearchPlayer,
+    matchSearchIndex,
+    sortBy,
+  ]);
 
   /* ================================================================
-     FILTERED MATCHES
+     FILTERED MATCHES (DUAL-LAYER: EXACT vs. RELATED)
   ================================================================ */
 
-  const filteredMatches = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
-
+  const { exactMatches, relatedMatches, relatedHintById, relatedSampleNames } = useMemo(() => {
     const pool = activeEventGroup
       ? activeEventGroup.matches
       : selectedCategory === "home"
       ? matches.filter((m) => isHomePost(m))
       : matches.filter((m) => !isHomePost(m));
 
-    const list = pool.filter((match) => {
+    const exact: MatchItem[] = [];
+    const related: MatchItem[] = [];
+    const hints = new Map<number, string>();
+    const sampleNames: string[] = [];
+    const sampleSeen = new Set<string>();
+
+    for (const match of pool) {
       const categoryMatches =
         !!activeEventGroup ||
         selectedCategory === "all" ||
         selectedCategory === "home" ||
         getCategoryStyle(match.category).key === selectedCategory;
 
-      const yearMatches =
-        selectedYear === "All" ||
-        match.year === selectedYear;
+      if (!categoryMatches) continue;
+
+      const yearMatches = selectedYear === "All" || match.year === selectedYear;
+      if (!yearMatches) continue;
 
       const monthMatches =
         selectedMonth === "All" ||
-        (match.month || "").toLowerCase() ===
-          selectedMonth.toLowerCase();
+        (match.month || "").toLowerCase() === selectedMonth.toLowerCase();
+      if (!monthMatches) continue;
 
-      const searchMatches =
-        !query ||
-        (match.title || "").toLowerCase().includes(query) ||
-        (match.summary || "").toLowerCase().includes(query) ||
-        (match.event || "").toLowerCase().includes(query);
+      const formatMatches = selectedFormat === "All" || formatKeyOf(match) === selectedFormat;
+      if (!formatMatches) continue;
 
-      const formatMatches =
-        selectedFormat === "All" ||
-        formatKeyOf(match) === selectedFormat;
-
-      const resultMatches =
-        selectedResult === "All" ||
-        resultTypeOf(match) === selectedResult;
+      const resultMatches = selectedResult === "All" || resultTypeOf(match) === selectedResult;
+      if (!resultMatches) continue;
 
       const perfMatches =
-        selectedPerf === "All" ||
-        matchesPerfFilter(match, selectedPerf, resolveNick);
+        selectedPerf === "All" || matchesPerfFilter(match, selectedPerf, resolveNick);
+      if (!perfMatches) continue;
 
-      const replayMatches = !replayOnly || !!getReplay(match);
-      const hvmMatches = sortBy !== "hvm" || isHvmMatch(match);
-      const eomMatches = sortBy !== "eom" || isEomMatch(match, resolveNick);
-      const totalMatches = (sortBy !== "highest" && sortBy !== "lowest") || teamTotalsOf(match).length > 0;
+      if (replayOnly && !getReplay(match)) continue;
+      if (sortBy === "hvm" && !isHvmMatch(match)) continue;
+      if (sortBy === "eom" && !isEomMatch(match, resolveNick)) continue;
+      if ((sortBy === "highest" || sortBy === "lowest") && teamTotalsOf(match).length === 0) continue;
 
-      return (
-        categoryMatches &&
-        yearMatches &&
-        monthMatches &&
-        searchMatches &&
-        formatMatches &&
-        resultMatches &&
-        perfMatches &&
-        replayMatches &&
-        hvmMatches &&
-        eomMatches &&
-        totalMatches
-      );
-    });
+      if (!hasActiveSearch) {
+        exact.push(match);
+        continue;
+      }
+
+      const rec = matchSearchIndex.get(match.id) ?? buildMatchSearchRecord(match);
+      const hit = classifyMatchSearch(rec, trimmedSearch, resolvedSearchPlayer);
+      if (!hit) continue;
+
+      if (hit.tier === "exact") {
+        exact.push(match);
+      } else {
+        related.push(match);
+        if (hit.hint) {
+          hints.set(match.id, hit.hint);
+          const hk = hit.hint.toLowerCase();
+          if (!sampleSeen.has(hk) && sampleNames.length < 3) {
+            sampleSeen.add(hk);
+            sampleNames.push(hit.hint);
+          }
+        }
+      }
+    }
 
     const when = (m: MatchItem) => parseMatchDate(m.date, m.year);
     const mnoOrder = (m: MatchItem) => matchNumberInfoOf(m)?.order ?? 0;
     const newestCmp = (a: MatchItem, b: MatchItem) =>
       (when(b) - when(a)) || (mnoOrder(b) - mnoOrder(a)) || (b.id - a.id);
-    list.sort((a, b) => {
-      if (sortBy === "oldest") return (when(a) - when(b)) || (mnoOrder(a) - mnoOrder(b)) || (a.id - b.id);
-      if (sortBy === "hvm") return (hvmMarginOf(a) ?? 99) - (hvmMarginOf(b) ?? 99) || newestCmp(a, b);
-      if (sortBy === "eom") return eomTagsOf(b, resolveNick).length - eomTagsOf(a, resolveNick).length || newestCmp(a, b);
-      if (sortBy === "highest") return highestTotalOf(b) - highestTotalOf(a) || newestCmp(a, b);
-      if (sortBy === "lowest") return lowestTotalOf(a) - lowestTotalOf(b) || newestCmp(a, b);
-      if (sortBy === "title") return (a.title || "").localeCompare(b.title || "") || newestCmp(a, b);
-      return newestCmp(a, b);
-    });
+    const sortList = (arr: MatchItem[]) => {
+      arr.sort((a, b) => {
+        if (sortBy === "oldest") return (when(a) - when(b)) || (mnoOrder(a) - mnoOrder(b)) || (a.id - b.id);
+        if (sortBy === "hvm") return (hvmMarginOf(a) ?? 99) - (hvmMarginOf(b) ?? 99) || newestCmp(a, b);
+        if (sortBy === "eom") return eomTagsOf(b, resolveNick).length - eomTagsOf(a, resolveNick).length || newestCmp(a, b);
+        if (sortBy === "highest") return highestTotalOf(b) - highestTotalOf(a) || newestCmp(a, b);
+        if (sortBy === "lowest") return lowestTotalOf(a) - lowestTotalOf(b) || newestCmp(a, b);
+        if (sortBy === "title") return (a.title || "").localeCompare(b.title || "") || newestCmp(a, b);
+        return newestCmp(a, b);
+      });
+    };
 
-    return list;
+    sortList(exact);
+    sortList(related);
+
+    return {
+      exactMatches: exact,
+      relatedMatches: related,
+      relatedHintById: hints,
+      relatedSampleNames: sampleNames,
+    };
   }, [
     matches,
     activeEventGroup,
     selectedCategory,
     selectedYear,
     selectedMonth,
-    searchQuery,
+    hasActiveSearch,
+    trimmedSearch,
+    resolvedSearchPlayer,
+    matchSearchIndex,
     selectedFormat,
     selectedResult,
     selectedPerf,
@@ -2846,8 +3249,23 @@ export default function MatchesPage() {
     resolveNick,
   ]);
 
+  const effectiveSearchTab: SearchMatchTier =
+    hasActiveSearch &&
+    ((searchTab === "related" && relatedMatches.length > 0) ||
+      (exactMatches.length === 0 && relatedMatches.length > 0))
+      ? "related"
+      : "exact";
+
+  const filteredMatches = hasActiveSearch
+    ? effectiveSearchTab === "exact"
+      ? exactMatches
+      : relatedMatches
+    : exactMatches;
+
+  const totalSearchHits = exactMatches.length + relatedMatches.length;
+
   /* ================================================================
-     PAGINATION
+     PAGINATION (EXACT & RELATED ARE COMPLETELY SEPARATE)
   ================================================================ */
 
   const activeListLength = isEventFolderView ? filteredEventGroups.length : filteredMatches.length;
@@ -4995,6 +5413,169 @@ export default function MatchesPage() {
         }
 
         /* ============================================================
+           DUAL-LAYER EXACT vs. RELATED SEARCH BAR & BRIDGE
+        ============================================================ */
+        .mx-search-tier-bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 10px 13px;
+          border-radius: 15px;
+          border: 1px solid rgba(56, 189, 248, 0.3);
+          background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(10, 32, 62, 0.88));
+          box-shadow: 0 10px 24px rgba(2, 6, 23, 0.35);
+        }
+        .mx-tier-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 7.5px 13px;
+          border-radius: 11px;
+          border: 1px solid rgba(148, 163, 184, 0.28);
+          background: rgba(15, 23, 42, 0.72);
+          color: #cbd5e1;
+          font-size: 12px;
+          font-weight: 850;
+          cursor: pointer;
+          transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+        }
+        .mx-tier-btn:hover {
+          transform: translateY(-1px);
+          color: #ffffff;
+          border-color: rgba(125, 211, 252, 0.55);
+        }
+        .mx-tier-count {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 22px;
+          height: 19px;
+          padding: 0 6px;
+          border-radius: 999px;
+          font-size: 10.5px;
+          font-weight: 900;
+          background: rgba(255, 255, 255, 0.1);
+          color: #e2e8f0;
+        }
+        .mx-tier-btn.mx-tier-exact.is-active {
+          background: linear-gradient(135deg, #059669, #0d9488 60%, #0284c7);
+          border-color: rgba(110, 231, 183, 0.88);
+          color: #ffffff;
+          box-shadow: 0 6px 18px rgba(16, 185, 129, 0.4);
+        }
+        .mx-tier-btn.mx-tier-related.is-active {
+          background: linear-gradient(135deg, #d97706, #ea580c 60%, #be185d);
+          border-color: rgba(253, 224, 71, 0.82);
+          color: #ffffff;
+          box-shadow: 0 6px 18px rgba(217, 119, 6, 0.42);
+        }
+        .mx-tier-btn.is-active .mx-tier-count {
+          background: rgba(2, 6, 23, 0.34);
+          color: #ffffff;
+        }
+        .mx-tier-meta {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          margin-left: auto;
+        }
+        .mx-tier-player-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          border-radius: 999px;
+          padding: 4px 10px;
+          font-size: 11px;
+          font-weight: 850;
+          color: #bae6fd;
+          background: rgba(14, 165, 233, 0.16);
+          border: 1px solid rgba(56, 189, 248, 0.4);
+        }
+        .mx-tier-query-note {
+          font-size: 11px;
+          font-weight: 700;
+          color: #94a3b8;
+        }
+        .mx-related-hint-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          max-width: 100%;
+          border-radius: 7px;
+          padding: 2.5px 8px;
+          font-size: 10px;
+          font-weight: 800;
+          color: #fde68a;
+          background: rgba(245, 158, 11, 0.16);
+          border: 1px solid rgba(251, 191, 36, 0.42);
+        }
+        .mx-related-bridge {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 12px 15px;
+          border-radius: 14px;
+          border: 1px solid rgba(251, 191, 36, 0.42);
+          background: linear-gradient(135deg, rgba(120, 53, 15, 0.38), rgba(15, 23, 42, 0.88));
+        }
+        .mx-related-bridge.mx-related-bridge-back {
+          border-color: rgba(52, 211, 153, 0.42);
+          background: linear-gradient(135deg, rgba(6, 78, 59, 0.42), rgba(15, 23, 42, 0.88));
+        }
+        .mx-related-bridge-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          border-radius: 10px;
+          padding: 8px 14px;
+          font-size: 11.5px;
+          font-weight: 900;
+          color: #1c1202;
+          background: linear-gradient(135deg, #fde047, #f59e0b);
+          border: 1px solid rgba(254, 240, 138, 0.85);
+          cursor: pointer;
+          white-space: nowrap;
+          transition: transform 0.16s ease, filter 0.16s ease;
+        }
+        .mx-related-bridge-btn:hover {
+          transform: translateY(-1px);
+          filter: brightness(1.06);
+        }
+        .mx-related-bridge-btn.mx-bridge-exact {
+          color: #ffffff;
+          background: linear-gradient(135deg, #10b981, #0284c7);
+          border-color: rgba(110, 231, 183, 0.85);
+        }
+        @media (max-width: 640px) {
+          .mx-search-tier-bar {
+            padding: 9px 10px;
+            gap: 8px;
+          }
+          .mx-tier-btn {
+            padding: 6.5px 10px;
+            font-size: 11px;
+            flex: 1 1 auto;
+            justify-content: center;
+          }
+          .mx-tier-meta {
+            width: 100%;
+            margin-left: 0;
+          }
+          .mx-related-hint-pill {
+            font-size: 8.5px;
+            padding: 2px 6px;
+          }
+          .mx-related-bridge-btn {
+            width: 100%;
+            justify-content: center;
+          }
+        }
+
+        /* ============================================================
            PERFORMANCE — no live blur, no always-running paint animations
         ============================================================ */
         .mx-glass, .mx-tile { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
@@ -5567,6 +6148,62 @@ export default function MatchesPage() {
                   </div>
                 )}
 
+                {/* Dual-Layer Search Bar: Exact Matches vs. Related/Nearby Matches (completely separate pages) */}
+                {hasActiveSearch && totalSearchHits > 0 && (
+                  <div className="mx-search-tier-bar mb-4" role="tablist" aria-label="Search match accuracy">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={effectiveSearchTab === "exact"}
+                        onClick={() => {
+                          setSearchTab("exact");
+                          setPage(1);
+                          setShowAll(false);
+                        }}
+                        className={`mx-tier-btn mx-tier-exact${effectiveSearchTab === "exact" ? " is-active" : ""}`}
+                      >
+                        <span>✅</span>
+                        <span>সরাসরি মিল</span>
+                        <span className="mx-tier-count">{exactMatches.length}</span>
+                      </button>
+
+                      {relatedMatches.length > 0 && (
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={effectiveSearchTab === "related"}
+                          onClick={() => {
+                            setSearchTab("related");
+                            setPage(1);
+                            setShowAll(false);
+                          }}
+                          className={`mx-tier-btn mx-tier-related${effectiveSearchTab === "related" ? " is-active" : ""}`}
+                        >
+                          <span>🔎</span>
+                          <span>কাছাকাছি / সংশ্লিষ্ট</span>
+                          <span className="mx-tier-count">{relatedMatches.length}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mx-tier-meta">
+                      {resolvedSearchPlayer ? (
+                        <span className="mx-tier-player-pill">
+                          👤 {resolvedSearchPlayer.name}
+                          {resolvedSearchPlayer.nickName ? ` (${resolvedSearchPlayer.nickName})` : ""}
+                        </span>
+                      ) : (
+                        <span className="mx-tier-query-note">
+                          {effectiveSearchTab === "exact"
+                            ? `শুধু সরাসরি "${trimmedSearch}" মিল দেখানো হচ্ছে`
+                            : `কাছাকাছি নামের ম্যাচগুলো আলাদাভাবে দেখানো হচ্ছে`}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {filteredMatches.length === 0 ? (
                   <div className="flex flex-col items-center justify-center rounded-2xl border border-sky-400/20 bg-sky-400/5 px-5 py-10 text-center">
                     <div className="mb-3 text-3xl">{activeEventGroup ? "📋" : "📭"}</div>
@@ -5603,13 +6240,18 @@ export default function MatchesPage() {
                   >
                     {visibleMatches.map((match, index) => (
                       <MatchCard
-                        key={match.id}
+                        key={`${effectiveSearchTab}-${match.id}`}
                         match={match}
                         index={index}
                         onOpen={setSelectedMatch}
                         resolveNick={resolveNick}
                         onOpenEvent={openEventForMatch}
                         hideEventChip={!!activeEventGroup}
+                        relatedHint={
+                          hasActiveSearch && effectiveSearchTab === "related"
+                            ? relatedHintById.get(match.id)
+                            : undefined
+                        }
                       />
                     ))}
                   </div>
@@ -5625,7 +6267,13 @@ export default function MatchesPage() {
                     <span className="font-black text-white">
                       {filteredMatches.length}
                     </span>{" "}
-                    {selectedCategory === "home" ? "home posts" : "matches"}
+                    {hasActiveSearch
+                      ? effectiveSearchTab === "exact"
+                        ? "exact matches"
+                        : "related matches"
+                      : selectedCategory === "home"
+                      ? "home posts"
+                      : "matches"}
                   </p>
 
                   {!showAll && totalPages > 1 && (
@@ -5695,6 +6343,56 @@ export default function MatchesPage() {
                       {showAll ? "↑" : "→"}
                     </span>
                   </button>
+                )}
+
+                {hasActiveSearch && effectiveSearchTab === "exact" && relatedMatches.length > 0 && (
+                  <div className="mx-related-bridge mt-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-black text-amber-200">
+                        🔎 আরও {relatedMatches.length}টি কাছাকাছি / সংশ্লিষ্ট ম্যাচ আলাদা পেজে আছে
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-slate-300">
+                        {relatedSampleNames.length > 0
+                          ? `যেমন: ${relatedSampleNames.join(", ")} — সরাসরি ম্যাচের সাথে মেশানো হয়নি।`
+                          : "একই বা কাছাকাছি শব্দের অন্য প্লেয়ার/ম্যাচগুলো আলাদাভাবে রাখা হয়েছে।"}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchTab("related");
+                        setPage(1);
+                        setShowAll(false);
+                      }}
+                      className="mx-related-bridge-btn"
+                    >
+                      কাছাকাছি ম্যাচ দেখুন ({relatedMatches.length}) →
+                    </button>
+                  </div>
+                )}
+
+                {hasActiveSearch && effectiveSearchTab === "related" && exactMatches.length > 0 && (
+                  <div className="mx-related-bridge mx-related-bridge-back mt-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-black text-emerald-200">
+                        ✅ সরাসরি মিলে {exactMatches.length}টি ম্যাচ পাওয়া গেছে
+                      </p>
+                      <p className="mt-0.5 text-[11px] font-semibold text-slate-300">
+                        আসল প্লেয়ার/কীওয়ার্ডের এক্সাক্ট ম্যাচগুলোতে ফিরে যান।
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchTab("exact");
+                        setPage(1);
+                        setShowAll(false);
+                      }}
+                      className="mx-related-bridge-btn mx-bridge-exact"
+                    >
+                      ← সরাসরি মিল দেখুন ({exactMatches.length})
+                    </button>
+                  </div>
                 )}
                   </>
                 )}
