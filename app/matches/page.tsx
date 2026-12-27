@@ -6239,7 +6239,7 @@ export default function MatchesPage() {
                   onClick={() => selectCategory(category.key)}
                   aria-pressed={active}
                   className={`mx-mob-cat-pill${active ? " is-active" : ""}`}
-                  style={{ "--accent": category.accent } as React.CSSProperties}
+                  style={{ "--accent": category.color } as React.CSSProperties}
                 >
                   <span className="mx-mob-cat-ico" aria-hidden="true">{category.icon}</span>
                   <span className="truncate">{category.short}</span>
