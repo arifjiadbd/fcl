@@ -7,6 +7,107 @@ import { useTheme } from "next-themes";
 import GlobalSearch from "./GlobalSearch";
 import PerformanceSettings from "./PerformanceSettings";
 
+function ArenaNavIcon({ name, className = "h-3.5 w-3.5" }: { name: string; className?: string }) {
+  const p = {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.9,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    className,
+    "aria-hidden": true as const,
+  };
+
+  switch (name) {
+    case "home":
+      return (
+        <svg {...p}>
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5.5 9.5V20h13V9.5" />
+          <path d="M9.5 20v-5.5h5V20" />
+        </svg>
+      );
+    case "players":
+      return (
+        <svg {...p}>
+          <circle cx="9.2" cy="8.2" r="3.1" />
+          <path d="M3.5 19.5c0-3 2.5-5 5.7-5s5.7 2 5.7 5" />
+          <circle cx="17.2" cy="9.5" r="2.2" />
+          <path d="M16.8 14.8c2.2.3 3.7 1.8 3.7 4.2" />
+        </svg>
+      );
+    case "matches":
+      return (
+        <svg {...p}>
+          <path d="M13 3 5.5 13h5.5l-1 8 8.5-10h-5.5z" />
+        </svg>
+      );
+    case "community":
+      return (
+        <svg {...p}>
+          <path d="M7.5 4.5h9v4.5a4.5 4.5 0 0 1-9 0z" />
+          <path d="M7.5 6.5H5a2 2 0 0 0 2.5 2.5M16.5 6.5H19A2 2 0 0 1 16.5 9" />
+          <path d="M12 13.5V18M8.5 19.5h7" />
+        </svg>
+      );
+    case "more":
+      return (
+        <svg {...p}>
+          <path d="M5 4.5h10.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z" />
+          <path d="M8.5 9h6M8.5 12.5h6M8.5 16h3.5" />
+        </svg>
+      );
+    case "admin":
+      return (
+        <svg {...p}>
+          <path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6z" />
+          <path d="m9.5 12 1.8 1.8 3.4-3.6" />
+        </svg>
+      );
+    case "search":
+      return (
+        <svg {...p}>
+          <circle cx="11" cy="11" r="6.8" />
+          <path d="m19.5 19.5-3.6-3.6" />
+        </svg>
+      );
+    case "sun":
+      return (
+        <svg {...p}>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2.5v2M12 19.5v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2.5 12h2M19.5 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </svg>
+      );
+    case "moon":
+      return (
+        <svg {...p}>
+          <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z" />
+        </svg>
+      );
+    case "menu":
+      return (
+        <svg {...p}>
+          <path d="M4 6.5h16M4 12h12M4 17.5h16" />
+        </svg>
+      );
+    case "close":
+      return (
+        <svg {...p}>
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      );
+    case "chevron":
+      return (
+        <svg {...p}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
 export default function Navbar() {
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -36,53 +137,79 @@ export default function Navbar() {
 
   useEffect(() => {
     const onEscape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (e.key !== "Escape" || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       if (activeDropdown || mobileMenuOpen || searchOpen) {
         const trigger = dropdownRef.current?.querySelector<HTMLElement>('[aria-expanded="true"]');
-        setActiveDropdown(null); setMobileMenuOpen(false); setSearchOpen(false); trigger?.focus();
+        setActiveDropdown(null);
+        setMobileMenuOpen(false);
+        setSearchOpen(false);
+        trigger?.focus();
       }
     };
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
+    window.addEventListener("keydown", onEscape);
+    return () => window.removeEventListener("keydown", onEscape);
   }, [activeDropdown, mobileMenuOpen, searchOpen]);
 
   const isDark = mounted && resolvedTheme === "dark";
 
-  // থিম অনুযায়ী কালার (dark: ভ্যারিয়েন্টের উপর নির্ভর না করে সরাসরি থিম স্টেট থেকে)
+  const cutSm =
+    "polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)";
+
   const t = {
     header: isDark
-      ? "bg-[#0b1220] border-slate-700"
-      : "bg-white border-slate-200",
-    text: isDark ? "!text-white" : "!text-slate-900",
-    subText: isDark ? "!text-slate-300" : "!text-slate-600",
-    accent: isDark ? "!text-sky-400" : "!text-blue-700",
+      ? "bg-[#080e1d]/96 border-[#1f3154] shadow-[0_8px_28px_rgba(2,6,18,0.62)]"
+      : "bg-[#f8fafd]/96 border-[#c8d5e8] shadow-[0_6px_22px_rgba(15,23,42,0.08)]",
+    text: isDark ? "!text-[#f4f7fc]" : "!text-[#0b1325]",
+    subText: isDark ? "!text-[#8aa2c8]" : "!text-[#4f617c]",
+    accent: isDark ? "!text-[#fbbf24]" : "!text-[#1d5bd6]",
+    logoShell: isDark
+      ? "linear-gradient(135deg, #f59e0b, #3b82f6)"
+      : "linear-gradient(135deg, #1d5bd6, #d97706)",
+    logoInner: isDark ? "bg-[#0c162b]" : "bg-white",
     navIdle: isDark
-      ? "!text-white hover:bg-white/10"
-      : "!text-slate-900 hover:bg-slate-100",
-    navOpen: isDark ? "bg-white/15 !text-white" : "bg-slate-200 !text-slate-950",
-    panel: isDark
-      ? "bg-[#0f172a] border-slate-700"
-      : "bg-white border-slate-200",
-    divider: isDark ? "border-slate-700" : "border-slate-200",
+      ? "!text-[#d4e0f4] hover:!text-white hover:bg-[#142342]"
+      : "!text-[#1e2d48] hover:!text-[#0b1325] hover:bg-[#e5edf9]",
+    navActiveShell: "linear-gradient(135deg, #fbbf24, #f59e0b)",
+    navActiveInner: "bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] !text-[#09101f]",
+    navOpen: isDark
+      ? "bg-[#18294a] !text-[#fbbf24]"
+      : "bg-[#dce7f7] !text-[#1d5bd6]",
+    panelShell: isDark
+      ? "linear-gradient(145deg, rgba(245,158,11,0.65), rgba(59,130,246,0.5), rgba(30,58,110,0.85))"
+      : "linear-gradient(145deg, rgba(29,91,214,0.45), rgba(217,119,6,0.35))",
+    panelInner: isDark ? "bg-[#0b1326]" : "bg-[#ffffff]",
+    divider: isDark ? "border-[#1d2e4f]" : "border-[#dce5f2]",
     item: isDark
-      ? "!text-slate-100 hover:bg-white/10"
-      : "!text-slate-900 hover:bg-slate-100",
+      ? "!text-[#d7e2f4] hover:bg-[#142342] hover:!text-white"
+      : "!text-[#1a2842] hover:bg-[#edf3fc] hover:!text-[#0b1325]",
+    itemActive: isDark
+      ? "bg-[#182c52] !text-[#fbbf24]"
+      : "bg-[#e3edfc] !text-[#1d5bd6]",
     mobileItem: isDark
-      ? "bg-[#0f172a] !text-slate-100 border border-slate-700 hover:bg-white/10"
-      : "bg-slate-50 !text-slate-900 border border-slate-200 hover:bg-slate-100",
-    mobileHome: isDark ? "bg-white/10 !text-white" : "bg-slate-100 !text-slate-900",
-    iconBtn: isDark
-      ? "bg-[#0f172a] border-slate-600 hover:bg-slate-800"
-      : "bg-white border-slate-300 hover:bg-slate-100",
-    admin: isDark
-      ? "border-amber-500/50 bg-amber-500/15 !text-amber-300 hover:bg-amber-500/25"
-      : "border-amber-500 bg-amber-50 !text-amber-900 hover:bg-amber-100",
+      ? "bg-[#0e1930] !text-[#e4ecf9] hover:bg-[#16274a]"
+      : "bg-[#ffffff] !text-[#132038] hover:bg-[#ebf1fa]",
+    iconShell: isDark
+      ? "linear-gradient(135deg, rgba(59,130,246,0.48), rgba(245,158,11,0.38))"
+      : "linear-gradient(135deg, rgba(29,91,214,0.38), rgba(148,163,184,0.55))",
+    iconShellActive: "linear-gradient(135deg, #fbbf24, #f59e0b)",
+    iconInner: isDark
+      ? "bg-[#0d182e] !text-[#dbe7fa] hover:bg-[#152647] hover:!text-[#fbbf24]"
+      : "bg-[#ffffff] !text-[#162542] hover:bg-[#edf3fc] hover:!text-[#1d5bd6]",
+    adminShell: isDark
+      ? "linear-gradient(135deg, rgba(245,158,11,0.72), rgba(217,119,6,0.42))"
+      : "linear-gradient(135deg, rgba(217,119,6,0.75), rgba(180,83,9,0.5))",
+    adminInner: isDark
+      ? "bg-[#1b1710] !text-[#fcd34d] hover:bg-[#2a2214]"
+      : "bg-[#fef7e6] !text-[#92400e] hover:bg-[#fdecc8]",
+    adminActiveInner: "bg-gradient-to-b from-[#fbbf24] to-[#f59e0b] !text-[#09101f]",
   };
 
   const categories = [
     {
       name: "Players & Stats",
-      icon: "🏏",
+      shortName: "Stats",
+      icon: "players",
+      accent: "#f59e0b",
       items: [
         { label: "Squad & Player Data", href: "/players" },
         { label: "Rankings & MVP", href: "/rankings" },
@@ -92,7 +219,9 @@ export default function Navbar() {
     },
     {
       name: "Matches & Thrills",
-      icon: "⚡",
+      shortName: "Matches",
+      icon: "matches",
+      accent: "#3b82f6",
       items: [
         { label: "FCL News Portal (Paper)", href: "/news" },
         { label: "Match Directory & History", href: "/matches" },
@@ -102,7 +231,9 @@ export default function Navbar() {
     },
     {
       name: "Community & Fun",
-      icon: "🎉",
+      shortName: "Community",
+      icon: "community",
+      accent: "#10b981",
       items: [
         { label: "Birthday Celebration", href: "/birthday" },
         { label: "FCL Memories & Adda", href: "/memories" },
@@ -111,7 +242,9 @@ export default function Navbar() {
     },
     {
       name: "More",
-      icon: "📜",
+      shortName: "More",
+      icon: "more",
+      accent: "#8b5cf6",
       items: [{ label: "Rules & Match Formats", href: "/rules" }],
     },
   ];
@@ -119,148 +252,245 @@ export default function Navbar() {
   return (
     <header
       ref={dropdownRef}
-      className={`fcl-global-navbar fixed top-0 left-0 right-0 z-[9999] w-full border-b shadow-sm transition-colors duration-300 ${t.header}`}
+      className={`fcl-global-navbar fixed top-0 left-0 right-0 z-[9999] w-full overflow-visible border-b backdrop-blur-md transition-colors duration-200 ${t.header}`}
     >
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-        {/* লোগো ও ব্র্যান্ড নাম */}
-        <Link href="/" className="group flex shrink-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 border border-blue-200 dark:bg-blue-600/15 dark:border-blue-500/30 p-1 shadow-sm transition-transform group-hover:scale-105">
-            <img src="/fcl-logo.png" alt="FCL Logo" className="h-full w-full object-contain" />
+      {/* Top Arena Accent Trim */}
+      <div
+        aria-hidden="true"
+        className="h-[2px] w-full"
+        style={{
+          background: isDark
+            ? "linear-gradient(90deg, #f59e0b 0%, #3b82f6 45%, #06b6d4 78%, #10b981 100%)"
+            : "linear-gradient(90deg, #1d5bd6 0%, #d97706 55%, #059669 100%)",
+        }}
+      />
+
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 sm:px-5 lg:gap-3 lg:px-6">
+        {/* Fluid-Scaling Chamfered Brand Lockup (never truncates on PC!) */}
+        <Link href="/" className="group flex min-w-0 shrink items-center gap-2 sm:gap-2.5 lg:shrink-0">
+          <div
+            className="shrink-0 p-[1.5px] transition-transform duration-200 group-hover:scale-105"
+            style={{
+              width: "clamp(30px, 7.6vw, 36px)",
+              height: "clamp(30px, 7.6vw, 36px)",
+              clipPath: cutSm,
+              background: t.logoShell,
+            }}
+          >
+            <div
+              className={`flex h-full w-full items-center justify-center p-1 ${t.logoInner}`}
+              style={{ clipPath: cutSm }}
+            >
+              <img src="/fcl-logo.png" alt="FCL Logo" className="h-full w-full object-contain" />
+            </div>
           </div>
-          <div>
-            <span className={`text-xs sm:text-sm font-black tracking-wide leading-none block ${t.text}`}>
+
+          <div className="min-w-0">
+            <span
+              className={`block truncate font-bold uppercase tracking-[0.03em] leading-none lg:overflow-visible ${t.text}`}
+              style={{
+                fontFamily: "var(--font-arena), var(--font-bengali), sans-serif",
+                fontSize: "clamp(11.5px, 3.1vw, 15px)",
+              }}
+            >
               Facebook <span className={t.accent}>Cricket League</span>
             </span>
-            <span className={`block text-[8.5px] font-bold uppercase tracking-wider mt-0.5 ${t.subText}`}>
-              Official Digital Platform
+            <span
+              className={`mt-0.5 block truncate font-semibold uppercase tracking-[0.14em] leading-none ${t.subText}`}
+              style={{
+                fontFamily: "var(--font-arena), var(--font-body), sans-serif",
+                fontSize: "clamp(7.5px, 1.85vw, 8.5px)",
+              }}
+            >
+              Official Digital Arena
             </span>
           </div>
         </Link>
 
-        {/* 💻 মেনু বাটনসমূহ */}
-        <nav className="hidden lg:flex items-center gap-1.5">
-          <Link
-            href="/"
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
-              pathname === "/" ? "bg-blue-600 !text-white shadow-sm" : t.navIdle
-            }`}
-          >
-            <span>🏠</span>
-            <span>Home</span>
-          </Link>
+        {/* Desktop Single-Line Navigation */}
+        <nav className="hidden lg:flex items-center gap-0.5 xl:gap-1" aria-label="Primary navigation">
+          {pathname === "/" ? (
+            <Link
+              href="/"
+              className="fcl-cut-btn-shell shrink-0 whitespace-nowrap"
+              style={{ background: t.navActiveShell }}
+            >
+              <span
+                className={`fcl-cut-btn-inner gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.04em] xl:px-3 xl:text-[12px] ${t.navActiveInner}`}
+                style={{ fontFamily: "var(--font-arena), sans-serif" }}
+              >
+                <ArenaNavIcon name="home" className="h-3.5 w-3.5 shrink-0" />
+                <span>Home</span>
+              </span>
+            </Link>
+          ) : (
+            <Link
+              href="/"
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.04em] transition xl:px-3 xl:text-[12px] ${t.navIdle}`}
+              style={{ clipPath: cutSm, fontFamily: "var(--font-arena), sans-serif" }}
+            >
+              <ArenaNavIcon name="home" className="h-3.5 w-3.5 shrink-0 opacity-80" />
+              <span>Home</span>
+            </Link>
+          )}
 
           {categories.map((cat) => {
             const isOpen = activeDropdown === cat.name;
+            const hasActiveChild = cat.items.some(
+              (item) => pathname === item.href || pathname.startsWith(item.href + "/")
+            );
+
             return (
-              <div key={cat.name} className="relative">
+              <div key={cat.name} className="relative shrink-0">
                 <button
+                  type="button"
                   onClick={() => setActiveDropdown(isOpen ? null : cat.name)}
                   aria-expanded={isOpen}
-                  className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold transition ${
-                    isOpen ? `${t.navOpen} font-extrabold` : t.navIdle
+                  className={`flex items-center gap-1.5 whitespace-nowrap px-2 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.03em] transition cursor-pointer xl:px-2.5 xl:text-[12px] ${
+                    isOpen || hasActiveChild ? t.navOpen : t.navIdle
                   }`}
+                  style={{ clipPath: cutSm, fontFamily: "var(--font-arena), sans-serif" }}
                 >
-                  <span>{cat.icon}</span>
-                  <span>{cat.name}</span>
-                  <span className={`text-[9px] transition-transform duration-200 ${t.subText} ${isOpen ? "rotate-180" : ""}`}>
-                    ▼
-                  </span>
+                  <ArenaNavIcon name={cat.icon} className="h-3.5 w-3.5 shrink-0" />
+                  <span className="2xl:hidden">{cat.shortName}</span>
+                  <span className="hidden 2xl:inline">{cat.name}</span>
+                  <ArenaNavIcon
+                    name="chevron"
+                    className={`h-3 w-3 shrink-0 opacity-70 transition-transform duration-150 ${isOpen ? "rotate-180" : ""}`}
+                  />
                 </button>
 
-                {/* সাব-মেনু ড্রপডাউন */}
                 {isOpen && (
-                  <div className={`absolute left-0 mt-1.5 w-60 rounded-2xl border p-2 shadow-xl animate-in fade-in zoom-in-95 duration-150 z-50 ${t.panel}`}>
-                    <div className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider border-b mb-1 ${t.subText} ${t.divider}`}>
-                      {cat.name} Options
-                    </div>
-                    {cat.items.map((item) => (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${
-                          pathname === item.href
-                            ? "bg-blue-600 !text-white shadow-sm"
-                            : t.item
-                        }`}
+                  <div
+                    className="fcl-cut-panel-shell absolute left-0 mt-2 w-64 z-[10005] drop-shadow-[0_18px_36px_rgba(2,6,23,0.55)]"
+                    style={{ background: t.panelShell }}
+                  >
+                    <div className={`fcl-cut-panel-inner p-2 ${t.panelInner}`}>
+                      <div
+                        className={`flex items-center justify-between px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] border-b mb-1.5 ${t.subText} ${t.divider}`}
+                        style={{ fontFamily: "var(--font-arena), sans-serif" }}
                       >
-                        <span className={`h-1.5 w-1.5 rounded-full ${isDark ? "bg-sky-400" : "bg-blue-600"}`} />
-                        <span>{item.label}</span>
-                      </Link>
-                    ))}
+                        <span>{cat.name}</span>
+                        <span
+                          className="h-1.5 w-5"
+                          style={{ background: cat.accent, clipPath: cutSm }}
+                        />
+                      </div>
+                      <div className="space-y-0.5">
+                        {cat.items.map((item) => {
+                          const active = pathname === item.href;
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              className={`flex items-center justify-between gap-2 px-3 py-2 text-[12.5px] font-semibold transition ${
+                                active ? t.itemActive : t.item
+                              }`}
+                              style={{ clipPath: cutSm }}
+                            >
+                              <span className="flex items-center gap-2.5">
+                                <span
+                                  className="h-1.5 w-1.5 shrink-0 rotate-45"
+                                  style={{ background: active ? "#f59e0b" : cat.accent }}
+                                />
+                                <span>{item.label}</span>
+                              </span>
+                              <span className="text-[11px] opacity-60">›</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
             );
           })}
 
-          {/* অ্যাডমিন বাটন */}
+          {/* Chamfered Admin Control */}
           <Link
             href="/superadmin"
-            className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition flex items-center gap-1.5 border ${
-              pathname === "/superadmin"
-                ? "bg-amber-600 border-amber-600 !text-white shadow-sm"
-                : t.admin
-            }`}
+            className="fcl-cut-btn-shell ml-1 shrink-0 whitespace-nowrap"
+            style={{
+              background: pathname === "/superadmin" ? t.navActiveShell : t.adminShell,
+            }}
           >
-            <span>🔐</span>
-            <span>Admin</span>
+            <span
+              className={`fcl-cut-btn-inner gap-1.5 whitespace-nowrap px-2.5 py-1.5 text-[11.5px] font-bold uppercase tracking-[0.05em] ${
+                pathname === "/superadmin" ? t.adminActiveInner : t.adminInner
+              }`}
+              style={{ fontFamily: "var(--font-arena), sans-serif" }}
+            >
+              <ArenaNavIcon name="admin" className="h-3.5 w-3.5 shrink-0" />
+              <span>Admin</span>
+            </span>
           </Link>
         </nav>
 
-        {/* ডানপাশের কন্ট্রোল বাটন */}
-        <div className="flex items-center gap-2">
-          {/* বড় স্ক্রিনে (xl+) সরাসরি সার্চ বক্স */}
-          <div className="hidden w-56 xl:block 2xl:w-64">
+        {/* Top-Right Controls: Search Box + Crisp Mode Badge (A/L/B/H/U) + Theme + Mobile Drawer */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="hidden w-48 xl:block 2xl:w-60">
             <GlobalSearch isDark={isDark} hotkey />
           </div>
 
-          {/* ছোট স্ক্রিনে সার্চ আইকন */}
+          {/* Search Icon — visible ONLY below xl (properly hidden on desktop!) */}
           <button
+            type="button"
             onClick={() => {
               setSearchOpen((v) => !v);
               setMobileMenuOpen(false);
             }}
             aria-label="Search"
             aria-expanded={searchOpen}
-            className={`flex h-8 w-8 items-center justify-center rounded-lg border text-sm shadow-sm transition xl:hidden ${t.iconBtn} ${
-              searchOpen ? "ring-2 ring-blue-500" : ""
-            }`}
+            className="fcl-cut-btn-shell h-8 w-8 sm:h-[34px] sm:w-[34px] cursor-pointer xl:hidden"
+            style={{ background: searchOpen ? t.iconShellActive : t.iconShell }}
           >
-            {searchOpen ? "✕" : "🔍"}
+            <span className={`fcl-cut-btn-inner ${searchOpen ? t.navActiveInner : t.iconInner}`}>
+              <ArenaNavIcon name={searchOpen ? "close" : "search"} className="h-4 w-4" />
+            </span>
           </button>
 
+          {/* Adaptive Performance Mode Switcher (Displays crisp A / L / B / H / U badge!) */}
           <PerformanceSettings />
 
-          {/* থিম টগল */}
+          {/* Theme Toggle */}
           {mounted && (
             <button
+              type="button"
               onClick={() => setTheme(isDark ? "light" : "dark")}
               aria-label="Toggle Theme"
-              className={`flex h-8 w-8 items-center justify-center rounded-lg border shadow-sm transition text-sm ${t.iconBtn}`}
-              title="Toggle Theme"
+              title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              className="fcl-cut-btn-shell h-8 w-8 sm:h-[34px] sm:w-[34px] cursor-pointer"
+              style={{ background: t.iconShell }}
             >
-              {isDark ? "☀️" : "🌙"}
+              <span className={`fcl-cut-btn-inner ${t.iconInner}`}>
+                <ArenaNavIcon name={isDark ? "sun" : "moon"} className="h-4 w-4" />
+              </span>
             </button>
           )}
 
-          {/* মোবাইল মেনু বাটন */}
+          {/* Mobile Menu Toggle — visible ONLY below lg (properly hidden on PC!) */}
           <button
+            type="button"
             onClick={() => {
               setMobileMenuOpen(!mobileMenuOpen);
               setSearchOpen(false);
             }}
-            className={`flex h-8 w-8 items-center justify-center rounded-lg border lg:hidden text-sm transition ${t.iconBtn} ${t.text}`}
             aria-label="Toggle Menu"
             aria-expanded={mobileMenuOpen}
+            className="fcl-cut-btn-shell h-8 w-8 sm:h-[34px] sm:w-[34px] cursor-pointer lg:hidden"
+            style={{ background: mobileMenuOpen ? t.iconShellActive : t.iconShell }}
           >
-            {mobileMenuOpen ? "✕" : "☰"}
+            <span className={`fcl-cut-btn-inner ${mobileMenuOpen ? t.navActiveInner : t.iconInner}`}>
+              <ArenaNavIcon name={mobileMenuOpen ? "close" : "menu"} className="h-4 w-4" />
+            </span>
           </button>
         </div>
       </div>
 
-      {/* 🔍 ছোট স্ক্রিনের সার্চ বার */}
+      {/* Compact Screen Search Drawer */}
       {searchOpen && (
-        <div className={`border-t px-4 py-3 xl:hidden ${t.header}`}>
+        <div className={`border-t px-3.5 py-3 xl:hidden ${t.header}`}>
           <GlobalSearch
             isDark={isDark}
             autoFocus
@@ -269,54 +499,92 @@ export default function Navbar() {
         </div>
       )}
 
-      {/* 📱 মোবাইল মেনু */}
+      {/* Mobile Arena Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className={`border-t px-4 py-4 lg:hidden max-h-[80vh] overflow-y-auto space-y-4 shadow-xl ${t.header}`}>
+        <div className={`border-t px-3.5 py-4 lg:hidden max-h-[80vh] overflow-y-auto space-y-4 ${t.header}`}>
           <Link
             href="/"
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold ${
-              pathname === "/" ? "bg-blue-600 !text-white shadow-sm" : t.mobileHome
-            }`}
+            className="fcl-cut-btn-shell w-full"
+            style={{
+              background: pathname === "/" ? t.navActiveShell : t.iconShell,
+            }}
           >
-            <span>🏠</span>
-            <span>Home</span>
+            <span
+              className={`fcl-cut-btn-inner !justify-start gap-2.5 px-3.5 py-2.5 text-[12.5px] font-bold uppercase tracking-[0.05em] ${
+                pathname === "/" ? t.navActiveInner : t.mobileItem
+              }`}
+              style={{ fontFamily: "var(--font-arena), sans-serif" }}
+            >
+              <ArenaNavIcon name="home" className="h-4 w-4" />
+              <span>Home</span>
+            </span>
           </Link>
 
           {categories.map((cat) => (
             <div key={cat.name} className="space-y-1.5">
-              <div className={`flex items-center gap-2 px-1 text-[11px] font-black uppercase tracking-wider ${t.accent}`}>
-                <span>{cat.icon}</span>
+              <div
+                className="flex items-center gap-2 px-1 text-[10.5px] font-bold uppercase tracking-[0.14em]"
+                style={{
+                  color: isDark ? cat.accent : "#1d5bd6",
+                  fontFamily: "var(--font-arena), sans-serif",
+                }}
+              >
+                <ArenaNavIcon name={cat.icon} className="h-3.5 w-3.5" />
                 <span>{cat.name}</span>
               </div>
-              <div className="grid grid-cols-1 gap-1 pl-2">
-                {cat.items.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
-                      pathname === item.href
-                        ? "bg-blue-600 !text-white shadow-sm"
-                        : t.mobileItem
-                    }`}
-                  >
-                    <span className={`h-1.5 w-1.5 rounded-full ${isDark ? "bg-sky-400" : "bg-blue-600"}`} />
-                    <span>{item.label}</span>
-                  </Link>
-                ))}
+              <div className="grid grid-cols-1 gap-1.5">
+                {cat.items.map((item) => {
+                  const active = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="fcl-cut-btn-shell w-full"
+                      style={{
+                        background: active
+                          ? t.navActiveShell
+                          : isDark
+                          ? `${cat.accent}55`
+                          : "#cbd5e1",
+                      }}
+                    >
+                      <span
+                        className={`fcl-cut-btn-inner !justify-between px-3.5 py-2 text-[12.5px] font-semibold ${
+                          active ? t.navActiveInner : t.mobileItem
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <span
+                            className="h-1.5 w-1.5 rotate-45"
+                            style={{ background: active ? "#09101f" : cat.accent }}
+                          />
+                          <span>{item.label}</span>
+                        </span>
+                        <span className="text-xs opacity-60">›</span>
+                      </span>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           ))}
 
           <Link
             href="/superadmin"
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold border ${
-              pathname === "/superadmin"
-                ? "bg-amber-600 border-amber-600 !text-white shadow-sm"
-                : t.admin
-            }`}
+            className="fcl-cut-btn-shell w-full"
+            style={{
+              background: pathname === "/superadmin" ? t.navActiveShell : t.adminShell,
+            }}
           >
-            <span>🔐</span>
-            <span>Super Admin Panel</span>
+            <span
+              className={`fcl-cut-btn-inner !justify-start gap-2.5 px-3.5 py-2.5 text-[12.5px] font-bold uppercase tracking-[0.05em] ${
+                pathname === "/superadmin" ? t.adminActiveInner : t.adminInner
+              }`}
+              style={{ fontFamily: "var(--font-arena), sans-serif" }}
+            >
+              <ArenaNavIcon name="admin" className="h-4 w-4" />
+              <span>Super Admin Panel</span>
+            </span>
           </Link>
         </div>
       )}

@@ -3202,7 +3202,7 @@ export default function GlobalSearch({
   const t = isDark
     ? {
         input:
-          "bg-slate-900 border-slate-600 !text-white placeholder:text-slate-400 focus:border-sky-400",
+          "bg-[#0a1224] border-0 !text-[#f1f5f9] placeholder:text-[#7f95b8]",
         panel: "bg-[#0f172a] border-slate-700",
         row: "hover:bg-white/10",
         rowActive: "bg-white/10",
@@ -3223,7 +3223,7 @@ export default function GlobalSearch({
       }
     : {
         input:
-          "bg-slate-50 border-slate-300 !text-slate-900 placeholder:text-slate-500 focus:border-blue-600",
+          "bg-[#f6f9fd] border-0 !text-[#0c1322] placeholder:text-[#64748b]",
         panel: "bg-white border-slate-200",
         row: "hover:bg-slate-100",
         rowActive: "bg-slate-100",
@@ -3249,59 +3249,87 @@ export default function GlobalSearch({
       data-fcl-search
       className={`relative w-full ${className}`}
     >
-      <div className="relative">
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm ${t.sub}`}
-        >
-          🔍
-        </span>
-
-        <input
-          ref={inputRef}
-          type="search"
-          role="combobox"
-          aria-expanded={showPanel}
-          aria-controls="fcl-global-search-list"
-          aria-label="FCL সার্চ"
-          autoComplete="off"
-          spellCheck={false}
-          value={query}
-          onFocus={() => {
-            setOpen(true);
-            ensureLoaded();
-          }}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setOpen(true);
-            ensureLoaded();
-          }}
-          onKeyDown={onKeyDown}
-          placeholder="ম্যাচ, প্লেয়ার, গল্প খুঁজুন…"
-          className={`h-9 w-full rounded-lg border pl-9 pr-9 text-xs font-semibold outline-none transition-colors [&::-webkit-search-cancel-button]:hidden ${t.input}`}
-        />
-
-        {query ? (
-          <button
-            type="button"
-            aria-label="সার্চ মুছুন"
-            onClick={() => {
-              setQuery("");
-              inputRef.current?.focus();
-            }}
-            className={`absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-[11px] ${t.sub}`}
+      <div
+        className="fcl-cut-search-shell relative"
+        style={{
+          background: showPanel
+            ? "linear-gradient(135deg, #f59e0b, #3b82f6)"
+            : isDark
+            ? "linear-gradient(135deg, rgba(59, 130, 246, 0.45), rgba(30, 58, 110, 0.65))"
+            : "linear-gradient(135deg, rgba(29, 91, 214, 0.35), rgba(148, 163, 184, 0.6))",
+        }}
+      >
+        <div className="fcl-cut-search-inner relative">
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 ${
+              showPanel
+                ? isDark
+                  ? "text-amber-400"
+                  : "text-blue-700"
+                : isDark
+                ? "text-[#7fa0d1]"
+                : "text-slate-500"
+            }`}
           >
-            ✕
-          </button>
-        ) : (
-          hotkey && (
-            <kbd
-              className={`pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border px-1.5 text-[10px] font-bold xl:block ${t.kbd}`}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.8-3.8" />
+            </svg>
+          </span>
+
+          <input
+            ref={inputRef}
+            type="search"
+            role="combobox"
+            aria-expanded={showPanel}
+            aria-controls="fcl-global-search-list"
+            aria-label="FCL সার্চ"
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            onFocus={() => {
+              setOpen(true);
+              ensureLoaded();
+            }}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setOpen(true);
+              ensureLoaded();
+            }}
+            onKeyDown={onKeyDown}
+            placeholder="ম্যাচ, প্লেয়ার, গল্প খুঁজুন…"
+            className={`h-[33px] w-full pl-9 pr-9 text-xs font-semibold outline-none transition-colors [&::-webkit-search-cancel-button]:hidden ${t.input}`}
+          />
+
+          {query ? (
+            <button
+              type="button"
+              aria-label="সার্চ মুছুন"
+              onClick={() => {
+                setQuery("");
+                inputRef.current?.focus();
+              }}
+              className={`absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center ${t.sub} hover:opacity-100`}
             >
-              /
-            </kbd>
-          )
-        )}
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          ) : (
+            hotkey && (
+              <kbd
+                className={`pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 border px-1.5 py-0.5 font-mono text-[10px] font-bold xl:block ${
+                  isDark
+                    ? "border-[#2a3f66] bg-[#111d36] !text-[#8aa7d4]"
+                    : "border-slate-300 bg-white !text-slate-600"
+                }`}
+              >
+                /
+              </kbd>
+            )
+          )}
+        </div>
       </div>
 
       {showPanel && (

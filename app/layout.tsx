@@ -1,19 +1,38 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import {
+  Chakra_Petch,
+  Plus_Jakarta_Sans,
+  Hind_Siliguri,
+  JetBrains_Mono,
+} from "next/font/google";
 import "./globals.css";
 import AdaptivePerformanceProvider from "@/components/AdaptivePerformanceProvider";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const chakraPetch = Chakra_Petch({
+  variable: "--font-arena",
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-body",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+});
+
+const hindSiliguri = Hind_Siliguri({
+  variable: "--font-bengali",
+  subsets: ["bengali", "latin"],
+  weight: ["400", "500", "600", "700"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-mono",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -68,27 +87,23 @@ export default function RootLayout({
     <html
       lang="bn"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${chakraPetch.variable} ${plusJakarta.variable} ${hindSiliguri.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body 
-        suppressHydrationWarning 
-        className="min-h-full flex flex-col justify-between bg-white dark:bg-[#020617] text-slate-900 dark:text-white transition-colors duration-300"
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col justify-between bg-[#eef2f7] dark:bg-[#070c17] text-[#0c1322] dark:text-[#f1f5f9] transition-colors duration-200"
       >
         <ThemeProvider>
           <AdaptivePerformanceProvider>
-          
-          {/* ১. সেন্ট্রাল হেডার */}
-          <Navbar />
+            {/* Central Header */}
+            <Navbar />
 
-          {/* ২. মূল পেজের কন্টেন্ট */}
-          <div className="flex-grow">
-            {children}
-          </div>
+            {/* Page Content */}
+            <div className="flex-grow">{children}</div>
 
-          {/* ৩. সেন্ট্রাল ফুটার */}
-          <Footer />
-
-        </AdaptivePerformanceProvider>
+            {/* Central Footer */}
+            <Footer />
+          </AdaptivePerformanceProvider>
         </ThemeProvider>
       </body>
     </html>

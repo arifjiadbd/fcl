@@ -41,34 +41,24 @@ function useIsDark() {
         ""
       ).toLowerCase();
 
-      if (theme === "dark" || theme === "light") {
-        return theme === "dark";
-      }
+      if (theme === "dark" || theme === "light") return theme === "dark";
 
       const classes = `${html.className} ${body.className}`.toLowerCase();
-
       if (/\blight\b/.test(classes)) return false;
       if (/\bdark\b/.test(classes)) return true;
 
       const scheme = html.style.colorScheme;
-
-      if (scheme === "dark" || scheme === "light") {
-        return scheme === "dark";
-      }
+      if (scheme === "dark" || scheme === "light") return scheme === "dark";
 
       try {
         const saved = localStorage.getItem("theme");
-
-        if (saved === "dark" || saved === "light") {
-          return saved === "dark";
-        }
+        if (saved === "dark" || saved === "light") return saved === "dark";
       } catch {}
 
       return media.matches;
     };
 
     const update = () => setIsDark(read());
-
     update();
 
     const observer = new MutationObserver(update);
@@ -102,14 +92,12 @@ function useReducedMotion() {
 
     update();
     media.addEventListener("change", update);
-
     return () => media.removeEventListener("change", update);
   }, []);
 
   return reduced;
 }
 
-/** null = এখনো জানা যায়নি (প্রথম রেন্ডার), true = মোবাইল, false = পিসি/ট্যাবলেট */
 function useIsMobile() {
   const [mobile, setMobile] = useState<boolean | null>(null);
 
@@ -119,7 +107,6 @@ function useIsMobile() {
 
     update();
     media.addEventListener("change", update);
-
     return () => media.removeEventListener("change", update);
   }, []);
 
@@ -127,7 +114,198 @@ function useIsMobile() {
 }
 
 /* ================================================================
-   PRELOADER
+   CUSTOM ARENA VECTOR ICONS (Sharp Geometric Stroke — Zero Emojis)
+================================================================ */
+type ArenaIconId =
+  | "play"
+  | "rankings"
+  | "records"
+  | "news"
+  | "thrillers"
+  | "extraordinary"
+  | "matches"
+  | "players"
+  | "memories"
+  | "birthday"
+  | "gallery"
+  | "rules"
+  | "all"
+  | "stats"
+  | "stories"
+  | "fun"
+  | "target"
+  | "globe"
+  | "arrow"
+  | "back"
+  | "down";
+
+function ArenaIcon({
+  id,
+  size = 20,
+  className = "",
+}: {
+  id: ArenaIconId;
+  size?: number;
+  className?: string;
+}) {
+  const p = {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.85,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    className,
+    "aria-hidden": true as const,
+  };
+
+  switch (id) {
+    case "play":
+    case "fun":
+      return (
+        <svg {...p}>
+          <rect x="2.8" y="6.8" width="18.4" height="10.8" rx="3" />
+          <path d="M7.5 12.2h3.4M9.2 10.5v3.4" />
+          <circle cx="15.4" cy="11.2" r="0.9" fill="currentColor" stroke="none" />
+          <circle cx="17.6" cy="13.2" r="0.9" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "rankings":
+    case "stats":
+      return (
+        <svg {...p}>
+          <path d="M3.5 19.5h17" />
+          <path d="M5 19.5v-7h3.8v7M10.1 19.5V5.5h3.8v14M15.2 19.5v-10H19v10" />
+        </svg>
+      );
+    case "records":
+      return (
+        <svg {...p}>
+          <path d="M7.5 4.5h9v4.5a4.5 4.5 0 0 1-9 0z" />
+          <path d="M7.5 6.5H4.8a2.2 2.2 0 0 0 2.7 2.5M16.5 6.5h2.7a2.2 2.2 0 0 1-2.7 2.5" />
+          <path d="M12 13.5V18M8.5 19.5h7" />
+        </svg>
+      );
+    case "news":
+    case "stories":
+      return (
+        <svg {...p}>
+          <path d="M4.5 4.5h12v15h-12a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1Z" />
+          <path d="M16.5 8.5h3a1 1 0 0 1 1 1v8a2 2 0 0 1-4 0" />
+          <path d="M7.2 8.8h6.2M7.2 12.3h6.2M7.2 15.8h3.8" />
+        </svg>
+      );
+    case "thrillers":
+      return (
+        <svg {...p}>
+          <path d="M13 2.8 5 13h6l-1 8.2L19 11h-6z" />
+        </svg>
+      );
+    case "extraordinary":
+      return (
+        <svg {...p}>
+          <path d="M6.5 4.5h11l3 5L12 20 3.5 9.5z" />
+          <path d="M3.5 9.5h17M9 4.5l3 15.5 3-15.5" />
+        </svg>
+      );
+    case "matches":
+      return (
+        <svg {...p}>
+          <rect x="3.5" y="5" width="17" height="15" rx="1.6" />
+          <path d="M8 3v4M16 3v4M3.5 9.5h17" />
+          <path d="M8 14h2.5M13.5 14H16M8 17h4" />
+        </svg>
+      );
+    case "players":
+      return (
+        <svg {...p}>
+          <circle cx="9.2" cy="8.2" r="3.1" />
+          <path d="M3.5 19.5c0-3 2.5-5 5.7-5s5.7 2 5.7 5" />
+          <circle cx="17.2" cy="9.5" r="2.2" />
+          <path d="M16.8 14.8c2.2.3 3.7 1.8 3.7 4.2" />
+        </svg>
+      );
+    case "memories":
+      return (
+        <svg {...p}>
+          <path d="M4.5 5.5h6a2 2 0 0 1 1.5.7 2 2 0 0 1 1.5-.7h6v13h-6a2 2 0 0 0-1.5.7 2 2 0 0 0-1.5-.7h-6z" />
+          <path d="M12 6.2v12.3" />
+        </svg>
+      );
+    case "birthday":
+      return (
+        <svg {...p}>
+          <path d="M4.5 19.5h15v-6.5a2 2 0 0 0-2-2h-11a2 2 0 0 0-2 2z" />
+          <path d="M4.5 14.8c2 1.2 4 1.2 5 0 2 1.2 3 1.2 5 0 1 1.2 3 1.2 5 0" />
+          <path d="M12 11V7.6M12 5v.6" />
+        </svg>
+      );
+    case "gallery":
+      return (
+        <svg {...p}>
+          <rect x="3.5" y="5" width="17" height="14" rx="1.6" />
+          <circle cx="8.8" cy="9.5" r="1.5" />
+          <path d="m4 17 5-4.8 3.6 3.5 3.1-2.8L20 17" />
+        </svg>
+      );
+    case "rules":
+      return (
+        <svg {...p}>
+          <path d="M12 3 4.8 6v5.8c0 4.6 3 7.9 7.2 9.2 4.2-1.3 7.2-4.6 7.2-9.2V6z" />
+          <path d="M9 10.5h6M9 14h4" />
+        </svg>
+      );
+    case "all":
+      return (
+        <svg {...p}>
+          <rect x="3.5" y="3.5" width="7" height="7" rx="1" />
+          <rect x="13.5" y="3.5" width="7" height="7" rx="1" />
+          <rect x="3.5" y="13.5" width="7" height="7" rx="1" />
+          <rect x="13.5" y="13.5" width="7" height="7" rx="1" />
+        </svg>
+      );
+    case "target":
+      return (
+        <svg {...p}>
+          <circle cx="12" cy="12" r="8" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "globe":
+      return (
+        <svg {...p}>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M3.8 12h16.4M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5s1.2-6.1 3.6-8.5Z" />
+        </svg>
+      );
+    case "arrow":
+      return (
+        <svg {...p}>
+          <path d="M5 12h14m-5.5-5.5L19 12l-5.5 5.5" />
+        </svg>
+      );
+    case "back":
+      return (
+        <svg {...p}>
+          <path d="M19 12H5m5.5-5.5L5 12l5.5 5.5" />
+        </svg>
+      );
+    case "down":
+      return (
+        <svg {...p}>
+          <path d="M12 5v14m-5.5-5.5L12 19l5.5-5.5" />
+        </svg>
+      );
+    default:
+      return null;
+  }
+}
+
+/* ================================================================
+   PRELOADER — CHAMFERED FCL ARENA CREST
 ================================================================ */
 function Preloader({
   onFinish,
@@ -157,7 +335,7 @@ function Preloader({
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const small = window.matchMedia("(max-width: 760px)").matches;
-    const DURATION = reduced ? 700 : small ? 1500 : 3200;
+    const DURATION = reduced ? 650 : small ? 1350 : 2400;
     const start = performance.now();
     let raf = 0;
     let lastPct = -1;
@@ -174,7 +352,7 @@ function Preloader({
 
     raf = requestAnimationFrame(tick);
 
-    const t1 = setTimeout(() => setFadeOut(true), DURATION - 400);
+    const t1 = setTimeout(() => setFadeOut(true), DURATION - 350);
     const t2 = setTimeout(finish, DURATION);
 
     return () => {
@@ -188,7 +366,7 @@ function Preloader({
   const skip = () => {
     if (fadeOut) return;
     setFadeOut(true);
-    skipTimer.current = setTimeout(finish, 300);
+    skipTimer.current = setTimeout(finish, 260);
   };
 
   return (
@@ -199,8 +377,6 @@ function Preloader({
       className={`pl-root ${isDark ? "pl-dark" : "pl-light"} ${fadeOut ? "is-out" : ""}`}
     >
       <div className="pl-grid" aria-hidden="true" />
-      <div className="pl-glow pl-glow-a" aria-hidden="true" />
-      <div className="pl-glow pl-glow-b" aria-hidden="true" />
 
       <div className="pl-center">
         <div className="pl-logo-wrap">
@@ -208,20 +384,22 @@ function Preloader({
           <div className="pl-orbit">
             <i />
           </div>
-          <div className="pl-disc">
-            {logoError ? (
-              <strong className="pl-fallback">FCL</strong>
-            ) : (
-              <img
-                src="/fcl-logo.png"
-                alt="FCL Logo"
-                className="pl-logo"
-                width={64}
-                height={64}
-                draggable={false}
-                onError={() => setLogoError(true)}
-              />
-            )}
+          <div className="pl-disc-shell">
+            <div className="pl-disc">
+              {logoError ? (
+                <strong className="pl-fallback">FCL</strong>
+              ) : (
+                <img
+                  src="/fcl-logo.png"
+                  alt="FCL Logo"
+                  className="pl-logo"
+                  width={58}
+                  height={58}
+                  draggable={false}
+                  onError={() => setLogoError(true)}
+                />
+              )}
+            </div>
           </div>
         </div>
 
@@ -238,7 +416,7 @@ function Preloader({
           ))}
         </h2>
 
-        <p className="pl-sub">LOADING EXPERIENCE</p>
+        <p className="pl-sub">INITIALIZING ARENA</p>
 
         <div className="pl-bar">
           <div style={{ width: `${pct}%` }} />
@@ -251,11 +429,12 @@ function Preloader({
 }
 
 /* ================================================================
-   📱 MOBILE VIEW
+   MOBILE VIEW — ORIGINAL ORBIT MENU PRESERVED WITH ARENA SHAPES,
+   TACTICAL BEVEL FRAMES, CHAKRA PETCH TYPE & CUSTOM SVG ICONS
 ================================================================ */
 type Portal = {
   href: string;
-  icon: string;
+  icon: ArenaIconId;
   title: string;
   english: string;
   description: string;
@@ -263,7 +442,7 @@ type Portal = {
 
 type MenuGroup = {
   id: string;
-  icon: string;
+  icon: ArenaIconId;
   title: string;
   short: string;
   english: string;
@@ -282,82 +461,61 @@ type SparkBurst = {
 const MENU_GROUPS: MenuGroup[] = [
   {
     id: "legends",
-    icon: "🏆",
+    icon: "records",
     title: "Stats & Legends",
     short: "Stats",
     english: "STATS & LEGENDS",
     color: "#f59e0b",
     description: "Rankings, records and statistics for your favorite cricketers.",
     items: [
-      { href: "/rankings", icon: "👑", title: "Rankings & MVP", english: "Rankings & MVP", description: "Top players, MVP ratings and leaderboards." },
-      { href: "/records", icon: "🏆", title: "Record Book", english: "Hall of Fame & Records", description: "Centuries, hat-tricks and historic achievements." },
-      { href: "/players", icon: "🏏", title: "Player Profiles", english: "Players & Stat Cards", description: "Player profiles and official stat cards." },
+      { href: "/rankings", icon: "rankings", title: "Rankings & MVP", english: "Rankings & MVP", description: "Top players, MVP ratings and leaderboards." },
+      { href: "/records", icon: "records", title: "Record Book", english: "Hall of Fame & Records", description: "Centuries, hat-tricks and historic achievements." },
+      { href: "/players", icon: "players", title: "Player Profiles", english: "Players & Stat Cards", description: "Player profiles and official stat cards." },
     ],
   },
   {
     id: "arena",
-    icon: "⚡",
+    icon: "thrillers",
     title: "Match Arena",
     short: "Matches",
     english: "MATCH ARENA",
-    color: "#a78bfa",
+    color: "#8b5cf6",
     description: "From historic matches to last-ball thrillers, all in one place.",
     items: [
-      { href: "/matches", icon: "🏟️", title: "Match Archive", english: "Match Directory & History", description: "Explore tournaments, series and historic matches." },
-      { href: "/thrillers", icon: "⚡", title: "High Voltage", english: "High Voltage Matches", description: "Last-minute drama and incredible finishes." },
-      { href: "/extraordinary", icon: "💎", title: "Extraordinary Feats", english: "Extraordinary Performance", description: "Match-winning innings and unforgettable individual performances." },
+      { href: "/matches", icon: "matches", title: "Match Archive", english: "Match Directory & History", description: "Explore tournaments, series and historic matches." },
+      { href: "/thrillers", icon: "thrillers", title: "High Voltage", english: "High Voltage Matches", description: "Last-minute drama and incredible finishes." },
+      { href: "/extraordinary", icon: "extraordinary", title: "Extraordinary", english: "Extraordinary Performance", description: "Match-winning innings and unforgettable individual performances." },
     ],
   },
   {
     id: "community",
-    icon: "💙",
+    icon: "memories",
     title: "Our FCL",
     short: "Community",
     english: "THE COMMUNITY",
-    color: "#f472b6",
+    color: "#f43f5e",
     description: "News, birthdays and cherished community moments.",
     items: [
-      { href: "/news", icon: "📰", title: "FCL News", english: "FCL News Portal", description: "Tournament updates, community news and special reports." },
-      { href: "/memories", icon: "🎞️", title: "Memories & Stories", english: "FCL Memories & Adda", description: "Stories, laughter and memories from the past." },
-      { href: "/birthday", icon: "🎂", title: "Birthdays", english: "Birthday Celebration", description: "Celebrate FCL stars with birthday greetings." },
+      { href: "/news", icon: "news", title: "FCL News", english: "FCL News Portal", description: "Tournament updates, community news and special reports." },
+      { href: "/memories", icon: "memories", title: "Memories & Adda", english: "FCL Memories & Adda", description: "Stories, laughter and memories from the past." },
+      { href: "/birthday", icon: "birthday", title: "Birthdays", english: "Birthday Celebration", description: "Celebrate FCL stars with birthday greetings." },
     ],
   },
   {
     id: "play",
-    icon: "🎮",
+    icon: "play",
     title: "Play & Explore",
     short: "Explore",
     english: "PLAY & EXPLORE",
-    color: "#22d3ee",
+    color: "#06b6d4",
     description: "Play the game, learn the rules or explore the photo gallery.",
     items: [
-      { href: "/play", icon: "🎮", title: "Play Now", english: "Play FCL Online", description: "Enter the original Facebook Cricket League game." },
-      { href: "/gallery", icon: "📸", title: "Photo Gallery", english: "Player Photo Gallery", description: "View and download player photos." },
-      { href: "/rules", icon: "📜", title: "Match Rules", english: "Rules & Match Formats", description: "Official guidelines and match formats." },
+      { href: "/play", icon: "play", title: "Play Now", english: "Play FCL Online", description: "Enter the original Facebook Cricket League game." },
+      { href: "/gallery", icon: "gallery", title: "Photo Gallery", english: "Player Photo Gallery", description: "View and download player photos." },
+      { href: "/rules", icon: "rules", title: "Match Rules", english: "Rules & Match Formats", description: "Official guidelines and match formats." },
     ],
   },
 ];
-
-function ArrowIcon({ back = false }: { back?: boolean }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      style={{ transform: back ? "rotate(180deg)" : undefined }}
-    >
-      <path
-        d="M5 12h14m-6-6 6 6-6 6"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 const HERO_LIGHT = "/fcl-room.png";
 const HERO_FULL = "/fcl-room.png";
@@ -390,7 +548,7 @@ function MobileHome({
     MENU_GROUPS.find((group) => group.id === previewId) ??
     null;
 
-  const accent = previewGroup?.color ?? "#60a5fa";
+  const accent = previewGroup?.color ?? "#f59e0b";
 
   useEffect(() => {
     const pendingTimers = timers.current;
@@ -415,18 +573,13 @@ function MobileHome({
     if (!ready) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) {
-        return;
-      }
-
-      if (event.key === "Escape") {
-        if (activeGroupId) {
-          event.preventDefault();
-          setActiveGroupId(null);
-          setPreviewId(null);
-          setAnnouncement("Returned to the main menu.");
-          centerRef.current?.focus({ preventScroll: true });
-        }
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (event.key === "Escape" && activeGroupId) {
+        event.preventDefault();
+        setActiveGroupId(null);
+        setPreviewId(null);
+        setAnnouncement("Returned to the main menu.");
+        centerRef.current?.focus({ preventScroll: true });
       }
     };
 
@@ -449,11 +602,8 @@ function MobileHome({
   }
 
   function toggleGroup(group: MenuGroup) {
-    if (activeGroupId === group.id) {
-      goHome();
-    } else {
-      openGroup(group);
-    }
+    if (activeGroupId === group.id) goHome();
+    else openGroup(group);
   }
 
   function createSpark(event: ReactPointerEvent<HTMLElement>) {
@@ -472,16 +622,14 @@ function MobileHome({
     const timer = setTimeout(() => {
       setBursts((previous) => previous.filter((burst) => burst.id !== id));
       timers.current.delete(timer);
-    }, 600);
+    }, 520);
 
     timers.current.add(timer);
   }
 
   function followPointer(event: ReactPointerEvent<HTMLDivElement>) {
     if (reducedMotion || event.pointerType !== "mouse") return;
-
     const rect = event.currentTarget.getBoundingClientRect();
-
     event.currentTarget.style.setProperty("--pointer-x", `${event.clientX - rect.left}px`);
     event.currentTarget.style.setProperty("--pointer-y", `${event.clientY - rect.top}px`);
   }
@@ -491,274 +639,307 @@ function MobileHome({
       <style dangerouslySetInnerHTML={{ __html: MOBILE_STYLES }} />
 
       <main
-        className={`fcl-universe ${isDark ? "fu-dark" : "fu-light"} ${
-          ready ? "" : "fu-hidden"
-        }`}
+        className={`fcl-universe ${isDark ? "fu-dark" : "fu-light"} ${ready ? "" : "fu-hidden"}`}
         style={{ "--fu-accent": accent } as CSSVars}
         onPointerDown={createSpark}
       >
         <div className="fu-background" aria-hidden="true">
           <div className="fu-grid" />
-          <div className="fu-glow fu-glow-a" />
-          <div className="fu-glow fu-glow-b" />
-          <div className="fu-square fu-square-a" />
-          <div className="fu-square fu-square-b" />
         </div>
 
         <div className="fu-shell">
           {/* ================= HERO — MOBILE ================= */}
           <section className="fh-hero fh-mob" aria-label="FCL hero">
-            <div className="fh-badge">
-              <span className="fh-live" />
-              FCL • DIGITAL GATEWAY HUB
+            <div className="fh-badge-shell">
+              <div className="fh-badge">
+                <span className="fh-live" />
+                FCL ARENA · DIGITAL GATEWAY
+              </div>
             </div>
 
-            <h2 className="fh-title">
+            <h1 className="fh-title">
               <span className="fh-line">THE GAME LIVES</span>
               <span className="fh-line">
                 <span className="fh-grad">BEYOND THE FIELD.</span>
               </span>
-            </h2>
+            </h1>
 
             <div className="fh-mob-art">
-              <div className="fh-frame">
-                <img
-                  src={heroSrc}
-                  alt="FCL Online"
-                  width={460}
-                  height={175}
-                  draggable={false}
-                  decoding="async"
-                  fetchPriority="high"
-                  onError={() => {
-                    if (heroSrc !== HERO_FULL) setHeroSrc(HERO_FULL);
-                  }}
-                />
-              </div>
-
-              <div className="fh-chip fh-chip-1">
-                <span className="fh-live" />
-                <div>
-                  <b>FCL LIVE</b>
-                  <small className="fh-c-blue">Phoenix · 14/2</small>
+              <div className="fh-frame-shell">
+                <div className="fh-frame">
+                  <img
+                    src={heroSrc}
+                    alt="FCL Online"
+                    width={460}
+                    height={180}
+                    draggable={false}
+                    decoding="async"
+                    fetchPriority="high"
+                    onError={() => {
+                      if (heroSrc !== HERO_FULL) setHeroSrc(HERO_FULL);
+                    }}
+                  />
                 </div>
               </div>
 
-              <div className="fh-chip fh-chip-2 fh-chip-delay">
-                <span className="fh-box fh-box-rose">6</span>
-                <div>
-                  <b className="fh-c-rose">OUT</b>
-                  <small>Ball 1</small>
+              <div className="fh-chip-shell fh-chip-1">
+                <div className="fh-chip">
+                  <span className="fh-live" />
+                  <div>
+                    <b>FCL LIVE</b>
+                    <small className="fh-c-blue">Phoenix · 14/2</small>
+                  </div>
                 </div>
               </div>
 
-              <div className="fh-chip fh-chip-3">
-                <span className="fh-box fh-box-blue">4</span>
-                <div>
-                  <b className="fh-c-blue">+4 RUN</b>
-                  <small>Ball 2</small>
+              <div className="fh-chip-shell fh-chip-2 fh-chip-delay">
+                <div className="fh-chip">
+                  <span className="fh-box fh-box-rose">6</span>
+                  <div>
+                    <b className="fh-c-rose">OUT</b>
+                    <small>Ball 1</small>
+                  </div>
                 </div>
               </div>
 
-              <div className="fh-chip fh-chip-4 fh-chip-delay fh-chip-col">
-                <div className="fh-chip-row">
-                  <span>🎯</span>
-                  <b className="fh-c-amber">Need 56 off 24</b>
+              <div className="fh-chip-shell fh-chip-3">
+                <div className="fh-chip">
+                  <span className="fh-box fh-box-blue">4</span>
+                  <div>
+                    <b className="fh-c-blue">+4 RUN</b>
+                    <small>Ball 2</small>
+                  </div>
                 </div>
-                <small>Target 70</small>
+              </div>
+
+              <div className="fh-chip-shell fh-chip-4 fh-chip-delay">
+                <div className="fh-chip fh-chip-col">
+                  <div className="fh-chip-row">
+                    <ArenaIcon id="target" size={12} className="fh-c-amber" />
+                    <b className="fh-c-amber">Need 56 off 24</b>
+                  </div>
+                  <small>Target 70</small>
+                </div>
               </div>
             </div>
 
             <div className="fh-mob-actions">
-              <button
-                type="button"
-                className="fh-btn-primary"
-                data-accent="#1877F2"
-                onClick={scrollToMenu}
-              >
-                Explore Menu ↓
-              </button>
               <Link
                 href="/play"
                 prefetch={false}
-                className="fh-btn-play"
-                data-accent="#22c55e"
+                className="fh-btn-play-shell"
+                data-accent="#f59e0b"
               >
-                <span className="fh-live" />
-                🎮 Play
+                <span className="fh-btn-play">
+                  <ArenaIcon id="play" size={16} />
+                  <span>Play Online</span>
+                  <span className="fh-btn-arrow">
+                    <ArenaIcon id="arrow" size={13} />
+                  </span>
+                </span>
               </Link>
-              <Link href="/bn" prefetch={false} className="fh-btn-language" data-accent="#3b82f6" lang="bn">
-                🌐 বাংলা ভার্সন
+
+              <button
+                type="button"
+                className="fh-btn-primary-shell"
+                data-accent="#3b82f6"
+                onClick={scrollToMenu}
+              >
+                <span className="fh-btn-primary">
+                  <span>Orbit Menu</span>
+                  <ArenaIcon id="down" size={14} />
+                </span>
+              </button>
+
+              <Link
+                href="/bn"
+                prefetch={false}
+                className="fh-btn-lang-shell"
+                data-accent="#06b6d4"
+                lang="bn"
+              >
+                <span className="fh-btn-language">
+                  <ArenaIcon id="globe" size={14} />
+                  <span>বাংলা ভার্সন</span>
+                </span>
               </Link>
             </div>
           </section>
 
-          {/* ================= FLOWER MENU ================= */}
+          {/* ================= CHAMFERED ARENA ORBIT MENU ================= */}
           <section className="fu-dashboard" aria-label="FCL interactive navigation">
-            <div className="fu-console" id="fu-menu">
-              <div className="fu-console-top">
-                <div className="fu-breadcrumb">
-                  <button type="button" onClick={goHome}>
-                    FCL
-                  </button>
-                  <span>/</span>
-                  <strong>{activeGroup?.title ?? "Main Menu"}</strong>
-                </div>
-
-                <span className="fu-mode-label">ORBIT MENU</span>
-              </div>
-
-              <div className="fu-menu-content">
-                <div
-                  className="fu-flower"
-                  onPointerMove={followPointer}
-                  onPointerLeave={() => setPreviewId(null)}
-                >
-                  <div className="fu-cursor-light" aria-hidden="true" />
-
-                  <div className="fu-orbit fu-orbit-outer" aria-hidden="true" />
-                  <div className="fu-orbit fu-orbit-inner" aria-hidden="true" />
-                  <div className="fu-orbit-runner" aria-hidden="true">
-                    <i />
+            <div className="fu-console-shell" id="fu-menu">
+              <div className="fu-console">
+                <div className="fu-console-top">
+                  <div className="fu-breadcrumb">
+                    <button type="button" onClick={goHome}>
+                      FCL
+                    </button>
+                    <span>/</span>
+                    <strong>{activeGroup?.title ?? "Main Menu"}</strong>
                   </div>
 
-                  <svg className="fu-connectors" viewBox="0 0 500 500" aria-hidden="true">
-                    <path d="M250 250V82 M250 250H418 M250 250V418 M250 250H82" />
-                    <circle cx="250" cy="250" r="84" />
-                  </svg>
-
-                  <button
-                    ref={centerRef}
-                    type="button"
-                    className={`fu-core ${activeGroup ? "fu-core-open" : ""}`}
-                    onClick={goHome}
-                    data-accent={accent}
-                    aria-label={
-                      activeGroup ? "Return to the FCL main menu" : "FCL main menu"
-                    }
-                  >
-                    <span className="fu-core-halo" aria-hidden="true" />
-                    <span className="fu-core-inner">
-                      {logoError ? (
-                        <strong className="fu-logo-fallback">FCL</strong>
-                      ) : (
-                        <img
-                          src="/fcl-logo.png"
-                          alt=""
-                          width={62}
-                          height={62}
-                          onError={() => setLogoError(true)}
-                          draggable={false}
-                        />
-                      )}
-                      <span>{activeGroup ? "↩ HOME" : "EXPLORE"}</span>
-                    </span>
-                  </button>
-
-                  <nav
-                    key={activeGroup?.id ?? "root"}
-                    className="fu-petals"
-                    aria-label={
-                      activeGroup ? `${activeGroup.title} submenu` : "FCL categories"
-                    }
-                  >
-                    {activeGroup
-                      ? activeGroup.items.map((item, index) => (
-                          <div
-                            key={item.href}
-                            className={`fu-petal-position fu-position-${index}`}
-                            style={
-                              {
-                                "--item-color": activeGroup.color,
-                                "--delay": `${index * 65}ms`,
-                              } as CSSVars
-                            }
-                          >
-                            <Link
-                              href={item.href}
-                              prefetch={false}
-                              className="fu-petal fu-leaf"
-                              data-accent={activeGroup.color}
-                            >
-                              <span className="fu-petal-shine" />
-                              <span className="fu-petal-icon" aria-hidden="true">
-                                {item.icon}
-                              </span>
-                              <strong>{item.title}</strong>
-                              <small>Open ↗</small>
-                            </Link>
-                          </div>
-                        ))
-                      : MENU_GROUPS.map((group, index) => (
-                          <div
-                            key={group.id}
-                            className={`fu-petal-position fu-position-${index}`}
-                            style={
-                              {
-                                "--item-color": group.color,
-                                "--delay": `${index * 65}ms`,
-                              } as CSSVars
-                            }
-                          >
-                            <button
-                              type="button"
-                              className="fu-petal"
-                              data-accent={group.color}
-                              onClick={() => openGroup(group)}
-                              onPointerEnter={() => setPreviewId(group.id)}
-                              onFocus={() => setPreviewId(group.id)}
-                              onBlur={() => setPreviewId(null)}
-                            >
-                              <span className="fu-petal-shine" />
-                              <span className="fu-petal-icon" aria-hidden="true">
-                                {group.icon}
-                              </span>
-                              <strong>{group.title}</strong>
-                              <small>{group.items.length} options · Open</small>
-                            </button>
-                          </div>
-                        ))}
-
-                    {activeGroup && (
-                      <div
-                        className="fu-petal-position fu-position-3"
-                        style={
-                          {
-                            "--item-color": "#94a3b8",
-                            "--delay": "195ms",
-                          } as CSSVars
-                        }
-                      >
-                        <button
-                          type="button"
-                          className="fu-petal fu-back-petal"
-                          onClick={goHome}
-                          data-accent="#94a3b8"
-                        >
-                          <span className="fu-petal-icon" aria-hidden="true">
-                            <ArrowIcon back />
-                          </span>
-                          <strong>Go Back</strong>
-                          <small>Main Menu</small>
-                        </button>
-                      </div>
-                    )}
-                  </nav>
+                  <span className="fu-mode-label">ORBIT HUD</span>
                 </div>
-              </div>
 
-              <div className="fu-console-bottom">
-                <span className="fu-instruction">
-                  <span aria-hidden="true">{activeGroup ? "↗" : "✦"}</span>
-                  {activeGroup
-                    ? "Choose an option · Tap the center to go home"
-                    : "Tap a petal to explore its options"}
-                </span>
-                <span className="fu-step">{activeGroup ? "02 / 02" : "01 / 02"}</span>
+                <div className="fu-menu-content">
+                  <div
+                    className="fu-flower"
+                    onPointerMove={followPointer}
+                    onPointerLeave={() => setPreviewId(null)}
+                  >
+                    <div className="fu-cursor-light" aria-hidden="true" />
+
+                    {/* Geometric Octagonal / Tactical Reticle Rings */}
+                    <div className="fu-orbit fu-orbit-outer" aria-hidden="true" />
+                    <div className="fu-orbit fu-orbit-inner" aria-hidden="true" />
+                    <div className="fu-orbit-runner" aria-hidden="true">
+                      <i />
+                    </div>
+
+                    <svg className="fu-connectors" viewBox="0 0 500 500" aria-hidden="true">
+                      <path d="M250 250V82 M250 250H418 M250 250V418 M250 250H82" />
+                      <polygon points="250,162 312,188 338,250 312,312 250,338 188,312 162,250 188,188" />
+                    </svg>
+
+                    {/* Center Octagonal Core */}
+                    <button
+                      ref={centerRef}
+                      type="button"
+                      className={`fu-core ${activeGroup ? "fu-core-open" : ""}`}
+                      onClick={goHome}
+                      data-accent={accent}
+                      aria-label={
+                        activeGroup ? "Return to the FCL main menu" : "FCL main menu"
+                      }
+                    >
+                      <span className="fu-core-inner">
+                        {logoError ? (
+                          <strong className="fu-logo-fallback">FCL</strong>
+                        ) : (
+                          <img
+                            src="/fcl-logo.png"
+                            alt=""
+                            width={56}
+                            height={56}
+                            onError={() => setLogoError(true)}
+                            draggable={false}
+                          />
+                        )}
+                        <span>{activeGroup ? "RETURN" : "ARENA"}</span>
+                      </span>
+                    </button>
+
+                    {/* Chamfered Shield / Tactical Pod Petals */}
+                    <nav
+                      key={activeGroup?.id ?? "root"}
+                      className="fu-petals"
+                      aria-label={
+                        activeGroup ? `${activeGroup.title} submenu` : "FCL categories"
+                      }
+                    >
+                      {activeGroup
+                        ? activeGroup.items.map((item, index) => (
+                            <div
+                              key={item.href}
+                              className={`fu-petal-position fu-position-${index}`}
+                              style={
+                                {
+                                  "--item-color": activeGroup.color,
+                                  "--delay": `${index * 60}ms`,
+                                } as CSSVars
+                              }
+                            >
+                              <Link
+                                href={item.href}
+                                prefetch={false}
+                                className="fu-petal-shell"
+                                data-accent={activeGroup.color}
+                              >
+                                <span className="fu-petal fu-leaf">
+                                  <span className="fu-petal-ico-box">
+                                    <ArenaIcon id={item.icon} size={20} />
+                                  </span>
+                                  <strong>{item.title}</strong>
+                                  <small>OPEN ↗</small>
+                                </span>
+                              </Link>
+                            </div>
+                          ))
+                        : MENU_GROUPS.map((group, index) => (
+                            <div
+                              key={group.id}
+                              className={`fu-petal-position fu-position-${index}`}
+                              style={
+                                {
+                                  "--item-color": group.color,
+                                  "--delay": `${index * 60}ms`,
+                                } as CSSVars
+                              }
+                            >
+                              <button
+                                type="button"
+                                className="fu-petal-shell"
+                                data-accent={group.color}
+                                onClick={() => openGroup(group)}
+                                onPointerEnter={() => setPreviewId(group.id)}
+                                onFocus={() => setPreviewId(group.id)}
+                                onBlur={() => setPreviewId(null)}
+                              >
+                                <span className="fu-petal">
+                                  <span className="fu-petal-ico-box">
+                                    <ArenaIcon id={group.icon} size={21} />
+                                  </span>
+                                  <strong>{group.title}</strong>
+                                  <small>{group.items.length} SECTIONS</small>
+                                </span>
+                              </button>
+                            </div>
+                          ))}
+
+                      {activeGroup && (
+                        <div
+                          className="fu-petal-position fu-position-3"
+                          style={
+                            {
+                              "--item-color": "#94a3b8",
+                              "--delay": "180ms",
+                            } as CSSVars
+                          }
+                        >
+                          <button
+                            type="button"
+                            className="fu-petal-shell fu-back-shell"
+                            onClick={goHome}
+                            data-accent="#94a3b8"
+                          >
+                            <span className="fu-petal fu-back-petal">
+                              <span className="fu-petal-ico-box">
+                                <ArenaIcon id="back" size={18} />
+                              </span>
+                              <strong>Go Back</strong>
+                              <small>MAIN MENU</small>
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </nav>
+                  </div>
+                </div>
+
+                <div className="fu-console-bottom">
+                  <span className="fu-instruction">
+                    <span className="fu-inst-dot" aria-hidden="true" />
+                    {activeGroup
+                      ? "Select a section · Tap center crest to return"
+                      : "Tap a tactical pod to open its sections"}
+                  </span>
+                  <span className="fu-step">{activeGroup ? "02 / 02" : "01 / 02"}</span>
+                </div>
               </div>
             </div>
 
-            {/* 📱 মোবাইল ডক */}
+            {/* Chamfered 4-Tab Quick Category Dock */}
             <nav className="fu-dock" aria-label="Quick category navigation">
               {MENU_GROUPS.map((group) => {
                 const isActive = activeGroupId === group.id;
@@ -767,14 +948,16 @@ function MobileHome({
                   <button
                     key={group.id}
                     type="button"
-                    className={isActive ? "is-active" : ""}
+                    className={`fu-dock-shell ${isActive ? "is-active" : ""}`}
                     data-accent={group.color}
                     style={{ "--item-color": group.color } as CSSVars}
                     aria-pressed={isActive}
                     onClick={() => toggleGroup(group)}
                   >
-                    <span aria-hidden="true">{group.icon}</span>
-                    <span>{group.short}</span>
+                    <span className="fu-dock-inner">
+                      <ArenaIcon id={group.icon} size={17} />
+                      <span>{group.short}</span>
+                    </span>
                   </button>
                 );
               })}
@@ -800,10 +983,9 @@ function MobileHome({
               }
             >
               <span className="fu-spark-ring" />
-              {Array.from({ length: 8 }, (_, index) => {
-                const angle = (index / 8) * Math.PI * 2;
-                const distance = 30 + (index % 3) * 13;
-
+              {Array.from({ length: 6 }, (_, index) => {
+                const angle = (index / 6) * Math.PI * 2;
+                const distance = 26 + (index % 2) * 12;
                 return (
                   <i
                     key={index}
@@ -811,7 +993,7 @@ function MobileHome({
                       {
                         "--dx": `${Math.cos(angle) * distance}px`,
                         "--dy": `${Math.sin(angle) * distance}px`,
-                        "--turn": `${index * 45}deg`,
+                        "--turn": `${index * 60}deg`,
                       } as CSSVars
                     }
                   />
@@ -826,9 +1008,10 @@ function MobileHome({
 }
 
 /* ================================================================
-   🖥️ DESKTOP VIEW
+   DESKTOP VIEW — ORIGINAL LAYOUT & BENTO GRID PRESERVED,
+   RE-ENGINEERED WITH FCL ARENA CHAMFERED FRAMES & VECTOR ICONS
 ================================================================ */
-function useReveal<T extends HTMLElement>(threshold = 0.15) {
+function useReveal<T extends HTMLElement>(threshold = 0.12) {
   const ref = useRef<T>(null);
   const [visible, setVisible] = useState(false);
 
@@ -858,8 +1041,7 @@ type DeskPortal = {
   href: string;
   color: string;
   badgeText: string;
-  badgeIcon: string;
-  cornerIcon: string;
+  icon: ArenaIconId;
   title: string;
   description: string;
   footerText: string;
@@ -871,13 +1053,12 @@ type DeskPortal = {
 const PORTALS: DeskPortal[] = [
   {
     href: "/play",
-    color: "#1877F2",
-    badgeText: "FCL ONLINE",
-    badgeIcon: "🏏",
-    cornerIcon: "🎮",
+    color: "#f59e0b",
+    badgeText: "MULTIPLAYER · LIVE",
+    icon: "play",
     title: "Play The Game",
     description:
-      "Login to FCL Online, join matches and experience the original Facebook Cricket League game.",
+      "Login to FCL Online, create or join matches with a room code, and play the original Facebook Cricket League.",
     footerText: "Enter FCL Online",
     cat: "fun",
     size: "xl",
@@ -885,159 +1066,148 @@ const PORTALS: DeskPortal[] = [
   },
   {
     href: "/rankings",
-    color: "#f59e0b",
-    badgeText: "LEADERBOARD",
-    badgeIcon: "👑",
-    cornerIcon: "⭐",
+    color: "#3b82f6",
+    badgeText: "RANKED LEADERBOARD",
+    icon: "rankings",
     title: "Rankings & MVP",
     description:
-      "Explore all-time player rankings, MVP pinnacle ratings, and elite championship leaderboards.",
-    footerText: "Enter Portal",
+      "All-time player rankings, MVP ratings, and season-by-season championship leaderboards.",
+    footerText: "Explore Standings",
     cat: "stats",
     size: "wide",
     featured: true,
   },
   {
     href: "/records",
-    color: "#3b82f6",
-    badgeText: "RECORD CABINET",
-    badgeIcon: "🏆",
-    cornerIcon: "📜",
+    color: "#eab308",
+    badgeText: "CHAMPIONSHIP CABINET",
+    icon: "records",
     title: "Hall of Fame & Records",
     description:
-      "Discover historical benchmarks, most runs, highest wickets, hat-tricks, and legendary milestones.",
-    footerText: "Enter Portal",
+      "Historical benchmarks, top run-scorers, wicket-takers, hat-tricks, and club milestones.",
+    footerText: "Open Records",
     cat: "stats",
     featured: true,
   },
   {
     href: "/news",
     color: "#ef4444",
-    badgeText: "PAPER NEWS",
-    badgeIcon: "📰",
-    cornerIcon: "🗞️",
+    badgeText: "FCL PRESS DESK",
+    icon: "news",
     title: "FCL News Portal",
     description:
-      "Read traditional daily newspaper style articles, tournament updates, player spotlights, and community notices.",
+      "Daily newspaper style match reports, tournament bulletins, player spotlights, and community notices.",
     footerText: "Open Newspaper",
     cat: "stories",
   },
   {
     href: "/thrillers",
-    color: "#a855f7",
-    badgeText: "THRILLER",
-    badgeIcon: "⚡",
-    cornerIcon: "🔥",
+    color: "#8b5cf6",
+    badgeText: "CLUTCH FINISHES",
+    icon: "thrillers",
     title: "High Voltage Matches",
     description:
-      "Relive the most intense nail-biting matches, thrilling finishes, and heroic tournament victories.",
+      "Relive nail-biting finishes, last-over chases, and single-wicket tournament victories.",
     footerText: "Explore Matches",
     cat: "stories",
     featured: true,
   },
   {
     href: "/extraordinary",
-    color: "#22d3ee",
-    badgeText: "HEROICS",
-    badgeIcon: "🌟",
-    cornerIcon: "💎",
+    color: "#06b6d4",
+    badgeText: "MASTERCLASSES",
+    icon: "extraordinary",
     title: "Extraordinary Performance",
     description:
-      "Witness jaw-dropping individual masterclasses, match-winning hat-tricks, and explosive 50+ knocks.",
-    footerText: "Explore Masterclasses",
+      "Match-winning hat-tricks, five-wicket hauls, and explosive fifty-plus knocks.",
+    footerText: "View Feats",
     cat: "stories",
   },
   {
     href: "/matches",
-    color: "#22c55e",
+    color: "#10b981",
     badgeText: "MATCH ARCHIVE",
-    badgeIcon: "📅",
-    cornerIcon: "🏟️",
+    icon: "matches",
     title: "Match Directory & History",
     description:
-      "Browse tournament home pages, series games, friendly matches, and test match archives across years.",
-    footerText: "Enter Portal",
+      "Browse tournament hubs, bilateral series, friendlies, and multi-day Test archives.",
+    footerText: "Browse Archive",
     cat: "stats",
   },
   {
     href: "/players",
     color: "#38bdf8",
-    badgeText: "SQUAD DIRECTORY",
-    badgeIcon: "👥",
-    cornerIcon: "🏏",
+    badgeText: "SQUAD ROSTER",
+    icon: "players",
     title: "Players & Stat Cards",
     description:
-      "Browse all registered players, examine official player statistics cards, and download PNG cards.",
-    footerText: "Enter Portal",
+      "Registered squad directory with official career stat cards ready for PNG download.",
+    footerText: "View Players",
     cat: "stats",
   },
   {
     href: "/memories",
-    color: "#f472b6",
-    badgeText: "NOSTALGIA",
-    badgeIcon: "📖",
-    cornerIcon: "🎞️",
+    color: "#ec4899",
+    badgeText: "CLUB JOURNAL",
+    icon: "memories",
     title: "FCL Memories & Adda",
     description:
-      "Relive the golden days, funny moments, community stories, and nostalgic photo galleries.",
-    footerText: "Enter Portal",
+      "Golden-era stories, community adda, humorous tales, and club chronicles.",
+    footerText: "Open Journal",
     cat: "stories",
   },
   {
     href: "/birthday",
-    color: "#ec4899",
-    badgeText: "BIRTHDAY CORNER",
-    badgeIcon: "🎂",
-    cornerIcon: "🎉",
+    color: "#f43f5e",
+    badgeText: "CELEBRATION",
+    icon: "birthday",
     title: "Birthday Celebration",
     description:
-      "Celebrate FCL stars! View birthday dates, play festive wishes, and download auto-generated greeting cards.",
+      "Celebrate FCL players with birthday calendars and instant greeting cards.",
     footerText: "Enter Corner",
     cat: "fun",
   },
   {
     href: "/gallery",
     color: "#60a5fa",
-    badgeText: "MEDIA HUB",
-    badgeIcon: "🖼️",
-    cornerIcon: "📸",
+    badgeText: "MEDIA ARCHIVE",
+    icon: "gallery",
     title: "Player Photo Gallery",
     description:
-      "Browse official player photos, filter by name, and download high-resolution portrait files instantly.",
+      "Browse official player portraits, filter by name, and download high-res photos.",
     footerText: "Explore Gallery",
     cat: "fun",
   },
   {
     href: "/rules",
-    color: "#c084fc",
-    badgeText: "RULEBOOK",
-    badgeIcon: "📜",
-    cornerIcon: "⚖️",
+    color: "#a855f7",
+    badgeText: "OFFICIAL RULEBOOK",
+    icon: "rules",
     title: "Rules & Match Formats",
     description:
-      "Read official tournament guidelines, T20/ODI/Test systems, and power-play regulations.",
-    footerText: "Enter Portal",
+      "Tournament regulations covering ODI, T20, T10, Test rules, and powerplay overs.",
+    footerText: "Read Rules",
     cat: "stats",
   },
 ];
 
-const FILTERS: { id: "all" | Cat; label: string; icon: string }[] = [
-  { id: "all", label: "All", icon: "✨" },
-  { id: "stats", label: "Stats", icon: "📊" },
-  { id: "stories", label: "Stories", icon: "📰" },
-  { id: "fun", label: "Fun & Media", icon: "🎮" },
+const FILTERS: { id: "all" | Cat; label: string; icon: ArenaIconId }[] = [
+  { id: "all", label: "All", icon: "all" },
+  { id: "stats", label: "Stats", icon: "stats" },
+  { id: "stories", label: "Stories", icon: "stories" },
+  { id: "fun", label: "Fun & Media", icon: "fun" },
 ];
 
 const ROT_WORDS = [
   { t: "RANKINGS", c: "#f59e0b" },
   { t: "RECORDS", c: "#3b82f6" },
   { t: "MEMORIES", c: "#ec4899" },
-  { t: "THRILLERS", c: "#a855f7" },
-  { t: "LEGENDS", c: "#22d3ee" },
-  { t: "THE GAME", c: "#22c55e" },
+  { t: "THRILLERS", c: "#8b5cf6" },
+  { t: "LEGENDS", c: "#06b6d4" },
+  { t: "THE GAME", c: "#10b981" },
 ];
 
-const FX_COLORS = ["#60a5fa", "#22d3ee", "#f59e0b", "#a855f7", "#f472b6", "#22c55e", "#fde047"];
+const FX_COLORS = ["#f59e0b", "#fbbf24", "#3b82f6", "#06b6d4", "#10b981"];
 
 function FxCanvas({ isDark, high }: { isDark: boolean; high: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -1064,19 +1234,18 @@ function FxCanvas({ isDark, high }: { isDark: boolean; high: boolean }) {
     const sparks: Spark[] = [];
     const rings: Ring[] = [];
     let embers: Ember[] = [];
-    const mouse = { x: -999, y: -999, tx: -999, ty: -999, lx: 0, ly: 0, on: false };
 
     const rand = (a: number, b: number) => a + Math.random() * (b - a);
     const pick = () => FX_COLORS[(Math.random() * FX_COLORS.length) | 0];
 
     const makeEmbers = () => {
-      const n = high ? (w < 640 ? 7 : 15) : (w < 640 ? 14 : 30);
+      const n = high ? 10 : 18;
       embers = Array.from({ length: n }, () => ({
         x: rand(0, w),
         y: rand(0, h),
-        vx: rand(-0.15, 0.15),
-        vy: -rand(0.12, 0.45),
-        size: rand(1, 2.6),
+        vx: rand(-0.12, 0.12),
+        vy: -rand(0.1, 0.34),
+        size: rand(1.1, 2.1),
         phase: rand(0, 6.28),
         color: pick(),
       }));
@@ -1091,27 +1260,27 @@ function FxCanvas({ isDark, high }: { isDark: boolean; high: boolean }) {
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (embers.length !== (high ? (w < 640 ? 7 : 15) : (w < 640 ? 14 : 30))) makeEmbers();
+      if (embers.length !== (high ? 10 : 18)) makeEmbers();
     };
 
     const burst = (x: number, y: number, color?: string) => {
-      const n = high ? (w < 640 ? 11 : 16) : (w < 640 ? 22 : 32);
+      const n = high ? 10 : 18;
       for (let k = 0; k < n; k++) {
-        if (sparks.length > (high ? 150 : 450)) break;
+        if (sparks.length > 140) break;
         const a = Math.random() * Math.PI * 2;
-        const s = rand(1.5, 7.5);
+        const s = rand(1.4, 5.6);
         sparks.push({
           x, y, px: x, py: y,
           vx: Math.cos(a) * s,
-          vy: Math.sin(a) * s - 1.2,
+          vy: Math.sin(a) * s - 0.9,
           life: 0,
-          max: rand(34, 70),
-          size: rand(1.4, 3.2),
-          color: color && Math.random() < 0.7 ? color : pick(),
-          g: 0.14,
+          max: rand(26, 48),
+          size: rand(1.2, 2.4),
+          color: color && Math.random() < 0.75 ? color : pick(),
+          g: 0.12,
         });
       }
-      rings.push({ x, y, r: 6, max: 74, life: 0, lmax: 34, color: color ?? "#60a5fa" });
+      rings.push({ x, y, r: 6, max: 52, life: 0, lmax: 24, color: color ?? "#f59e0b" });
     };
 
     const frame = (now: number) => {
@@ -1122,46 +1291,27 @@ function FxCanvas({ isDark, high }: { isDark: boolean; high: boolean }) {
       ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
       ctx.lineCap = "round";
 
-      if (mouse.on) {
-        const k = 1 - Math.pow(0.86, dt);
-        mouse.x += (mouse.tx - mouse.x) * k;
-        mouse.y += (mouse.ty - mouse.y) * k;
-        const g = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 170);
-        g.addColorStop(0, dark ? "rgba(56,139,253,0.16)" : "rgba(24,119,242,0.10)");
-        g.addColorStop(1, "rgba(24,119,242,0)");
-        ctx.fillStyle = g;
-        ctx.fillRect(mouse.x - 170, mouse.y - 170, 340, 340);
-      }
-
       for (const e of embers) {
-        e.x += (e.vx + Math.sin(e.phase) * 0.18) * dt;
+        e.x += (e.vx + Math.sin(e.phase) * 0.14) * dt;
         e.y += e.vy * dt;
-        e.phase += 0.02 * dt;
-        if (e.y < -10) {
-          e.y = h + 10;
-          e.x = rand(0, w);
-        }
+        e.phase += 0.018 * dt;
+        if (e.y < -10) { e.y = h + 10; e.x = rand(0, w); }
         if (e.x < -10) e.x = w + 10;
         if (e.x > w + 10) e.x = -10;
-        ctx.globalAlpha = (dark ? 0.16 : 0.22) + 0.28 * ((Math.sin(e.phase * 3) + 1) / 2);
+        ctx.globalAlpha = (dark ? 0.12 : 0.14) + 0.18 * ((Math.sin(e.phase * 2.5) + 1) / 2);
         ctx.fillStyle = e.color;
-        ctx.beginPath();
-        ctx.arc(e.x, e.y, e.size, 0, 6.283);
-        ctx.fill();
+        ctx.fillRect(e.x, e.y, e.size * 1.4, e.size * 1.4);
       }
 
       for (let k = rings.length - 1; k >= 0; k--) {
         const r = rings[k];
         r.life += dt;
-        r.r += (r.max - r.r) * 0.12 * dt;
+        r.r += (r.max - r.r) * 0.14 * dt;
         const a = 1 - r.life / r.lmax;
-        if (a <= 0) {
-          rings.splice(k, 1);
-          continue;
-        }
-        ctx.globalAlpha = a * 0.8;
+        if (a <= 0) { rings.splice(k, 1); continue; }
+        ctx.globalAlpha = a * 0.55;
         ctx.strokeStyle = r.color;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(r.x, r.y, r.r, 0, 6.283);
         ctx.stroke();
@@ -1170,19 +1320,13 @@ function FxCanvas({ isDark, high }: { isDark: boolean; high: boolean }) {
       for (let k = sparks.length - 1; k >= 0; k--) {
         const s = sparks[k];
         s.life += dt;
-        if (s.life >= s.max) {
-          sparks.splice(k, 1);
-          continue;
-        }
-        s.px = s.x;
-        s.py = s.y;
-        s.x += s.vx * dt;
-        s.y += s.vy * dt;
+        if (s.life >= s.max) { sparks.splice(k, 1); continue; }
+        s.px = s.x; s.py = s.y;
+        s.x += s.vx * dt; s.y += s.vy * dt;
         s.vy += s.g * dt;
-        const f = Math.pow(0.97, dt);
-        s.vx *= f;
-        s.vy *= f;
-        ctx.globalAlpha = 1 - s.life / s.max;
+        const f = Math.pow(0.96, dt);
+        s.vx *= f; s.vy *= f;
+        ctx.globalAlpha = (1 - s.life / s.max) * 0.85;
         ctx.strokeStyle = s.color;
         ctx.lineWidth = s.size;
         ctx.beginPath();
@@ -1201,47 +1345,15 @@ function FxCanvas({ isDark, high }: { isDark: boolean; high: boolean }) {
       burst(e.clientX, e.clientY, el?.getAttribute("data-spark") ?? undefined);
     };
 
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
-      mouse.tx = e.clientX;
-      mouse.ty = e.clientY;
-      if (!mouse.on) {
-        mouse.on = true;
-        mouse.x = e.clientX;
-        mouse.y = e.clientY;
-        mouse.lx = e.clientX;
-        mouse.ly = e.clientY;
-      }
-      const dx = e.clientX - mouse.lx;
-      const dy = e.clientY - mouse.ly;
-      if (dx * dx + dy * dy > 180 && sparks.length < (high ? 150 : 450)) {
-        mouse.lx = e.clientX;
-        mouse.ly = e.clientY;
-        sparks.push({
-          x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY,
-          vx: rand(-0.6, 0.6), vy: rand(-0.6, 0.6),
-          life: 0, max: rand(16, 28), size: rand(1, 2), color: pick(), g: 0.02,
-        });
-      }
-    };
-
-    const onLeave = () => {
-      mouse.on = false;
-    };
-
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("pointerdown", onDown, { passive: true });
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.addEventListener("mouseleave", onLeave);
     raf = requestAnimationFrame(frame);
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("pointermove", onMove);
-      document.removeEventListener("mouseleave", onLeave);
     };
   }, [high]);
 
@@ -1269,11 +1381,14 @@ function ScrollBar() {
     };
   }, []);
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-[44] h-[3px]">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[44] h-[2.5px]">
       <div
         ref={ref}
-        className="h-full origin-left bg-gradient-to-r from-[#1877F2] via-[#22d3ee] to-[#a855f7]"
-        style={{ transform: "scaleX(0)" }}
+        className="h-full origin-left"
+        style={{
+          transform: "scaleX(0)",
+          background: "linear-gradient(90deg, #f59e0b, #3b82f6, #10b981)",
+        }}
       />
     </div>
   );
@@ -1289,37 +1404,17 @@ function SparkLink({
     rest.onClick?.(e);
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (rest.target === "_blank") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || /^(lite|balanced)$/.test(document.documentElement.dataset.fclGlobalPerformance || "")) return;
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      /^(lite|balanced)$/.test(document.documentElement.dataset.fclGlobalPerformance || "")
+    ) return;
     e.preventDefault();
-    window.setTimeout(() => router.push(href), 260);
+    window.setTimeout(() => router.push(href), 180);
   };
   return (
     <Link {...rest} href={href} onClick={onClick}>
       {children}
     </Link>
-  );
-}
-
-function Magnetic({ children, className = "" }: { children: ReactNode; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  return (
-    <div
-      ref={ref}
-      className={className}
-      style={{ transition: "transform .25s cubic-bezier(.2,.8,.2,1)" }}
-      onPointerMove={(e) => {
-        if (e.pointerType !== "mouse" || !ref.current || /^(lite|balanced)$/.test(document.documentElement.dataset.fclGlobalPerformance || "")) return;
-        const r = ref.current.getBoundingClientRect();
-        const x = (e.clientX - r.left - r.width / 2) * 0.25;
-        const y = (e.clientY - r.top - r.height / 2) * 0.35;
-        ref.current.style.transform = `translate(${x}px, ${y}px)`;
-      }}
-      onPointerLeave={() => {
-        if (ref.current) ref.current.style.transform = "";
-      }}
-    >
-      {children}
-    </div>
   );
 }
 
@@ -1339,14 +1434,14 @@ function Words({ text, base = 0, className = "" }: { text: string; base?: number
 function Rotator() {
   const [i, setI] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setI((v) => (v + 1) % ROT_WORDS.length), 2200);
+    const id = setInterval(() => setI((v) => (v + 1) % ROT_WORDS.length), 2400);
     return () => clearInterval(id);
   }, []);
   const w = ROT_WORDS[i];
   return (
-    <div className="mt-4 flex items-center gap-2 text-xl font-black">
-      <span className="fcl-body font-bold">Dive into</span>
-      <span className="fcl-rot" style={{ color: w.c }}>
+    <div className="mt-4 flex items-center gap-2.5">
+      <span className="fcl-body text-xs font-bold uppercase tracking-[0.14em]">Dive into</span>
+      <span className="fcl-rot-pill" style={{ "--rc": w.c } as CSSVars}>
         <span key={i} className="fcl-rot-w">
           {w.t}
         </span>
@@ -1365,17 +1460,19 @@ function FilterChips({
   counts: Record<string, number>;
 }) {
   return (
-    <div className="no-sb flex gap-2 overflow-x-auto">
+    <div className="no-sb flex gap-2 overflow-x-auto pb-0.5">
       {FILTERS.map((f) => (
         <button
           key={f.id}
           type="button"
           onClick={() => onChange(f.id)}
-          className={`fchip ${value === f.id ? "on" : ""}`}
+          className={`fchip-shell ${value === f.id ? "on" : ""}`}
         >
-          <span>{f.icon}</span>
-          {f.label}
-          <b>{counts[f.id]}</b>
+          <span className="fchip">
+            <ArenaIcon id={f.icon} size={14} />
+            <span>{f.label}</span>
+            <b>{counts[f.id]}</b>
+          </span>
         </button>
       ))}
     </div>
@@ -1387,156 +1484,164 @@ function HeroArt() {
   const [hasError, setHasError] = useState(false);
 
   return (
-    <div className="relative h-[480px] w-full lg:h-[550px]">
-      <div className="fcl-frame absolute inset-0 flex items-center justify-center overflow-hidden rounded-[3rem] p-4">
-        {hasError ? (
-          <div className="text-center p-6">
-            <span className="text-4xl">🏟️</span>
-            <p className="mt-2 text-sm font-bold">FCL Room Image</p>
+    <div className="relative mx-auto w-full max-w-[660px] py-3 sm:px-3">
+      <div className="fcl-frame-shell relative aspect-[16/10] w-full">
+        <div className="fcl-frame relative flex h-full w-full items-center justify-center overflow-hidden">
+          {hasError ? (
+            <div className="p-6 text-center">
+              <p className="text-sm font-bold uppercase tracking-widest">FCL Online Arena</p>
+            </div>
+          ) : (
+            <>
+              <img
+                src={imgSrc}
+                alt="FCL Online Arena"
+                className="h-full w-full object-cover object-center transition-transform duration-700 hover:scale-[1.03]"
+                decoding="async"
+                fetchPriority="high"
+                onError={() => {
+                  if (imgSrc !== "/fcl-room.png") setImgSrc("/fcl-room.png");
+                  else setHasError(true);
+                }}
+              />
+              <div className="fcl-frame-vignette pointer-events-none absolute inset-0" aria-hidden="true" />
+              <div className="fcl-frame-scanline pointer-events-none absolute inset-x-0 top-0 h-[2px]" aria-hidden="true" />
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* 4 Animated Tactical HUD Chips (GPU-composited float loop active on PC + Mobile) */}
+      <div className="fcl-chip-shell fcl-hud-float-a absolute -left-2 top-5 sm:-left-4 sm:top-7" style={{ "--chip-c": "#3b82f6" } as CSSVars}>
+        <div className="fcl-pill flex items-center gap-2.5 px-3.5 py-2">
+          <span className="fcl-live h-2 w-2 rounded-full bg-[#22c55e]" />
+          <div>
+            <span className="fcl-head block text-[11px] font-bold uppercase tracking-[0.08em]">FCL LIVE</span>
+            <span className="fcl-blue1 font-mono text-[10px] font-semibold">Team Phoenix · 14/2</span>
           </div>
-        ) : (
-          <img
-            src={imgSrc}
-            alt="FCL Room"
-            className="h-full w-full object-contain object-center"
-            decoding="async"
-            onError={() => {
-              if (imgSrc !== "/fcl-room.png") {
-                setImgSrc("/fcl-room.png");
-              } else {
-                setHasError(true);
-              }
-            }}
-          />
-        )}
-      </div>
-
-      <div className="fcl-chip fcl-pill fcl-pill-line absolute -left-6 top-10 flex items-center gap-2.5 rounded-2xl border px-4 py-2.5 backdrop-blur-xl">
-        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#22c55e]" />
-        <div>
-          <span className="fcl-head block text-xs font-bold">FCL LIVE</span>
-          <span className="fcl-blue1 text-[10px]">Team Phoenix · 14/2</span>
         </div>
       </div>
 
-      <div className="fcl-chip fcl-chip-delay fcl-pill absolute -right-4 top-36 flex items-center gap-2 rounded-2xl border border-rose-500/40 px-4 py-2.5 backdrop-blur-xl">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-500 text-xs font-black text-white">6</div>
-        <div>
-          <span className="fcl-rose block text-xs font-black tracking-wider">OUT</span>
-          <span className="fcl-pill-sub text-[10px]">Ball 1</span>
+      <div className="fcl-chip-shell fcl-hud-float-b absolute -right-2 top-16 sm:-right-4 sm:top-20" style={{ "--chip-c": "#f43f5e" } as CSSVars}>
+        <div className="fcl-pill flex items-center gap-2.5 px-3.5 py-2">
+          <div className="fcl-hud-num bg-rose-600 text-white">6</div>
+          <div>
+            <span className="fcl-rose block text-[11px] font-bold tracking-[0.1em]">OUT</span>
+            <span className="fcl-pill-sub font-mono text-[10px]">Ball 1</span>
+          </div>
         </div>
       </div>
 
-      <div className="fcl-chip fcl-pill absolute -left-6 bottom-20 flex items-center gap-2 rounded-2xl border border-blue-500/40 px-4 py-2.5 backdrop-blur-xl">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1877F2] text-xs font-black text-white">4</div>
-        <div>
-          <span className="fcl-blue2 block text-xs font-bold">+4 RUN</span>
-          <span className="fcl-pill-sub text-[10px]">Ball 2</span>
+      <div className="fcl-chip-shell fcl-hud-float-c absolute -left-2 bottom-12 sm:-left-4 sm:bottom-14" style={{ "--chip-c": "#06b6d4" } as CSSVars}>
+        <div className="fcl-pill flex items-center gap-2.5 px-3.5 py-2">
+          <div className="fcl-hud-num bg-[#1d5bd6] text-white">4</div>
+          <div>
+            <span className="fcl-blue2 block text-[11px] font-bold tracking-[0.06em]">+4 RUN</span>
+            <span className="fcl-pill-sub font-mono text-[10px]">Ball 2</span>
+          </div>
         </div>
       </div>
 
-      <div className="fcl-chip fcl-chip-delay fcl-pill absolute -right-4 bottom-8 flex flex-col gap-0.5 rounded-2xl border border-amber-500/40 px-4 py-2.5 backdrop-blur-xl">
-        <div className="flex items-center gap-1.5">
-          <span className="text-sm">🎯</span>
-          <span className="fcl-amber text-xs font-bold">Need 56 off 24</span>
+      <div className="fcl-chip-shell fcl-hud-float-d absolute -right-2 bottom-2 sm:-right-4 sm:bottom-3" style={{ "--chip-c": "#f59e0b" } as CSSVars}>
+        <div className="fcl-pill flex flex-col gap-0.5 px-3.5 py-2">
+          <div className="flex items-center gap-1.5">
+            <ArenaIcon id="target" size={13} className="fcl-amber" />
+            <span className="fcl-amber font-mono text-[11px] font-bold">Need 56 off 24</span>
+          </div>
+          <span className="fcl-pill-sub font-mono text-[10px] font-semibold">Target 70</span>
         </div>
-        <span className="fcl-pill-sub text-[11px] font-semibold">Target 70</span>
       </div>
     </div>
   );
 }
 
 function PortalCard({ p, index, forceStd }: { p: DeskPortal; index: number; forceStd: boolean }) {
-  const { ref, visible } = useReveal<HTMLDivElement>(0.08);
+  const { ref, visible } = useReveal<HTMLDivElement>(0.06);
   const size = forceStd ? "std" : p.size ?? "std";
-
   const span = size === "xl" ? "sm:col-span-2 sm:row-span-2" : size === "wide" ? "sm:col-span-2" : "";
-
-  const onMove = (e: ReactPointerEvent<HTMLAnchorElement>) => {
-    if (e.pointerType !== "mouse") return;
-    const el = e.currentTarget;
-    const r = el.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
-    const t = size === "xl" ? 4 : 7;
-    el.style.setProperty("--mx", `${x}px`);
-    el.style.setProperty("--my", `${y}px`);
-    el.style.setProperty("--rx", `${(y / r.height - 0.5) * -t}deg`);
-    el.style.setProperty("--ry", `${(x / r.width - 0.5) * t}deg`);
-  };
-  const onLeave = (e: ReactPointerEvent<HTMLAnchorElement>) => {
-    e.currentTarget.style.setProperty("--rx", "0deg");
-    e.currentTarget.style.setProperty("--ry", "0deg");
-  };
 
   return (
     <div
       ref={ref}
-      className={`${span} transition-all duration-700 ease-out`}
+      className={`${span} transition-all duration-500 ease-out`}
       style={{
         opacity: visible ? 1 : 0,
-        transform: visible ? "translateY(0) scale(1)" : "translateY(30px) scale(.97)",
-        transitionDelay: `${Math.min(index, 8) * 70}ms`,
+        transform: visible ? "translateY(0)" : "translateY(20px)",
+        transitionDelay: `${Math.min(index, 7) * 50}ms`,
       }}
     >
       <SparkLink
         href={p.href}
         data-spark={p.color}
-        onPointerMove={onMove}
-        onPointerLeave={onLeave}
-        className={`pc ${size === "xl" ? "pc-xl" : ""} ${size === "wide" ? "pc-wide" : ""}`}
+        className={`pc-shell ${size === "xl" ? "pc-shell-xl" : ""}`}
         style={{ "--c": p.color } as CSSVars}
       >
-        {size === "xl" && (
-          <div className="pc-orbit" aria-hidden>
-            <i />
-          </div>
-        )}
-        <span className="pc-water" aria-hidden>
-          {p.cornerIcon}
-        </span>
+        <span className={`pc ${size === "xl" ? "pc-xl" : ""} ${size === "wide" ? "pc-wide" : ""}`}>
+          {/* Clean Monochrome Geometric SVG Watermark (Zero Emojis) */}
+          <span className="pc-water" aria-hidden="true">
+            <ArenaIcon id={p.icon} size={size === "xl" ? 170 : 88} />
+          </span>
 
-        <div className="pc-body">
-          <div className="flex items-start justify-between gap-2">
-            <span className="pc-ico">{p.badgeIcon}</span>
-            <span className="pc-badge fcl-ink">{p.badgeText}</span>
-          </div>
+          <div className="pc-body">
+            <div className="flex items-start justify-between gap-2">
+              <span className="pc-ico-shell">
+                <span className="pc-ico">
+                  <ArenaIcon id={p.icon} size={size === "xl" ? 26 : 19} />
+                </span>
+              </span>
+              <span className="pc-badge">{p.badgeText}</span>
+            </div>
 
-          <div className="mt-auto pt-5">
             {size === "xl" && (
-              <span className="pc-online fcl-ink">
-                <span className="fcl-live h-2 w-2 rounded-full bg-[#22c55e]" /> ONLINE NOW
-              </span>
-            )}
-            <h4
-              className={`fcl-head font-black leading-tight ${
-                size === "xl" ? "mt-3 text-4xl" : size === "wide" ? "text-2xl" : "text-xl"
-              }`}
-            >
-              {p.title}
-            </h4>
-            <p
-              className={`fcl-body mt-1.5 leading-5 ${
-                size === "std" ? "line-clamp-2 text-[13px]" : "max-w-[460px] text-sm"
-              }`}
-            >
-              {p.description}
-            </p>
-
-            {size === "xl" ? (
-              <span className="pc-cta">
-                <span className="pc-cta-shine" />
-                <span className="relative">{p.footerText}</span>
-                <span className="pc-arrow relative">→</span>
-              </span>
-            ) : (
-              <div className="fcl-ink mt-3 flex items-center justify-between text-xs font-bold">
-                <span>{p.footerText}</span>
-                <span className="pc-arrow text-base font-black">→</span>
+              <div className="pc-xl-modes mt-6">
+                <span>1V1 DUELS</span>
+                <span>TEAM MATCHES</span>
+                <span>TOURNAMENTS</span>
               </div>
             )}
+
+            <div className="mt-auto pt-5">
+              {size === "xl" && (
+                <span className="pc-online">
+                  <span className="fcl-live h-2 w-2 rounded-full bg-[#09101f]" />
+                  ONLINE MATCH ROOM
+                </span>
+              )}
+              <h4
+                className={`pc-title font-bold leading-tight ${
+                  size === "xl" ? "mt-2.5 text-4xl" : size === "wide" ? "text-2xl" : "text-[19px]"
+                }`}
+              >
+                {p.title}
+              </h4>
+              <p
+                className={`pc-desc mt-1.5 leading-5 ${
+                  size === "std" ? "line-clamp-2 text-[13px]" : "max-w-[440px] text-sm"
+                }`}
+              >
+                {p.description}
+              </p>
+
+              {size === "xl" ? (
+                <span className="pc-cta-wrap">
+                  <span className="pc-cta">
+                    <span>{p.footerText}</span>
+                    <span className="pc-cta-arrow-box">
+                      <ArenaIcon id="arrow" size={16} />
+                    </span>
+                  </span>
+                </span>
+              ) : (
+                <div className="pc-foot mt-3.5 flex items-center justify-between text-xs font-bold uppercase tracking-[0.06em]">
+                  <span>{p.footerText}</span>
+                  <span className="pc-arrow">
+                    <ArenaIcon id="arrow" size={15} />
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        </span>
       </SparkLink>
     </div>
   );
@@ -1545,7 +1650,7 @@ function PortalCard({ p, index, forceStd }: { p: DeskPortal; index: number; forc
 function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
   const level = useFclGraphicsLevel();
   const [filter, setFilter] = useState<"all" | Cat>("all");
-  const sectionHead = useReveal<HTMLDivElement>(0.2);
+  const sectionHead = useReveal<HTMLDivElement>(0.15);
 
   const list = filter === "all" ? PORTALS : PORTALS.filter((p) => p.cat === filter);
   const counts: Record<string, number> = {
@@ -1562,91 +1667,78 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
       {ready && <ScrollBar />}
 
       <main
-        className={`fcl-root ${isDark ? "fcl-dark" : "fcl-light"} min-h-screen font-sans selection:bg-[#1877F2]/30 ${
+        className={`fcl-root ${isDark ? "fcl-dark" : "fcl-light"} min-h-screen selection:bg-[#f59e0b]/30 ${
           ready ? "block" : "hidden"
         }`}
       >
-        <section
-          className="fcl-hero relative overflow-hidden border-b"
-          onPointerMove={(e) => {
-            if (e.pointerType !== "mouse" || level === "lite" || level === "balanced") return;
-            const r = e.currentTarget.getBoundingClientRect();
-            e.currentTarget.style.setProperty("--px", String((e.clientX - r.left) / r.width - 0.5));
-            e.currentTarget.style.setProperty("--py", String((e.clientY - r.top) / r.height - 0.5));
-          }}
-        >
+        <section className="fcl-hero relative overflow-hidden border-b">
           <div className="absolute inset-0 fcl-grid-bg" />
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_45%,rgba(37,99,235,0.12),transparent_34%)]" />
-          <div className="par-a absolute right-[-15%] top-[-20%]">
-            <div className="fcl-orb-a h-[650px] w-[650px] rounded-full bg-[#7c3aed]/10 blur-[130px]" />
-          </div>
-          <div className="par-b absolute bottom-[-20%] left-[-20%]">
-            <div className="fcl-orb-b h-[500px] w-[500px] rounded-full bg-[#1877F2]/10 blur-[130px]" />
-          </div>
-          <div className="sq sq-1" />
-          <div className="sq sq-2" />
-          <div className="sq sq-3" />
 
-          <div className="relative mx-auto flex max-w-[1500px] items-center px-6 lg:min-h-[640px]">
-            <div className="grid w-full items-center gap-10 pt-20 pb-10 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12">
+          <div className="relative mx-auto flex max-w-[1440px] items-center px-6 lg:min-h-[575px]">
+            <div className="grid w-full items-center gap-10 pt-20 pb-8 lg:grid-cols-[0.92fr_1.08fr] lg:gap-12">
               <div className="relative z-30 text-center lg:text-left">
-                <div
-                  className="fcl-wd mb-6 inline-flex items-center gap-2 rounded-full border border-[#1877F2]/30 bg-[#1877F2]/10 px-4 py-2 backdrop-blur-xl"
-                  style={{ "--i": 0 } as CSSVars}
-                >
-                  <span className="fcl-live h-2 w-2 rounded-full bg-[#22c55e]" />
-                  <span className="fcl-blue1 text-[10px] font-bold uppercase tracking-[0.3em]">
-                    FCL • DIGITAL GATEWAY HUB
+                <div className="fcl-wd mb-5 inline-block" style={{ "--i": 0 } as CSSVars}>
+                  <span className="fcl-kicker-shell">
+                    <span className="fcl-kicker-inner">
+                      <span className="fcl-live h-2 w-2 rounded-full bg-[#22c55e]" />
+                      <span>FCL ARENA · OFFICIAL DIGITAL HUB</span>
+                    </span>
                   </span>
                 </div>
 
-                <h2 className="fcl-head text-5xl font-black leading-[0.95] tracking-[-0.05em] md:text-6xl lg:text-[70px]">
+                <h1 className="fcl-head fcl-arena-display text-5xl font-bold uppercase leading-[0.96] tracking-[-0.02em] md:text-6xl lg:text-[68px]">
                   <span className="block">
                     <Words text="THE GAME LIVES" base={1} />
                   </span>
                   <span className="block">
                     <Words text="BEYOND THE FIELD." base={4} className="fcl-grad" />
                   </span>
-                  <span className="fcl-amber mt-3 block text-[0.4em] font-bold leading-tight tracking-[-0.02em]">
-                    One Game. One Community.{" "}
-                    <span className="fcl-zoom-text text-[1.45em] font-black tracking-[-0.04em]">FCL.</span>
+                  <span className="fcl-subline mt-3 block text-[0.36em] font-bold tracking-[0.04em]">
+                    ONE GAME · ONE COMMUNITY · <span className="fcl-gold-mark">FCL</span>
                   </span>
-                </h2>
+                </h1>
 
                 <div className="flex justify-center lg:justify-start">
                   <Rotator />
                 </div>
 
                 <p className="fcl-body mx-auto mt-4 max-w-[520px] text-sm leading-7 lg:mx-0">
-                  The official portal of Facebook Cricket League — rankings, record cabinets, memories and high-voltage
-                  match stories, all in one place.
+                  The official portal of Facebook Cricket League — rankings, record cabinets,
+                  memories and high-voltage match stories, all built in one place.
                 </p>
 
                 <div className="mt-7 flex flex-wrap justify-center gap-3 lg:justify-start">
-                  <Magnetic>
-                    <a
-                      href="#gateways"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        document.getElementById("gateways")?.scrollIntoView({ behavior: "smooth" });
-                      }}
-                      className="btn-primary"
-                    >
-                      <span className="btn-shine" />
-                      <span className="relative">Explore Portals ↓</span>
-                    </a>
-                  </Magnetic>
-                  <Magnetic>
-                    <SparkLink href="/play" data-spark="#22c55e" className="btn-play">
-                      <span className="fcl-live h-2 w-2 rounded-full bg-[#22c55e]" />
-                      🎮 Play Now
-                    </SparkLink>
-                  </Magnetic>
-                  <Magnetic>
-                    <SparkLink href="/bn" data-spark="#3b82f6" className="btn-ghost">
-                      💙 বাংলা ভার্সন
-                    </SparkLink>
-                  </Magnetic>
+                  {/* Signature FCL Arena Gold Play CTA */}
+                  <SparkLink href="/play" data-spark="#f59e0b" className="btn-gold-shell">
+                    <span className="btn-gold">
+                      <ArenaIcon id="play" size={17} />
+                      <span>Play Online</span>
+                      <span className="btn-gold-arrow">
+                        <ArenaIcon id="arrow" size={14} />
+                      </span>
+                    </span>
+                  </SparkLink>
+
+                  <a
+                    href="#gateways"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      document.getElementById("gateways")?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                    className="btn-primary-shell"
+                  >
+                    <span className="btn-primary">
+                      <span>Explore Portals</span>
+                      <ArenaIcon id="down" size={15} />
+                    </span>
+                  </a>
+
+                  <SparkLink href="/bn" data-spark="#06b6d4" className="btn-ghost-shell">
+                    <span className="btn-ghost">
+                      <ArenaIcon id="globe" size={15} />
+                      <span>বাংলা ভার্সন</span>
+                    </span>
+                  </SparkLink>
                 </div>
               </div>
 
@@ -1654,6 +1746,7 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
             </div>
           </div>
 
+          {/* Chamfered Portal Strip */}
           <div className="relative border-t py-3" style={{ borderColor: "var(--line)" }}>
             <div className="mq">
               <div className="mq-track">
@@ -1663,13 +1756,15 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
                       key={`${copy}-${p.href}`}
                       href={p.href}
                       data-spark={p.color}
-                      className="mq-item"
+                      className="mq-item-shell"
                       style={{ "--c": p.color } as CSSVars}
                       tabIndex={copy ? -1 : 0}
                       aria-hidden={copy ? true : undefined}
                     >
-                      <span>{p.badgeIcon}</span>
-                      {p.title}
+                      <span className="mq-item">
+                        <ArenaIcon id={p.icon} size={13} className="mq-ico" />
+                        <span>{p.title}</span>
+                      </span>
                     </SparkLink>
                   ))
                 )}
@@ -1679,29 +1774,30 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
         </section>
 
         <section id="gateways" className="fcl-section relative scroll-mt-20 overflow-hidden px-6 py-14">
-          <div className="absolute inset-0 fcl-grid-bg opacity-60" />
-          <div className="pointer-events-none absolute left-1/2 top-1/2 h-[500px] w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-blue-500/10 blur-[150px]" />
+          <div className="absolute inset-0 fcl-grid-bg opacity-55" />
           <div className="relative z-10 mx-auto max-w-7xl">
             <div
               ref={sectionHead.ref}
               style={{
                 opacity: sectionHead.visible ? 1 : 0,
-                transform: sectionHead.visible ? "translateY(0)" : "translateY(24px)",
+                transform: sectionHead.visible ? "translateY(0)" : "translateY(18px)",
               }}
-              className="mb-7 flex flex-wrap items-end justify-between gap-4 transition-all duration-700 ease-out"
+              className="mb-7 flex flex-wrap items-end justify-between gap-4 transition-all duration-500 ease-out"
             >
               <div>
-                <span className="fcl-eyebrow text-[11px] font-bold uppercase tracking-[0.35em]">
+                <span className="fcl-eyebrow text-[11px] font-bold uppercase tracking-[0.26em]">
                   FCL Navigation Portals
                 </span>
-                <h3 className="fcl-head mt-2 text-3xl font-black tracking-tight sm:text-4xl">Choose Your Destination</h3>
+                <h2 className="fcl-head fcl-arena-display mt-1.5 text-3xl font-bold uppercase tracking-[0.01em] sm:text-4xl">
+                  Choose Your Destination
+                </h2>
               </div>
               <FilterChips value={filter} onChange={setFilter} counts={counts} />
             </div>
 
             <div
               key={filter}
-              className="grid auto-rows-[minmax(190px,auto)] grid-flow-dense gap-4 sm:grid-cols-2 lg:grid-cols-4"
+              className="grid auto-rows-[minmax(196px,auto)] grid-flow-dense gap-4 sm:grid-cols-2 lg:grid-cols-4"
             >
               {list.map((p, i) => (
                 <PortalCard key={p.href} p={p} index={i} forceStd={filter !== "all"} />
@@ -1761,7 +1857,7 @@ export default function Home() {
 }
 
 /* ================================================================
-   STYLES — PRELOADER
+   STYLES — CHAMFERED FCL ARENA PRELOADER
 ================================================================ */
 const PRELOADER_STYLES = `
 .pl-root {
@@ -1773,14 +1869,17 @@ const PRELOADER_STYLES = `
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #020617;
-  color: #fff;
+  background: radial-gradient(ellipse at 50% 60%, #101f3d 0%, #070c17 75%);
+  color: #f8fafc;
   cursor: pointer;
   opacity: 1;
-  transition: opacity .4s ease;
+  transition: opacity .35s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.pl-root.pl-light { background: #f8fafc; color: #0f172a; }
+.pl-root.pl-light {
+  background: radial-gradient(ellipse at 50% 60%, #e1eaf7 0%, #eef2f7 75%);
+  color: #0b1325;
+}
 .pl-root.is-out { opacity: 0; pointer-events: none; }
 .pl-root *, .pl-root *::before, .pl-root *::after { box-sizing: border-box; }
 
@@ -1788,115 +1887,164 @@ const PRELOADER_STYLES = `
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, .07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, .07) 1px, transparent 1px);
-  background-size: 44px 44px;
-  -webkit-mask-image: radial-gradient(circle at center, #000 20%, transparent 70%);
-  mask-image: radial-gradient(circle at center, #000 20%, transparent 70%);
+    linear-gradient(to right, rgba(148, 163, 184, .06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, .06) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-mask-image: radial-gradient(circle at center, #000 18%, transparent 68%);
+  mask-image: radial-gradient(circle at center, #000 18%, transparent 68%);
 }
-.pl-light .pl-grid {
-  background-image:
-    linear-gradient(to right, rgba(100, 116, 139, .12) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(100, 116, 139, .12) 1px, transparent 1px);
-}
-.pl-glow { position: absolute; border-radius: 50%; pointer-events: none; }
-.pl-glow-a { width: 420px; height: 420px; background: radial-gradient(circle, rgba(37, 99, 235, .28), transparent 68%); }
-.pl-glow-b { width: 340px; height: 340px; right: -110px; top: -20px; background: radial-gradient(circle, rgba(147, 51, 234, .22), transparent 68%); }
-.pl-light .pl-glow-a { background: radial-gradient(circle, rgba(96, 165, 250, .32), transparent 68%); }
-.pl-light .pl-glow-b { background: radial-gradient(circle, rgba(167, 139, 250, .26), transparent 68%); }
 
-.pl-center { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 0 16px; text-align: center; }
-.pl-logo-wrap { position: relative; display: flex; align-items: center; justify-content: center; width: 112px; height: 112px; }
+.pl-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 16px;
+  text-align: center;
+}
+.pl-logo-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+}
 .pl-ring {
   position: absolute;
   inset: -8px;
   border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent, #1877f2, #22d3ee, #f59e0b, transparent);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
-  animation: fu-spin 1.6s linear infinite;
+  background: conic-gradient(from 0deg, transparent 20%, #f59e0b 55%, #3b82f6 85%, transparent);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
+  animation: fu-spin 1.8s linear infinite;
 }
-.pl-orbit { position: absolute; inset: -24px; animation: fu-spin 2.4s linear infinite; }
-.pl-orbit i { position: absolute; top: -4px; left: 50%; width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 14px #f59e0b; }
+.pl-orbit {
+  position: absolute;
+  inset: -20px;
+  animation: fu-spin 2.6s linear infinite;
+}
+.pl-orbit i {
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  background: #f59e0b;
+  transform: translateX(-50%) rotate(45deg);
+}
+.pl-disc-shell {
+  width: 92px;
+  height: 92px;
+  padding: 2px;
+  clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
+  background: linear-gradient(135deg, #f59e0b, #3b82f6);
+}
 .pl-disc {
-  display: flex; align-items: center; justify-content: center;
-  width: 96px; height: 96px; border-radius: 50%;
-  border: 1px solid rgba(59, 130, 246, .3);
-  background: #0b1220;
-  box-shadow: 0 0 40px rgba(37, 99, 235, .45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
+  background: #0a1224;
 }
-.pl-light .pl-disc { background: #ffffff; border-color: rgba(59, 130, 246, .35); box-shadow: 0 0 30px rgba(37, 99, 235, .22); }
-.pl-logo { width: 64px; height: 64px; object-fit: contain; filter: drop-shadow(0 0 12px rgba(255, 255, 255, .6)); animation: pl-logo-float 2.2s ease-in-out infinite; }
-.pl-light .pl-logo { filter: drop-shadow(0 4px 10px rgba(37, 99, 235, .3)); }
-.pl-fallback { font-size: 28px; font-style: italic; color: #3b82f6; }
-.pl-title { display: flex; margin: 32px 0 0; font-size: 24px; font-weight: 900; letter-spacing: .2em; color: #fff; }
-.pl-light .pl-title { color: #0f172a; }
-.pl-letter { display: inline-block; opacity: 0; animation: pl-letter .5s ease-out both; animation-delay: calc(var(--i, 0) * 70ms + 200ms); }
-.pl-letter.is-amber { color: #f59e0b; }
-.pl-sub { margin: 4px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .14em; color: #94a3b8; }
-.pl-light .pl-sub { color: #64748b; }
-.pl-bar { width: 208px; height: 6px; margin-top: 24px; overflow: hidden; border-radius: 999px; background: #1e293b; }
-.pl-light .pl-bar { background: #e2e8f0; }
-.pl-bar > div { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #3b82f6, #34d399, #fbbf24); }
-.pl-pct { margin-top: 8px; font-size: 12px; font-weight: 900; font-variant-numeric: tabular-nums; color: #cbd5e1; }
-.pl-light .pl-pct { color: #475569; }
-.pl-skip { margin-top: 16px; font-size: 10px; font-weight: 600; color: #475569; }
-.pl-light .pl-skip { color: #94a3b8; }
+.pl-light .pl-disc { background: #ffffff; }
+.pl-logo { width: 58px; height: 58px; object-fit: contain; }
+.pl-fallback { font-family: var(--font-arena), sans-serif; font-size: 24px; color: #f59e0b; }
+.pl-title {
+  display: flex;
+  margin: 28px 0 0;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: .2em;
+  color: #f8fafc;
+}
+.pl-light .pl-title { color: #0b1325; }
+.pl-letter {
+  display: inline-block;
+  opacity: 0;
+  animation: pl-letter .42s ease-out both;
+  animation-delay: calc(var(--i, 0) * 55ms + 140ms);
+}
+.pl-letter.is-amber { color: #fbbf24; }
+.pl-light .pl-letter.is-amber { color: #1d5bd6; }
+.pl-sub {
+  margin: 5px 0 0;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .18em;
+  color: #8ea4c8;
+}
+.pl-light .pl-sub { color: #526075; }
+.pl-bar {
+  width: 210px;
+  height: 6px;
+  margin-top: 20px;
+  overflow: hidden;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
+  background: #172544;
+}
+.pl-light .pl-bar { background: #cbd5e1; }
+.pl-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b, #fbbf24, #3b82f6);
+}
+.pl-pct {
+  margin-top: 8px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+}
+.pl-light .pl-pct { color: #334155; }
+.pl-skip {
+  margin-top: 14px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #64748b;
+}
 
 @keyframes fu-spin { to { transform: rotate(360deg); } }
-@keyframes pl-letter { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-@keyframes pl-logo-float { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-5px) scale(1.06); } }
-
-@media (max-width: 760px) {
-  .pl-title { font-size: 21px; }
-  .pl-logo { filter: none; }
-}
+@keyframes pl-letter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .pl-root *, .pl-root *::before, .pl-root *::after {
-    animation: none !important;
-    transition: none !important;
-  }
+  .pl-root *, .pl-root *::before, .pl-root *::after { animation: none !important; transition: none !important; }
   .pl-letter { opacity: 1 !important; }
 }
-
-/* Stadium identity: preloader palette only. */
-.pl-root.pl-dark { background: radial-gradient(ellipse at 50% 70%,#092c29 0%,#081731 42%,#020617 80%); }
-.pl-root.pl-light { background: radial-gradient(ellipse at 50% 70%,#dcfce7,#eff6ff 55%,#f8fafc 90%); }
-.pl-root .pl-glow-b { background: radial-gradient(circle,rgba(34,197,94,.24),transparent 68%); }
-.pl-root .pl-ring { background: conic-gradient(from 0deg,transparent,#1877f2,#22d3ee,#22c55e,#a3e635,transparent); }
-.pl-root .pl-orbit i { background:#4ade80;box-shadow:0 0 14px #4ade80; }
-.pl-root.pl-dark .pl-letter.is-amber { color:#a3e635; }
-.pl-root.pl-light .pl-letter.is-amber { color:#15803d; }
-.pl-root .pl-bar > div { background:linear-gradient(90deg,#1877f2,#22c55e,#a3e635); }
-.pl-root.pl-dark .pl-skip {color:#b4c3db;}
-.pl-root.pl-light .pl-skip {color:#475569;}
-
 `;
 
 /* ================================================================
-   STYLES — MOBILE
+   STYLES — MOBILE (ORBIT MENU PRESERVED + FCL ARENA CHAMFERED GEOMETRY)
 ================================================================ */
 const MOBILE_STYLES = `
 .fcl-universe.fu-hidden { display: none; }
 
 .fcl-universe {
-  --site-nav-h: 76px;
-  --fu-bg: #f4f7fc;
-  --fu-text: #14213b;
-  --fu-muted: #64748b;
-  --fu-line: rgba(51, 65, 85, .12);
-  --fu-panel: rgba(255, 255, 255, .94);
-  --fu-petal: #ffffff;
+  --fu-cut-sm: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  --fu-cut-md: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px);
+  --fu-cut-lg: polygon(15px 0, calc(100% - 15px) 0, 100% 15px, 100% calc(100% - 15px), calc(100% - 15px) 100%, 15px 100%, 0 calc(100% - 15px), 0 15px);
+  --fu-oct: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
+
+  --fu-bg: #eef2f7;
+  --fu-text: #0b1325;
+  --fu-muted: #4f617c;
+  --fu-line: #cbd5e1;
+  --fu-panel: #ffffff;
+  --fu-petal: #f8fafd;
   --fu-core: #ffffff;
-  --fu-field: rgba(255, 255, 255, .86);
-  --fu-shadow: 0 10px 28px -18px rgba(30, 58, 138, .24);
-  --fu-grid: rgba(30, 64, 175, .055);
-  --fu-accent: #60a5fa;
-  --fu-blue: #1d4ed8;
+  --fu-grid: rgba(29, 91, 214, .055);
+  --fu-accent: #f59e0b;
+  --fu-blue: #1d5bd6;
   --fu-amber: #b45309;
   --fu-rose: #e11d48;
-  --fu-pill: rgba(255, 255, 255, .98);
+  --fu-pill: #ffffff;
   --fu-frame: #ffffff;
 
   position: relative;
@@ -1904,222 +2052,270 @@ const MOBILE_STYLES = `
   overflow: hidden;
   background: var(--fu-bg);
   color: var(--fu-text);
-  font-family: inherit;
+  font-family: var(--font-body), var(--font-bengali), sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
 .fcl-universe.fu-dark {
-  --fu-bg: #050914;
-  --fu-text: #f1f5ff;
-  --fu-muted: #94a3bd;
-  --fu-line: rgba(148, 163, 184, .15);
-  --fu-panel: rgba(10, 18, 34, .94);
-  --fu-petal: #101b30;
-  --fu-core: #0b1426;
-  --fu-field: rgba(9, 17, 32, .9);
-  --fu-shadow: 0 14px 34px -18px rgba(0, 0, 0, .65);
-  --fu-grid: rgba(148, 163, 184, .045);
-  --fu-blue: #93c5fd;
-  --fu-amber: #f59e0b;
+  --fu-bg: #070c17;
+  --fu-text: #f4f7fc;
+  --fu-muted: #93a7c8;
+  --fu-line: #213458;
+  --fu-panel: #0c1427;
+  --fu-petal: #0f1a31;
+  --fu-core: #0a1223;
+  --fu-grid: rgba(148, 163, 184, .04);
+  --fu-blue: #60a5fa;
+  --fu-amber: #fbbf24;
   --fu-rose: #fb7185;
-  --fu-pill: rgba(11, 18, 32, .97);
-  --fu-frame: #080d17;
+  --fu-pill: #0b1325;
+  --fu-frame: #091120;
 }
 
 .fcl-universe *, .fcl-universe *::before, .fcl-universe *::after { box-sizing: border-box; }
-.fcl-universe button, .fcl-universe input { font: inherit; }
 .fcl-universe button, .fcl-universe a { touch-action: manipulation; }
-.fcl-universe button { cursor: pointer; }
+.fcl-universe button { cursor: pointer; font: inherit; }
 .fcl-universe a { text-decoration: none; color: inherit; }
-
-.fcl-universe button:focus-visible,
-.fcl-universe a:focus-visible {
-  outline: 3px solid #3b82f6;
-  outline-offset: 4px;
-}
+.fcl-universe button:focus-visible, .fcl-universe a:focus-visible { outline: 2px solid #f59e0b; outline-offset: 3px; }
 
 .fu-background { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
-
+.fu-background::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(540px, 95svh, 820px);
+  background: linear-gradient(180deg, rgba(7, 12, 23, .64), rgba(7, 12, 23, .46) 36%, var(--fu-bg) 100%), url('/fcl-header-stadium.webp') center top / cover no-repeat;
+}
+.fu-light .fu-background::before {
+  background: linear-gradient(180deg, rgba(238, 242, 247, .85), rgba(238, 242, 247, .78) 40%, var(--fu-bg) 100%), url('/fcl-header-stadium.webp') center top / cover no-repeat;
+}
 .fu-grid {
   position: absolute;
   inset: 0;
   background-image:
     linear-gradient(var(--fu-grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--fu-grid) 1px, transparent 1px);
-  background-size: 44px 44px;
-  opacity: .8;
+  background-size: 38px 38px;
 }
-
-.fu-glow { position: absolute; width: 520px; height: 520px; border-radius: 50%; opacity: .16; }
-.fu-glow-a { background: radial-gradient(circle, #2563eb, transparent 68%); top: -230px; left: -80px; }
-.fu-glow-b { background: radial-gradient(circle, #9333ea, transparent 68%); bottom: -280px; right: -120px; }
-
-.fu-square {
-  position: absolute;
-  border: 1px solid rgba(96, 165, 250, .2);
-  border-radius: 27%;
-  background: linear-gradient(135deg, #3b82f626, #a855f712);
-  transform: rotate(var(--rotation, 15deg));
-}
-.fu-square-a { width: 80px; height: 80px; top: 18%; left: -20px; --rotation: 20deg; }
-.fu-square-b { width: 100px; height: 100px; right: -30px; bottom: 10%; --rotation: -22deg; }
 
 .fu-shell {
-  width: min(1220px, 100%);
-  max-width: 460px;
+  width: min(460px, 100%);
   margin: 0 auto;
-  padding: calc(64px + 12px) 12px max(12px, env(safe-area-inset-bottom));
+  padding: calc(64px + 12px) 12px max(14px, env(safe-area-inset-bottom));
 }
 
+/* Mobile Hero */
 .fh-hero { position: relative; margin-bottom: 14px; }
 
+.fh-badge-shell {
+  display: inline-block;
+  padding: 1.5px;
+  clip-path: var(--fu-cut-sm);
+  background: linear-gradient(135deg, #f59e0b, #3b82f6);
+}
 .fh-badge {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 11px;
-  border: 1px solid #1877f24d;
-  border-radius: 999px;
-  background: #1877f21a;
-  color: var(--fu-blue);
-  font-size: 8px;
-  font-weight: 800;
-  letter-spacing: .2em;
+  gap: 7px;
+  padding: 5px 11px;
+  clip-path: var(--fu-cut-sm);
+  background: var(--fu-pill);
+  color: var(--fu-text);
+  font-family: var(--font-arena), sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .16em;
 }
 
 .fh-title {
   margin: 12px 0 0;
-  font-size: 30px;
-  line-height: .98;
-  letter-spacing: -.045em;
-  font-weight: 950;
+  font-family: var(--font-arena), sans-serif;
+  font-size: clamp(27px, 8vw, 35px);
+  line-height: 1.02;
+  letter-spacing: -.01em;
+  font-weight: 700;
   color: var(--fu-text);
 }
 .fh-line { display: block; }
 .fh-grad {
   display: inline-block;
-  background: linear-gradient(90deg, #2563eb, #1877f2, #7c3aed);
+  background: linear-gradient(95deg, #fbbf24 0%, #f59e0b 50%, #60a5fa 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
 }
+.fu-light .fh-grad {
+  background: linear-gradient(95deg, #d97706 0%, #1d5bd6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
 
 .fh-live {
   display: inline-block;
   flex-shrink: 0;
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #22c55e;
-  box-shadow: 0 0 8px rgba(34, 197, 94, .7);
   animation: fh-pulse 1.8s ease-in-out infinite;
 }
 
 .fh-mob-art { position: relative; margin-top: 14px; }
 
+.fh-frame-shell {
+  padding: 1.5px;
+  clip-path: var(--fu-cut-lg);
+  background: linear-gradient(135deg, rgba(245, 158, 11, .75), rgba(59, 130, 246, .55), rgba(6, 182, 212, .65));
+}
 .fh-frame {
   overflow: hidden;
-  border-radius: 22px;
-  border: 1px solid var(--fu-line);
+  clip-path: var(--fu-cut-lg);
   background: var(--fu-frame);
-  box-shadow: 0 10px 24px -16px rgba(15, 23, 42, .3);
 }
-.fh-frame img { display: block; width: 100%; height: 175px; object-fit: cover; object-position: center; }
+.fh-frame img { display: block; width: 100%; height: 178px; object-fit: cover; object-position: center; }
 
-.fh-chip {
+.fh-chip-shell {
   position: absolute;
+  padding: 1.5px;
+  clip-path: var(--fu-cut-sm);
+  background: linear-gradient(135deg, rgba(96, 165, 250, .75), rgba(30, 58, 110, .8));
+  animation: fh-chip-float 6s ease-in-out infinite;
+}
+.fh-chip-delay { animation-delay: 1.4s; }
+.fh-chip-1 { left: -3px; top: 12px; background: linear-gradient(135deg, #3b82f6, #06b6d4); }
+.fh-chip-2 { right: -3px; top: 46px; background: linear-gradient(135deg, #f43f5e, #fb7185); }
+.fh-chip-3 { left: -3px; bottom: 44px; background: linear-gradient(135deg, #3b82f6, #60a5fa); }
+.fh-chip-4 { right: -3px; bottom: 10px; background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+.fh-chip {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 5px 9px;
-  border: 1px solid var(--fu-line);
-  border-radius: 12px;
+  clip-path: var(--fu-cut-sm);
   background: var(--fu-pill);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, .14);
-  animation: fh-chip-float 6s ease-in-out infinite;
 }
-.fh-chip-delay { animation-delay: 1.4s; }
-.fh-chip-1 { left: -4px; top: 14px; }
-.fh-chip-2 { right: -4px; top: 48px; border-color: rgba(244, 63, 94, .4); }
-.fh-chip-3 { left: -4px; bottom: 46px; border-color: rgba(59, 130, 246, .4); }
-.fh-chip-4 { right: -4px; bottom: 12px; border-color: rgba(245, 158, 11, .4); }
-.fh-chip-col { flex-direction: column; align-items: flex-start; gap: 2px; }
-.fh-chip-row { display: flex; align-items: center; gap: 4px; font-size: 11px; }
-.fh-chip b { display: block; font-size: 9px; font-weight: 800; line-height: 1.1; color: var(--fu-text); }
-.fh-chip small { display: block; font-size: 8px; line-height: 1.2; color: var(--fu-muted); }
+.fh-chip-col { flex-direction: column; align-items: flex-start; gap: 1px; }
+.fh-chip-row { display: flex; align-items: center; gap: 4px; }
+.fh-chip b { display: block; font-family: var(--font-arena), sans-serif; font-size: 9.5px; font-weight: 700; line-height: 1.1; color: var(--fu-text); }
+.fh-chip small { display: block; font-family: var(--font-mono), monospace; font-size: 8px; line-height: 1.2; color: var(--fu-muted); }
 .fh-chip .fh-c-blue { color: var(--fu-blue); }
-.fh-chip b.fh-c-blue { color: var(--fu-blue); }
-.fh-chip b.fh-c-rose { color: var(--fu-rose); letter-spacing: .06em; }
-.fh-chip b.fh-c-amber { color: var(--fu-amber); }
+.fh-chip .fh-c-rose { color: var(--fu-rose); letter-spacing: .06em; }
+.fh-chip .fh-c-amber { color: var(--fu-amber); }
 .fh-box {
   display: grid;
   place-items: center;
   width: 20px;
   height: 20px;
-  border-radius: 6px;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
   color: #fff;
+  font-family: var(--font-mono), monospace;
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 700;
 }
-.fh-box-rose { background: #f43f5e; }
-.fh-box-blue { background: #1877f2; }
+.fh-box-rose { background: #e11d48; }
+.fh-box-blue { background: #1d5bd6; }
 
-.fh-mob-actions { display: grid; grid-template-columns: 1.4fr 1fr; gap: 9px; margin-top: 12px; }
+/* Mobile Action Buttons (Gold Play Online + Cobalt Orbit + Bangla) */
+.fh-mob-actions { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; margin-top: 12px; }
 
-.fh-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 12px 10px;
-  border: 0;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #1877f2, #5b5bf0);
-  color: #fff !important;
-  font-size: 13px;
-  font-weight: 800;
-  box-shadow: 0 8px 20px -10px rgba(24, 119, 242, .6);
-  transition: transform .2s;
+.fh-btn-play-shell {
+  display: block;
+  padding: 1.5px;
+  clip-path: var(--fu-cut-md);
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
 }
 .fh-btn-play {
-  display: inline-flex;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 11px 10px 13px;
+  clip-path: var(--fu-cut-md);
+  background: linear-gradient(100deg, #fbbf24 0%, #f59e0b 55%, #ea580c 100%);
+  color: #09101f !important;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.fh-btn-arrow {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  clip-path: var(--fu-cut-sm);
+  background: #1d5bd6;
+  color: #ffffff;
+}
+
+.fh-btn-primary-shell {
+  display: block;
+  padding: 1.5px;
+  border: 0;
+  clip-path: var(--fu-cut-md);
+  background: linear-gradient(135deg, #60a5fa, #1d5bd6);
+}
+.fh-btn-primary {
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 12px 10px;
-  border-radius: 14px;
-  font-size: 13px;
-  font-weight: 800;
-  border: 1px solid rgba(34, 197, 94, .45);
-  background: rgba(34, 197, 94, .1);
-  color: var(--fu-text);
-  transition: transform .2s;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 10px;
+  clip-path: var(--fu-cut-md);
+  background: linear-gradient(180deg, #1d3c74, #122449);
+  color: #f8fafc !important;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.fu-light .fh-btn-primary {
+  background: linear-gradient(180deg, #1d5bd6, #1644a3);
+}
+
+.fh-btn-lang-shell {
+  grid-column: 1 / -1;
+  display: block;
+  padding: 1.5px;
+  clip-path: var(--fu-cut-sm);
+  background: linear-gradient(90deg, rgba(6, 182, 212, .65), rgba(59, 130, 246, .55));
 }
 .fh-btn-language {
-  grid-column: 1 / -1;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
-  border-radius: 14px;
-  border: 1px solid rgba(59, 130, 246, .4);
-  background: rgba(59, 130, 246, .08);
+  gap: 7px;
+  width: 100%;
+  padding: 9px 10px;
+  clip-path: var(--fu-cut-sm);
+  background: var(--fu-panel);
   color: var(--fu-text);
-  font-size: 12px;
-  font-weight: 800;
-  transition: transform .2s;
+  font-family: var(--font-bengali), sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
 }
-.fh-btn-primary:active, .fh-btn-play:active, .fh-btn-language:active { transform: scale(.96); }
+.fh-btn-play-shell:active, .fh-btn-primary-shell:active, .fh-btn-lang-shell:active { transform: scale(.97); }
 
+/* ================= CHAMFERED ARENA ORBIT CONSOLE ================= */
 .fu-dashboard { display: block; scroll-margin-top: calc(64px + 4px); }
 
+.fu-console-shell {
+  padding: 1.5px;
+  clip-path: var(--fu-cut-lg);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--fu-accent) 75%, transparent), rgba(59, 130, 246, .45), rgba(30, 58, 110, .8));
+  transition: background .3s ease;
+}
 .fu-console {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--fu-line);
-  border-radius: 24px;
-  background: var(--fu-panel);
-  box-shadow: var(--fu-shadow);
+  clip-path: var(--fu-cut-lg);
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--fu-accent) 8%, transparent), transparent 64%), var(--fu-panel);
 }
 
 .fu-console-top, .fu-console-bottom {
@@ -2128,78 +2324,162 @@ const MOBILE_STYLES = `
   justify-content: space-between;
   gap: 8px;
 }
-.fu-console-top { padding: 12px 13px; border-bottom: 1px solid var(--fu-line); }
-.fu-console-bottom { padding: 10px 12px; border-top: 1px solid var(--fu-line); }
+.fu-console-top { padding: 11px 14px; border-bottom: 1px solid var(--fu-line); }
+.fu-console-bottom { padding: 10px 14px; border-top: 1px solid var(--fu-line); }
 
-.fu-breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 10px; min-width: 0; }
-.fu-breadcrumb button { border: 0; padding: 2px 0; background: transparent; color: var(--fu-muted); font-size: 11px; font-weight: 850; }
+.fu-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  min-width: 0;
+}
+.fu-breadcrumb button {
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--fu-amber);
+  font-weight: 700;
+}
 .fu-breadcrumb > span { color: var(--fu-muted); opacity: .5; }
-.fu-breadcrumb strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 750; }
+.fu-breadcrumb strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
 
-.fu-mode-label { color: var(--fu-muted); font-size: 6px; font-weight: 850; letter-spacing: .12em; white-space: nowrap; }
+.fu-mode-label {
+  font-family: var(--font-mono), monospace;
+  color: var(--fu-muted);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  white-space: nowrap;
+}
 
 .fu-menu-content { width: 100%; aspect-ratio: 1; position: relative; }
-
 .fu-flower { --pointer-x: 50%; --pointer-y: 50%; position: relative; width: 100%; height: 100%; isolation: isolate; }
 
 .fu-cursor-light {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(170px circle at var(--pointer-x) var(--pointer-y), color-mix(in srgb, var(--fu-accent) 10%, transparent), transparent 75%);
+  background: radial-gradient(160px circle at var(--pointer-x) var(--pointer-y), color-mix(in srgb, var(--fu-accent) 12%, transparent), transparent 75%);
   pointer-events: none;
 }
 
-.fu-orbit { position: absolute; border-radius: 50%; pointer-events: none; }
-.fu-orbit-outer { inset: 9%; border: 1px dashed var(--fu-line); }
-.fu-orbit-inner { inset: 28%; border: 1px solid var(--fu-line); }
-.fu-orbit-runner { position: absolute; inset: 9%; border-radius: 50%; pointer-events: none; }
+/* Octagonal / Tactical Reticle Rings */
+.fu-orbit { position: absolute; pointer-events: none; }
+.fu-orbit-outer {
+  inset: 9%;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--fu-accent) 42%, var(--fu-line));
+}
+.fu-orbit-inner {
+  inset: 28%;
+  border-radius: 50%;
+  border: 1px solid var(--fu-line);
+}
+.fu-orbit-runner {
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: fu-spin 18s linear infinite;
+}
 .fu-orbit-runner i {
-  position: absolute; left: 50%; top: -3px; width: 6px; height: 6px; border-radius: 50%;
-  background: var(--fu-accent); box-shadow: 0 0 8px var(--fu-accent);
+  position: absolute;
+  left: 50%;
+  top: -3.5px;
+  width: 7px;
+  height: 7px;
+  background: var(--fu-accent);
+  transform: translateX(-50%) rotate(45deg);
 }
 
-.fu-connectors { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--fu-accent); stroke-width: 1; opacity: .2; pointer-events: none; }
-.fu-connectors path { stroke-dasharray: 4 9; }
-.fu-connectors circle { opacity: .35; }
+.fu-connectors {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--fu-accent);
+  stroke-width: 1.1;
+  opacity: .26;
+  pointer-events: none;
+}
+.fu-connectors path { stroke-dasharray: 4 7; }
+.fu-connectors polygon { opacity: .55; }
 
+/* Octagonal Center Core */
 .fu-core {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 23%;
+  width: 24%;
   aspect-ratio: 1;
   z-index: 4;
-  padding: 4px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--fu-accent) 48%, transparent);
-  background: var(--fu-core);
+  padding: 2px;
+  border: 0;
+  clip-path: var(--fu-oct);
+  background: linear-gradient(135deg, var(--fu-accent), #3b82f6);
   color: var(--fu-text);
-  box-shadow:
-    0 0 0 8px color-mix(in srgb, var(--fu-accent) 5%, transparent),
-    0 0 24px color-mix(in srgb, var(--fu-accent) 14%, transparent);
-  transition: box-shadow .3s, border-color .3s;
+  transition: transform .18s ease, filter .2s ease;
 }
-.fu-core:active { transform: translate(-50%, -50%) scale(.94); }
-
-.fu-core-halo {
-  position: absolute; inset: -4px; border: 2px solid transparent;
-  border-top-color: var(--fu-accent);
-  border-bottom-color: color-mix(in srgb, var(--fu-accent) 35%, transparent);
-  border-radius: 50%;
+.fu-core:active { transform: translate(-50%, -50%) scale(.93); }
+.fu-core-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  gap: 2px;
+  clip-path: var(--fu-oct);
+  background: var(--fu-core);
 }
-.fu-core-inner { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 2px; }
-.fu-core img { display: block; width: 57%; height: auto; aspect-ratio: 1; object-fit: contain; }
-.fu-core-inner > span { font-size: 6px; font-weight: 900; letter-spacing: .15em; color: var(--fu-muted); }
-.fu-logo-fallback { font-size: 22px; font-style: italic; color: #3b82f6; }
+.fu-core img { display: block; width: 52%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.fu-core-inner > span {
+  font-family: var(--font-arena), sans-serif;
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  color: var(--fu-amber);
+}
+.fu-logo-fallback { font-family: var(--font-arena), sans-serif; font-size: 20px; color: #f59e0b; }
 
+/* Chamfered Tactical Pod Petals (Replaces Generic Rounded Blobs!) */
 .fu-petals { position: absolute; inset: 0; pointer-events: none; }
-.fu-petal-position { position: absolute; width: 28%; height: 23%; transform: translate(-50%, -50%); pointer-events: auto; z-index: 2; }
-.fu-position-0 { left: 50%; top: 17%; }
-.fu-position-1 { left: 83%; top: 50%; }
-.fu-position-2 { left: 50%; top: 83%; }
-.fu-position-3 { left: 17%; top: 50%; }
+.fu-petal-position {
+  position: absolute;
+  width: 31%;
+  height: 24%;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  z-index: 2;
+}
+.fu-position-0 { left: 50%; top: 16.5%; }
+.fu-position-1 { left: 82.5%; top: 50%; }
+.fu-position-2 { left: 50%; top: 83.5%; }
+.fu-position-3 { left: 17.5%; top: 50%; }
+
+.fu-petal-shell {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 1.5px;
+  border: 0;
+  background: linear-gradient(145deg, var(--item-color), color-mix(in srgb, var(--item-color) 42%, var(--fu-line)));
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  animation: fu-bloom .45s cubic-bezier(.2,.85,.2,1) both;
+  animation-delay: var(--delay);
+  transition: transform .18s ease, filter .18s ease;
+}
+.fu-position-0 .fu-petal-shell { --from-x: 0px; --from-y: 54px; }
+.fu-position-1 .fu-petal-shell { --from-x: -54px; --from-y: 0px; }
+.fu-position-2 .fu-petal-shell { --from-x: 0px; --from-y: -54px; }
+.fu-position-3 .fu-petal-shell { --from-x: 54px; --from-y: 0px; }
 
 .fu-petal {
   position: relative;
@@ -2207,103 +2487,132 @@ const MOBILE_STYLES = `
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  overflow: hidden;
+  gap: 4px;
   width: 100%;
   height: 100%;
-  padding: 7px 3px;
-  border: 1px solid color-mix(in srgb, var(--item-color) 38%, var(--fu-line));
-  background: linear-gradient(145deg, color-mix(in srgb, var(--item-color) 13%, var(--fu-petal)), var(--fu-petal));
+  padding: 6px 4px;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--item-color) 16%, var(--fu-petal)), var(--fu-petal));
   color: var(--fu-text);
-  box-shadow:
-    0 8px 16px -14px color-mix(in srgb, var(--item-color) 70%, transparent),
-    inset 0 1px 0 rgba(255,255,255,.08);
-  animation: fu-bloom .5s cubic-bezier(.2,.85,.2,1) both;
-  animation-delay: var(--delay);
-  transition: border-color .2s, box-shadow .2s, filter .2s;
 }
-.fu-position-0 .fu-petal { border-radius: 35% 35% 28% 28%; --from-x: 0px; --from-y: 65px; }
-.fu-position-1 .fu-petal { border-radius: 28% 38% 38% 28%; --from-x: -65px; --from-y: 0px; }
-.fu-position-2 .fu-petal { border-radius: 28% 28% 35% 35%; --from-x: 0px; --from-y: -65px; }
-.fu-position-3 .fu-petal { border-radius: 38% 28% 28% 38%; --from-x: 65px; --from-y: 0px; }
-
-.fu-petal-icon {
-  display: grid; place-items: center;
-  font-size: clamp(23px, 6.3vw, 28px);
-  line-height: 1;
-  transition: transform .3s cubic-bezier(.2,1.5,.4,1);
+.fu-petal-ico-box {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  clip-path: var(--fu-cut-sm);
+  background: color-mix(in srgb, var(--item-color) 18%, transparent);
+  color: var(--item-color);
+  transition: transform .22s ease;
 }
-.fu-petal strong { position: relative; font-size: clamp(10px, 3vw, 12px); font-weight: 850; line-height: 1.35; text-align: center; }
-.fu-petal small { position: relative; font-size: 7px; font-weight: 650; color: var(--fu-muted); }
-
-.fu-petal-shine {
-  position: absolute; width: 45%; height: 180%; top: -40%; left: -80%;
-  transform: rotate(25deg);
-  background: linear-gradient(90deg, transparent, #ffffff16, transparent);
-  transition: left .65s;
-  pointer-events: none;
+.fu-light .fu-petal-ico-box {
+  color: color-mix(in srgb, var(--item-color) 75%, #0b1325);
+}
+.fu-petal strong {
+  font-family: var(--font-arena), sans-serif;
+  font-size: clamp(10px, 2.9vw, 11.8px);
+  font-weight: 700;
+  line-height: 1.18;
+  text-align: center;
+  letter-spacing: .01em;
+}
+.fu-petal small {
+  font-family: var(--font-mono), monospace;
+  font-size: 7.5px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: var(--fu-muted);
 }
 
-@media (hover: hover) {
-  .fu-petal:hover {
-    border-color: var(--item-color);
-    box-shadow: 0 0 18px -9px var(--item-color), inset 0 0 20px color-mix(in srgb, var(--item-color) 9%, transparent);
-    filter: brightness(1.05);
-  }
-  .fu-petal:hover .fu-petal-icon { transform: translateY(-3px) rotate(-8deg) scale(1.12); }
-  .fu-petal:hover .fu-petal-shine { left: 145%; }
+.fu-petal-shell:active { transform: scale(.94); filter: brightness(1.12); }
+.fu-back-shell { background: var(--fu-line); }
+.fu-back-petal { background: var(--fu-panel); }
+
+.fu-instruction {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fu-muted);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.4;
 }
-.fu-petal:active .fu-petal-icon { transform: scale(.82); }
-.fu-petal:active { filter: brightness(1.16); }
+.fu-inst-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--fu-accent);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+.fu-step {
+  font-family: var(--font-mono), monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--fu-amber);
+  white-space: nowrap;
+}
 
-.fu-back-petal { border-style: dashed; background: var(--fu-panel); box-shadow: none; }
-.fu-back-petal .fu-petal-icon { width: 29px; height: 29px; border: 1px solid var(--fu-line); border-radius: 50%; }
-
-.fu-instruction { display: flex; align-items: center; gap: 4px; color: var(--fu-muted); font-size: 8px; line-height: 1.5; }
-.fu-instruction > span { color: #3b82f6; font-size: 12px; }
-.fu-step { font-size: 7px; font-weight: 850; letter-spacing: .1em; color: var(--fu-muted); white-space: nowrap; }
-
+/* Chamfered 4-Tab Quick Category Dock */
 .fu-dock {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 12px;
-  padding: 6px;
-  border: 1px solid var(--fu-line);
-  border-radius: 18px;
-  background: var(--fu-panel);
-  box-shadow: var(--fu-shadow);
+  gap: 7px;
+  margin-top: 11px;
 }
-.fu-dock button {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 5px; min-width: 0; min-height: 51px; padding: 6px 2px;
-  border: 1px solid transparent; border-radius: 13px;
-  background: transparent; color: var(--fu-muted);
-  transition: background .2s, border-color .2s, transform .15s, color .2s;
+.fu-dock-shell {
+  padding: 1.5px;
+  border: 0;
+  clip-path: var(--fu-cut-sm);
+  background: linear-gradient(180deg, rgba(59, 130, 246, .48), rgba(30, 58, 110, .6));
+  transition: transform .15s ease, background .2s ease;
 }
-.fu-dock button:active { transform: scale(.94); }
-.fu-dock button > span:first-child { font-size: 19px; line-height: 1; transition: transform .25s cubic-bezier(.2,1.5,.4,1); }
-.fu-dock button > span:last-child { font-size: 9px; font-weight: 750; white-space: nowrap; }
-.fu-dock button.is-active {
-  border-color: color-mix(in srgb, var(--item-color) 35%, transparent);
-  background: color-mix(in srgb, var(--item-color) 10%, transparent);
-  border-radius: 12px;
-  color: var(--fu-text);
+.fu-light .fu-dock-shell {
+  background: linear-gradient(180deg, rgba(29, 91, 214, .35), rgba(148, 163, 184, .55));
 }
-.fu-dock button.is-active > span:first-child { transform: scale(1.15); }
-
+.fu-dock-shell.is-active {
+  background: linear-gradient(180deg, var(--item-color), color-mix(in srgb, var(--item-color) 65%, #fff));
+}
+.fu-dock-shell:active { transform: scale(.94); }
+.fu-dock-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 50px;
+  width: 100%;
+  padding: 6px 3px;
+  clip-path: var(--fu-cut-sm);
+  background: linear-gradient(180deg, #162a50, #0d1a33);
+  color: #dce7fa;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.fu-light .fu-dock-inner {
+  background: linear-gradient(180deg, #ffffff, #ebf1fa);
+  color: #162847;
+}
+.fu-dock-shell.is-active .fu-dock-inner {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--item-color) 92%, #fff), var(--item-color));
+  color: #09101f;
+}
 
 .fu-spark-layer { position: fixed; inset: 0; z-index: 80; pointer-events: none; overflow: hidden; }
 .fu-burst { position: absolute; width: 0; height: 0; }
 .fu-burst i {
-  position: absolute; left: -2px; top: -2px; width: 4px; height: 7px; border-radius: 3px;
+  position: absolute; left: -2px; top: -2px; width: 3px; height: 7px;
   background: var(--spark-color);
-  animation: fu-spark .55s cubic-bezier(.1,.6,.3,1) both;
+  animation: fu-spark .48s cubic-bezier(.1,.6,.3,1) both;
 }
 .fu-spark-ring {
-  position: absolute; left: -11px; top: -11px; width: 22px; height: 22px;
-  border: 1px solid var(--spark-color); border-radius: 50%;
-  animation: fu-ring .5s ease-out both;
+  position: absolute; left: -10px; top: -10px; width: 20px; height: 20px;
+  border: 1.5px solid var(--spark-color);
+  transform: rotate(45deg);
+  animation: fu-ring .45s ease-out both;
 }
 
 .fu-sr-only {
@@ -2312,24 +2621,23 @@ const MOBILE_STYLES = `
 }
 
 @keyframes fu-bloom {
-  from { opacity: 0; transform: translate(var(--from-x),var(--from-y)) scale(.38) rotate(-12deg); }
-  to { opacity: 1; transform: translate(0,0) scale(1) rotate(0); }
+  from { opacity: 0; transform: translate(var(--from-x),var(--from-y)) scale(.55); }
+  to { opacity: 1; transform: translate(0,0) scale(1); }
 }
 @keyframes fu-spark {
   0% { opacity: 1; transform: translate(0,0) rotate(var(--turn)) scale(1); }
   100% { opacity: 0; transform: translate(var(--dx),var(--dy)) rotate(var(--turn)) scale(.1); }
 }
-@keyframes fu-ring { from { opacity: .8; transform: scale(.3); } to { opacity: 0; transform: scale(3.2); } }
+@keyframes fu-ring { from { opacity: .8; transform: rotate(45deg) scale(.3); } to { opacity: 0; transform: rotate(45deg) scale(2.6); } }
 @keyframes fh-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-@keyframes fh-chip-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes fh-chip-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 
 @media (max-width: 350px) {
   .fu-shell { padding-left: 8px; padding-right: 8px; }
-  .fh-title { font-size: 26px; }
+  .fh-title { font-size: 25px; }
   .fu-petal strong { font-size: 9px; }
-  .fu-petal small { font-size: 6px; }
-  .fu-petal-icon { font-size: 21px; }
-  .fu-dock button > span:last-child { font-size: 8px; }
+  .fu-petal small { font-size: 6.5px; }
+  .fu-dock-inner { font-size: 8.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2340,364 +2648,564 @@ const MOBILE_STYLES = `
   }
   .fu-spark-layer { display: none; }
 }
-
-/* Shared FCL stadium identity — mobile only, orbit geometry unchanged. */
-.fcl-universe.fu-dark {
-  --fu-bg:#020617;--fu-text:#f8fafc;--fu-muted:#c0cde0;
-  --fu-line:rgba(96,145,235,.27);--fu-panel:rgba(9,22,49,.89);
-  --fu-petal:#101f3b;--fu-core:#0a1c32;--fu-field:rgba(8,20,41,.9);
-  --fu-frame:#08142b;--fu-pill:rgba(6,16,37,.94);
-  --fu-shadow:0 12px 32px rgba(0,0,0,.27),inset 0 1px 0 #ffffff12;
-}
-.fcl-universe.fu-light {
-  --fu-bg:#f4f8fc;--fu-text:#14213b;--fu-muted:#475569;
-  --fu-line:rgba(65,115,185,.24);--fu-panel:rgba(255,255,255,.94);
-  --fu-petal:#f8fbff;--fu-core:#fff;--fu-frame:#f8fafc;
-}
-.fcl-universe .fu-background::before {
-  content:"";position:absolute;inset:0 0 auto;height:clamp(580px,100svh,880px);
-  background:linear-gradient(180deg,rgba(2,6,23,.62),rgba(2,6,23,.42) 38%,var(--fu-bg) 100%),url('/fcl-header-stadium.webp') center top / cover no-repeat;
-}
-.fcl-universe.fu-light .fu-background::before {
-  background:linear-gradient(180deg,rgba(248,250,252,.83),rgba(248,250,252,.76) 40%,var(--fu-bg) 100%),url('/fcl-header-stadium.webp') center top / cover no-repeat;
-}
-.fcl-universe .fu-glow-b {background:radial-gradient(circle,#16a34a,transparent 68%);}
-.fcl-universe .fu-square {background:linear-gradient(135deg,#3b82f626,#22c55e16);}
-.fcl-universe .fh-grad {background:linear-gradient(100deg,#a3e635,#4ade80,#22c55e);background-clip:text;-webkit-background-clip:text;}
-.fcl-universe.fu-light .fh-grad {background:linear-gradient(100deg,#3f6212,#15803d,#047857);background-clip:text;-webkit-background-clip:text;}
-.fcl-universe .fh-title {font-size:clamp(26px,7.8vw,34px);line-height:1.06;}
-.fcl-universe.fu-dark .fh-title {filter:drop-shadow(0 2px 7px #020617b0);}
-.fcl-universe .fh-badge {font-size:9px;letter-spacing:.14em;}
-.fcl-universe.fu-dark .fh-badge {background:#071329ed;color:#f0f9ff;border-color:#60a5fa70;}
-.fcl-universe.fu-light .fh-badge {background:#fffffff2;color:#1d4ed8;}
-.fcl-universe .fh-frame {border-color:rgba(96,145,235,.4);box-shadow:0 10px 25px #02061735,inset 0 1px 0 #ffffff18;}
-.fcl-universe .fh-chip {backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
-.fcl-universe .fh-btn-primary {background:linear-gradient(135deg,#1877f2,#2563eb);}
-.fcl-universe.fu-dark .fh-btn-play {background:linear-gradient(135deg,#064e3b,#14532d);color:#dcfce7;border-color:#4ade8066;}
-.fcl-universe.fu-light .fh-btn-play {background:#dcfce7;color:#14532d;border-color:#16a34a66;}
-.fcl-universe.fu-dark .fh-btn-language {background:#0b1c38e8;color:#dbeafe;}
-.fcl-universe.fu-light .fh-btn-language {background:#eff6ff;color:#1e40af;}
-.fcl-universe .fu-console,.fcl-universe .fu-dock {backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
-.fcl-universe .fu-console {background:radial-gradient(ellipse at 50% 50%,#22c55e0b,transparent 65%),var(--fu-panel);}
-.fcl-universe .fu-orbit-outer {border-color:#22c55e45;}
-.fcl-universe .fu-orbit-inner {border-color:#60a5fa45;}
-.fcl-universe .fu-petal {box-shadow:0 8px 18px -12px color-mix(in srgb,var(--item-color) 75%,transparent),inset 0 1px 0 #ffffff14;}
-.fcl-universe .fu-mode-label,.fcl-universe .fu-step {font-size:8px;}
-.fcl-universe .fu-instruction {font-size:10px;}
-.fcl-universe .fu-petal small {font-size:8px;}
-.fcl-universe .fu-dock button > span:last-child {font-size:10px;}
-.fcl-universe .fu-dock button.is-active {box-shadow:inset 0 1px 0 #ffffff15,0 4px 12px #1877f21a;}
-@media(max-width:350px){
-  .fcl-universe .fu-petal small{font-size:7px;}
-  .fcl-universe .fu-dock button > span:last-child{font-size:9px;}
-  .fcl-universe .fh-badge{font-size:8px;}
-}
-
 `;
 
 /* ================================================================
-   STYLES — DESKTOP
+   STYLES — DESKTOP (FCL ARENA PRO CHAMFERED FRAMES & BROADCAST PALETTE)
 ================================================================ */
 const DESKTOP_STYLES = `
 .fcl-root {
-  --bg: #ffffff;
-  --bg-alt: #f1f5f9;
-  --head: #0f172a;
-  --text: #475569;
-  --muted: #64748b;
-  --line: #e2e8f0;
-  --eyebrow: #0369a1;
-  --blue1: #1d4ed8;
-  --blue2: #1d4ed8;
+  --cut-sm: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+  --cut-md: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+  --cut-lg: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 18px 100%, 0 calc(100% - 18px), 0 18px);
+
+  --bg: #eef2f7;
+  --bg-alt: #e4ebf5;
+  --head: #0b1325;
+  --text: #3f4f6b;
+  --muted: #586a87;
+  --line: #cbd5e1;
+  --eyebrow: #1d5bd6;
+  --blue1: #1d5bd6;
+  --blue2: #1d5bd6;
   --amber: #b45309;
   --rose: #e11d48;
   --frame-bg: #ffffff;
-  --frame-line: #e2e8f0;
-  --frame-shadow: 0 30px 80px rgba(15, 23, 42, 0.14);
   --card-a: #ffffff;
-  --card-b: #f8fafc;
-  --card-shadow: 0 6px 24px rgba(15, 23, 42, 0.07);
-  --pill-bg: rgba(255, 255, 255, 0.96);
-  --pill-line: #e2e8f0;
-  --pill-sub: #64748b;
-  --grid-line: rgba(100, 116, 139, 0.12);
+  --card-b: #f4f7fc;
+  --pill-bg: #ffffff;
+  --pill-sub: #586a87;
+  --grid-line: rgba(29, 91, 214, 0.065);
+
   background: var(--bg);
   color: var(--head);
-  transition: background 0.3s ease, color 0.3s ease;
-}
-.fcl-root.fcl-dark {
-  --bg: #020617;
-  --bg-alt: #02050b;
-  --head: #ffffff;
-  --text: #94a3b8;
-  --muted: #94a3b8;
-  --line: #172033;
-  --eyebrow: #38bdf8;
-  --blue1: #93c5fd;
-  --blue2: #60a5fa;
-  --amber: #f59e0b;
-  --rose: #fb7185;
-  --frame-bg: #080d17;
-  --frame-line: rgba(255, 255, 255, 0.08);
-  --frame-shadow: 0 40px 120px rgba(0, 0, 0, 0.7);
-  --card-a: #0f172a;
-  --card-b: #0b1220;
-  --card-shadow: none;
-  --pill-bg: rgba(11, 18, 32, 0.9);
-  --pill-line: rgba(255, 255, 255, 0.1);
-  --pill-sub: #94a3b8;
-  --grid-line: rgba(148, 163, 184, 0.06);
+  font-family: var(--font-body), var(--font-bengali), sans-serif;
+  transition: background 0.25s ease, color 0.25s ease;
 }
 
+.fcl-root.fcl-dark {
+  --bg: #070c17;
+  --bg-alt: #091121;
+  --head: #f8fafc;
+  --text: #b7c6df;
+  --muted: #8ea4c8;
+  --line: #1d2e50;
+  --eyebrow: #fbbf24;
+  --blue1: #93c5fd;
+  --blue2: #60a5fa;
+  --amber: #fbbf24;
+  --rose: #fb7185;
+  --frame-bg: #0a1326;
+  --card-a: #0f1b33;
+  --card-b: #0a1224;
+  --pill-bg: #0a1326;
+  --pill-sub: #9eb3d4;
+  --grid-line: rgba(148, 163, 184, 0.045);
+}
+
+.fcl-arena-display { font-family: var(--font-arena), var(--font-bengali), sans-serif; }
 .fcl-head { color: var(--head); }
 .fcl-body { color: var(--text); }
-.fcl-muted { color: var(--muted); }
-.fcl-eyebrow { color: var(--eyebrow); }
+.fcl-eyebrow { font-family: var(--font-arena), sans-serif; color: var(--eyebrow); }
 .fcl-blue1 { color: var(--blue1); }
 .fcl-blue2 { color: var(--blue2); }
 .fcl-amber { color: var(--amber); }
 .fcl-rose { color: var(--rose); }
 .fcl-pill-sub { color: var(--pill-sub); }
-.fcl-hero { background: var(--bg-alt); border-color: var(--line); }
 .fcl-section { background: var(--bg); }
-.fcl-frame { background: var(--frame-bg); border: 1px solid var(--frame-line); box-shadow: var(--frame-shadow); }
-.fcl-pill { background: var(--pill-bg); box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12); }
-.fcl-dark .fcl-pill { box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); }
-.fcl-pill-line { border-color: var(--pill-line); }
-.fcl-ink { color: color-mix(in srgb, var(--c) 58%, #0f172a); }
-.fcl-dark .fcl-ink { color: var(--c); }
 .no-sb { scrollbar-width: none; -ms-overflow-style: none; }
 .no-sb::-webkit-scrollbar { display: none; }
 
-@keyframes fcl-spin { to { transform: rotate(360deg); } }
-@keyframes float-a { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(24px,-32px) scale(1.05); } }
-@keyframes float-b { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-28px,26px) scale(1.06); } }
-@keyframes chip-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-@keyframes fcl-gshift { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
-@keyframes fcl-wd {
-  from { opacity: 0; transform: translateY(46px) rotate(5deg); filter: blur(8px); }
-  to { opacity: 1; transform: none; filter: blur(0); }
+/* Hero Stadium Backdrop */
+.fcl-hero {
+  border-color: var(--line);
+  background:
+    linear-gradient(92deg, rgba(7, 12, 23, .92) 0%, rgba(10, 20, 42, .74) 50%, rgba(7, 12, 23, .62) 100%),
+    linear-gradient(180deg, rgba(7, 12, 23, .12), #070c17 100%),
+    url('/fcl-header-stadium.webp') center 42% / cover no-repeat;
 }
-@keyframes fcl-rot {
-  0% { opacity: 0; transform: translateY(100%); }
-  12%, 88% { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-100%); }
+.fcl-root.fcl-light .fcl-hero {
+  background:
+    linear-gradient(92deg, rgba(238, 242, 247, .96) 0%, rgba(238, 242, 247, .86) 54%, rgba(238, 242, 247, .75) 100%),
+    linear-gradient(180deg, transparent 52%, #eef2f7 100%),
+    url('/fcl-header-stadium.webp') center 42% / cover no-repeat;
 }
-@keyframes fcl-marquee { to { transform: translateX(-50%); } }
-@keyframes fcl-shine {
-  0% { transform: translateX(-130%) skewX(-15deg); }
-  55%, 100% { transform: translateX(380%) skewX(-15deg); }
-}
-@keyframes fcl-live-ring {
-  0% { box-shadow: 0 0 0 0 rgba(34,197,94,.6); }
-  100% { box-shadow: 0 0 0 12px rgba(34,197,94,0); }
-}
-@keyframes fcl-zoom-pulse {
-  0%,100% { transform: scale(1); filter: drop-shadow(0 0 10px rgba(34,211,238,.5)); }
-  50% { transform: scale(1.14); filter: drop-shadow(0 0 22px rgba(34,211,238,.9)); }
-}
-@keyframes fcl-color-shift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
-@keyframes fcl-sq {
-  0%,100% { transform: translate(0,0) rotate(var(--r,12deg)); }
-  50% { transform: translate(18px,-26px) rotate(calc(var(--r,12deg) + 14deg)); }
-}
-@keyframes fcl-icon-float { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-12px) rotate(4deg); } }
-
-.fcl-wd {
-  display: inline-block;
-  opacity: 0;
-  animation: fcl-wd .8s cubic-bezier(.2,.9,.2,1) both;
-  animation-delay: calc(var(--i, 0) * 90ms + 150ms);
-}
-.fcl-grad {
-  background: linear-gradient(90deg, #2563eb, #1877F2, #7c3aed, #06b6d4, #2563eb);
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: fcl-wd .8s cubic-bezier(.2,.9,.2,1) both, fcl-gshift 6s ease-in-out infinite;
-  animation-delay: calc(var(--i, 0) * 90ms + 150ms), 0s;
-}
-.fcl-zoom-text {
-  background: linear-gradient(90deg, #60a5fa, #22d3ee, #f59e0b, #8b5cf6, #60a5fa);
-  background-size: 300% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: fcl-color-shift 4s ease infinite, fcl-zoom-pulse 2.5s ease-in-out infinite;
-  display: inline-block;
-}
-.fcl-light .fcl-zoom-text {
-  background: linear-gradient(90deg, #1d4ed8, #0891b2, #d97706, #7c3aed, #1d4ed8);
-  background-size: 300% auto;
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-.fcl-rot { display: inline-block; overflow: hidden; height: 1.35em; line-height: 1.35em; vertical-align: bottom; min-width: 7.5ch; text-shadow: 0 0 22px currentColor; }
-.fcl-rot-w { display: inline-block; animation: fcl-rot 2200ms both; }
 
 .fcl-grid-bg {
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, black 40%, transparent 90%);
-  mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, black 40%, transparent 90%);
+  background-size: 52px 52px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, black 35%, transparent 90%);
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, black 35%, transparent 90%);
 }
-.fcl-orb-a { animation: float-a 11s ease-in-out infinite; }
-.fcl-orb-b { animation: float-b 13s ease-in-out infinite; }
-.par-a { transform: translate3d(calc(var(--px, 0) * -34px), calc(var(--py, 0) * -22px), 0); transition: transform .4s ease-out; }
-.par-b { transform: translate3d(calc(var(--px, 0) * 28px), calc(var(--py, 0) * 20px), 0); transition: transform .4s ease-out; }
-.sq {
-  position: absolute;
-  border-radius: 32px;
-  background: linear-gradient(135deg, rgba(24,119,242,.2), rgba(124,58,237,.16));
-  filter: blur(14px);
-  animation: fcl-sq 16s ease-in-out infinite;
-  pointer-events: none;
+
+@keyframes fcl-wd {
+  from { opacity: 0; transform: translateY(26px); }
+  to { opacity: 1; transform: none; }
 }
-.sq-1 { width: 120px; height: 120px; left: 6%; top: 14%; --r: 14deg; }
-.sq-2 { width: 90px; height: 90px; right: 8%; bottom: 20%; --r: -18deg; animation-delay: -5s; }
-.sq-3 { width: 70px; height: 70px; left: 46%; top: 8%; --r: 30deg; animation-delay: -9s; }
+@keyframes fcl-rot-in {
+  0% { opacity: 0; transform: translateY(55%); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes fcl-marquee { to { transform: translateX(-50%); } }
+@keyframes fcl-hud-a {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
+}
+@keyframes fcl-hud-b {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, 7px, 0); }
+}
+@keyframes fcl-scan {
+  0%, 100% { opacity: 0.35; transform: translateX(-18%); }
+  50% { opacity: 0.9; transform: translateX(18%); }
+}
+@keyframes fcl-live-ring {
+  0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); }
+  100% { box-shadow: 0 0 0 10px rgba(34,197,94,0); }
+}
 
-.fcl-chip { animation: chip-float 5s ease-in-out infinite; }
-.fcl-chip-delay { animation-delay: 1.4s; }
-.fcl-live { display: inline-block; animation: fcl-live-ring 1.6s ease-out infinite; }
+.fcl-wd {
+  display: inline-block;
+  opacity: 0;
+  animation: fcl-wd .55s cubic-bezier(.2,.9,.2,1) both;
+  animation-delay: calc(var(--i, 0) * 65ms + 100ms);
+}
+.fcl-kicker-shell {
+  display: inline-block;
+  padding: 1.5px;
+  clip-path: var(--cut-sm);
+  background: linear-gradient(90deg, #f59e0b, #3b82f6);
+}
+.fcl-kicker-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  clip-path: var(--cut-sm);
+  background: var(--pill-bg);
+  font-family: var(--font-arena), sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--head);
+}
+.fcl-grad {
+  background: linear-gradient(95deg, #fbbf24 0%, #f59e0b 48%, #60a5fa 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.fcl-light .fcl-grad {
+  background: linear-gradient(95deg, #d97706 0%, #1d5bd6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.fcl-subline { color: var(--muted); }
+.fcl-gold-mark { color: var(--amber); }
 
+.fcl-rot-pill {
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  min-width: 112px;
+  padding: 3px 11px;
+  clip-path: var(--cut-sm);
+  background: color-mix(in srgb, var(--rc, #f59e0b) 16%, var(--pill-bg));
+  border-left: 2.5px solid var(--rc, #f59e0b);
+  font-family: var(--font-arena), sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--rc, #fbbf24);
+}
+.fcl-light .fcl-rot-pill {
+  color: color-mix(in srgb, var(--rc, #1d5bd6) 76%, #0b1325);
+}
+.fcl-rot-w {
+  display: inline-block;
+  animation: fcl-rot-in 360ms cubic-bezier(.2,.9,.2,1) both;
+}
+.fcl-live { display: inline-block; animation: fcl-live-ring 1.8s ease-out infinite; }
+
+/* Chamfered Hero Art & HUD Telemetry */
+.fcl-frame-shell {
+  padding: 2px;
+  clip-path: var(--cut-lg);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.78), rgba(59, 130, 246, 0.62), rgba(6, 182, 212, 0.65));
+}
+.fcl-frame {
+  clip-path: var(--cut-lg);
+  background: var(--frame-bg);
+}
+.fcl-chip-shell {
+  padding: 1.5px;
+  clip-path: var(--cut-sm);
+  background: linear-gradient(135deg, var(--chip-c, #3b82f6), color-mix(in srgb, var(--chip-c, #3b82f6) 35%, var(--line)));
+  filter: drop-shadow(0 12px 24px rgba(2, 6, 23, 0.35));
+}
+.fcl-pill {
+  clip-path: var(--cut-sm);
+  background: var(--pill-bg);
+}
+.fcl-hud-num {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  font-weight: 700;
+}
+.fcl-frame-vignette {
+  background:
+    linear-gradient(180deg, rgba(7, 12, 23, 0.25) 0%, transparent 28%, transparent 72%, rgba(7, 12, 23, 0.52) 100%),
+    linear-gradient(90deg, rgba(7, 12, 23, 0.22) 0%, transparent 18%, transparent 82%, rgba(7, 12, 23, 0.22) 100%);
+}
+.fcl-frame-scanline {
+  background: linear-gradient(90deg, transparent, #fbbf24, #3b82f6, transparent);
+  animation: fcl-scan 5s ease-in-out infinite;
+}
+.fcl-hud-float-a { animation: fcl-hud-a 4.8s ease-in-out infinite; will-change: transform; }
+.fcl-hud-float-b { animation: fcl-hud-b 5.4s ease-in-out infinite; animation-delay: -1.2s; will-change: transform; }
+.fcl-hud-float-c { animation: fcl-hud-b 5.1s ease-in-out infinite; animation-delay: -2.4s; will-change: transform; }
+.fcl-hud-float-d { animation: fcl-hud-a 4.6s ease-in-out infinite; animation-delay: -0.9s; will-change: transform; }
+
+/* Chamfered Hero CTA Buttons */
+.btn-gold-shell {
+  display: inline-block;
+  padding: 1.5px;
+  clip-path: var(--cut-md);
+  background: linear-gradient(135deg, #fef08a, #f59e0b);
+  transition: transform .18s ease, filter .18s ease;
+}
+.btn-gold-shell:hover { transform: translateY(-2px); filter: brightness(1.06); }
+.btn-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px 11px 20px;
+  clip-path: var(--cut-md);
+  background: linear-gradient(100deg, #fbbf24 0%, #f59e0b 55%, #ea580c 100%);
+  color: #09101f !important;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.btn-gold-arrow {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  clip-path: var(--cut-sm);
+  background: #1d5bd6;
+  color: #ffffff;
+  transition: transform .18s ease;
+}
+.btn-gold-shell:hover .btn-gold-arrow { transform: translateX(3px); }
+
+.btn-primary-shell {
+  display: inline-block;
+  padding: 1.5px;
+  clip-path: var(--cut-md);
+  background: linear-gradient(135deg, #60a5fa, #1d5bd6);
+  transition: transform .18s ease, filter .18s ease;
+}
+.btn-primary-shell:hover { transform: translateY(-2px); filter: brightness(1.08); }
 .btn-primary {
-  position: relative; overflow: hidden; display: inline-flex; align-items: center;
-  padding: 14px 28px; border-radius: 14px; font-size: 14px; font-weight: 800; color: #fff;
-  background: linear-gradient(135deg, #1877F2, #5b5bf0);
-  box-shadow: 0 14px 40px -10px rgba(24,119,242,.6);
-  transition: filter .2s, box-shadow .2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  clip-path: var(--cut-md);
+  background: linear-gradient(180deg, #1d3c74, #122449);
+  color: #ffffff !important;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
-.btn-primary:hover { filter: brightness(1.1); box-shadow: 0 18px 48px -8px rgba(24,119,242,.75); }
-.btn-shine { position: absolute; inset: 0 auto 0 0; width: 40%; background: rgba(255,255,255,.28); animation: fcl-shine 3.2s ease-in-out infinite; }
-.btn-play {
-  display: inline-flex; align-items: center; gap: 8px; padding: 14px 24px; border-radius: 14px;
-  font-size: 14px; font-weight: 800; color: var(--head);
-  border: 1px solid rgba(34,197,94,.45); background: rgba(34,197,94,.1);
-  transition: background .2s, transform .2s;
-}
-.btn-play:hover { background: rgba(34,197,94,.22); }
-.btn-ghost {
-  display: inline-flex; align-items: center; gap: 8px; padding: 14px 24px; border-radius: 14px;
-  font-size: 14px; font-weight: 800; color: var(--blue2);
-  border: 1px solid rgba(59,130,246,.4); background: rgba(59,130,246,.1);
-  transition: background .2s, color .2s;
-}
-.btn-ghost:hover { background: #1877F2; color: #fff; }
-.btn-primary:active, .btn-play:active, .btn-ghost:active { transform: scale(.96); }
+.fcl-light .btn-primary { background: linear-gradient(180deg, #1d5bd6, #1644a3); }
 
+.btn-ghost-shell {
+  display: inline-block;
+  padding: 1.5px;
+  clip-path: var(--cut-md);
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.7), rgba(59, 130, 246, 0.55));
+  transition: transform .18s ease;
+}
+.btn-ghost-shell:hover { transform: translateY(-2px); }
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  clip-path: var(--cut-md);
+  background: var(--pill-bg);
+  color: var(--head) !important;
+  font-family: var(--font-bengali), sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  transition: background .18s ease, color .18s ease;
+}
+.btn-ghost-shell:hover .btn-ghost { background: #162b52; color: #ffffff !important; }
+.fcl-light .btn-ghost-shell:hover .btn-ghost { background: #1d5bd6; color: #ffffff !important; }
+
+/* Chamfered Marquee Strip */
 .mq {
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
 }
 .mq-track { display: flex; width: max-content; animation: fcl-marquee 48s linear infinite; }
 .mq:hover .mq-track { animation-play-state: paused; }
+.mq-item-shell {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 1.25px;
+  clip-path: var(--cut-sm);
+  background: color-mix(in srgb, var(--c) 55%, var(--line));
+  transition: transform .18s ease;
+}
+.mq-item-shell:hover { transform: translateY(-2px); }
 .mq-item {
-  display: inline-flex; align-items: center; gap: 8px; margin-right: 10px; padding: 7px 14px;
-  border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; color: var(--head);
-  border: 1px solid color-mix(in srgb, var(--c) 40%, var(--line));
-  background: color-mix(in srgb, var(--c) 8%, var(--card-a));
-  transition: transform .2s, background .2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  clip-path: var(--cut-sm);
+  background: var(--card-a);
+  color: var(--head);
+  font-family: var(--font-arena), sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
-.mq-item:hover { transform: translateY(-2px) scale(1.05); background: color-mix(in srgb, var(--c) 22%, var(--card-a)); }
+.mq-ico { color: var(--c); }
 
+/* Chamfered Filter Tabs */
+.fchip-shell {
+  padding: 1.5px;
+  border: 0;
+  clip-path: var(--cut-sm);
+  background: var(--line);
+  cursor: pointer;
+  transition: background .18s ease, transform .18s ease;
+}
+.fchip-shell:hover { transform: translateY(-1px); background: #3b82f6; }
+.fchip-shell.on { background: linear-gradient(135deg, #fde68a, #f59e0b); }
 .fchip {
-  display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 999px;
-  font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer;
-  border: 1px solid var(--line); background: var(--card-a); color: var(--text);
-  transition: all .25s;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  clip-path: var(--cut-sm);
+  background: var(--card-a);
+  color: var(--text);
+  font-family: var(--font-arena), sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
-.fchip:hover { transform: translateY(-1px); border-color: #1877F2; }
-.fchip.on {
-  background: linear-gradient(135deg, #1877F2, #7c3aed); color: #fff; border-color: transparent;
-  box-shadow: 0 8px 22px -8px rgba(24,119,242,.7);
+.fchip-shell.on .fchip {
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+  color: #09101f;
 }
-.fchip b { font-size: 10px; padding: 1px 6px; border-radius: 99px; background: rgba(127,127,127,.2); }
+.fchip b {
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  padding: 1px 6px;
+  background: rgba(127, 127, 127, .18);
+}
+
+/* ================= FCL ARENA CHAMFERED BENTO PORTAL CARDS ================= */
+.pc-shell {
+  display: block;
+  height: 100%;
+  padding: 1.75px;
+  clip-path: var(--cut-md);
+  background: linear-gradient(145deg, var(--c) 0%, color-mix(in srgb, var(--c) 45%, var(--line)) 55%, var(--c) 100%);
+  transition: transform .22s ease, filter .22s ease;
+}
+.pc-shell-xl {
+  clip-path: var(--cut-lg);
+  background: linear-gradient(135deg, #fef08a 0%, #f59e0b 50%, #ea580c 100%);
+}
+.pc-shell:hover {
+  transform: translateY(-4px);
+  filter: drop-shadow(0 16px 26px color-mix(in srgb, var(--c) 26%, transparent));
+}
+.pc-shell:active { transform: translateY(-1px) scale(.99); }
 
 .pc {
-  --rx: 0deg; --ry: 0deg;
-  position: relative; display: flex; flex-direction: column; height: 100%; min-height: 190px;
-  padding: 18px; border-radius: 26px; overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line));
-  background: linear-gradient(160deg, var(--card-a), var(--card-b));
-  box-shadow: var(--card-shadow);
-  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s;
-  will-change: transform;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 198px;
+  padding: 20px;
+  overflow: hidden;
+  clip-path: var(--cut-md);
+  background:
+    radial-gradient(ellipse at 85% 0%, color-mix(in srgb, var(--c) 16%, transparent), transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, var(--c) 10%, var(--card-a)), var(--card-b));
+  color: var(--head);
 }
 .pc::before {
-  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .3s;
-  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--c) 22%, transparent), transparent 45%);
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 75%, #fff), transparent);
+  opacity: 0.65;
+  pointer-events: none;
 }
-.pc::after {
-  content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .3s;
-  border-radius: inherit; padding: 1.5px;
-  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), var(--c), transparent 60%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+.pc-xl::before {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
 }
-@media (hover: hover) {
-  .pc:hover {
-    transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-6px);
-    box-shadow: 0 24px 50px -18px color-mix(in srgb, var(--c) 60%, transparent);
-  }
-  .pc:hover::before, .pc:hover::after { opacity: 1; }
-  .pc:hover .pc-ico { transform: rotate(-8deg) scale(1.14); }
-  .pc:hover .pc-water { transform: scale(1.18) rotate(-8deg); opacity: .2; }
-  .pc:hover .pc-arrow { transform: translateX(7px); }
+.pc-xl-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
-.pc:active { transform: perspective(900px) scale(.98); }
+.pc-xl-modes > span {
+  padding: 4px 9px;
+  clip-path: var(--cut-sm);
+  background: rgba(9, 16, 31, 0.14);
+  color: #09101f;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.pc-xl {
+  padding: 28px;
+  clip-path: var(--cut-lg);
+  background: linear-gradient(125deg, #fde68a 0%, #fbbf24 22%, #f59e0b 62%, #ea580c 100%);
+  color: #09101f !important;
+}
+
 .pc-body { position: relative; z-index: 2; display: flex; flex-direction: column; flex: 1; }
 .pc-water {
-  position: absolute; z-index: 0; right: -6px; bottom: -16px; font-size: 96px; line-height: 1; opacity: .09;
-  pointer-events: none; transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .5s;
+  position: absolute;
+  z-index: 0;
+  right: -8px;
+  bottom: -14px;
+  color: var(--c);
+  opacity: .09;
+  pointer-events: none;
+  transition: transform .35s ease, opacity .35s ease;
 }
+.pc-xl .pc-water { color: #09101f; opacity: .09; right: -12px; bottom: -18px; }
+.pc-shell:hover .pc-water { transform: scale(1.08); opacity: .15; }
+
+.pc-ico-shell {
+  display: inline-block;
+  padding: 1.5px;
+  clip-path: var(--cut-sm);
+  background: color-mix(in srgb, var(--c) 80%, transparent);
+}
+.pc-xl .pc-ico-shell { background: rgba(9, 16, 31, 0.35); }
 .pc-ico {
-  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; font-size: 22px;
-  background: color-mix(in srgb, var(--c) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
-  transition: transform .4s cubic-bezier(.3,1.6,.5,1);
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  clip-path: var(--cut-sm);
+  background: color-mix(in srgb, var(--c) 16%, var(--card-b));
+  color: var(--c);
 }
+.fcl-light .pc-ico { color: color-mix(in srgb, var(--c) 76%, #0b1325); }
+.pc-xl .pc-ico {
+  width: 56px;
+  height: 56px;
+  background: #0b1325;
+  color: #fbbf24;
+}
+
 .pc-badge {
-  font-size: 9px; font-weight: 900; letter-spacing: .08em; padding: 4px 9px; border-radius: 9px; white-space: nowrap;
-  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
-  background: color-mix(in srgb, var(--c) 12%, transparent);
+  font-family: var(--font-arena), sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  padding: 4px 9px;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  background: color-mix(in srgb, var(--c) 16%, var(--card-b));
+  color: var(--c);
+  white-space: nowrap;
 }
-.pc-arrow { display: inline-block; transition: transform .3s; }
-.pc-xl { padding: 26px; }
-.pc-xl .pc-ico { width: 64px; height: 64px; font-size: 32px; border-radius: 21px; }
-.pc-xl .pc-water { font-size: 220px; right: -10px; bottom: -30px; opacity: .1; animation: fcl-icon-float 6s ease-in-out infinite; }
-.pc-wide .pc-water { font-size: 120px; }
-.pc-orbit {
-  position: absolute; z-index: 0; right: -70px; top: -70px; width: 260px; height: 260px; border-radius: 50%;
-  border: 1px dashed color-mix(in srgb, var(--c) 45%, transparent); animation: fcl-spin 18s linear infinite; pointer-events: none;
+.fcl-light .pc-badge { color: color-mix(in srgb, var(--c) 72%, #0b1325); }
+.pc-xl .pc-badge {
+  background: rgba(9, 16, 31, 0.14);
+  color: #09101f;
 }
-.pc-orbit::after {
-  content: ""; position: absolute; inset: 40px; border-radius: 50%;
-  border: 1px dashed color-mix(in srgb, var(--c) 30%, transparent); animation: fcl-spin 12s linear infinite reverse;
-}
-.pc-orbit i {
-  position: absolute; top: -5px; left: 50%; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--c); box-shadow: 0 0 16px var(--c);
-}
+
 .pc-online {
-  display: inline-flex; align-items: center; gap: 7px; font-size: 10px; font-weight: 900; letter-spacing: .12em;
-  padding: 5px 11px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
-  background: color-mix(in srgb, var(--c) 10%, transparent);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  color: #09101f;
+  opacity: .85;
 }
+.pc-title { font-family: var(--font-arena), var(--font-bengali), sans-serif; color: var(--head); }
+.pc-xl .pc-title { color: #09101f; }
+.pc-desc { color: var(--text); }
+.pc-xl .pc-desc { color: #1c2434; font-weight: 600; }
+
+.pc-cta-wrap { display: inline-block; margin-top: 22px; }
 .pc-cta {
-  position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 10px; margin-top: 18px;
-  padding: 12px 22px; border-radius: 15px; font-size: 13px; font-weight: 900; color: #fff;
-  background: linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, #7c3aed));
-  box-shadow: 0 14px 32px -10px var(--c);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 18px;
+  clip-path: var(--cut-sm);
+  background: #0b1325;
+  color: #ffffff;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
-.pc-cta-shine { position: absolute; inset: 0 auto 0 0; width: 40%; background: rgba(255,255,255,.3); animation: fcl-shine 3s ease-in-out infinite; }
+.pc-cta-arrow-box {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  clip-path: var(--cut-sm);
+  background: #1d5bd6;
+  color: #ffffff;
+  transition: transform .2s ease;
+}
+.pc-shell:hover .pc-cta-arrow-box { transform: translateX(3px); }
+
+.pc-foot {
+  font-family: var(--font-arena), sans-serif;
+  color: var(--c);
+}
+.fcl-light .pc-foot { color: color-mix(in srgb, var(--c) 72%, #0b1325); }
+.pc-arrow { display: inline-flex; transition: transform .2s ease; }
+.pc-shell:hover .pc-arrow { transform: translateX(4px); }
+
+@media (min-width: 761px) and (max-width: 1023px) {
+  .fcl-root .fcl-hero > .relative.mx-auto { padding-top: 16px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .fcl-root *, .fcl-root *::before, .fcl-root *::after {
@@ -2707,56 +3215,4 @@ const DESKTOP_STYLES = `
   }
   .fcl-wd { opacity: 1; }
 }
-
-/* Shared FCL stadium identity — desktop only. Existing motion and grid retained. */
-.fcl-root.fcl-dark {
-  --bg:#020617;--bg-alt:#08142b;--text:#d1dbea;--muted:#b5c3da;
-  --line:rgba(96,145,235,.26);--eyebrow:#86efac;
-  --frame-bg:rgba(8,20,43,.87);--frame-line:rgba(96,145,235,.32);
-  --frame-shadow:0 28px 80px #02061799,inset 0 1px 0 #ffffff12;
-  --card-a:rgba(14,28,64,.92);--card-b:rgba(6,14,36,.94);
-  --card-shadow:0 12px 32px #00000030,inset 0 1px 0 #ffffff0d;
-  --pill-bg:rgba(7,19,41,.92);--pill-line:rgba(96,145,235,.3);--pill-sub:#c0cde0;
-}
-.fcl-root.fcl-light {
-  --bg:#f8fafc;--bg-alt:#eff6ff;--line:#cbd9e9;--eyebrow:#166534;
-  --frame-bg:rgba(255,255,255,.93);--frame-line:#bfdbfe;
-  --card-a:rgba(255,255,255,.97);--card-b:rgba(241,247,252,.95);
-  --pill-bg:rgba(255,255,255,.96);--text:#334155;
-}
-.fcl-root .fcl-hero {
-  background:linear-gradient(90deg,rgba(2,6,23,.82),rgba(5,18,43,.48) 48%,rgba(2,6,23,.43)),linear-gradient(180deg,rgba(2,6,23,.14),rgba(2,6,23,.10) 60%,#020617 100%),url('/fcl-header-stadium.webp') center 42% / cover no-repeat;
-}
-.fcl-root.fcl-light .fcl-hero {
-  background:linear-gradient(90deg,rgba(248,250,252,.95),rgba(248,250,252,.79) 55%,rgba(248,250,252,.68)),linear-gradient(180deg,transparent 50%,#f8fafc 100%),url('/fcl-header-stadium.webp') center 42% / cover no-repeat;
-}
-.fcl-root .fcl-grad {background:linear-gradient(90deg,#a3e635,#4ade80,#22c55e,#bef264,#a3e635);background-size:250% 100%;background-clip:text;-webkit-background-clip:text;}
-.fcl-root.fcl-light .fcl-grad {background:linear-gradient(90deg,#3f6212,#15803d,#047857,#3f6212);background-size:250% 100%;background-clip:text;-webkit-background-clip:text;}
-.fcl-root .fcl-zoom-text {background:linear-gradient(90deg,#60a5fa,#22d3ee,#4ade80,#a3e635,#60a5fa);background-size:300% auto;background-clip:text;-webkit-background-clip:text;}
-.fcl-root.fcl-light .fcl-zoom-text {background:linear-gradient(90deg,#1d4ed8,#047857,#15803d,#3f6212,#1d4ed8);background-size:300% auto;background-clip:text;-webkit-background-clip:text;}
-.fcl-root.fcl-dark .fcl-hero .fcl-head {text-shadow:0 3px 20px #02061770;}
-/* Avoid opaque text shadow on clipped gradient lettering. */
-.fcl-root .fcl-grad,.fcl-root .fcl-zoom-text {text-shadow:none;}
-.fcl-root.fcl-dark .fcl-hero .fcl-wd.rounded-full {background:#071329ed;border-color:#60a5fa70;}
-.fcl-root.fcl-dark .fcl-hero .fcl-wd.rounded-full .fcl-blue1 {color:#f0f9ff;}
-.fcl-root.fcl-light .fcl-hero .fcl-wd.rounded-full {background:#fffffff2;border-color:#93c5fd;}
-.fcl-root .fcl-frame {backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-.fcl-root .fcl-hero .fcl-orb-a {background:rgba(34,197,94,.14);}
-.fcl-root .sq {background:linear-gradient(135deg,#1877f233,#22c55e29);}
-.fcl-root .btn-primary,.fcl-root .fchip.on {background:linear-gradient(135deg,#1877f2,#2563eb);}
-.fcl-root.fcl-dark .btn-play {background:linear-gradient(135deg,#064e3b,#14532d);border-color:#4ade8066;color:#dcfce7;}
-.fcl-root.fcl-light .btn-play {background:#dcfce7;border-color:#16a34a66;color:#14532d;}
-.fcl-root .btn-play:hover {filter:brightness(1.12);}
-.fcl-root.fcl-dark .btn-ghost {background:#0b1c38e8;}
-.fcl-root .fcl-section {background:radial-gradient(ellipse at 10% 0%,#1877f212,transparent 42%),radial-gradient(ellipse at 90% 40%,#22c55e0b,transparent 48%),var(--bg);}
-.fcl-root .pc {background:linear-gradient(160deg,color-mix(in srgb,var(--c) 9%,var(--card-a)),var(--card-b));}
-.fcl-root .pc-xl {background:radial-gradient(ellipse at 90% 12%,#22c55e17,transparent 65%),linear-gradient(160deg,var(--card-a),var(--card-b));}
-.fcl-root.fcl-dark .fcl-ink {color:color-mix(in srgb,var(--c) 74%,white);}
-.fcl-root .pc-cta {background:linear-gradient(135deg,#1877f2,#2563eb);}
-.fcl-root .pc-badge {letter-spacing:.05em;}
-/* Tablet uses the original single-column hero; reserve fixed navbar space. */
-@media (min-width:761px) and (max-width:1023px){
-  .fcl-root .fcl-hero > .relative.mx-auto {padding-top:16px;}
-}
-
 `;

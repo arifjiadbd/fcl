@@ -1,35 +1,39 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #0f172a;
+  --background: #eef2f7;
+  --foreground: #0c1322;
 
   --fcl-card: #ffffff;
-  --fcl-card-light: #f8fafc;
+  --fcl-card-light: #f4f7fb;
 
-  --fcl-blue: #2563eb;
+  --fcl-blue: #1d5bd6;
   --fcl-cyan: #0891b2;
   --fcl-green: #059669;
   --fcl-gold: #d97706;
 
   --fcl-border: #cbd5e1;
-  --fcl-muted: #64748b;
+  --fcl-muted: #526075;
+
+  --arena-cut-sm: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  --arena-cut-md: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px);
+  --arena-cut-lg: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
 }
 
 .dark {
-  --background: #020617;
-  --foreground: #f8fafc;
+  --background: #070c17;
+  --foreground: #f1f5f9;
 
-  --fcl-card: #0f172a;
-  --fcl-card-light: #111c32;
+  --fcl-card: #0e1629;
+  --fcl-card-light: #131f38;
 
-  --fcl-blue: #6366f1;
+  --fcl-blue: #3b82f6;
   --fcl-cyan: #06b6d4;
   --fcl-green: #10b981;
   --fcl-gold: #f59e0b;
 
-  --fcl-border: #1e293b;
-  --fcl-muted: #94a3b8;
+  --fcl-border: #233354;
+  --fcl-muted: #8fa3c0;
 }
 
 *, *::before, *::after {
@@ -46,8 +50,8 @@ body {
   padding: 0;
   background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  font-family: var(--font-body), var(--font-bengali), system-ui, -apple-system, sans-serif;
+  transition: background-color 0.25s ease, color 0.25s ease;
   overflow-x: hidden;
   width: 100%;
   max-width: 100vw;
@@ -63,9 +67,48 @@ html, body {
 html.light .dark\:bg-\[\#020617\],
 html.light .dark\:bg-\[\#02050b\],
 html.light .dark\:bg-\[\#080d17\],
-html.light .dark\:bg-\[\#0b1220\] {
-  background-color: #ffffff !important;
-  color: #0f172a !important;
+html.light .dark\:bg-\[\#0b1220\],
+html.light .dark\:bg-\[\#070c17\] {
+  background-color: #eef2f7 !important;
+  color: #0c1322 !important;
+}
+
+/* Shared FCL Arena Chamfered Utilities — INSIDE @layer components so Tailwind v4
+   utilities like hidden / lg:hidden / xl:hidden ALWAYS retain higher cascade priority! */
+@layer components {
+  .fcl-cut-btn-shell {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5px;
+    clip-path: var(--arena-cut-sm);
+    transition: background 0.18s ease, transform 0.16s ease;
+  }
+  .fcl-cut-btn-inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    clip-path: var(--arena-cut-sm);
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+  .fcl-cut-search-shell {
+    padding: 1.5px;
+    clip-path: var(--arena-cut-sm);
+    transition: background 0.18s ease;
+  }
+  .fcl-cut-search-inner {
+    clip-path: var(--arena-cut-sm);
+    width: 100%;
+  }
+  .fcl-cut-panel-shell {
+    padding: 1.5px;
+    clip-path: var(--arena-cut-md);
+  }
+  .fcl-cut-panel-inner {
+    clip-path: var(--arena-cut-md);
+  }
 }
 
 /* ===================== FCL RECORDS RESPONSIVE ===================== */
@@ -111,31 +154,14 @@ html.light .dark\:bg-\[\#0b1220\] {
 
 /* Mobile adjustment */
 @media (max-width: 1024px) {
-  .fcl-tour-card {
-    width: 100%;
-    box-sizing: border-box;
-  }
-
-  .fcl-mobile-categories {
-    width: 100%;
-    box-sizing: border-box;
-  }
-
-  .fcl-summary-grid {
-    width: 100%;
-    box-sizing: border-box;
-  }
-
-  .fcl-chip-scroll {
-    width: 100%;
-    box-sizing: border-box;
-  }
-
+  .fcl-tour-card,
+  .fcl-mobile-categories,
+  .fcl-summary-grid,
+  .fcl-chip-scroll,
   .fcl-content-enter {
     width: 100%;
     box-sizing: border-box;
   }
-
   .fcl-section-heading {
     word-break: break-word;
   }
@@ -147,17 +173,14 @@ html.light .dark\:bg-\[\#0b1220\] {
     width: 100%;
     overflow-x: hidden;
   }
-
   .fcl-bottom-nav {
     width: calc(100% - 12px);
     left: 6px;
     right: 6px;
   }
-
   .fcl-summary-card {
     min-height: 90px;
   }
-
   .fcl-detail-chip {
     font-size: 10px;
     padding: 8px 12px;
@@ -170,44 +193,35 @@ html.light .dark\:bg-\[\#0b1220\] {
     font-size: 1.125rem;
     word-break: break-word;
   }
-
   .fcl-detail-chip {
     font-size: 9px;
     padding: 6px 10px;
   }
-
   .fcl-squad-panel {
     padding: 12px;
   }
-
   .fcl-award-cell {
     padding: 10px;
     font-size: 12px;
   }
-
   .fcl-mobile-header {
     padding: 10px 12px;
   }
-
   .fcl-bottom-nav {
     padding: 8px 10px;
     gap: 4px;
   }
-
   .fcl-bottom-item {
     font-size: 9px;
   }
-
   .fcl-tour-letter {
     height: 36px;
     width: 36px;
     font-size: 14px;
   }
-
   .fcl-podium {
     padding: 8px 6px 12px 6px;
   }
-
   .fcl-podium-first {
     padding-top: 24px;
   }
@@ -218,24 +232,19 @@ html.light .dark\:bg-\[\#0b1220\] {
   body {
     font-size: 13px;
   }
-
   .fcl-records {
     padding: 0;
     margin: 0;
   }
-
   .fcl-tour-detail-heading {
     padding: 12px 0;
   }
-
   .fcl-award-cell {
     padding: 8px;
   }
-
   .fcl-podium-grid {
     gap: 4px;
   }
-
   .fcl-summary-card {
     padding: 12px;
   }
@@ -247,18 +256,15 @@ html.light .dark\:bg-\[\#0b1220\] {
     overflow-x: hidden;
     width: 100%;
   }
-
   .fcl-records {
     width: 100%;
     margin: 0;
     padding: 0;
   }
-
   .fcl-content-enter {
     width: 100%;
     overflow-x: hidden;
   }
-
   main {
     overflow-x: hidden;
     width: 100%;
@@ -270,34 +276,167 @@ html.light .dark\:bg-\[\#0b1220\] {
   html {
     scroll-behavior: auto;
   }
-
   * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
-/* FCL Global Adaptive V01 — additive; avoid replay/dialog/export styles. */
-.fcl-performance-panel { position: relative; flex: none; }
-.fcl-performance-panel > summary { list-style: none; cursor: pointer; width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--fcl-border); border-radius: 8px; background: var(--fcl-card); color: var(--foreground); }
-.fcl-performance-panel > summary::-webkit-details-marker { display: none; }
-.fcl-performance-content { position: fixed; top: 56px; right: 8px; width: min(300px, calc(100vw - 16px)); max-height: 75vh; overflow: auto; display: grid; gap: 9px; padding: 14px; background: var(--fcl-card); color: var(--foreground); border: 1px solid var(--fcl-border); border-radius: 12px; box-shadow: 0 8px 24px #0003; font-size: 13px; }
+
+/* =====================================================================
+   FCL Adaptive Performance Control — Crisp Mode Badge (A / L / B / H / U)
+   Works identically on Phone & PC without ever rendering blank!
+===================================================================== */
+.fcl-performance-panel {
+  position: relative;
+  flex: none;
+  z-index: 10002;
+}
+.fcl-performance-panel > summary {
+  position: relative;
+  isolation: isolate;
+  list-style: none;
+  cursor: pointer;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  color: transparent !important;
+  clip-path: var(--arena-cut-sm);
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.5), rgba(245, 158, 11, 0.45));
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+.fcl-performance-panel[open] > summary {
+  background: linear-gradient(135deg, #fde68a, #f59e0b);
+}
+.fcl-performance-panel > summary::before {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  clip-path: var(--arena-cut-sm);
+  background: var(--fcl-card);
+  z-index: -1;
+  transition: background 0.16s ease;
+}
+.fcl-performance-panel[open] > summary::before {
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+}
+/* Crisp Arena Mode Initial (A = Auto, L = Lite, B = Balanced, H = High, U = Ultra) */
+.fcl-performance-panel > summary::after {
+  content: "A";
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-arena), var(--font-mono), sans-serif;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: #fbbf24;
+}
+html.light .fcl-performance-panel > summary::after {
+  color: #1d5bd6;
+}
+html[data-fcl-global-performance="lite"] .fcl-performance-panel > summary::after {
+  content: "L";
+  color: #34d399;
+}
+html.light[data-fcl-global-performance="lite"] .fcl-performance-panel > summary::after {
+  color: #047857;
+}
+html[data-fcl-global-performance="balanced"] .fcl-performance-panel > summary::after {
+  content: "B";
+  color: #38bdf8;
+}
+html.light[data-fcl-global-performance="balanced"] .fcl-performance-panel > summary::after {
+  color: #0369a1;
+}
+html[data-fcl-global-performance="high"] .fcl-performance-panel > summary::after {
+  content: "H";
+  color: #fbbf24;
+}
+html.light[data-fcl-global-performance="high"] .fcl-performance-panel > summary::after {
+  color: #b45309;
+}
+html[data-fcl-global-performance="ultra"] .fcl-performance-panel > summary::after {
+  content: "U";
+  color: #f472b6;
+}
+html.light[data-fcl-global-performance="ultra"] .fcl-performance-panel > summary::after {
+  color: #be185d;
+}
+.fcl-performance-panel[open] > summary::after {
+  color: #09101f !important;
+}
+.fcl-performance-panel > summary > * {
+  display: none !important;
+}
+.fcl-performance-panel > summary:hover {
+  filter: brightness(1.1);
+}
+.fcl-performance-panel > summary::-webkit-details-marker {
+  display: none;
+}
+@media (max-width: 639px) {
+  .fcl-performance-panel > summary {
+    width: 32px;
+    height: 32px;
+  }
+  .fcl-performance-panel > summary::after {
+    font-size: 12.5px;
+  }
+}
+
+.fcl-performance-content {
+  position: fixed;
+  top: 60px;
+  right: 12px;
+  z-index: 10010;
+  width: min(310px, calc(100vw - 24px));
+  max-height: 75vh;
+  overflow: auto;
+  display: grid;
+  gap: 10px;
+  padding: 15px 16px;
+  background: var(--fcl-card);
+  color: var(--foreground);
+  border: 1.5px solid var(--fcl-border);
+  clip-path: var(--arena-cut-md);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.52);
+  font-size: 13px;
+}
 .fcl-performance-content small { color: var(--fcl-muted); }
-.fcl-performance-content label { display: grid; gap: 4px; }
-.fcl-performance-content select, .fcl-performance-content button { min-height: 36px; padding: 5px 8px; border: 1px solid var(--fcl-border); border-radius: 6px; background: var(--fcl-card-light); color: var(--foreground); }
-html[data-fcl-global-remote="on"] :is(a,button,input,select,textarea,summary,[tabindex]):focus:not([data-performance] *) { outline: 3px solid #22c55e !important; outline-offset: 3px; }
+.fcl-performance-content label { display: grid; gap: 4px; font-weight: 600; }
+.fcl-performance-content select, .fcl-performance-content button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--fcl-border);
+  border-radius: 5px;
+  background: var(--fcl-card-light);
+  color: var(--foreground);
+  font-weight: 600;
+  cursor: pointer;
+}
+.fcl-performance-content button:hover {
+  border-color: #f59e0b;
+}
+
+html[data-fcl-global-remote="on"] :is(a,button,input,select,textarea,summary,[tabindex]):focus:not([data-performance] *) { outline: 3px solid #f59e0b !important; outline-offset: 3px; }
 html[data-fcl-global-remote="on"], html[data-fcl-global-performance="lite"] { scroll-behavior: auto; }
-/* Only named decorative loops; never globally disable animations (some reveal content). */
-html:is([data-fcl-global-performance="lite"],[data-fcl-global-performance="balanced"]) :is(.fcl-root,.fcl-universe) :is(.fcl-orb-a,.fcl-orb-b,.fcl-chip,.fh-chip,.btn-shine,.pc-cta-shine,.pc-water,.fcl-live):not([data-performance] *):not([role="dialog"] *) { animation: none !important; }
-html:is([data-fcl-global-performance="lite"],[data-fcl-global-performance="balanced"]) :is(.fcl-root,.fcl-universe) :is(.fcl-frame,.fh-chip,.fu-console,.fu-dock,.fcl-chip):not([data-performance] *):not([role="dialog"] *) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+/* Keep lightweight GPU hero HUD chip animations smooth on PC & Mobile; only pause heavy blur orbs/watermarks in Lite/Balanced. */
+html:is([data-fcl-global-performance="lite"],[data-fcl-global-performance="balanced"]) :is(.fcl-root,.fcl-universe) :is(.fcl-orb-a,.fcl-orb-b,.btn-shine,.pc-cta-shine,.pc-water):not([data-performance] *):not([role="dialog"] *) { animation: none !important; }
+html:is([data-fcl-global-performance="lite"],[data-fcl-global-performance="balanced"]) :is(.fcl-root,.fcl-universe) :is(.fcl-frame,.fu-console,.fu-dock):not([data-performance] *):not([role="dialog"] *) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 html[data-fcl-global-performance="lite"] :is(.fcl-root,.fcl-universe) :is(.fcl-orb-a,.fcl-orb-b,.btn-shine,.pc-cta-shine):not([data-performance] *):not([role="dialog"] *) { visibility: hidden; }
 html[data-fcl-global-performance="lite"] :is(.match-root,.fcl-records,header,footer) :is([class*="backdrop-blur"],.mx-glass,.mx-tile):not([data-performance] *):not([role="dialog"] *) { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-/* Reserve room for the added settings control on narrow screens. */
 @media (max-width: 400px) {
-  .fcl-global-navbar > div:first-child { gap: 6px; padding-left: 8px; padding-right: 8px; }
-  .fcl-global-navbar > div:first-child > a { gap: 5px; min-width: 0; flex-shrink: 1; }
-  .fcl-global-navbar > div:first-child > div:last-child { gap: 4px; flex-shrink: 0; }
-  .fcl-global-navbar > div:first-child > a > div:last-child { min-width: 0; }
+  .fcl-global-navbar > div:nth-child(2) { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .fcl-global-navbar > div:nth-child(2) > a { gap: 6px; min-width: 0; flex-shrink: 1; }
+  .fcl-global-navbar > div:nth-child(2) > div:last-child { gap: 4px; flex-shrink: 0; }
+  .fcl-global-navbar > div:nth-child(2) > a > div:last-child { min-width: 0; }
 }
 html:is([data-fcl-global-performance="lite"],[data-fcl-global-performance="balanced"]) .pl-root :is(.pl-orbit,.pl-logo) { animation: none !important; }
 html[data-fcl-global-performance="lite"] .pl-root .pl-letter { animation: none !important; opacity: 1 !important; }
