@@ -2572,6 +2572,7 @@ export default function MatchesPage() {
   const [showAll, setShowAll] = useState(false);
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const [selectedMatch, setSelectedMatch] =
     useState<MatchItem | null>(null);
@@ -3449,6 +3450,15 @@ export default function MatchesPage() {
           .filter(Boolean)
           .join(" ")
       : "All Time";
+
+  const extraFilterCount =
+    (selectedYear !== "All" ? 1 : 0) +
+    (selectedMonth !== "All" ? 1 : 0) +
+    (selectedFormat !== "All" ? 1 : 0) +
+    (selectedResult !== "All" ? 1 : 0) +
+    (selectedPerf !== "All" ? 1 : 0) +
+    (replayOnly ? 1 : 0) +
+    (sortBy !== "newest" ? 1 : 0);
 
   /* ================================================================
      SEARCH BOX
@@ -5999,6 +6009,166 @@ export default function MatchesPage() {
           filter: brightness(1.07);
         }
 
+
+        /* ============================================================
+           V50 — COMPACT MOBILE COMMAND BAR & 1-ROW CATEGORY STRIP
+           (Matches appear immediately below search box on phones!)
+        ============================================================ */
+        .mx-mob-cat-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 5px;
+          width: 100%;
+        }
+        .mx-mob-cat-pill {
+          display: inline-flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 4px;
+          min-width: 0;
+          width: 100%;
+          padding: 6px 7px;
+          clip-path: var(--mx-cut-sm);
+          background: linear-gradient(160deg, rgba(16, 29, 58, 0.94), rgba(9, 17, 36, 0.96));
+          border: 1px solid color-mix(in srgb, var(--accent, #3b82f6) 50%, #243963);
+          color: #dbe7fa;
+          font-family: var(--font-arena), var(--font-bengali), sans-serif;
+          font-size: 10.5px;
+          font-weight: 700;
+          letter-spacing: 0.01em;
+          white-space: nowrap;
+          transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+        }
+        .mx-mob-cat-pill:active {
+          transform: scale(0.95);
+        }
+        .mx-mob-cat-ico {
+          font-size: 12px;
+          line-height: 1;
+        }
+        .mx-mob-cat-cnt {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 18px;
+          height: 16px;
+          padding: 0 5px;
+          background: rgba(255, 255, 255, 0.1);
+          font-family: var(--font-mono), monospace;
+          font-size: 10px;
+          font-weight: 800;
+          color: #bae6fd;
+        }
+        .mx-mob-cat-pill.is-active {
+          background: linear-gradient(100deg, #fbbf24 0%, #f59e0b 62%, #ea580c 100%);
+          border-color: #fde68a;
+          color: #09101f;
+          box-shadow: 0 4px 14px rgba(245, 158, 11, 0.32);
+        }
+        .mx-mob-cat-pill.is-active .mx-mob-cat-cnt {
+          background: rgba(9, 16, 31, 0.22);
+          color: #09101f;
+        }
+        .mx-mob-filter-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          flex-shrink: 0;
+          height: 36px;
+          padding: 0 11px;
+          clip-path: var(--mx-cut-sm);
+          background: #102042;
+          border: 1px solid rgba(56, 189, 248, 0.45);
+          color: #e0f2fe;
+          font-family: var(--font-arena), sans-serif;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          white-space: nowrap;
+        }
+        .mx-mob-filter-btn.is-active {
+          background: linear-gradient(100deg, #fbbf24 0%, #f59e0b 70%);
+          border-color: #fde68a;
+          color: #09101f;
+        }
+        .mx-mob-filter-badge {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          min-width: 17px;
+          height: 17px;
+          padding: 0 4px;
+          background: rgba(9, 16, 31, 0.25);
+          font-family: var(--font-mono), monospace;
+          font-size: 10px;
+          font-weight: 900;
+          color: #09101f;
+        }
+        .mx-mob-reset-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          width: 34px;
+          height: 36px;
+          clip-path: var(--mx-cut-sm);
+          background: rgba(244, 63, 94, 0.18);
+          border: 1px solid rgba(251, 113, 133, 0.5);
+          color: #fda4af;
+          font-size: 12px;
+          font-weight: 900;
+        }
+        .mx-mob-done-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          width: 100%;
+          padding: 8px 10px;
+          clip-path: var(--mx-cut-sm);
+          background: linear-gradient(100deg, #fbbf24 0%, #f59e0b 70%);
+          border: 1px solid #fde68a;
+          color: #09101f;
+          font-family: var(--font-arena), sans-serif;
+          font-size: 11.5px;
+          font-weight: 800;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+        }
+        @media (max-width: 1023px) {
+          .match-root .mx-mob-command-bar {
+            clip-path: var(--mx-cut-md) !important;
+            background: rgba(8, 15, 32, 0.94) !important;
+            border-color: rgba(56, 189, 248, 0.36) !important;
+            box-shadow: 0 10px 26px rgba(2, 6, 23, 0.55) !important;
+          }
+          .match-root .mx-mob-command-bar .mx-input {
+            padding-top: 8px;
+            padding-bottom: 8px;
+            height: 36px;
+          }
+        }
+        @media (max-width: 640px) {
+          .match-root .mx-page-content {
+            padding-top: calc(var(--fcl-navbar-height, 56px) + 8px);
+            padding-left: 10px;
+            padding-right: 10px;
+          }
+          .match-root .mx-emblem-resp {
+            width: 36px !important;
+            height: 36px !important;
+          }
+          .match-root .mx-emblem-resp svg {
+            width: 19px;
+            height: 19px;
+          }
+          .match-root aside.mx-glass {
+            padding: 7px 8px !important;
+          }
+        }
+
         .match-modal-overlay > button { backdrop-filter: none !important; background: rgba(2, 6, 23, .9) !important; }
       `}</style>
 
@@ -6021,10 +6191,10 @@ export default function MatchesPage() {
             HEADER + STAT TILES
         ============================================================ */}
 
-        <header className="mb-4 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex items-center gap-4">
-            <div className="mx-emblem" aria-hidden="true">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+        <header className="mb-2.5 flex flex-col gap-2.5 lg:mb-4 lg:gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex items-center gap-2.5 sm:gap-4">
+            <div className="mx-emblem mx-emblem-resp" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3.5" y="5" width="17" height="15" rx="1.6" />
                 <path d="M8 3v4M16 3v4M3.5 9.5h17" />
                 <path d="M8 14h2.5M13.5 14H16M8 17h4" />
@@ -6033,25 +6203,54 @@ export default function MatchesPage() {
 
             <div className="hidden h-14 w-px bg-[#24375a] sm:block" />
 
-            <div>
-              <span className="mx-arena-kicker">FCL ARENA · OFFICIAL ARCHIVE</span>
-              <h1 className="mx-arena-h1 mt-1 text-[28px] font-bold uppercase leading-none tracking-[0.01em] text-white sm:text-[38px]">
-                Match <span className="mx-title-grad">Directory</span>
-              </h1>
+            <div className="min-w-0 flex-1">
+              <span className="mx-arena-kicker hidden sm:inline-flex">FCL ARENA · OFFICIAL ARCHIVE</span>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 sm:block">
+                <h1 className="mx-arena-h1 text-[21px] font-bold uppercase leading-none tracking-[0.01em] text-white sm:mt-1 sm:text-[38px]">
+                  Match <span className="mx-title-grad">Directory</span>
+                </h1>
+                {latestLabel && (
+                  <span className="text-[9.5px] font-bold text-emerald-300/90 sm:hidden">
+                    ● {latestLabel}
+                  </span>
+                )}
+              </div>
 
-              <p className="mt-1.5 text-xs font-semibold text-[#9eb3d4] sm:text-sm">
+              <p className="mt-1.5 hidden text-xs font-semibold text-[#9eb3d4] sm:block sm:text-sm">
                 Explore FCL Match Records, Series Hubs &amp; Virtual Replays
               </p>
 
               {latestLabel && (
-                <p className="mt-1 text-[10px] font-bold text-emerald-300/90">
+                <p className="mt-1 hidden text-[10px] font-bold text-emerald-300/90 sm:block">
                   ● Latest match: {latestLabel}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="mx-stat-grid grid w-full grid-cols-2 gap-2 pb-1 sm:grid-cols-3 xl:w-[760px] xl:grid-cols-5 xl:gap-3 xl:pb-0">
+          {/* Mobile: Compact 3x2 Grid (all 6 categories visible, zero horizontal scroll!) */}
+          <nav className="mx-mob-cat-grid lg:hidden" aria-label="Match categories">
+            {SIDEBAR_CATEGORIES.map((category) => {
+              const active = selectedCategory === category.key;
+              return (
+                <button
+                  key={category.key}
+                  type="button"
+                  onClick={() => selectCategory(category.key)}
+                  aria-pressed={active}
+                  className={`mx-mob-cat-pill${active ? " is-active" : ""}`}
+                  style={{ "--accent": category.accent } as React.CSSProperties}
+                >
+                  <span className="mx-mob-cat-ico" aria-hidden="true">{category.icon}</span>
+                  <span className="truncate">{category.short}</span>
+                  <span className="mx-mob-cat-cnt">{loading ? 0 : counts[category.key] ?? 0}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Desktop: Full 5-Column Stat Tiles (unchanged) */}
+          <div className="mx-stat-grid hidden w-full grid-cols-5 gap-3 lg:grid xl:w-[760px]">
             {CATEGORIES.map((category) => (
               <StatTile
                 key={category.key}
@@ -6068,18 +6267,17 @@ export default function MatchesPage() {
             DASHBOARD
         ============================================================ */}
 
-        <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start">
-          {/* ---------------- SIDEBAR ---------------- */}
+        <div className="grid gap-2.5 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start lg:gap-4">
+          {/* ---------------- SIDEBAR (Desktop) / STICKY COMPACT SEARCH BAR (Mobile) ---------------- */}
 
-          <aside className="mx-glass rounded-[22px] p-4 lg:sticky lg:top-20">
-            <div className="mb-3 flex items-center gap-2.5">
+          <aside className="mx-glass mx-mob-command-bar sticky top-[54px] z-30 rounded-[22px] p-2 lg:top-20 lg:z-10 lg:p-4">
+            <div className="mb-3 hidden items-center gap-2.5 lg:flex">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-lg">
                 ⛉
               </span>
 
               <h2 className="text-lg font-black text-white">
-                <span className="lg:hidden">Quick Filters</span>
-                <span className="hidden lg:inline">Categories</span>
+                Categories
               </h2>
             </div>
 
@@ -6110,16 +6308,52 @@ export default function MatchesPage() {
             </nav>
 
             <div className="block">
-              <div className="my-4 h-px bg-white/10" />
+              <div className="my-4 hidden h-px bg-white/10 lg:block" />
 
               <p className="mb-2.5 hidden items-center gap-2 text-xs font-black text-slate-200 lg:flex">
                 <span className="text-sky-400">⛉</span> Quick Filters
               </p>
 
-              <div className="space-y-2.5">
-                {SearchBox}
+              {/* Single Compact Row on Mobile: Live Search + Filters Toggle + Quick Reset */}
+              <div className="flex items-center gap-1.5 lg:block">
+                <div className="min-w-0 flex-1">
+                  {SearchBox}
+                </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((v) => !v)}
+                  aria-expanded={mobileFiltersOpen}
+                  className={`mx-mob-filter-btn lg:hidden${mobileFiltersOpen || extraFilterCount > 0 ? " is-active" : ""}`}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 6h16M7 12h10M10 18h4" />
+                  </svg>
+                  <span>Filters</span>
+                  {extraFilterCount > 0 && (
+                    <span className="mx-mob-filter-badge">{extraFilterCount}</span>
+                  )}
+                </button>
+
+                {hasFilters && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetAll();
+                      setMobileFiltersOpen(false);
+                    }}
+                    aria-label="Reset all filters"
+                    title="Reset Filters"
+                    className="mx-mob-reset-btn lg:hidden"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {/* Extra Filters: Collapsed by default on Mobile, Always Open on Desktop */}
+              <div className={`${mobileFiltersOpen ? "mt-2.5 block" : "hidden"} space-y-2 lg:mt-2.5 lg:block lg:space-y-2.5`}>
+                <div className="grid grid-cols-2 gap-2">
                   <select
                     id="match-year"
                     aria-label="Year"
@@ -6127,7 +6361,7 @@ export default function MatchesPage() {
                     onChange={(event) =>
                       setSelectedYear(event.target.value)
                     }
-                    className="mx-select w-full rounded-xl px-3 py-2.5 text-xs font-bold outline-none"
+                    className="mx-select w-full rounded-xl px-2.5 py-2 text-xs font-bold outline-none lg:px-3 lg:py-2.5"
                   >
                     {years.map((year) => (
                       <option key={year} value={year}>
@@ -6143,7 +6377,7 @@ export default function MatchesPage() {
                     onChange={(event) =>
                       setSelectedMonth(event.target.value)
                     }
-                    className="mx-select w-full rounded-xl px-3 py-2.5 text-xs font-bold outline-none"
+                    className="mx-select w-full rounded-xl px-2.5 py-2 text-xs font-bold outline-none lg:px-3 lg:py-2.5"
                   >
                     {months.map((month) => (
                       <option key={month} value={month}>
@@ -6153,13 +6387,13 @@ export default function MatchesPage() {
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2">
                   <select
                     id="match-format"
                     aria-label="Match format"
                     value={selectedFormat}
                     onChange={(event) => setSelectedFormat(event.target.value)}
-                    className="mx-select w-full rounded-xl px-3 py-2.5 text-xs font-bold outline-none"
+                    className="mx-select w-full rounded-xl px-2.5 py-2 text-xs font-bold outline-none lg:px-3 lg:py-2.5"
                   >
                     {formats.map((f) => (
                       <option key={f} value={f}>
@@ -6173,7 +6407,7 @@ export default function MatchesPage() {
                     aria-label="Result type"
                     value={selectedResult}
                     onChange={(event) => setSelectedResult(event.target.value)}
-                    className="mx-select w-full rounded-xl px-3 py-2.5 text-xs font-bold outline-none"
+                    className="mx-select w-full rounded-xl px-2.5 py-2 text-xs font-bold outline-none lg:px-3 lg:py-2.5"
                   >
                     <option value="All">All Results</option>
                     {RESULT_TYPES.map((r) => (
@@ -6182,51 +6416,53 @@ export default function MatchesPage() {
                   </select>
                 </div>
 
-                <select
-                  id="match-perf"
-                  aria-label="Filter by performance"
-                  value={selectedPerf}
-                  onChange={(event) => setSelectedPerf(event.target.value as PerfFilterKey)}
-                  className="mx-select w-full rounded-xl px-3 py-2.5 text-xs font-bold outline-none"
-                >
-                  {(Object.keys(PERF_FILTER_LABEL) as PerfFilterKey[]).map((k) => (
-                    <option key={k} value={k}>
-                      {k === "All" ? "⚡ All Performances" : PERF_FILTER_LABEL[k]}
-                    </option>
-                  ))}
-                </select>
+                <div className="grid grid-cols-2 gap-2 lg:grid-cols-1 lg:gap-2.5">
+                  <select
+                    id="match-perf"
+                    aria-label="Filter by performance"
+                    value={selectedPerf}
+                    onChange={(event) => setSelectedPerf(event.target.value as PerfFilterKey)}
+                    className="mx-select w-full rounded-xl px-2.5 py-2 text-xs font-bold outline-none lg:px-3 lg:py-2.5"
+                  >
+                    {(Object.keys(PERF_FILTER_LABEL) as PerfFilterKey[]).map((k) => (
+                      <option key={k} value={k}>
+                        {k === "All" ? "⚡ All Performances" : PERF_FILTER_LABEL[k]}
+                      </option>
+                    ))}
+                  </select>
 
-                <select
-                  id="match-sort"
-                  aria-label="Sort matches"
-                  value={sortBy}
-                  onChange={(event) => setSortBy(event.target.value as SortKey)}
-                  className="mx-select w-full rounded-xl px-3 py-2.5 text-xs font-bold outline-none"
-                >
-                  {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
-                    <option key={k} value={k}>⇅ {SORT_LABEL[k]}</option>
-                  ))}
-                </select>
+                  <select
+                    id="match-sort"
+                    aria-label="Sort matches"
+                    value={sortBy}
+                    onChange={(event) => setSortBy(event.target.value as SortKey)}
+                    className="mx-select w-full rounded-xl px-2.5 py-2 text-xs font-bold outline-none lg:px-3 lg:py-2.5"
+                  >
+                    {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
+                      <option key={k} value={k}>⇅ {SORT_LABEL[k]}</option>
+                    ))}
+                  </select>
+                </div>
 
-                <button
-                  type="button"
-                  aria-pressed={replayOnly}
-                  onClick={() => setReplayOnly((v) => !v)}
-                  className="mx-toggle"
-                >
-                  <span className="mx-toggle-dot" />
-                  ▶ Virtual replay available
-                </button>
+                <div className="grid grid-cols-2 gap-2 lg:grid-cols-1 lg:gap-2.5">
+                  <button
+                    type="button"
+                    aria-pressed={replayOnly}
+                    onClick={() => setReplayOnly((v) => !v)}
+                    className="mx-toggle"
+                  >
+                    <span className="mx-toggle-dot" />
+                    ▶ Replay only
+                  </button>
 
-                <button
-                  type="button"
-                  aria-pressed={selectedCategory === "home"}
-                  onClick={() => selectCategory(selectedCategory === "home" ? "all" : "home")}
-                  className="mx-toggle lg:hidden"
-                >
-                  <span className="mx-toggle-dot" />
-                  📌 Home Posts ({loading ? 0 : counts.home ?? 0})
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileFiltersOpen(false)}
+                    className="mx-mob-done-btn lg:hidden"
+                  >
+                    ✓ Done
+                  </button>
+                </div>
 
                 <button
                   type="button"
@@ -6242,14 +6478,14 @@ export default function MatchesPage() {
 
           {/* ---------------- RECORDS PANEL ---------------- */}
 
-          <section className="mx-glass min-w-0 rounded-[22px] p-4 sm:p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-xl">
+          <section className="mx-glass min-w-0 rounded-[22px] p-3 sm:p-4 lg:p-5">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 sm:mb-4 sm:gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <span className="hidden h-10 w-10 items-center justify-center rounded-xl bg-sky-500/15 text-xl sm:flex">
                   📅
                 </span>
 
-                <h2 className="text-lg font-black text-white sm:text-xl">
+                <h2 className="text-[15px] font-black text-white sm:text-xl">
                   {activeEventGroup
                     ? activeEventGroup.name
                     : isEventFolderView

@@ -3244,7 +3244,27 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     .fcl-l2-bowl-team .fcl-l2-team-abbr{display:none}
                     .fcl-l2-speed-pop{right:14px;font-size:7.5px}
                   }
-                `}</style>
+          
+        .fcl-arena-tv-overlay {
+          background: radial-gradient(ellipse at 50% 0%, rgba(245, 158, 11, 0.12), rgba(7, 12, 23, 0.92) 65%) !important;
+        }
+        .fcl-arena-tv-overlay > section[role="dialog"] {
+          border-radius: 0 !important;
+          clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px) !important;
+          border: 1.5px solid rgba(251, 191, 36, 0.45) !important;
+          box-shadow: 0 28px 80px rgba(2, 6, 23, 0.78), 0 0 26px rgba(59, 130, 246, 0.16) !important;
+          font-family: var(--font-arena), var(--font-body), var(--font-bengali), sans-serif !important;
+        }
+        .fcl-arena-tv-overlay > section[role="dialog"] > header {
+          border-bottom: 1px solid rgba(251, 191, 36, 0.25) !important;
+          background: linear-gradient(90deg, rgba(11, 20, 40, 0.98), rgba(16, 31, 61, 0.96), rgba(11, 20, 40, 0.98)) !important;
+        }
+        .fcl-arena-tv-overlay > section[role="dialog"] button {
+          border-radius: 0 !important;
+          clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+        }
+
+      `}</style>
               </div>
             ) : (
             <div className={`fcl-tv-strip fcl-premium-strip fcl-event-${tag||'idle'} ${cur&&powerplayAt(match,cur.overIndex,cur.inningsIndex)?'fcl-strip-pp':''}`} aria-label="Replay broadcast score" style={preToss||atBreak||presentationSequenceActive?{display:"none"}:undefined}>
@@ -3287,7 +3307,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           </div>
   );
 
-  return <div className={styles.overlay} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+  return <div className={`${styles.overlay} fcl-arena-tv-overlay`} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
     <section ref={boxRef} data-performance={performanceLevel} data-device={adaptive.device.kind === 'Smart TV' || tvMode ? 'tv' : 'other'} className={`${styles.modal} ${theme === 'light' ? styles.light : ''} ${tvMode ? styles.tvOn : ''} ${stageMode!=='normal'?styles.stageOnly:''}`} role="dialog" aria-modal="true" aria-label={`${match.title || 'Cricket'} Virtual TV`}>
       <header className={styles.head}>
         <div className={styles.brand}><img src="/fcl-logo.png" alt="FCL official logo" /><span>FCL <em>LIVE TV</em></span></div>
