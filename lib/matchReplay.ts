@@ -4,6 +4,7 @@ export type ReplayBatter = {
   balls: number;
   fours: number;
   sixes: number;
+  dots?: number;
   out?: boolean;
 };
 
@@ -32,9 +33,12 @@ export type ReplayDelivery = {
 
 export type ReplayInnings = {
   team: string;
+  bowlingTeam?: string;
   total: number;
   wickets: number;
   overs: string;
+  declared?: boolean;
+  followOn?: boolean;
   batters: ReplayBatter[];
   bowlers?: string[];
   bowlingFigures?: { name: string; overs: string; runs: number; wickets: number; remark?: string; hatTrick?: boolean }[];
@@ -57,7 +61,16 @@ export type ReplayMatch = {
   venue?: string;
   winner?: string;
   result?: string;
-  innings: [ReplayInnings, ReplayInnings];
+  innings: ReplayInnings[];
+  teams?: [string, string];
+  isTest?: boolean;
+  status?: string;
+  currentDay?: number;
+  maxDays?: number;
+  oversPerDay?: number;
+  stumpsText?: string;
+  daySummary?: string;
+  followOn?: boolean;
   format?: string;
   maxOvers?: number;
   maxWickets?: number;
@@ -74,6 +87,125 @@ export type ReplayMatch = {
   /** Missing balls faced reconstructed from innings totals, not verified. */
   inferredBalls?: boolean;
 };
+
+const normTeamKey = (v: string) =>
+  (v || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+export function isTestMatch(match: ReplayMatch): boolean {
+  if (match.isTest) return true;
+  if (match.innings.length > 2 || match.innings.length === 1) return true;
+  if (/\btest\b/i.test(match.format || '') || /\btest\b/i.test(match.title || '')) return true;
+  if (match.status && /\b(?:stumps|day\s*\d+)\b/i.test(match.status)) return true;
+  return false;
+}
+
+export function matchTeams(match: ReplayMatch): [string, string] {
+  if (match.teams && match.teams[0] && match.teams[1]) return [match.teams[0], match.teams[1]];
+  const first = match.innings[0]?.team || 'TEAM A';
+  const distinct = match.innings.map(i => i.team).find(t => normTeamKey(t) !== normTeamKey(first));
+  if (distinct) return [first, distinct];
+  const squadKeys = Object.keys(match.squads ?? {});
+  const oppSquad = squadKeys.find(k => normTeamKey(k) !== normTeamKey(first));
+  if (oppSquad) return [first, oppSquad];
+  const explicitBowl = match.innings[0]?.bowlingTeam;
+  if (explicitBowl) return [first, explicitBowl];
+  const vsMatch = (match.title || '').match(/^(.+?)\s+vs\.?\s+(.+)$/i);
+  if (vsMatch) {
+    const a = vsMatch[1].trim(), b = vsMatch[2].trim();
+    if (normTeamKey(a) !== normTeamKey(first)) return [first, a];
+    if (normTeamKey(b) !== normTeamKey(first)) return [first, b];
+  }
+  return [first, 'OPPOSITION'];
+}
+
+export function oppositionTeamOf(match: ReplayMatch, inningsIndex: number): string {
+  const inn = match.innings[inningsIndex];
+  if (inn?.bowlingTeam) return inn.bowlingTeam;
+  const [t0, t1] = matchTeams(match);
+  if (!inn) return t1;
+  return normTeamKey(inn.team) === normTeamKey(t0) ? t1 : t0;
+}
+
+export function inningsOrdinalLabel(index: number): string {
+  return ['1ST', '2ND', '3RD', '4TH'][index] ?? `${index + 1}TH`;
+}
+
+export function testBreakAt(match: ReplayMatch, overIndex: number): 'dinner' | 'tea' | null {
+  if (!isTestMatch(match)) return null;
+  const opd = match.oversPerDay && match.oversPerDay >= 15 ? match.oversPerDay : 20;
+  const overInDay = (overIndex % opd) + 1;
+  if (overInDay === 6) return 'dinner';
+  if (overInDay === 13) return 'tea';
+  return null;
+}
+
+export function inningsLeadTrail(
+  match: ReplayMatch,
+  inningsIndex: number,
+  liveScore?: number,
+): { team: string; diff: number; text: string; target: number | null; isChase: boolean } {
+  const [t0, t1] = matchTeams(match);
+  const inn = match.innings[inningsIndex];
+  if (!inn) return { team: t0, diff: 0, text: '', target: null, isChase: false };
+  const curScore = liveScore !== undefined ? liveScore : inn.total;
+  const isTest = isTestMatch(match);
+
+  if (!isTest) {
+    if (inningsIndex === 1 && match.innings[0]) {
+      const target = match.innings[0].total + 1;
+      const need = Math.max(0, target - curScore);
+      return { team: inn.team, diff: curScore - match.innings[0].total, text: need > 0 ? `NEED ${need}` : 'TARGET REACHED', target, isChase: true };
+    }
+    return { team: inn.team, diff: curScore, text: '1ST INNINGS', target: null, isChase: false };
+  }
+
+  const batKey = normTeamKey(inn.team);
+  const sumTeam = (teamName: string, uptoExclusive: number) => {
+    const key = normTeamKey(teamName);
+    let s = 0;
+    for (let i = 0; i < uptoExclusive; i++) {
+      if (normTeamKey(match.innings[i].team) === key) s += match.innings[i].total;
+    }
+    return s;
+  };
+  const oppName = oppositionTeamOf(match, inningsIndex);
+  const myTotal = sumTeam(inn.team, inningsIndex) + curScore;
+  const oppTotal = sumTeam(oppName, inningsIndex);
+
+  const oppInningsCount = match.innings.slice(0, inningsIndex).filter(x => normTeamKey(x.team) === normTeamKey(oppName)).length;
+  const isFourthChase = inningsIndex === 3 && oppInningsCount >= 2;
+  if (isFourthChase) {
+    const target = Math.max(1, oppTotal - sumTeam(inn.team, inningsIndex) + 1);
+    const need = Math.max(0, target - curScore);
+    return {
+      team: inn.team,
+      diff: myTotal - oppTotal,
+      text: need > 0 ? `${inn.team} NEED ${need} TO WIN` : `${inn.team} WON`,
+      target,
+      isChase: true,
+    };
+  }
+  if (inningsIndex === 0) {
+    return { team: inn.team, diff: curScore, text: `DAY ${match.currentDay || 1} · 1ST INNINGS`, target: null, isChase: false };
+  }
+  const diff = myTotal - oppTotal;
+  const text = diff === 0
+    ? 'SCORES LEVEL'
+    : diff > 0
+      ? `${batKey === normTeamKey(t0) ? t0 : t1} LEAD BY ${diff}`
+      : `${batKey === normTeamKey(t0) ? t0 : t1} TRAIL BY ${Math.abs(diff)}`;
+  return { team: inn.team, diff, text, target: null, isChase: false };
+}
+
+export function inningsBoundaryIndices(balls: ReplayBall[], count: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const idx = balls.findIndex(b => b.inningsIndex === i);
+    out.push(idx < 0 ? balls.length : idx);
+  }
+  out.push(balls.length);
+  return out;
+}
 
 export type ReplayBall = ReplayDelivery & {
   bowler: string;
@@ -110,6 +242,7 @@ type Draft = ReplayDelivery & { batterIndex: number; creditedRuns?: number };
  * Half-over rounding is allocated incrementally to preserve the over total.
  */
 export function powerplayAt(match: ReplayMatch, overIndex: number, inningsIndex?: number): 'bat-pp'|'bowl-pp'|'bat-spp'|'bowl-spp'|undefined {
+  if (isTestMatch(match)) return undefined;
   const rules = match.powerplay || '';
   const re = /(\d+)(?:st|nd|rd|th)?\s+over\s+(bat(?:ting)?|bowl(?:ing)?)\s+(super\s*(?:power\s*play|pp)|spp|power\s*play|pp)/gi;
   for (const m of rules.matchAll(re)) if (Number(m[1]) === overIndex+1) return `${/^bat/i.test(m[2])?'bat':'bowl'}-${/super|spp/i.test(m[3])?'spp':'pp'}` as ReturnType<typeof powerplayAt>;
@@ -128,6 +261,90 @@ export function powerplayAt(match: ReplayMatch, overIndex: number, inningsIndex?
   }
   return undefined;
 }
+
+/**
+ * Places each penalty BEFORE the 1st legal delivery of its over (`overIndex * 6`).
+ * That way the penalty occurs at ball 1 of that over without counting as a legal ball,
+ * never leaks into the next over's ball 1, and reconciles FOW score jumps automatically.
+ */
+function resolveStartOfOverPenalties(
+  inn: ReplayInnings,
+  length: number,
+  checkpoints: { batter: string; score: number; over: string }[],
+): Map<number, ReplayPenalty[]> {
+  const penalties = inn.penalties ?? [];
+  const penaltyAtPos = new Map<number, ReplayPenalty[]>();
+  if (!penalties.length || length <= 0) return penaltyAtPos;
+
+  const totalOvers = Math.ceil(length / 6);
+  const addPenAt = (posIdx: number, pen: ReplayPenalty) => {
+    const clamped = Math.max(0, Math.min(length - 1, posIdx));
+    const arr = penaltyAtPos.get(clamped) ?? [];
+    arr.push(pen);
+    penaltyAtPos.set(clamped, arr);
+  };
+
+  // Detect exact FOW score jump windows (prevBall .. endBall) where a penalty changed the score
+  const jumps: { prev: number; end: number; overIndex: number; runs: number }[] = [];
+  if (checkpoints.length > 0) {
+    let prevScore = 0, prevBall = 0, wi = 0;
+    for (const bat of inn.batters) {
+      const endBall = prevBall + bat.balls;
+      if (bat.out && wi < checkpoints.length) {
+        const cp = checkpoints[wi];
+        const [co, cb = 0] = cp.over.split('.').map(Number);
+        const cpBall = (co || 0) * 6 + (cb || 0);
+        const delta = (cp.score - prevScore) - bat.runs;
+        if (delta !== 0 && cpBall === endBall) {
+          let candOver = -1;
+          for (let oi = 0; oi < totalOvers; oi++) {
+            const startPos = oi * 6;
+            if (startPos >= prevBall && startPos < endBall) {
+              candOver = oi;
+              break;
+            }
+          }
+          if (candOver < 0) {
+            candOver = Math.max(0, Math.min(totalOvers - 1, Math.floor(prevBall / 6)));
+          }
+          jumps.push({ prev: prevBall, end: endBall, overIndex: candOver, runs: delta });
+        }
+        prevScore = cp.score;
+        prevBall = cpBall;
+        wi++;
+      } else {
+        prevScore += bat.runs;
+        prevBall = endBall;
+      }
+    }
+  }
+
+  const usedJumps = new Set<number>();
+  for (const pen of penalties) {
+    if (pen.runs === 0) continue;
+    const jIdx = jumps.findIndex((j, idx) => !usedJumps.has(idx) && j.runs === pen.runs);
+    let chosenPos: number;
+    if (pen.overIndex !== undefined && pen.overIndex >= 0 && pen.overIndex < totalOvers) {
+      const explicitPos = pen.overIndex * 6;
+      if (jIdx >= 0) {
+        const j = jumps[jIdx];
+        usedJumps.add(jIdx);
+        // Use explicit over start if it falls cleanly inside the FOW jump window; else use the FOW-consistent over start
+        chosenPos = explicitPos >= j.prev && explicitPos < j.end ? explicitPos : j.overIndex * 6;
+      } else {
+        chosenPos = explicitPos;
+      }
+    } else if (jIdx >= 0) {
+      usedJumps.add(jIdx);
+      chosenPos = jumps[jIdx].overIndex * 6;
+    } else {
+      chosenPos = Math.min(totalOvers - 1, 1) * 6;
+    }
+    addPenAt(chosenPos, pen);
+  }
+  return penaltyAtPos;
+}
+
 function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false, enforceHatTrick = true, enforceChaseFinish = true): Draft[] | null {
   const [o,b] = inn.overs.split('.').map(Number), length=o*6+b;
   if (!length || inn.batters.reduce((n,x)=>n+x.balls,0)!==length) return null;
@@ -142,7 +359,8 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
   // Do not assign it a fictitious order unless an explicit schedule is provided.
   if (!relaxed && figures.length && !fullFigures && inn.bowlers?.length !== Math.ceil(length/6)) return null;
   const inningsIndex = match.innings.indexOf(inn);
-  const target = inningsIndex === 1 && match.innings[0] ? match.innings[0].total + 1 : null;
+  const ltInfo = inningsIndex >= 0 ? inningsLeadTrail(match, inningsIndex) : null;
+  const target = ltInfo?.isChase ? ltInfo.target : null;
   const isWinningChase = target !== null && inn.total >= target;
   const finalOverIndex = Math.floor((length - 1) / 6);
   const modes=Array.from({length:Math.ceil(length/6)},(_,i)=>powerplayAt(match,i,inningsIndex));
@@ -178,24 +396,8 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
     }
   }
 
-  // Map penalty adjustments to specific end-of-over positions so FOW checkpoints reconcile cleanly
-  const totalOversCount = Math.ceil(length / 6);
-  const penaltyAtPos = new Map<number, ReplayPenalty[]>();
-  const addPenAt = (posIdx: number, pen: ReplayPenalty) => {
-    const clamped = Math.max(0, Math.min(length - 1, posIdx));
-    const arr = penaltyAtPos.get(clamped) ?? [];
-    arr.push(pen);
-    penaltyAtPos.set(clamped, arr);
-  };
-  for (const pen of penalties) {
-    if (pen.overIndex !== undefined && pen.overIndex >= 0 && pen.overIndex < totalOversCount) {
-      addPenAt(Math.min(length - 1, (pen.overIndex + 1) * 6 - 1), pen);
-    } else if (pen.runs !== 0) {
-      // Unlocated penalty (e.g. "Extras (penalty): 5"): place at end of Over 2 (or last over if shorter)
-      const fallbackOver = Math.min(totalOversCount - 1, 1);
-      addPenAt(Math.min(length - 1, (fallbackOver + 1) * 6 - 1), pen);
-    }
-  }
+  // Place penalties BEFORE the 1st legal delivery of their over (non-legal, never counted as a ball)
+  const penaltyAtPos = resolveStartOfOverPenalties(inn, length, checkpoints);
   const hasNegativePenalty = penalties.some(p => p.runs < 0);
   const maxAllowedScore = inn.total + (hasNegativePenalty ? penalties.reduce((s, p) => s + (p.runs < 0 ? -p.runs : 0), 0) : 0);
 
@@ -216,7 +418,7 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
         ? ((pos % 6 === 0 || pos % 6 === 1 || pos % 6 === 3) ? [0, 1, 2, 3, 4, 6] : [4, 3, 2, 1, 6, 0])
         : [6, 4, 3, 2, 1, 0];
     for(const n of candidates) {
-      const r=credited(raw+n)-credited(raw), nr=br+r,nf=f+(n===4?1:0),ns=s+(n===6?1:0),nw=wk+(slot.wicket?1:0), no=ow+(slot.wicket?1:0), total=score+r+penDelta, nb=boundaries+(n===4||n===6?1:0);
+      const r=credited(raw+n)-credited(raw), nr=br+r,nf=f+(n===4?1:0),ns=s+(n===6?1:0),nw=wk+(slot.wicket?1:0), no=ow+(slot.wicket?1:0), preScore=Math.max(0,score+penDelta), total=preScore+r, nb=boundaries+(n===4||n===6?1:0);
       if(nr>batter.runs||nf>batter.fours||ns>batter.sixes||total>maxAllowedScore||total<0||(mode==='bowl-pp'&&nb>3))continue;
       if(enforceChaseFinish && isWinningChase && target !== null && pos < length - 1 && total >= target && !hasNegativePenalty)continue;
       if(slot.last&&(nr!==batter.runs||nf!==batter.fours||ns!==batter.sixes))continue;
@@ -253,7 +455,6 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
   if (penaltyAtPos.size > 0) {
     const withPenalties: Draft[] = [];
     path.forEach((d, pos) => {
-      withPenalties.push(d);
       const pens = penaltyAtPos.get(pos);
       if (pens) {
         for (const p of pens) {
@@ -269,6 +470,7 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
           });
         }
       }
+      withPenalties.push(d);
     });
     return withPenalties;
   }
@@ -293,9 +495,322 @@ function expandCombinedOvers(inn: ReplayInnings): string[] | null {
   return schedule;
 }
 
+
+function sameMaidenName(a: string, b: string): boolean {
+  const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const na = norm(a), nb = norm(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  const ta = na.split(' ').filter(Boolean), tb = nb.split(' ').filter(Boolean);
+  if (ta.length >= 2 && tb.length >= 2) {
+    const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+    return short.every(t => long.includes(t));
+  }
+  return false;
+}
+
+function solveTestInnings(inn: ReplayInnings): Draft[] | null {
+  const [ovWhole, ovBalls] = inn.overs.split('.').map(Number);
+  const length = (ovWhole || 0) * 6 + (ovBalls || 0);
+  if (!length || inn.batters.reduce((n, x) => n + x.balls, 0) !== length) return null;
+  const checkpoints = inn.fallOfWickets ?? [];
+  const penalties = inn.penalties ?? [];
+  const netExtras = inn.extras ?? penalties.reduce((s, p) => s + p.runs, 0);
+  if (inn.batters.filter(x => x.out === true).length !== inn.wickets) return null;
+  if (inn.batters.reduce((n, x) => n + x.runs, 0) + netExtras !== inn.total) return null;
+
+  const totalOvers = Math.ceil(length / 6);
+  const penaltyAtPos = resolveStartOfOverPenalties(inn, length, checkpoints);
+
+  const slotMeta: { batterIndex: number; isOut: boolean }[] = [];
+  for (let bi = 0; bi < inn.batters.length; bi++) {
+    const bat = inn.batters[bi];
+    for (let j = 0; j < bat.balls; j++) {
+      slotMeta.push({ batterIndex: bi, isOut: j === bat.balls - 1 && bat.out === true });
+    }
+  }
+  const overWkts = Array.from({ length: totalOvers }, (_, oi) =>
+    slotMeta.slice(oi * 6, Math.min(length, (oi + 1) * 6)).filter(s => s.isOut).length,
+  );
+
+  const overMin: number[] = [];
+  const overMax: number[] = [];
+  for (let oi = 0; oi < totalOvers; oi++) {
+    const start = oi * 6, end = Math.min(length, (oi + 1) * 6);
+    const counts = new Map<number, { total: number; wkts: number }>();
+    for (let k = start; k < end; k++) {
+      const s = slotMeta[k];
+      const cur = counts.get(s.batterIndex) ?? { total: 0, wkts: 0 };
+      cur.total++;
+      if (s.isOut) cur.wkts++;
+      counts.set(s.batterIndex, cur);
+    }
+    let lo = 0, hi = 0;
+    for (const [bi, c] of counts) {
+      const b = inn.batters[bi];
+      const nwTot = b.balls - (b.out ? 1 : 0);
+      const nwOv = c.total - c.wkts;
+      const nwOut = nwTot - nwOv;
+      const scTot = b.dots !== undefined ? Math.max(0, nwTot - b.dots) : nwTot;
+      const calcMax = (nBalls: number) => {
+        const use = Math.min(nBalls, scTot);
+        const t6 = Math.min(b.sixes, use);
+        const t4 = Math.min(b.fours, use - t6);
+        const tO = Math.max(0, use - t6 - t4);
+        return Math.min(b.runs, t6 * 6 + t4 * 4 + tO * 3);
+      };
+      lo += Math.max(0, b.runs - calcMax(nwOut));
+      hi += calcMax(nwOv);
+    }
+    overMin.push(lo);
+    overMax.push(hi);
+  }
+
+  const figs = inn.bowlingFigures ?? [];
+  const overBowlers: string[] = new Array(totalOvers).fill('Bowler (unverified)');
+  const bowlerTargets = figs.map(f => {
+    const [fo, fb = 0] = String(f.overs || '0').split('.').map(Number);
+    const mEntry = (inn.maidens ?? []).find(m => sameMaidenName(m.name, f.name));
+    return {
+      name: f.name,
+      overs: Math.max(0, (fo || 0) + ((fb || 0) > 0 ? 1 : 0)),
+      balls: (fo || 0) * 6 + (fb || 0),
+      runs: f.runs,
+      wickets: f.wickets,
+      maidens: mEntry?.count ?? 0,
+    };
+  });
+  const totalFigOvers = bowlerTargets.reduce((s, f) => s + f.overs, 0);
+  const canAssignExact = bowlerTargets.length > 0 && totalFigOvers === totalOvers && bowlerTargets.every(f => f.balls % 6 === 0 || f.overs === 1);
+  let assignedIdx: number[] | null = null;
+  if (canAssignExact) {
+    const remOv = bowlerTargets.map(f => f.overs);
+    const remWk = bowlerTargets.map(f => f.wickets);
+    const remRn = bowlerTargets.map(f => f.runs);
+    const remMd = bowlerTargets.map(f => f.maidens);
+    const assign = new Array<number>(totalOvers).fill(-1);
+    const order = Array.from({ length: totalOvers }, (_, i) => i).sort(
+      (a, b) => overWkts[b] - overWkts[a] || (overMax[a] - overMin[a]) - (overMax[b] - overMin[b]),
+    );
+    let steps = 0;
+    const dfs = (k: number, strictMaiden: boolean): boolean => {
+      if (++steps > 120000) return false;
+      if (k === totalOvers) return remOv.every(x => x === 0) && remWk.every(x => x === 0);
+      const oi = order[k];
+      const w = overWkts[oi];
+      const prevB = oi > 0 ? assign[oi - 1] : -1;
+      const nextB = oi < totalOvers - 1 ? assign[oi + 1] : -1;
+      const lo = overMin[oi], hi = overMax[oi];
+      const cands: { score: number; bi: number }[] = [];
+      for (let bi = 0; bi < bowlerTargets.length; bi++) {
+        if (remOv[bi] <= 0 || bi === prevB || bi === nextB) continue;
+        if (w > remWk[bi]) continue;
+        if (remOv[bi] === 1 && remWk[bi] !== w) continue;
+        if (remOv[bi] === 1 && (remRn[bi] < lo || remRn[bi] > hi)) continue;
+        if (lo > remRn[bi]) continue;
+        if (strictMaiden && remOv[bi] === 1 && remMd[bi] > 0 && lo > 0) continue;
+        let sc = 0;
+        if (remOv[bi] === 1 && remRn[bi] >= lo && remRn[bi] <= hi) sc += 10;
+        if (remMd[bi] > 0 && lo === 0) sc += 8;
+        if (w > 0 && remWk[bi] > 0) sc += 5;
+        sc -= Math.abs(remRn[bi] / remOv[bi] - (lo + hi) / 2) * 0.12;
+        cands.push({ score: sc, bi });
+      }
+      cands.sort((a, b) => b.score - a.score);
+      for (const { bi } of cands) {
+        remOv[bi]--;
+        remWk[bi] -= w;
+        assign[oi] = bi;
+        const usedMd = remMd[bi] > 0 && lo === 0 ? 1 : 0;
+        remMd[bi] -= usedMd;
+        if (dfs(k + 1, strictMaiden)) return true;
+        remMd[bi] += usedMd;
+        assign[oi] = -1;
+        remWk[bi] += w;
+        remOv[bi]++;
+      }
+      return false;
+    };
+    if (dfs(0, true) || ((steps = 0), dfs(0, false))) assignedIdx = assign;
+  }
+  if (assignedIdx) {
+    for (let oi = 0; oi < totalOvers; oi++) overBowlers[oi] = bowlerTargets[assignedIdx[oi]].name;
+  } else if (bowlerTargets.length > 0) {
+    const rem = bowlerTargets.map(f => f.overs);
+    let prev = -1;
+    for (let oi = 0; oi < totalOvers; oi++) {
+      let pick = -1;
+      for (let bi = 0; bi < bowlerTargets.length; bi++) {
+        if (rem[bi] <= 0 || bi === prev) continue;
+        if (pick < 0 || rem[bi] > rem[pick]) pick = bi;
+      }
+      if (pick < 0) pick = rem.findIndex(r => r > 0);
+      if (pick >= 0) { overBowlers[oi] = bowlerTargets[pick].name; rem[pick]--; prev = pick; }
+    }
+  }
+
+  const maidenOvers = new Set<number>();
+  if (assignedIdx) {
+    const usedMd = new Set<number>();
+    const mdCandidates = Array.from({ length: totalOvers }, (_, oi) => oi).sort((a, b) => overMax[a] - overMax[b]);
+    for (const oi of mdCandidates) {
+      const bi = assignedIdx[oi];
+      if (overMin[oi] === 0 && bowlerTargets[bi].maidens > 0 && !usedMd.has(bi)) {
+        maidenOvers.add(oi);
+        usedMd.add(bi);
+      }
+    }
+  }
+
+  const ballRuns = new Array<number>(length).fill(0);
+  let cursor = 0;
+  for (let bi = 0; bi < inn.batters.length; bi++) {
+    const b = inn.batters[bi];
+    const start = cursor;
+    const nwCount = b.balls - (b.out ? 1 : 0);
+    cursor += b.balls;
+    if (nwCount <= 0) continue;
+    const f4 = b.fours, s6 = b.sixes;
+    const remRuns = b.runs - 4 * f4 - 6 * s6;
+    if (remRuns < 0) return null;
+
+    let dots = b.dots;
+    if (dots === undefined) {
+      const minScoring = f4 + s6 + Math.ceil(remRuns / 3);
+      dots = Math.max(0, nwCount - minScoring);
+    }
+    const singlesCount = nwCount - dots - f4 - s6;
+    if (singlesCount < 0 || remRuns < singlesCount || remRuns > singlesCount * 3) {
+      if (b.dots !== undefined) return null;
+      const minScoring = f4 + s6 + Math.ceil(remRuns / 3);
+      dots = Math.max(0, nwCount - minScoring);
+    }
+    const scBalls = Math.max(0, nwCount - (dots ?? 0) - f4 - s6);
+    const nonBd: number[] = [];
+    if (scBalls > 0) {
+      let extra = remRuns - scBalls;
+      if (extra < 0 || extra > scBalls * 2) return null;
+      for (let k = 0; k < scBalls; k++) {
+        const add = Math.min(2, extra);
+        nonBd.push(1 + add);
+        extra -= add;
+      }
+    } else if (remRuns !== 0) {
+      return null;
+    }
+
+    const shots = [...Array(s6).fill(6), ...Array(f4).fill(4), ...nonBd];
+    const mixedShots: number[] = [];
+    const copy = [...shots];
+    let pickFront = true;
+    while (copy.length) {
+      mixedShots.push(pickFront ? copy.shift()! : copy.pop()!);
+      pickFront = !pickFront;
+    }
+
+    const freeSlots: number[] = [];
+    const maidenSlots: number[] = [];
+    for (let k = 0; k < nwCount; k++) {
+      const p = start + k;
+      if (maidenOvers.has(Math.floor(p / 6))) maidenSlots.push(p);
+      else freeSlots.push(p);
+    }
+    const targetSlots = freeSlots.length >= mixedShots.length ? freeSlots : [...freeSlots, ...maidenSlots];
+    const step = targetSlots.length / Math.max(1, mixedShots.length);
+    for (let s = 0; s < mixedShots.length; s++) {
+      const idx = Math.min(targetSlots.length - 1, Math.floor(s * step + step * 0.45));
+      let chosen = idx;
+      if (ballRuns[targetSlots[chosen]] !== 0) {
+        chosen = targetSlots.findIndex(ts => ballRuns[ts] === 0);
+      }
+      if (chosen >= 0) ballRuns[targetSlots[chosen]] = mixedShots[s];
+    }
+  }
+
+  if (assignedIdx) {
+    const bowlerSum = new Array<number>(bowlerTargets.length).fill(0);
+    for (let k = 0; k < length; k++) bowlerSum[assignedIdx[Math.floor(k / 6)]] += ballRuns[k];
+    const ranges: { start: number; nwEnd: number }[] = [];
+    let c = 0;
+    for (const b of inn.batters) { ranges.push({ start: c, nwEnd: c + b.balls - (b.out ? 1 : 0) }); c += b.balls; }
+    for (let iter = 0; iter < 600; iter++) {
+      let maxDiff = 0;
+      let improved = false;
+      for (const rg of ranges) {
+        for (let a = rg.start; a < rg.nwEnd; a++) {
+          const oa = Math.floor(a / 6), ba = assignedIdx[oa];
+          const da = bowlerSum[ba] - bowlerTargets[ba].runs;
+          if (Math.abs(da) > maxDiff) maxDiff = Math.abs(da);
+          if (da <= 0) continue;
+          for (let b = rg.start; b < rg.nwEnd; b++) {
+            if (a === b) continue;
+            const ob = Math.floor(b / 6), bb = assignedIdx[ob];
+            if (ba === bb) continue;
+            const db = bowlerSum[bb] - bowlerTargets[bb].runs;
+            if (db >= 0) continue;
+            const va = ballRuns[a], vb = ballRuns[b];
+            const delta = va - vb;
+            if (delta <= 0) continue;
+            const before = Math.abs(da) + Math.abs(db);
+            const after = Math.abs(da - delta) + Math.abs(db + delta);
+            if (after < before) {
+              ballRuns[a] = vb; ballRuns[b] = va;
+              bowlerSum[ba] -= delta; bowlerSum[bb] += delta;
+              improved = true;
+              break;
+            }
+          }
+          if (improved) break;
+        }
+        if (improved) break;
+      }
+      if (!improved || maxDiff === 0) break;
+    }
+  }
+
+  const out: Draft[] = [];
+  for (let pos = 0; pos < length; pos++) {
+    const sm = slotMeta[pos];
+    const oi = Math.floor(pos / 6);
+    const bat = inn.batters[sm.batterIndex];
+    const r = sm.isOut ? 0 : ballRuns[pos];
+    const pens = penaltyAtPos.get(pos);
+    if (pens) {
+      for (const pen of pens) {
+        out.push({
+          batter: bat.name,
+          batterIndex: sm.batterIndex,
+          runs: 0,
+          creditedRuns: 0,
+          extras: pen.runs,
+          extraType: pen.runs > 0 ? 'wide' : 'bye',
+          penaltyEvent: true,
+          bowler: overBowlers[oi],
+        });
+      }
+    }
+    out.push({
+      batter: bat.name,
+      batterIndex: sm.batterIndex,
+      runs: r,
+      creditedRuns: r,
+      wicket: sm.isOut,
+      bowler: overBowlers[oi],
+    });
+  }
+  return out;
+}
+
 export function buildReplayBalls(match: ReplayMatch): ReplayBall[] {
+  const isTest = isTestMatch(match);
   const reconstructed = match.innings.map(inn => {
     if (inn.deliveries?.length) return null;
+    const [o, b = 0] = inn.overs.split('.').map(Number);
+    const totalBalls = (o || 0) * 6 + (b || 0);
+    if (isTest && (totalBalls > 48 || inn.batters.some(bt => bt.dots !== undefined))) {
+      const solvedTest = solveTestInnings(inn);
+      if (solvedTest) return solvedTest;
+    }
     const direct =
       solveFclInnings(inn, match, false, true, true) ??
       solveFclInnings(inn, match, false, false, true) ??
@@ -339,7 +854,7 @@ export function buildReplayBalls(match: ReplayMatch): ReplayBall[] {
       const overIndex = Math.floor(legalCount / 6);
       const ballInOver = (legalCount % 6) + 1;
       const teamRuns = (delivery.creditedRuns ?? delivery.runs) + extras;
-      score += teamRuns;
+      score = Math.max(0, score + teamRuns);
       if (delivery.wicket) wickets++;
       if (legal) legalCount++;
 
@@ -409,7 +924,7 @@ export type LiveOver = {
 };
 export type LiveFow = { wicketNo: number; score: number; batter: string; over: string };
 export type LiveState = {
-  inningsIndex: 0 | 1;
+  inningsIndex: number;
   team: string;
   score: number;
   wickets: number;
@@ -421,6 +936,10 @@ export type LiveState = {
   need: number | null;
   ballsLeft: number | null;
   rrr: number | null;
+  leadTrail?: { team: string; diff: number; text: string; target: number | null; isChase: boolean } | null;
+  isTest?: boolean;
+  dayNumber?: number;
+  overInDay?: number;
   batters: LiveBatter[];
   bowlers: LiveBowler[];
   overList: LiveOver[];
@@ -439,7 +958,8 @@ export function oversLimit(match: ReplayMatch): number {
     const [w, b] = o.split('.').map(Number);
     return (w || 0) + ((b || 0) > 0 ? 1 : 0);
   };
-  return Math.max(parse(match.innings[0].overs), parse(match.innings[1].overs), 1);
+  if (isTestMatch(match)) return Math.max(match.oversPerDay || 20, ...match.innings.map(i => parse(i.overs)), 1);
+  return Math.max(...match.innings.map(i => parse(i.overs)), 1);
 }
 
 export const oversString = (legalBalls: number) => `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
@@ -448,11 +968,17 @@ export function computeReplayState(
   match: ReplayMatch,
   balls: ReplayBall[],
   position: number,
-  forceInnings?: 0 | 1,
+  forceInnings?: number,
 ): LiveState {
-  const firstLength = balls.reduce((n, b) => n + (b.inningsIndex === 0 ? 1 : 0), 0);
-  const idx: 0 | 1 = forceInnings ?? (position > firstLength ? 1 : 0);
-  const inn = match.innings[idx];
+  const innCount = Math.max(1, match.innings.length);
+  const safeForce = forceInnings !== undefined ? Math.max(0, Math.min(innCount - 1, forceInnings)) : undefined;
+  let derivedIdx = 0;
+  if (safeForce === undefined && balls.length > 0 && position > 0) {
+    const clampedPos = Math.min(position, balls.length);
+    derivedIdx = Math.max(0, Math.min(innCount - 1, balls[clampedPos - 1].inningsIndex));
+  }
+  const idx = safeForce ?? derivedIdx;
+  const inn = match.innings[idx] ?? match.innings[0];
   const pos = Math.max(0, Math.min(position, balls.length));
   const played = balls.slice(0, pos).filter(b => b.inningsIndex === idx);
   const next = balls.slice(pos).find(b => b.inningsIndex === idx);
@@ -546,10 +1072,23 @@ export function computeReplayState(
   }
   const score = finished ? inn.total : current?.score ?? 0;
   const legalBalls = finished ? inn.overs.split('.').map(Number).reduce((a,b)=>a*6+b) : current?.legalBalls ?? 0;
-  const chasing = idx === 1;
-  const target = chasing ? match.innings[0].total + 1 : null;
-  const ballsLeft = chasing ? Math.max(0, oversLimit(match) * 6 - legalBalls) : null;
+  const testMode = isTestMatch(match);
+  const lt = inningsLeadTrail(match, idx, score);
+  const chasing = lt.isChase;
+  const target = lt.target;
+  const opd = match.oversPerDay && match.oversPerDay >= 15 ? match.oversPerDay : 20;
+  const maxTestBalls = (match.maxDays || 5) * opd * 6;
+  const priorBalls = match.innings.slice(0, idx).reduce((sum, prevInn) => {
+    const [po, pb = 0] = prevInn.overs.split('.').map(Number);
+    return sum + (po || 0) * 6 + (pb || 0);
+  }, 0);
+  const ballsLeft = chasing
+    ? Math.max(0, testMode ? maxTestBalls - priorBalls - legalBalls : oversLimit(match) * 6 - legalBalls)
+    : null;
   const need = target !== null ? Math.max(0, target - score) : null;
+  const totalElapsedOvers = Math.floor((priorBalls + legalBalls) / 6);
+  const dayNumber = testMode ? Math.min(match.maxDays || 5, Math.floor(totalElapsedOvers / opd) + 1) : undefined;
+  const overInDay = testMode ? (totalElapsedOvers % opd) : undefined;
 
   return {
     inningsIndex: idx,
@@ -564,6 +1103,10 @@ export function computeReplayState(
     need,
     ballsLeft,
     rrr: need !== null && ballsLeft ? (need / ballsLeft) * 6 : null,
+    leadTrail: lt,
+    isTest: testMode,
+    dayNumber,
+    overInDay,
     batters,
     bowlers: displayBowlers,
     overList,

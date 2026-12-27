@@ -25,7 +25,7 @@ function extractMatchNumber(match: DiagnosticMatch): string {
 function hasScorecardContent(match: DiagnosticMatch): boolean {
   const s = (match.summary || '').trim();
   if (!s) return false;
-  return /\b(?:1st|first|2nd|second)\s*innings\b|\bbatter\b|\bbatsman\b|\bbowler\b|\bfall of wickets\b|\btotal\s*[:\-–]?\s*\d+\s*\//i.test(s);
+  return /\b(?:1st|first|2nd|second|3rd|third|4th|fourth)\s*innings\b|\bday\s*\d+\s*stumps\b|\bofficial\s*test\b|\bbatter\b|\bbatsman\b|\bbowler\b|\bfall of wickets\b|\btotal\s*[:\-–]?\s*\d+\s*\//i.test(s);
 }
 
 type HighlightIssue = {
@@ -49,6 +49,8 @@ function inspectHighlights(match: DiagnosticMatch): { errors: string[]; isNoSumm
     const heading = line.replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().replace(/\s+/g, ' ');
     if (/^(?:1ST|FIRST|INNINGS 1)\s*(?:INNINGS)?$/i.test(heading)) return '1ST INNINGS';
     if (/^(?:2ND|SECOND|INNINGS 2)\s*(?:INNINGS)?$/i.test(heading)) return '2ND INNINGS';
+    if (/^(?:3RD|THIRD|INNINGS 3)\s*(?:INNINGS)?$/i.test(heading)) return '3RD INNINGS';
+    if (/^(?:4TH|FOURTH|INNINGS 4)\s*(?:INNINGS)?$/i.test(heading)) return '4TH INNINGS';
     if (/^MATCH (?:INFO|SUMMARY|INFORMATION)$/i.test(heading)) return 'MATCH INFO';
     if (/^(?:TEAM )?SQUADS?$/i.test(heading)) return 'SQUAD';
     return line;
@@ -62,7 +64,7 @@ function inspectHighlights(match: DiagnosticMatch): { errors: string[]; isNoSumm
 
   if (!replay) {
     return {
-      errors: ['Highlights unavailable: summary could not be parsed as a supported two-innings scorecard.'],
+      errors: ['Highlights unavailable: summary could not be parsed as a supported scorecard (2-innings limited overs or 1–4 innings Test).'],
       isNoSummary: !hasScorecardContent(match),
     };
   }
@@ -78,12 +80,13 @@ function inspectHighlights(match: DiagnosticMatch): { errors: string[]; isNoSumm
   };
 
   replay.innings.forEach((inn, i) => {
-    const prefix = `${i + 1}${i === 0 ? 'st' : 'nd'} innings — ${inn.team}: `;
+    const ord = ['1st', '2nd', '3rd', '4th'][i] ?? `${i + 1}th`;
+    const prefix = `${ord} innings — ${inn.team}: `;
     const figures = inn.bowlingFigures ?? [];
     const length = legalCount(inn.overs);
     if (!figures.length) errors.add(prefix + 'Bowling figures not recorded.');
     if (figures.some(f => !Number.isFinite(legalCount(f.overs)))) errors.add(prefix + 'Invalid bowling overs.');
-    if (figures.some(f => legalCount(f.overs) > 6)) errors.add(prefix + 'Combined bowling figures: over-by-over bowling order is not recorded.');
+    if (!replay.isTest && figures.some(f => legalCount(f.overs) > 6)) errors.add(prefix + 'Combined bowling figures: over-by-over bowling order is not recorded.');
     if (inn.wickets && !inn.fallOfWickets?.length) errors.add(prefix + 'Fall of wickets not recorded.');
     if (!balls.length) return;
 
@@ -109,7 +112,7 @@ function inspectHighlights(match: DiagnosticMatch): { errors: string[]; isNoSumm
       const equal = (a: Totals | undefined, b: Totals) => !!a && a.runs === b.runs && a.wickets === b.wickets && a.balls === b.balls;
       figures.forEach(f => add(recorded, f.name, f.runs, f.wickets, legalCount(f.overs)));
       nonPenaltyDeliveries.forEach(b => add(actual, b.bowler, b.teamRuns, b.wicket ? 1 : 0, b.legal ? 1 : 0));
-      for (const [name, expected] of recorded) if (!equal(actual.get(name), expected)) errors.add(prefix + `Replay bowling figures differ for ${name}.`);
+      if (!replay.isTest) { for (const [name, expected] of recorded) if (!equal(actual.get(name), expected)) errors.add(prefix + `Replay bowling figures differ for ${name}.`); }
       for (const name of actual.keys()) if (!recorded.has(name)) errors.add(prefix + `Replay bowler not in recorded figures: ${name}.`);
       if (figures.length === Math.ceil(length / 6) && figures.every((f, index) => legalCount(f.overs) === Math.min(6, length - index * 6))) {
         figures.forEach((f, index) => {

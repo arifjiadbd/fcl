@@ -659,6 +659,8 @@ function getReplay(match: MatchItem): ReplayMatch | null {
     const heading = line.replace(/[^\p{L}\p{N}\s]/gu, " ").trim().replace(/\s+/g, " ");
     if (/^(?:1ST|FIRST|INNINGS 1)\s*(?:INNINGS)?$/i.test(heading)) return "1ST INNINGS";
     if (/^(?:2ND|SECOND|INNINGS 2)\s*(?:INNINGS)?$/i.test(heading)) return "2ND INNINGS";
+    if (/^(?:3RD|THIRD|INNINGS 3)\s*(?:INNINGS)?$/i.test(heading)) return "3RD INNINGS";
+    if (/^(?:4TH|FOURTH|INNINGS 4)\s*(?:INNINGS)?$/i.test(heading)) return "4TH INNINGS";
     if (/^MATCH (?:INFO|SUMMARY|INFORMATION)$/i.test(heading)) return "MATCH INFO";
     if (/^(?:TEAM )?SQUADS?$/i.test(heading)) return "SQUAD";
     return line;
@@ -998,7 +1000,7 @@ function buildMatchSearchRecord(match: MatchItem): MatchSearchRecord {
     playerLines.push({ raw: cleaned, tokens });
   };
 
-  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*\(\s*(\d{1,2}\.\d)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
+  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*(?:d|dec(?:lared)?)?\s*\(\s*(\d{1,3}(?:\.\d)?)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
   const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*\d*\s*\)\s+\d{1,2}\s+\d{1,2}\s*$/;
   const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+\d{1,3}\s+\d{1,2}(?:\s*\([^)]*\))*\s*[^\p{L}\p{N}]*$/u;
 
@@ -1226,6 +1228,7 @@ interface MatchNumberInfo {
   label: string;
   order: number;
   knockout: boolean;
+  isDay?: boolean;
 }
 
 const BN_DIGITS: Record<string, string> = {
@@ -1276,10 +1279,23 @@ function matchNumberInfoOf(match: MatchItem): MatchNumberInfo | null {
         return { label: `MATCH ${num}`, order: num, knockout: false };
       }
     }
+
+    // 3. Test Match Day badge: "DAY 1 STUMPS", "Day 1 Start Time", "Day-1", "Day 1 ·", "দিন ১"
+    const dm =
+      src.match(/(?:^|\n|\s)day\s*[-–:]?\s*0*([1-9])\s*(?:stumps|start\s*time|[·•:\-–]|$|\))/im) ||
+      src.match(/\bday\s*-\s*0*([1-9])\b/i) ||
+      src.match(/(?:\bday|দিন)\s*[-–:]?\s*0*([1-9])\b/i);
+    if (dm && (/\btest\b/i.test(match.format || "") || /\btest\b/i.test(match.category || "") || /\btest\b/i.test(src) || /\bstumps\b/i.test(src))) {
+      const dayNum = Number(dm[1]);
+      if (dayNum >= 1 && dayNum <= 9) {
+        return { label: `DAY-${dayNum}`, order: dayNum, knockout: false, isDay: true };
+      }
+    }
     return null;
   };
 
-  return parseFrom(headText, false) || parseFrom(titleText, true);
+  const fullSummaryTail = toAsciiDigits((match.summary || "").slice(-400));
+  return parseFrom(headText, false) || parseFrom(titleText, true) || parseFrom(fullSummaryTail, false);
 }
 
 function cleanCardTitleOf(match: MatchItem, hasMatchNo: boolean): string {
@@ -1324,7 +1340,7 @@ function teamTotalsOf(match: MatchItem): number[] {
   for (const raw of lines) {
     const line = raw.replace(/\*\*/g, "").replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, "").trim();
     const m = line.match(scorePattern);
-    if (m && !/^total\b/i.test(m[1])) {
+    if (m && !/^(?:total|opening|stumps|day\s*\d+)\b/i.test(m[1].trim())) {
       const val = Number(m[2]);
       if (Number.isFinite(val)) totals.push(val);
     }
@@ -1366,13 +1382,13 @@ function shortTeamLabel(name: string): string {
 }
 
 function teamScoresOf(match: MatchItem): TeamScoreSummary[] {
-  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*\(\s*(\d{1,2}\.\d)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
+  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*(?:d|dec(?:lared)?)?\s*\(\s*(\d{1,3}(?:\.\d)?)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
   const order: string[] = [];
   const map = new Map<string, { team: string; innings: { total: number; wickets: number; overs: string }[] }>();
 
   const addInnings = (teamRaw: string, total: number, wickets: number, overs: string) => {
     const team = teamRaw.replace(/^[^\p{L}\p{N}]+/u, "").replace(/\s+/g, " ").trim();
-    if (!team || /^total\b/i.test(team)) return;
+    if (!team || /^(?:total|opening|stumps|day\s*\d+)\b/i.test(team)) return;
     const key = team.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
     if (!key) return;
     if (!map.has(key)) {
@@ -1475,7 +1491,7 @@ function analyzeMatchPerformance(match: MatchItem, resolveNick: NickResolverFn):
   >();
   let totalDucks = 0;
 
-  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*\(\s*(\d{1,2}\.\d)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
+  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*(?:d|dec(?:lared)?)?\s*\(\s*(\d{1,3}(?:\.\d)?)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
   const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*(\d*)\s*\)\s+(\d{1,2})\s+(\d{1,2})\s*$/;
   const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+(\d{1,3})\s+(\d{1,2})((?:\s*\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
 
@@ -2060,8 +2076,9 @@ function MatchCard({
           <div className="flex items-center justify-between gap-2">
             <div className="mx-focus-strip flex min-w-0 flex-wrap items-center gap-1.5">
               {matchNo && (
-                <span className={`mx-focus-mno${matchNo.knockout ? " is-knockout" : ""}`}>
-                  {matchNo.knockout ? "🏆" : "#"} {matchNo.label}
+                <span className={`mx-focus-mno${matchNo.knockout ? " is-knockout" : matchNo.isDay ? " is-day" : ""}`}>
+                  {matchNo.knockout ? "🏆 " : matchNo.isDay ? "📅 " : "# "}
+                  {matchNo.label}
                 </span>
               )}
               {focusFormat && fmtTone && (
@@ -2173,6 +2190,13 @@ function MatchModal({
   onOpenEventHub?: (group: EventGroup) => void;
 }) {
   const style = getCategoryStyle(match.category);
+  const home = isHomePost(match);
+  const matchNo = useMemo(() => matchNumberInfoOf(match), [match]);
+  const rawFormat = formatKeyOf(match);
+  const focusFormat = !home && rawFormat && rawFormat !== "Not recorded" ? rawFormat : "";
+  const fmtTone = focusFormat ? formatToneOf(focusFormat) : null;
+  const cleanTitle = cleanCardTitleOf(match, !!matchNo);
+  const vsParts = cleanTitle.match(/^(.+?)\s+vs\.?\s+(.+)$/i);
 
   // Parse only THIS match summary; never show a canned demo for other matches.
   const replay = useMemo(() => getReplay(match), [match]);
@@ -2303,23 +2327,30 @@ function MatchModal({
 
         <div className="match-modal-handle mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full sm:hidden" />
 
-        {/* Header */}
+        {/* Header — All Key Card Info (Date + Match Number / DAY-1 + Format + Category) */}
 
-        <div className="match-modal-header relative flex shrink-0 items-start justify-between gap-3 px-5 pb-4 pt-5 sm:px-8 sm:pb-5 sm:pt-7">
-          <div className="min-w-0">
-            <div className="mb-2">
+        <div className="match-modal-header relative flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-4 sm:px-7 sm:pb-3.5 sm:pt-5">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mx-modal-date-pill">
+                📅 {formatExcelDate(match.date)}
+              </span>
+
+              {matchNo && (
+                <span className={`mx-focus-mno${matchNo.knockout ? " is-knockout" : matchNo.isDay ? " is-day" : ""}`}>
+                  {matchNo.knockout ? "🏆 " : matchNo.isDay ? "📅 " : "# "}
+                  {matchNo.label}
+                </span>
+              )}
+
+              {focusFormat && fmtTone && (
+                <span className={`mx-focus-fmt mx-fmt-${fmtTone.tone}`}>
+                  {fmtTone.icon} {focusFormat}
+                </span>
+              )}
+
               <CatBadge category={match.category} />
             </div>
-
-            <p className="match-muted text-[11px] font-bold sm:text-xs">
-              📅 {formatExcelDate(match.date)}
-            </p>
-
-            {(match.month || match.year) && (
-              <p className="match-muted mt-1 text-[10px]">
-                {match.month} {match.year}
-              </p>
-            )}
           </div>
 
           {/* Header Buttons */}
@@ -2348,8 +2379,18 @@ function MatchModal({
           </div>
         </div>
 
-        <div className="shrink-0 px-5 pb-3 sm:px-8">
-          <h2 id="match-modal-title" className="match-heading text-xl font-black leading-tight sm:text-2xl">{match.title}</h2>
+        <div className="shrink-0 px-5 pb-3 sm:px-7">
+          <h2 id="match-modal-title" className="mx-modal-title match-heading text-xl font-black leading-tight sm:text-2xl">
+            {vsParts ? (
+              <>
+                <span>{vsParts[1].trim()}</span>
+                <span className="mx-vs-sep">vs</span>
+                <span>{vsParts[2].trim()}</span>
+              </>
+            ) : (
+              cleanTitle
+            )}
+          </h2>
           {eventGroup && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {onOpenEventHub && (
@@ -2373,7 +2414,7 @@ function MatchModal({
               )}
             </div>
           )}
-          <MatchMeta match={match} resolveNick={resolveNick} />
+          <MatchMeta match={match} resolveNick={resolveNick} formatShownInHeader={!!focusFormat} />
           {(match.link || replay || match.summary?.trim()) && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {match.link && <a href={match.link} target="_blank" rel="noopener noreferrer" className="match-action match-facebook-btn">↗ Facebook Post</a>}
             {replay && <button type="button" onClick={() => onOpenHighlights(replay)} className="match-action match-replay-action">▶ Match Highlights</button>}
@@ -5585,6 +5626,379 @@ export default function MatchesPage() {
         .mx-flood { filter: none; }
         .mx-card::before { filter: none; background: radial-gradient(circle, var(--accent), transparent 70%); }
         .mx-card, .mx-tile { contain: layout paint; }
+
+        /* ============================================================
+           V48 — FCL ARENA PRO DESIGN SYNC (MATCHES HOME PAGE v45/v46)
+        ============================================================ */
+        .match-root.match-dark {
+          --match-bg: #070c17;
+          --match-bg-alt: #091121;
+          --match-card: #0f1b33;
+          --match-card-alt: #0a1224;
+          --match-heading: #f8fafc;
+          --match-text: #b7c6df;
+          --match-muted: #8ea4c8;
+          --match-border: #1d2e50;
+          --match-blue: #60a5fa;
+          --match-primary: #f59e0b;
+          --match-input: #0a1224;
+          --match-summary-bg: #070d1c;
+          --match-modal-bg: #0b1326;
+          --mx-cut-sm: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+          --mx-cut-md: polygon(11px 0, calc(100% - 11px) 0, 100% 11px, 100% calc(100% - 11px), calc(100% - 11px) 100%, 11px 100%, 0 calc(100% - 11px), 0 11px);
+          --mx-cut-lg: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+          font-family: var(--font-body), var(--font-bengali), system-ui, sans-serif;
+        }
+        .match-root .mx-stage-img {
+          opacity: 0.86 !important;
+          background-position: center 42% !important;
+        }
+        .match-root .mx-stage-shade {
+          background:
+            radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.16), transparent 55%),
+            linear-gradient(180deg, rgba(7, 12, 23, 0.22) 0%, rgba(7, 12, 23, 0.46) 36%, rgba(7, 12, 23, 0.88) 78%, #070c17 100%) !important;
+        }
+        .match-root .mx-flood {
+          opacity: 0.55;
+        }
+        .match-root .mx-flood-l {
+          background: radial-gradient(circle, rgba(56, 189, 248, 0.34), rgba(29, 91, 214, 0.14) 42%, transparent 70%) !important;
+        }
+        .match-root .mx-flood-r {
+          background: radial-gradient(circle, rgba(251, 191, 36, 0.26), rgba(245, 158, 11, 0.10) 42%, transparent 70%) !important;
+        }
+        .mx-arena-kicker {
+          display: inline-flex;
+          align-items: center;
+          padding: 3px 10px;
+          clip-path: var(--mx-cut-sm);
+          background: rgba(245, 158, 11, 0.14);
+          border-left: 2.5px solid #f59e0b;
+          color: #fbbf24;
+          font-family: var(--font-arena), sans-serif;
+          font-size: 9.5px;
+          font-weight: 700;
+          letter-spacing: 0.18em;
+          text-transform: uppercase;
+        }
+        .mx-arena-h1,
+        .match-root h2,
+        .match-root h3,
+        .mx-card-title,
+        .mx-modal-title,
+        .mx-cat,
+        .mx-hub-fmt-btn,
+        .mx-tier-btn,
+        .mx-focus-mno,
+        .mx-focus-fmt,
+        .mx-hub-back,
+        .mx-pg,
+        .mx-viewall,
+        .match-action {
+          font-family: var(--font-arena), var(--font-bengali), sans-serif;
+        }
+        .match-root .mx-title-grad {
+          background: linear-gradient(95deg, #fbbf24 0%, #f59e0b 52%, #60a5fa 100%);
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent;
+          -webkit-text-fill-color: transparent;
+        }
+        .match-root .mx-emblem {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-md);
+          background: linear-gradient(145deg, #fbbf24 0%, #f59e0b 55%, #ea580c 100%) !important;
+          color: #09101f !important;
+          border: 1.5px solid #fde68a !important;
+          box-shadow: 0 12px 26px rgba(245, 158, 11, 0.28) !important;
+        }
+        .match-root .mx-emblem::after {
+          display: none !important;
+        }
+        /* Chamfered Arena Glass Panels */
+        .match-root .mx-glass {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-lg);
+          background: linear-gradient(160deg, rgba(11, 22, 46, 0.80), rgba(7, 14, 30, 0.88)) !important;
+          border: 1px solid rgba(56, 189, 248, 0.28) !important;
+          box-shadow: inset 0 1px 0 rgba(251, 191, 36, 0.22), 0 0 24px rgba(56, 189, 248, 0.08), 0 18px 40px rgba(2, 6, 23, 0.42) !important;
+        }
+        /* Chamfered KPI Stat Tiles */
+        .match-root .mx-tile {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-md);
+          background: linear-gradient(160deg, rgba(16, 29, 58, 0.96), rgba(9, 17, 36, 0.96)) !important;
+          border: 1px solid color-mix(in srgb, var(--accent, #3b82f6) 48%, #22355c) !important;
+        }
+        .match-root .mx-tile-active {
+          background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(15, 27, 51, 0.96)) !important;
+          border-color: #fbbf24 !important;
+          box-shadow: 0 10px 24px rgba(245, 158, 11, 0.24) !important;
+        }
+        .match-root .mx-tile-ico {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+        }
+        /* Chamfered Sidebar Category Buttons */
+        .match-root .mx-cat {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+          font-weight: 700;
+          letter-spacing: 0.03em;
+          border: 1px solid transparent;
+        }
+        .match-root .mx-cat:hover {
+          background: #142342 !important;
+          border-color: rgba(59, 130, 246, 0.42);
+        }
+        .match-root .mx-cat-active {
+          background: linear-gradient(100deg, #fbbf24 0%, #f59e0b 60%, #ea580c 100%) !important;
+          color: #09101f !important;
+          border-color: #fde68a !important;
+          box-shadow: 0 8px 20px rgba(245, 158, 11, 0.32) !important;
+        }
+        .match-root .mx-cat-active .mx-cat-count {
+          background: rgba(9, 16, 31, 0.24) !important;
+          color: #09101f !important;
+        }
+        .match-root .mx-select,
+        .match-root .mx-search,
+        .match-root .mx-toggle {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+          background-color: #0a1224 !important;
+          border-color: #243963 !important;
+        }
+        .match-root .mx-green-btn {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+          font-family: var(--font-arena), sans-serif;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          background: linear-gradient(100deg, #10b981, #059669) !important;
+        }
+        /* View Mode Segmented Switch */
+        .match-root .mx-seg {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+          background: #0a1224 !important;
+          border: 1px solid #243963 !important;
+        }
+        .match-root .mx-seg button {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+          font-family: var(--font-arena), sans-serif;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+        }
+        .match-root .mx-seg button[aria-pressed="true"] {
+          background: linear-gradient(180deg, #fbbf24, #f59e0b) !important;
+          color: #09101f !important;
+        }
+        /* Chamfered Match Cards & DateBox & Scorebox */
+        .match-root .mx-card {
+          position: relative;
+          overflow: hidden;
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-md);
+          background:
+            radial-gradient(ellipse at 90% 0%, color-mix(in srgb, var(--accent, #3b82f6) 18%, transparent), transparent 58%),
+            linear-gradient(160deg, rgba(16, 29, 56, 0.90) 0%, rgba(10, 18, 36, 0.94) 100%) !important;
+          border: 1.5px solid color-mix(in srgb, var(--accent, #3b82f6) 58%, #243963) !important;
+          box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.10),
+            0 0 16px color-mix(in srgb, var(--accent, #3b82f6) 14%, transparent) !important;
+          transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.28s ease, box-shadow 0.28s ease !important;
+        }
+        .match-root .mx-card::before {
+          content: "";
+          position: absolute;
+          right: -46px;
+          top: -46px;
+          width: 150px;
+          height: 150px;
+          border-radius: 9999px;
+          background: radial-gradient(circle, color-mix(in srgb, var(--accent, #38bdf8) 70%, #fbbf24), transparent 70%);
+          opacity: 0.14;
+          pointer-events: none;
+          transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        .match-root .mx-card::after {
+          content: "";
+          position: absolute;
+          top: -35%;
+          left: -75%;
+          width: 58%;
+          height: 170%;
+          border-radius: 45% 55% 45% 55%;
+          background: linear-gradient(
+            105deg,
+            transparent 0%,
+            rgba(255, 255, 255, 0.05) 35%,
+            rgba(125, 211, 252, 0.22) 50%,
+            rgba(251, 191, 36, 0.18) 60%,
+            transparent 100%
+          );
+          transform: skewX(-22deg) translateX(0);
+          opacity: 0;
+          pointer-events: none;
+          z-index: 2;
+        }
+        .match-root .mx-card:hover {
+          border-color: #fbbf24 !important;
+          transform: translateY(-4px);
+          box-shadow:
+            inset 0 1px 0 rgba(251, 191, 36, 0.35),
+            0 0 22px rgba(56, 189, 248, 0.20),
+            0 12px 30px color-mix(in srgb, var(--accent, #3b82f6) 28%, rgba(2, 6, 23, 0.65)) !important;
+        }
+        .match-root .mx-card:hover::before {
+          opacity: 0.36;
+          transform: scale(1.12);
+        }
+        .match-root .mx-card:hover::after {
+          animation: mxCardSplash 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes mxCardSplash {
+          0% {
+            opacity: 0;
+            transform: skewX(-22deg) translateX(0);
+          }
+          18% {
+            opacity: 1;
+          }
+          82% {
+            opacity: 0.85;
+          }
+          100% {
+            opacity: 0;
+            transform: skewX(-22deg) translateX(340%);
+          }
+        }
+        .match-root .mx-tile {
+          box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.08),
+            0 0 14px color-mix(in srgb, var(--accent, #3b82f6) 14%, transparent) !important;
+        }
+        .match-root .mx-tile:hover {
+          border-color: #fbbf24 !important;
+          box-shadow:
+            inset 0 1px 0 rgba(251, 191, 36, 0.3),
+            0 0 18px rgba(251, 191, 36, 0.22) !important;
+        }
+        .match-root .mx-card .match-date-box {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+          background: linear-gradient(180deg, #132344, #0a1326) !important;
+          border: 1px solid rgba(251, 191, 36, 0.35) !important;
+          font-family: var(--font-mono), monospace;
+        }
+        .match-root .mx-card .mx-go {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+          background: #1d5bd6 !important;
+          border-color: rgba(96, 165, 250, 0.6) !important;
+        }
+        .match-root .mx-card:hover .mx-go {
+          background: #fbbf24 !important;
+          color: #09101f !important;
+        }
+        .match-root .mx-score-box {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+          border-color: #213458 !important;
+          background: linear-gradient(180deg, #070e1d, #0a1326) !important;
+        }
+        .match-root .mx-focus-mno {
+          border-radius: 0 !important;
+          clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+          background: linear-gradient(135deg, #fde047, #f59e0b 75%, #ea580c) !important;
+          color: #09101f !important;
+          font-weight: 800;
+          letter-spacing: 0.06em;
+        }
+        .match-root .mx-focus-mno.is-day {
+          background: linear-gradient(135deg, #fde68a, #f59e0b 65%, #d97706) !important;
+          color: #09101f !important;
+          border-color: #fef08a !important;
+        }
+        .match-root .mx-focus-fmt {
+          border-radius: 0 !important;
+          clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+        }
+        /* Format Bar, Dual-Layer Search Bar & Hub Bar */
+        .match-root .mx-hub-bar,
+        .match-root .mx-hub-formats,
+        .match-root .mx-search-tier-bar,
+        .match-root .mx-home-banner,
+        .match-root .mx-related-bridge {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-md);
+          border-color: #243963 !important;
+          background: linear-gradient(135deg, #0e1a33, #0a1224) !important;
+        }
+        .match-root .mx-hub-back,
+        .match-root .mx-hub-fmt-btn,
+        .match-root .mx-tier-btn,
+        .match-root .mx-pg,
+        .match-root .mx-viewall,
+        .match-root .mx-related-bridge-btn {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+        }
+        .match-root .mx-pg-active {
+          background: linear-gradient(180deg, #fbbf24, #f59e0b) !important;
+          color: #09101f !important;
+          border-color: #fde68a !important;
+        }
+        /* Chamfered Arena MatchModal Popup */
+        .match-root .match-modal {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-lg);
+          background: linear-gradient(170deg, #0e1a33 0%, #081020 100%) !important;
+          border: 1.5px solid rgba(251, 191, 36, 0.42) !important;
+        }
+        .match-root .mx-modal-date-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 3.5px 9px;
+          clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+          background: rgba(59, 130, 246, 0.16);
+          border: 1px solid rgba(96, 165, 250, 0.45);
+          color: #dbeafe;
+          font-family: var(--font-mono), monospace;
+          font-size: 11px;
+          font-weight: 700;
+          white-space: nowrap;
+        }
+        .match-root .match-close {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+          background: #132240 !important;
+          border: 1px solid #2b4270 !important;
+          color: #e2e8f0 !important;
+        }
+        .match-root .match-close:hover {
+          background: #fbbf24 !important;
+          color: #09101f !important;
+        }
+        .match-root .match-action {
+          border-radius: 0 !important;
+          clip-path: var(--mx-cut-sm);
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+        }
+        .match-root .match-replay-action {
+          background: linear-gradient(100deg, #fbbf24 0%, #f59e0b 60%, #ea580c 100%) !important;
+          color: #09101f !important;
+          border: 1px solid #fde68a !important;
+          font-weight: 800 !important;
+        }
+        .match-root .match-replay-action:hover {
+          filter: brightness(1.07);
+        }
+
         .match-modal-overlay > button { backdrop-filter: none !important; background: rgba(2, 6, 23, .9) !important; }
       `}</style>
 
@@ -5610,18 +6024,23 @@ export default function MatchesPage() {
         <header className="mb-4 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center gap-4">
             <div className="mx-emblem" aria-hidden="true">
-              🏏
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3.5" y="5" width="17" height="15" rx="1.6" />
+                <path d="M8 3v4M16 3v4M3.5 9.5h17" />
+                <path d="M8 14h2.5M13.5 14H16M8 17h4" />
+              </svg>
             </div>
 
-            <div className="hidden h-14 w-px bg-white/15 sm:block" />
+            <div className="hidden h-14 w-px bg-[#24375a] sm:block" />
 
             <div>
-              <h1 className="text-[30px] font-black leading-none tracking-tight text-white sm:text-[40px]">
+              <span className="mx-arena-kicker">FCL ARENA · OFFICIAL ARCHIVE</span>
+              <h1 className="mx-arena-h1 mt-1 text-[28px] font-bold uppercase leading-none tracking-[0.01em] text-white sm:text-[38px]">
                 Match <span className="mx-title-grad">Directory</span>
               </h1>
 
-              <p className="mt-1.5 text-xs font-semibold text-slate-300 sm:text-sm">
-                Explore FCL Match Records &amp; Statistics
+              <p className="mt-1.5 text-xs font-semibold text-[#9eb3d4] sm:text-sm">
+                Explore FCL Match Records, Series Hubs &amp; Virtual Replays
               </p>
 
               {latestLabel && (

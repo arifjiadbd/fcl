@@ -1,5 +1,5 @@
 import type { ReplayBall, ReplayMatch } from './matchReplay';
-import { powerplayAt } from './matchReplay';
+import { inningsLeadTrail, isTestMatch, oppositionTeamOf, powerplayAt } from './matchReplay';
 
 export type CommentaryLang = 'en' | 'bn';
 export type CommentaryTag =
@@ -70,7 +70,7 @@ export function replayRandom(ball: ReplayBall, salt: number, matchId = '') {
 export function deliveryDetail(ball: ReplayBall, match?: ReplayMatch) {
   const rnd = (n:number) => replayRandom(ball,n,match?.id);
   const clean = (v:string) => v.replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi,'').trim().toLowerCase();
-  const team = match?.innings[1-ball.inningsIndex].team;
+  const team = match ? oppositionTeamOf(match, ball.inningsIndex) : undefined;
   const squad = Object.entries(match?.squads ?? {}).find(([k])=>clean(k)===clean(team||''))?.[1] ?? [];
   const fielders = squad.filter(n=>clean(n)!==clean(ball.bowler) && !clean(n).includes(clean(ball.bowler)) && !clean(ball.bowler).includes(clean(n)));
   const types = ['bowled','caught','lbw','caught & bowled','stumped'] as const;
@@ -160,9 +160,14 @@ const POOLS = {
 } satisfies Record<CommentaryLang, Record<CommentaryTag, string[]>>;
 
 export function chaseMessage(ball:ReplayBall,match:ReplayMatch,lang:CommentaryLang,limit:number) {
-  if(ball.inningsIndex!==1)return '';
-  const need=match.innings[0].total+1-ball.score, left=limit*6-ball.legalBalls;
-  if(need<=0 || left<=0 || ball.wickets>=match.innings[1].wickets && ball.ballInInnings===match.innings[1].deliveries?.length)return '';
+  const lt = inningsLeadTrail(match, ball.inningsIndex, ball.score);
+  if (!lt.isChase || lt.target === null) return '';
+  const maxBalls = isTestMatch(match)
+    ? (match.maxDays || 5) * (match.oversPerDay || 20) * 6 - match.innings.slice(0, ball.inningsIndex).reduce((s, i) => { const [o, b = 0] = i.overs.split('.').map(Number); return s + (o || 0) * 6 + (b || 0); }, 0)
+    : limit * 6;
+  const need = lt.target - ball.score, left = maxBalls - ball.legalBalls;
+  const curInn = match.innings[ball.inningsIndex];
+  if (need <= 0 || left <= 0 || (curInn && ball.wickets >= curInn.wickets && ball.ballInInnings === curInn.deliveries?.length)) return '';
   if(left>12 && !/\bhvm\b/i.test(match.title||''))return '';
   if(left>12 && need>left*3)return '';
   const bn=[`জয়ের সমীকরণ ${left} বলে ${need}।`,`${need} রান চাই, হাতে ${left} বল। এখন প্রতিটি বল গুরুত্বপূর্ণ।`,`শেষের লড়াই জমছে। ${left} বলে দরকার ${need}।`,`হিসাবটা স্পষ্ট: ${need} রান, ${left} বল।`,`চাপের এই মুহূর্তে ${left} বলে ${need} রান তুলতে হবে।`,`দর্শকদের চোখ এখন সমীকরণে—${need} রান, ${left} বল।`,`আর ${left} বলের সুযোগ, জয়ের জন্য ${need} রান।`,`ম্যাচের অঙ্ক বদলেছে: ${left} বলে ${need}।`,`সময় কমছে, বাকি ${left} বলে চাই ${need}।`,`জয়ের পথ এখনও খোলা, ${left} বলে ${need} রান দরকার।`];
@@ -270,7 +275,20 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
   }
   if (ball.penaltyEvent) {
     const seed = Math.abs(ball.ballInInnings * 13 + ball.overIndex * 7 + (ball.score || 0) * 3);
-    if ((ball.extras ?? 0) >= 5) {
+    if ((ball.extras ?? 0) > 5) {
+      const posEx = ball.extras ?? 10;
+      const enBig = [
+        `Heavy penalty alert! ${posEx} bonus penalty runs awarded to the batting side for repeated slow over-rate.`,
+        `Umpire awards ${posEx} penalty runs to the batting team — costly delay by the bowling side!`,
+        `Massive ${posEx}-run penalty added directly to the batting team's total!`,
+      ];
+      const bnBig = [
+        `বড় পেনাল্টি অ্যালার্ট! স্লো বোলিংয়ের কারণে ব্যাটিং দলের স্কোরে ${posEx} পেনাল্টি রান যোগ হলো!`,
+        `আম্পায়ারের সিগন্যাল — বোলিং দলের বিলম্বের কারণে ব্যাটিং দল পেল অতিরিক্ত ${posEx} রান (পেনাল্টি)!`,
+        `ব্যাটিং দলের খাতায় সরাসরি ${posEx} রান পেনাল্টি বোনাস যুক্ত হলো!`,
+      ];
+      detail = (bn ? bnBig : enBig)[seed % enBig.length];
+    } else if ((ball.extras ?? 0) === 5) {
       const enPool = [
         `Wide and four byes! Way down the leg side, beats the keeper and races to the rope — 5 bonus runs (Penalty) to the batting side!`,
         `Oh, wayward delivery! Wide plus four byes — the keeper had no chance, 5 extra runs (Penalty) added!`,
@@ -329,4 +347,16 @@ export function powerplayIntro(mode: NonNullable<ReturnType<typeof powerplayAt>>
   const outro = lang==='bn'?'উপভোগ করুন এই উত্তেজনাপূর্ণ ওভার!':'LET’S ENJOY THE ACTION!';
   const rule = lang==='bn'?bnRules[mode]:rules[mode];
   return {label:labels[mode],hype,outro,rule,speak:`${hype} ${labels[mode]}. ${rule}. ${outro}`};
+}
+
+
+export function testBreakIntro(kind: 'dinner' | 'tea', lang: CommentaryLang) {
+  if (kind === 'dinner') {
+    return lang === 'bn'
+      ? { label: 'DINNER BREAK', rule: '৬ ওভার শেষে ১৫ মিনিটের নির্ধারিত বিরতি', outro: 'সময় শেষে খেলা পুনরায় শুরু হবে।' }
+      : { label: 'DINNER BREAK', rule: '15-minute scheduled break after Over 6', outro: 'Play resumes automatically after the break.' };
+  }
+  return lang === 'bn'
+    ? { label: 'TEA BREAK', rule: '১৩ ওভার শেষে ৫ মিনিটের নির্ধারিত বিরতি', outro: 'সময় শেষে দিনের শেষ সেশন শুরু হবে।' }
+    : { label: 'TEA BREAK', rule: '5-minute scheduled break after Over 13', outro: 'Final session of the day resumes shortly.' };
 }
