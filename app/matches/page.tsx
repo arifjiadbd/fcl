@@ -6169,6 +6169,54 @@ export default function MatchesPage() {
           }
         }
 
+
+        /* ============================================================
+           V54 — PC VIEW: CLEAN HEADER (NO RIGHT STAT TILES),
+           HIGHLIGHTED & ENLARGED LEFT SIDEBAR CATEGORIES
+           (Mobile view completely unchanged!)
+        ============================================================ */
+        @media (min-width: 1024px) {
+          .match-root .mx-pc-title-glow {
+            text-shadow: 0 4px 24px rgba(56, 189, 248, 0.25);
+          }
+          .match-root aside.mx-glass .mx-category-grid {
+            gap: 8px;
+          }
+          .match-root aside.mx-glass .mx-cat {
+            padding: 12px 14px !important;
+            font-size: 14px !important;
+            font-weight: 800 !important;
+            border: 1px solid rgba(56, 189, 248, 0.28) !important;
+            background: linear-gradient(135deg, rgba(16, 29, 58, 0.88), rgba(10, 19, 38, 0.94)) !important;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease !important;
+          }
+          .match-root aside.mx-glass .mx-cat:hover {
+            transform: translateX(3px);
+            border-color: rgba(251, 191, 36, 0.65) !important;
+            background: linear-gradient(135deg, rgba(24, 43, 82, 0.95), rgba(14, 25, 50, 0.98)) !important;
+            box-shadow: 0 6px 18px rgba(56, 189, 248, 0.18) !important;
+          }
+          .match-root aside.mx-glass .mx-cat .mx-cat-count {
+            min-width: 28px !important;
+            padding: 3px 8px !important;
+            font-size: 12px !important;
+            font-weight: 900 !important;
+            font-family: var(--font-mono), monospace !important;
+          }
+          .match-root aside.mx-glass .mx-cat-active {
+            background: linear-gradient(100deg, #fbbf24 0%, #f59e0b 60%, #ea580c 100%) !important;
+            color: #09101f !important;
+            border-color: #fde68a !important;
+            box-shadow: 0 8px 22px rgba(245, 158, 11, 0.38) !important;
+            transform: translateX(3px);
+          }
+          .match-root aside.mx-glass .mx-cat-active .mx-cat-count {
+            background: rgba(9, 16, 31, 0.24) !important;
+            color: #09101f !important;
+          }
+        }
+
         .match-modal-overlay > button { backdrop-filter: none !important; background: rgba(2, 6, 23, .9) !important; }
       `}</style>
 
@@ -6191,8 +6239,8 @@ export default function MatchesPage() {
             HEADER + STAT TILES
         ============================================================ */}
 
-        <header className="mb-2.5 flex flex-col gap-2.5 lg:mb-4 lg:gap-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex items-center gap-2.5 sm:gap-4">
+        <header className="mb-2.5 flex flex-col gap-2.5 lg:mb-6 lg:py-2 xl:items-center xl:justify-center">
+          <div className="flex items-center gap-2.5 sm:gap-4 lg:justify-center lg:pl-8">
             <div className="mx-emblem mx-emblem-resp" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3.5" y="5" width="17" height="15" rx="1.6" />
@@ -6206,7 +6254,7 @@ export default function MatchesPage() {
             <div className="min-w-0 flex-1">
               <span className="mx-arena-kicker hidden sm:inline-flex">FCL ARENA · OFFICIAL ARCHIVE</span>
               <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 sm:block">
-                <h1 className="mx-arena-h1 text-[21px] font-bold uppercase leading-none tracking-[0.01em] text-white sm:mt-1 sm:text-[38px]">
+                <h1 className="mx-arena-h1 mx-pc-title-glow text-[21px] font-bold uppercase leading-none tracking-[0.01em] text-white sm:mt-1 sm:text-[38px] lg:text-[46px] lg:tracking-[0.03em]">
                   Match <span className="mx-title-grad">Directory</span>
                 </h1>
                 {latestLabel && (
@@ -6249,18 +6297,7 @@ export default function MatchesPage() {
             })}
           </nav>
 
-          {/* Desktop: Full 5-Column Stat Tiles (unchanged) */}
-          <div className="mx-stat-grid hidden w-full grid-cols-5 gap-3 lg:grid xl:w-[760px]">
-            {CATEGORIES.map((category) => (
-              <StatTile
-                key={category.key}
-                category={category}
-                count={loading ? 0 : counts[category.key] ?? 0}
-                active={selectedCategory === category.key}
-                onClick={() => selectCategory(category.key)}
-              />
-            ))}
-          </div>
+
         </header>
 
         {/* ============================================================
