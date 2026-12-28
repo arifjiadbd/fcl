@@ -3468,16 +3468,32 @@ export default function GlobalSearch({
         </div>
       )}
 
-      {popupPlayer && !fullModalPlayer && (
-        <div
-          role="dialog" aria-modal="true" aria-label="Player preview"
-          className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-in fade-in duration-200"
-          onClick={() => setPopupPlayer(null)}
-        >
+      {mounted &&
+        popupPlayer &&
+        !fullModalPlayer &&
+        createPortal(
           <div
-            className={`relative w-full max-w-sm rounded-[32px] border p-6 text-center ${t.popupBg}`}
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Player preview"
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 2147483647,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: "16px",
+              overflowY: "auto",
+            }}
+            className="bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+            onClick={() => setPopupPlayer(null)}
           >
+            <div
+              style={{ position: "relative", margin: "auto", maxHeight: "90dvh", overflowY: "auto" }}
+              className={`relative w-full max-w-sm rounded-[28px] border p-6 text-center ${t.popupBg}`}
+              onClick={(e) => e.stopPropagation()}
+            >
             <button
               type="button"
               onClick={() => setPopupPlayer(null)}
@@ -3558,17 +3574,29 @@ export default function GlobalSearch({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {fullModalPlayer && (
-        <PlayerCardModal
-          selectedPlayer={fullModalPlayer}
-          onClose={() => setFullModalPlayer(null)}
-          tournamentsData={cachedTournamentsData}
-          allPlayers={cachedAllPlayers}
-        />
-      )}
+      {mounted &&
+        fullModalPlayer &&
+        createPortal(
+          <div
+            style={{
+              position: "fixed",
+              inset: 0,
+              zIndex: 2147483647,
+            }}
+          >
+            <PlayerCardModal
+              selectedPlayer={fullModalPlayer}
+              onClose={() => setFullModalPlayer(null)}
+              tournamentsData={cachedTournamentsData}
+              allPlayers={cachedAllPlayers}
+            />
+          </div>,
+          document.body
+        )}
 
       {mounted &&
         detailEntry &&
