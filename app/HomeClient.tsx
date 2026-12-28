@@ -1484,7 +1484,7 @@ function HeroArt() {
   const [hasError, setHasError] = useState(false);
 
   return (
-    <div className="relative mx-auto w-full max-w-[660px] py-3 sm:px-3">
+    <div className="relative mx-auto w-full max-w-[740px] py-2 sm:px-2">
       <div className="fcl-frame-shell relative aspect-[16/10] w-full">
         <div className="fcl-frame relative flex h-full w-full items-center justify-center overflow-hidden">
           {hasError ? (
@@ -1673,6 +1673,8 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
       >
         <section className="fcl-hero relative overflow-hidden border-b">
           <div className="absolute inset-0 fcl-grid-bg" />
+          <div className="fcl-stadium-flood fcl-stadium-flood-l" aria-hidden="true" />
+          <div className="fcl-stadium-flood fcl-stadium-flood-r" aria-hidden="true" />
 
           <div className="relative mx-auto flex max-w-[1440px] items-center px-6 lg:min-h-[575px]">
             <div className="grid w-full items-center gap-10 pt-20 pb-8 lg:grid-cols-[0.92fr_1.08fr] lg:gap-12">
@@ -2720,15 +2722,43 @@ const DESKTOP_STYLES = `
 .fcl-hero {
   border-color: var(--line);
   background:
-    linear-gradient(92deg, rgba(7, 12, 23, .92) 0%, rgba(10, 20, 42, .74) 50%, rgba(7, 12, 23, .62) 100%),
-    linear-gradient(180deg, rgba(7, 12, 23, .12), #070c17 100%),
-    url('/fcl-header-stadium.webp') center 42% / cover no-repeat;
+    linear-gradient(90deg, rgba(2, 6, 23, .72), rgba(5, 18, 43, .36) 50%, rgba(2, 6, 23, .36)),
+    linear-gradient(180deg, rgba(2, 6, 23, .08), rgba(2, 6, 23, .06) 66%, #070c17 100%),
+    url('/fcl-header-stadium.webp') center 28% / cover no-repeat;
+  animation: fcl-stadium-pan 28s ease-in-out infinite alternate;
 }
 .fcl-root.fcl-light .fcl-hero {
   background:
-    linear-gradient(92deg, rgba(238, 242, 247, .96) 0%, rgba(238, 242, 247, .86) 54%, rgba(238, 242, 247, .75) 100%),
-    linear-gradient(180deg, transparent 52%, #eef2f7 100%),
-    url('/fcl-header-stadium.webp') center 42% / cover no-repeat;
+    linear-gradient(90deg, rgba(238, 242, 247, .93), rgba(238, 242, 247, .74) 55%, rgba(238, 242, 247, .64)),
+    linear-gradient(180deg, transparent 54%, #eef2f7 100%),
+    url('/fcl-header-stadium.webp') center 28% / cover no-repeat;
+}
+@keyframes fcl-stadium-pan {
+  0% { background-position: center 22%; }
+  100% { background-position: center 44%; }
+}
+.fcl-stadium-flood {
+  position: absolute;
+  top: -64px;
+  width: 340px;
+  height: 340px;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(24px);
+  animation: fcl-flood-soft 6s ease-in-out infinite;
+}
+.fcl-stadium-flood-l {
+  left: -96px;
+  background: radial-gradient(circle, rgba(200, 228, 255, 0.28), rgba(56, 130, 255, 0.12) 45%, transparent 72%);
+}
+.fcl-stadium-flood-r {
+  right: -96px;
+  animation-delay: -3s;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.24), rgba(56, 130, 255, 0.12) 45%, transparent 72%);
+}
+@keyframes fcl-flood-soft {
+  0%, 100% { opacity: 0.55; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.06); }
 }
 
 .fcl-grid-bg {

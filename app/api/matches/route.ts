@@ -31,6 +31,11 @@ export async function GET() {
       event: String(item.Event ?? item.event ?? item.Series ?? item.series ?? "").trim(),
       summary: String(item.Summary || item.summary || "").trim(),
       link: String(item.Link || item.link || "").trim(),
+      day1: String(item["Day 1"] ?? item["Day-1"] ?? item.day1 ?? item["day 1"] ?? "").trim(),
+      day2: String(item["Day 2"] ?? item["Day-2"] ?? item.day2 ?? item["day 2"] ?? "").trim(),
+      day3: String(item["Day 3"] ?? item["Day-3"] ?? item.day3 ?? item["day 3"] ?? "").trim(),
+      day4: String(item["Day 4"] ?? item["Day-4"] ?? item.day4 ?? item["day 4"] ?? "").trim(),
+      day5: String(item["Day 5"] ?? item["Day-5"] ?? item.day5 ?? item["day 5"] ?? "").trim(),
     })).filter((m: any) => m.matchTitle !== "");
 
     return NextResponse.json({ matches }, { status: 200 });

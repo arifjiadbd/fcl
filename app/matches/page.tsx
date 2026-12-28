@@ -28,6 +28,11 @@ interface MatchItem {
   link: string;
   format?: string; // Manual archive format (Google Sheet Column H)
   event?: string; // Series / Tournament Event name (Google Sheet Column I)
+  day1?: string;
+  day2?: string;
+  day3?: string;
+  day4?: string;
+  day5?: string;
   rawDateVal?: number | string;
 }
 
@@ -2172,6 +2177,197 @@ function MatchCard({
    MATCH DETAILS MODAL
 ================================================================ */
 
+
+type TestDayTab = {
+  id: string;
+  label: string;
+  badge?: string;
+  text: string;
+};
+
+function extractTestDayTabs(match: MatchItem, replay: ReplayMatch | null): TestDayTab[] {
+  // Priority 1: Direct Excel / Google Sheet Day 1..Day 5 columns (100% exact!)
+  const sheetDays: TestDayTab[] = [];
+  const rawDays = [match.day1, match.day2, match.day3, match.day4, match.day5];
+  rawDays.forEach((val, idx) => {
+    const cleaned = (val || "").replace(/\r/g, "").trim();
+    if (cleaned) {
+      sheetDays.push({
+        id: `day-${idx + 1}`,
+        label: `Day ${idx + 1}`,
+        text: cleaned,
+      });
+    }
+  });
+  if (sheetDays.length > 0) return sheetDays;
+
+  const raw = (match.summary || "").replace(/\r/g, "").trim();
+  if (!raw) return [];
+
+  const isTest =
+    !!replay?.isTest ||
+    /\btest\b/i.test(match.format || "") ||
+    /\btest\b/i.test(match.category || "") ||
+    /\bofficial\s*test\b|\bday\s*\d+\s*stumps\b/i.test(raw);
+  if (!isTest) return [];
+
+  const lines = raw.split("\n");
+  const cleanLine = (s: string) => s.replace(/\*\*/g, "").trim();
+
+  // Case A: Explicit Day blocks in summary (e.g., "=== DAY 1 ===" or "DAY 1 SUMMARY")
+  const explicitBlocks: { day: number; start: number }[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const m = cleanLine(lines[i]).match(/^(?:[=\-*#•·🏏📅\s]*)DAY\s*[-–:]?\s*([1-9])\s*(?:SUMMARY|REPORT|SCORECARD|UPDATE)?(?:[=\-*#•·\s]*)$/i);
+    if (m && !/stumps/i.test(lines[i])) {
+      const d = Number(m[1]);
+      if (!explicitBlocks.some((b) => b.day === d)) {
+        explicitBlocks.push({ day: d, start: i });
+      }
+    }
+  }
+  if (explicitBlocks.length >= 2) {
+    explicitBlocks.sort((a, b) => a.start - b.start);
+    return explicitBlocks.map((blk, idx) => {
+      const end = idx + 1 < explicitBlocks.length ? explicitBlocks[idx + 1].start : lines.length;
+      const body = lines.slice(blk.start, end).join("\n").trim();
+      return { id: `day-${blk.day}`, label: `Day ${blk.day}`, text: body };
+    });
+  }
+
+  // Case B: Auto-extract Day 1..N from cumulative Official Test summary
+  const dayStatMap = new Map<number, string>();
+  for (const ln of lines) {
+    const cl = cleanLine(ln);
+    const dm = cl.match(/^Day\s*([1-9])\s*[·•\-–:]\s*(.+)$/i);
+    if (dm && /(?:runs?|wickets?|overs?)/i.test(dm[2])) {
+      dayStatMap.set(Number(dm[1]), cl);
+    }
+  }
+  const stumpsMatch = raw.match(/\bDAY\s*([1-9])\s*STUMPS\b/i);
+  const maxDaySeen = Math.max(
+    0,
+    ...Array.from(dayStatMap.keys()),
+    stumpsMatch ? Number(stumpsMatch[1]) : 0,
+    replay?.currentDay ?? 0,
+  );
+  if (maxDaySeen < 1) return [];
+
+  const opd = replay?.oversPerDay && replay.oversPerDay >= 10 ? replay.oversPerDay : 20;
+  const parseOv = (ov: string) => {
+    const [o, b = 0] = String(ov || "0").split(".").map(Number);
+    return (o || 0) * 6 + (b || 0);
+  };
+  const fmtOv = (balls: number) => `${Math.floor(balls / 6)}.${balls % 6}`;
+
+  // Build cumulative ball spans per innings
+  const innSpans: {
+    index: number;
+    team: string;
+    total: number;
+    wickets: number;
+    overs: string;
+    declared?: boolean;
+    startBall: number;
+    endBall: number;
+    fow: { batter: string; score: number; over: string }[];
+  }[] = [];
+  let cursor = 0;
+  for (let i = 0; i < (replay?.innings?.length ?? 0); i++) {
+    const inn = replay!.innings[i];
+    const len = parseOv(inn.overs);
+    innSpans.push({
+      index: i,
+      team: inn.team,
+      total: inn.total,
+      wickets: inn.wickets,
+      overs: inn.overs,
+      declared: inn.declared,
+      startBall: cursor,
+      endBall: cursor + len,
+      fow: inn.fallOfWickets ?? [],
+    });
+    cursor += len;
+  }
+
+  // Extract top header block (up to Format/Venue/Start Time)
+  const headerLines: string[] = [];
+  for (const ln of lines) {
+    const cl = cleanLine(ln);
+    if (/^(?:DAY\s*\d+\s*STUMPS|⚡|💥|MATCH\s*INFO|TOSS|===|1ST\s*INNINGS)/i.test(cl)) break;
+    if (cl) headerLines.push(ln.trim());
+    if (headerLines.length >= 8) break;
+  }
+  const leadLine = lines.map(cleanLine).find((l) => /\b(?:lead|trail)\s+by\s+\d+\s+runs?\b/i.test(l));
+  const resultLine = replay?.result;
+
+  const tabs: TestDayTab[] = [];
+  for (let d = 1; d <= maxDaySeen; d++) {
+    const dayStart = (d - 1) * opd * 6;
+    const dayEnd = d * opd * 6;
+    const statLine = dayStatMap.get(d);
+    const out: string[] = [];
+
+    if (headerLines.length) {
+      out.push(...headerLines);
+      out.push("");
+    }
+    out.push(`========================`);
+    out.push(`     DAY ${d} SUMMARY`);
+    out.push(`========================`);
+    if (statLine) out.push(statLine);
+
+    const activeInns = innSpans.filter((sp) => sp.endBall > dayStart && sp.startBall < dayEnd);
+    if (activeInns.length) {
+      out.push("");
+      for (const sp of activeInns) {
+        const ord = ["1ST", "2ND", "3RD", "4TH"][sp.index] ?? `${sp.index + 1}TH`;
+        const localStart = Math.max(0, dayStart - sp.startBall);
+        const localEnd = Math.min(sp.endBall - sp.startBall, dayEnd - sp.startBall);
+        const dayOversBowled = fmtOv(localEnd - localStart);
+        const finishedOnOrBefore = sp.endBall <= dayEnd;
+        out.push(
+          `🏏 ${ord} INNINGS — ${sp.team}: ${
+            finishedOnOrBefore
+              ? `${sp.total}/${sp.wickets}${sp.declared ? "d" : ""} (${sp.overs} Ov)`
+              : `Overs ${fmtOv(localStart)} → ${fmtOv(localEnd)} (${dayOversBowled} Ov on Day ${d})`
+          }`
+        );
+
+        const dayFow = sp.fow
+          .map((f, idx) => ({ ...f, wNo: idx + 1, bPos: parseOv(f.over) }))
+          .filter((f) => f.bPos > localStart && f.bPos <= localEnd);
+        if (dayFow.length) {
+          out.push(`Fall of Wickets (Day ${d}):`);
+          for (const f of dayFow) {
+            out.push(`  ${f.wNo}-${f.score} (${f.batter}, ${f.over} Ov)`);
+          }
+        }
+      }
+    }
+
+    if (d === maxDaySeen) {
+      if (leadLine) {
+        out.push("");
+        out.push(leadLine);
+      }
+      if (resultLine) {
+        out.push(`RESULT: ${resultLine}`);
+      } else {
+        out.push(`DAY ${d} STUMPS`);
+      }
+    }
+
+    tabs.push({
+      id: `day-${d}`,
+      label: `Day ${d}`,
+      badge: statLine ? statLine.replace(/^Day\s*\d+\s*[·•\-–:]\s*/i, "").split(/[·•]/)[0]?.trim() : undefined,
+      text: out.join("\n").trim(),
+    });
+  }
+
+  return tabs;
+}
+
 function MatchModal({
   match,
   onClose,
@@ -2206,6 +2402,16 @@ function MatchModal({
   const modalRef = useRef<HTMLDivElement>(null);
 
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
+  const [activeSummaryTab, setActiveSummaryTab] = useState<string>("full");
+  const testDayTabs = useMemo(() => extractTestDayTabs(match, replay), [match, replay]);
+
+  useEffect(() => {
+    setActiveSummaryTab("full");
+  }, [match.id]);
+
+  const activeDayObj = testDayTabs.find((t) => t.id === activeSummaryTab) ?? null;
+  const activeSummaryText = activeDayObj ? activeDayObj.text : match.summary || "";
+  const activeCopyLabel = activeDayObj ? `Copy ${activeDayObj.label}` : "Copy Summary";
 
   useEffect(() => {
     if (copyStatus === "idle") return;
@@ -2214,9 +2420,10 @@ function MatchModal({
   }, [copyStatus]);
 
   const copySummary = async () => {
-    if (!match.summary?.trim()) return;
+    const textToCopy = activeSummaryText.trim();
+    if (!textToCopy) return;
     try {
-      await navigator.clipboard.writeText(match.summary);
+      await navigator.clipboard.writeText(textToCopy);
       setCopyStatus("copied");
     } catch {
       setCopyStatus("error");
@@ -2426,7 +2633,7 @@ function MatchModal({
                 aria-label="Copy full match summary"
               >
                 <span role="status" aria-live="polite">
-                  {copyStatus === "copied" ? "✓ Copied!" : copyStatus === "error" ? "Copy failed · Retry" : "▣ Copy Summary"}
+                  {copyStatus === "copied" ? "✓ Copied!" : copyStatus === "error" ? "Copy failed · Retry" : `▣ ${activeCopyLabel}`}
                 </span>
               </button>
             )}
@@ -2464,21 +2671,59 @@ function MatchModal({
             );
           })()}
 
-          {/* Summary Header */}
+          {/* Summary Header + Test Day Tabs */}
 
-          <div className="mb-3 flex items-center gap-2">
-            <span className="text-lg">📖</span>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📖</span>
 
-            <span className="match-blue text-[11px] font-black uppercase tracking-[0.2em]">
-              Match Summary
-            </span>
+              <span className="match-blue text-[11px] font-black uppercase tracking-[0.2em]">
+                {activeDayObj ? `${activeDayObj.label} Summary` : "Match Summary"}
+              </span>
+            </div>
+
+            {activeSummaryText.trim() && (
+              <button
+                type="button"
+                onClick={copySummary}
+                className="mx-tab-copy-btn"
+              >
+                {copyStatus === "copied" ? "✓ Copied!" : `▣ ${activeCopyLabel}`}
+              </button>
+            )}
           </div>
+
+          {testDayTabs.length > 0 && (
+            <div className="mx-day-tabs mb-3 flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Test match day summaries">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSummaryTab === "full"}
+                onClick={() => setActiveSummaryTab("full")}
+                className={`mx-day-tab${activeSummaryTab === "full" ? " is-active" : ""}`}
+              >
+                📋 Full Summary
+              </button>
+              {testDayTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeSummaryTab === tab.id}
+                  onClick={() => setActiveSummaryTab(tab.id)}
+                  className={`mx-day-tab${activeSummaryTab === tab.id ? " is-active" : ""}`}
+                >
+                  📅 {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Summary */}
 
           <div className="match-summary break-words rounded-[20px] border p-4 text-[13px] leading-7 sm:p-6 sm:text-sm">
             {renderTextWithHighlights(
-              match.summary
+              activeSummaryText
             )}
           </div>
 
@@ -6015,10 +6260,135 @@ export default function MatchesPage() {
            (Matches appear immediately below search box on phones!)
         ============================================================ */
         .mx-mob-cat-grid {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          display: none;
+        }
+        @media (max-width: 1023px) {
+          .mx-mob-cat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 5px;
+            width: 100%;
+          }
+        }
+        .mx-pc-cat-grid {
+          display: none;
+        }
+        @media (min-width: 1024px) {
+          .mx-pc-cat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(156px, 1fr));
+            gap: 8px;
+            flex-shrink: 0;
+          }
+          .mx-pc-cat-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 13px;
+            clip-path: var(--mx-cut-sm);
+            background: linear-gradient(155deg, rgba(16, 29, 58, 0.94), rgba(9, 17, 36, 0.96));
+            border: 1.5px solid color-mix(in srgb, var(--accent, #3b82f6) 55%, #243963);
+            color: #eef4ff;
+            font-family: var(--font-arena), var(--font-bengali), sans-serif;
+            font-size: 13.5px;
+            font-weight: 800;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 16px rgba(2, 6, 23, 0.35);
+            transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+          }
+          .mx-pc-cat-btn:hover {
+            transform: translateY(-2px);
+            border-color: #fbbf24;
+            background: linear-gradient(155deg, rgba(24, 43, 82, 0.96), rgba(13, 24, 48, 0.98));
+            box-shadow: 0 8px 20px rgba(56, 189, 248, 0.22);
+          }
+          .mx-pc-cat-btn.is-active {
+            background: linear-gradient(100deg, #fbbf24 0%, #f59e0b 62%, #ea580c 100%);
+            border-color: #fde68a;
+            color: #09101f;
+            box-shadow: 0 8px 22px rgba(245, 158, 11, 0.38);
+          }
+          .mx-pc-cat-left {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+          }
+          .mx-pc-cat-ico {
+            font-size: 15px;
+            line-height: 1;
+          }
+          .mx-pc-cat-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+          }
+          .mx-pc-cat-cnt {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 26px;
+            height: 22px;
+            padding: 0 6px;
+            background: rgba(255, 255, 255, 0.11);
+            font-family: var(--font-mono), monospace;
+            font-size: 11.5px;
+            font-weight: 900;
+            color: #bae6fd;
+          }
+          .mx-pc-cat-btn.is-active .mx-pc-cat-cnt {
+            background: rgba(9, 16, 31, 0.22);
+            color: #09101f;
+          }
+        }
+        /* Test Match Day Tabs & Per-Tab Copy Button inside MatchModal */
+        .mx-day-tab {
+          display: inline-flex;
+          align-items: center;
           gap: 5px;
-          width: 100%;
+          padding: 6px 11px;
+          clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+          background: rgba(15, 27, 51, 0.92);
+          border: 1px solid rgba(96, 165, 250, 0.35);
+          color: #cbd5e1;
+          font-family: var(--font-arena), sans-serif;
+          font-size: 11.5px;
+          font-weight: 800;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          transition: all 0.16s ease;
+        }
+        .mx-day-tab:hover {
+          border-color: #fbbf24;
+          color: #ffffff;
+        }
+        .mx-day-tab.is-active {
+          background: linear-gradient(100deg, #fbbf24 0%, #f59e0b 65%, #ea580c 100%);
+          border-color: #fde68a;
+          color: #09101f;
+          box-shadow: 0 4px 14px rgba(245, 158, 11, 0.32);
+        }
+        .mx-tab-copy-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 5px 10px;
+          clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+          background: rgba(59, 130, 246, 0.18);
+          border: 1px solid rgba(96, 165, 250, 0.5);
+          color: #dbeafe;
+          font-family: var(--font-arena), sans-serif;
+          font-size: 10.5px;
+          font-weight: 800;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          transition: background 0.16s ease, color 0.16s ease;
+        }
+        .mx-tab-copy-btn:hover {
+          background: #fbbf24;
+          border-color: #fde68a;
+          color: #09101f;
         }
         .mx-mob-cat-pill {
           display: inline-flex;
@@ -6239,10 +6609,10 @@ export default function MatchesPage() {
             HEADER + STAT TILES
         ============================================================ */}
 
-        <header className="mb-2.5 flex flex-col gap-2.5 lg:mb-6 lg:py-2 xl:items-center xl:justify-center">
-          <div className="flex items-center gap-2.5 sm:gap-4 lg:justify-center lg:pl-8">
+        <header className="mb-2.5 flex flex-col gap-2.5 lg:mb-5 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
             <div className="mx-emblem mx-emblem-resp" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3.5" y="5" width="17" height="15" rx="1.6" />
                 <path d="M8 3v4M16 3v4M3.5 9.5h17" />
                 <path d="M8 14h2.5M13.5 14H16M8 17h4" />
@@ -6254,11 +6624,11 @@ export default function MatchesPage() {
             <div className="min-w-0 flex-1">
               <span className="mx-arena-kicker hidden sm:inline-flex">FCL ARENA · OFFICIAL ARCHIVE</span>
               <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 sm:block">
-                <h1 className="mx-arena-h1 mx-pc-title-glow text-[21px] font-bold uppercase leading-none tracking-[0.01em] text-white sm:mt-1 sm:text-[38px] lg:text-[46px] lg:tracking-[0.03em]">
+                <h1 className="mx-arena-h1 mx-pc-title-glow text-[21px] font-bold uppercase leading-none tracking-[0.01em] text-white sm:mt-1 sm:text-[36px] lg:text-[42px] lg:tracking-[0.02em]">
                   Match <span className="mx-title-grad">Directory</span>
                 </h1>
                 {latestLabel && (
-                  <span className="text-[9.5px] font-bold text-emerald-300/90 sm:hidden">
+                  <span className="text-[11px] font-extrabold text-emerald-300 sm:hidden">
                     ● {latestLabel}
                   </span>
                 )}
@@ -6269,15 +6639,15 @@ export default function MatchesPage() {
               </p>
 
               {latestLabel && (
-                <p className="mt-1 hidden text-[10px] font-bold text-emerald-300/90 sm:block">
+                <p className="mt-1.5 hidden text-[13px] font-extrabold tracking-[0.02em] text-emerald-300 sm:block">
                   ● Latest match: {latestLabel}
                 </p>
               )}
             </div>
           </div>
 
-          {/* Mobile: Compact 3x2 Grid (all 6 categories visible, zero horizontal scroll!) */}
-          <nav className="mx-mob-cat-grid lg:hidden" aria-label="Match categories">
+          {/* Mobile (<1024px): Compact 3x2 Grid */}
+          <nav className="mx-mob-cat-grid" aria-label="Match categories">
             {SIDEBAR_CATEGORIES.map((category) => {
               const active = selectedCategory === category.key;
               return (
@@ -6297,7 +6667,28 @@ export default function MatchesPage() {
             })}
           </nav>
 
-
+          {/* Desktop (>=1024px): Focused Category Buttons aligned right beside Title */}
+          <nav className="mx-pc-cat-grid" aria-label="Match categories desktop">
+            {SIDEBAR_CATEGORIES.map((category) => {
+              const active = selectedCategory === category.key;
+              return (
+                <button
+                  key={category.key}
+                  type="button"
+                  onClick={() => selectCategory(category.key)}
+                  aria-pressed={active}
+                  className={`mx-pc-cat-btn${active ? " is-active" : ""}`}
+                  style={{ "--accent": category.color } as React.CSSProperties}
+                >
+                  <span className="mx-pc-cat-left">
+                    <span className="mx-pc-cat-ico" aria-hidden="true">{category.icon}</span>
+                    <span className="mx-pc-cat-label">{category.short}</span>
+                  </span>
+                  <span className="mx-pc-cat-cnt">{loading ? 0 : counts[category.key] ?? 0}</span>
+                </button>
+              );
+            })}
+          </nav>
         </header>
 
         {/* ============================================================
