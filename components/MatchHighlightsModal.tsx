@@ -2675,6 +2675,132 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     }
   };
 
+  // V78: Real-Time "🔴 Record Live Stage" (Tab Capture API with Animations + Crowd & Commentary Audio)
+  const [stageRecording, setStageRecording] = useState(false);
+  const [stageRecSec, setStageRecSec] = useState(0);
+  const [stageRecResult, setStageRecResult] = useState<{ url: string; filename: string; ext: string } | null>(null);
+  const [stageRecError, setStageRecError] = useState('');
+  const stageRecRef = useRef<MediaRecorder | null>(null);
+  const stageStreamRef = useRef<MediaStream | null>(null);
+  const stageTimerRef = useRef<number | null>(null);
+
+  const stopLiveStageRecord = useCallback(() => {
+    if (stageTimerRef.current !== null) {
+      window.clearInterval(stageTimerRef.current);
+      stageTimerRef.current = null;
+    }
+    if (stageRecRef.current && stageRecRef.current.state !== 'inactive') {
+      try { stageRecRef.current.stop(); } catch { /* ignore */ }
+    }
+    if (stageStreamRef.current) {
+      stageStreamRef.current.getTracks().forEach(t => t.stop());
+      stageStreamRef.current = null;
+    }
+    setStageRecording(false);
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      stopLiveStageRecord();
+      if (stageRecResult?.url) {
+        URL.revokeObjectURL(stageRecResult.url);
+        setStageRecResult(null);
+      }
+    }
+  }, [open, stopLiveStageRecord, stageRecResult]);
+
+  const startLiveStageRecord = async () => {
+    if (stageRecording) {
+      stopLiveStageRecord();
+      return;
+    }
+    setStageRecError('');
+    if (stageRecResult?.url) {
+      URL.revokeObjectURL(stageRecResult.url);
+      setStageRecResult(null);
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder === 'undefined') {
+      setStageRecError('Live Stage Recording requires Chrome/Edge on Desktop (Tab Capture API).');
+      return;
+    }
+    try {
+      // Request current tab capture WITH tab audio (commentary + crowd + music!)
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          displaySurface: 'browser',
+          frameRate: { ideal: 30, max: 60 },
+        },
+        audio: true,
+        preferCurrentTab: true,
+      } as DisplayMediaStreamOptions);
+
+      stageStreamRef.current = stream;
+
+      const mimeCandidates = [
+        { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
+        { mime: 'video/mp4', ext: 'mp4' },
+        { mime: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+        { mime: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+        { mime: 'video/webm', ext: 'webm' },
+      ];
+      const chosen = mimeCandidates.find(c => MediaRecorder.isTypeSupported(c.mime)) || { mime: '', ext: 'webm' };
+      const recorder = new MediaRecorder(stream, {
+        ...(chosen.mime ? { mimeType: chosen.mime } : {}),
+        videoBitsPerSecond: 5_000_000,
+      });
+      stageRecRef.current = recorder;
+
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        if (stageTimerRef.current !== null) {
+          window.clearInterval(stageTimerRef.current);
+          stageTimerRef.current = null;
+        }
+        if (stageStreamRef.current) {
+          stageStreamRef.current.getTracks().forEach(t => t.stop());
+          stageStreamRef.current = null;
+        }
+        setStageRecording(false);
+        if (!chunks.length) return;
+        const blob = new Blob(chunks, { type: chosen.mime || `video/${chosen.ext}` });
+        const url = URL.createObjectURL(blob);
+        const safe = `${teamA}-vs-${teamB}`.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 48);
+        const filename = `FCL-Live-Stage-${safe}.${chosen.ext}`;
+        setStageRecResult({ url, filename, ext: chosen.ext });
+        // Auto-download immediately when recording stops
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      };
+
+      // If user clicks browser's native "Stop sharing" bar, stop & save cleanly
+      const vTrack = stream.getVideoTracks()[0];
+      if (vTrack) {
+        vTrack.onended = () => stopLiveStageRecord();
+      }
+
+      setStageRecSec(0);
+      setStageRecording(true);
+      recorder.start(300);
+      stageTimerRef.current = window.setInterval(() => {
+        setStageRecSec(s => s + 1);
+      }, 1000);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (!/cancel|denied|abort|dismiss/i.test(msg)) {
+        setStageRecError(msg || 'Could not start Live Stage recording.');
+      }
+    }
+  };
+
+  const formatRecTime = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+
   const replayControls = (inStage: boolean) => {
     const expanded=inStage?stageOptions:dashboardOptions;
     const setExpanded=inStage?setStageOptions:setDashboardOptions;
@@ -2699,6 +2825,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <button type="button" data-tone="innings" onClick={endInnings} disabled={!balls.length||ended} title={match.innings.length > 1 ? `Finish ${inningsOrdinalLabel(idx)} innings` : 'Finish Day / Innings'}>⏩ Innings</button>
         <button type="button" data-tone="end" onClick={endMatch} title="End match and view result">■ End</button>
         <button type="button" data-tone="restart" onClick={restartMatch} disabled={!balls.length} title="Restart match replay from the beginning">↺ Restart</button>
+        <button type="button" data-tone={stageRecording ? 'end' : 'nav'} onClick={() => void startLiveStageRecord()} title="Record Live TV Stage with animations, crowd & commentary audio (select this tab + Share tab audio)">{stageRecording ? `⏹ Stop REC ${formatRecTime(stageRecSec)}` : '🔴 Rec Stage'}</button>
         {ended&&<button type="button" data-tone="nav" onClick={()=>{if(inStage)void restoreStage();setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}{ended&&<button type="button" data-tone="nav" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}<button type="button" data-tone="layout" onClick={()=>setScoreLayout(l=>l==='layout2'?'layout1':'layout2')} title="Switch scoreboard layout (Layout 1 / Layout 2)">▦ {scoreLayout==='layout2'?'Layout 2':'Layout 1'}</button><button type="button" data-tone="optimize" aria-pressed={performanceProfile==='lite'} onClick={toggleOptimize} title="Optimize graphics: force Lite / return to Auto">⚡ {performanceLevel.toUpperCase()}</button><button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':inStage?'Settings':'More'}</button>
       </div>
       {expanded&&<div className={styles.dockOptions}>
@@ -3735,11 +3862,79 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <p className={`${styles.disclaimer} ${styles.mobileDisclaimer}`}>ⓘ Virtual reconstruction, not real footage. Delivery order, bowling allocation and shot descriptions may differ from recorded figures. Crowd sound is synthesised.</p>
       </div>
 
+      {(stageRecording || stageRecResult || stageRecError) && (
+        <div
+          style={{
+            position: 'fixed',
+            left: 14,
+            bottom: 68,
+            zIndex: 9985,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            flexWrap: 'wrap',
+            maxWidth: 'calc(100vw - 28px)',
+            padding: '8px 12px',
+            borderRadius: 12,
+            border: stageRecording ? '1px solid rgba(244,63,94,0.8)' : '1px solid rgba(56,189,248,0.55)',
+            background: stageRecording ? 'rgba(69, 10, 26, 0.94)' : 'rgba(6, 20, 44, 0.95)',
+            color: '#f8fafc',
+            fontSize: 12,
+            fontWeight: 800,
+            boxShadow: '0 12px 30px rgba(0,0,0,0.6)',
+            backdropFilter: 'blur(10px)',
+          }}
+        >
+          {stageRecording && (
+            <>
+              <span style={{ color: '#fb7185' }}>🔴 REC LIVE STAGE · {formatRecTime(stageRecSec)}</span>
+              <button
+                type="button"
+                onClick={stopLiveStageRecord}
+                style={{ border: 'none', borderRadius: 7, background: '#e11d48', color: '#fff', padding: '4px 10px', fontSize: 11.5, fontWeight: 900, cursor: 'pointer' }}
+              >
+                ⏹ Stop &amp; Save
+              </button>
+            </>
+          )}
+          {!stageRecording && stageRecResult && (
+            <>
+              <span style={{ color: '#34d399' }}>✓ Live Stage Saved (.{stageRecResult.ext.toUpperCase()})</span>
+              <a
+                href={stageRecResult.url}
+                download={stageRecResult.filename}
+                style={{ borderRadius: 7, background: 'linear-gradient(90deg, #10b981, #06b6d4)', color: '#04121f', padding: '4px 10px', fontSize: 11.5, fontWeight: 900, textDecoration: 'none' }}
+              >
+                ↓ Download Again
+              </a>
+              <button
+                type="button"
+                onClick={() => { URL.revokeObjectURL(stageRecResult.url); setStageRecResult(null); }}
+                style={{ border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: '#cbd5e1', borderRadius: 6, padding: '3px 7px', fontSize: 11, cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </>
+          )}
+          {!stageRecording && stageRecError && (
+            <>
+              <span style={{ color: '#fda4af' }}>⚠ {stageRecError}</span>
+              <button
+                type="button"
+                onClick={() => setStageRecError('')}
+                style={{ border: '1px solid rgba(255,255,255,0.2)', background: 'transparent', color: '#cbd5e1', borderRadius: 6, padding: '3px 7px', fontSize: 11, cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <HighlightsMusicPlayer open={open} />
       <footer className={styles.controls}>{replayControls(false)}</footer>
       {ended && !summaryClosed && !selectedMoment && !milestoneActive && (summaryOnly || skipResult || finishPhase>=6) && stageMode==='normal' && <div className={`fcl-final-sheet fcl-final-${theme} fcl-final-instant`} role="region" aria-label="Final match scorecard">
         <div className="fcl-final-inner">
-          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● {testMode && !match.result ? `DAY ${match.currentDay || 1} STUMPS` : "FINAL"}</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void startVideoRender()} disabled={videoRendering}>{videoRendering ? `🎬 Rendering ${videoProgress}%` : "🎬 Render Video (MP4)"}</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button className="fcl-preview-close" type="button" aria-label="Close scorecard preview and return to match summary" onClick={() => {setManualSummary(false);setSummaryClosed(true);}}>✕ Close</button></div></div>
+          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● {testMode && !match.result ? `DAY ${match.currentDay || 1} STUMPS` : "FINAL"}</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void startVideoRender()} disabled={videoRendering}>{videoRendering ? `🎬 Rendering ${videoProgress}%` : "🎬 Highlight Video (Mp4)"}</button><button type="button" onClick={()=>{setSummaryClosed(true);void startLiveStageRecord();}}>{stageRecording ? `⏹ Stop REC ${formatRecTime(stageRecSec)}` : "🔴 Record Live Stage"}</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button className="fcl-preview-close" type="button" aria-label="Close scorecard preview and return to match summary" onClick={() => {setManualSummary(false);setSummaryClosed(true);}}>✕ Close</button></div></div>
           <div className="fcl-view-switcher" role="group" aria-label="Scorecard PNG layout view">
             <span className="fcl-view-label">SCORECARD VIEW:</span>
             {([
