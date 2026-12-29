@@ -114,7 +114,7 @@ function inspectHighlights(match: DiagnosticMatch): { errors: string[]; isNoSumm
       nonPenaltyDeliveries.forEach(b => add(actual, b.bowler, b.teamRuns, b.wicket ? 1 : 0, b.legal ? 1 : 0));
       if (!replay.isTest) { for (const [name, expected] of recorded) if (!equal(actual.get(name), expected)) errors.add(prefix + `Replay bowling figures differ for ${name}.`); }
       for (const name of actual.keys()) if (!recorded.has(name)) errors.add(prefix + `Replay bowler not in recorded figures: ${name}.`);
-      if (figures.length === Math.ceil(length / 6) && figures.every((f, index) => legalCount(f.overs) === Math.min(6, length - index * 6))) {
+      if ((!replay.isTest || !inn.overBowlers || !Object.keys(inn.overBowlers).length) && figures.length === Math.ceil(length / 6) && figures.every((f, index) => legalCount(f.overs) === Math.min(6, length - index * 6))) {
         figures.forEach((f, index) => {
           const over = nonPenaltyDeliveries.filter(b => b.overIndex === index);
           if (over.some(b => b.bowler.trim() !== f.name.trim()) || over.reduce((n, b) => n + b.teamRuns, 0) !== f.runs || over.filter(b => b.wicket).length !== f.wickets || over.filter(b => b.legal).length !== legalCount(f.overs)) {

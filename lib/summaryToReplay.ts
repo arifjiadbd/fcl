@@ -45,6 +45,8 @@ export function summaryToReplay(match: {
 
   const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*(d|dec(?:lared)?)?\s*\(\s*(\d{1,3}(?:\.\d)?)\s*(?:ov(?:ers?)?\.?)?\s*\)\s*(d|dec(?:lared)?)?/i;
   const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*(\d{1,3})\s*\)\s+(\d{1,2})\s+(\d{1,2})(?:\s+(\d{1,3}))?\s*$/;
+  // Supports both 4-column (Bowler O M R W) and 3-column (Bowler O R W) bowling tables
+  const bowlingPattern4 = /^(.+?)\s+(\d{1,2}(?:\.\d)?)\s+(\d{1,2})\s+(\d{1,3})\s+(\d{1,2})((?:\s*(?:[-–—]\s*)?\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
   const bowlingPattern = /^(.+?)\s+(\d{1,2}(?:\.\d)?)\s+(\d{1,3})\s+(\d{1,2})((?:\s*(?:[-–—]\s*)?\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
 
   const normalizeOvers = (ov: string) => (ov.includes('.') ? ov : `${ov}.0`);
@@ -148,6 +150,9 @@ export function summaryToReplay(match: {
       section = 'penalty';
       continue;
     }
+    if (/\b(?:lead|trail)s?\s+by\s+\d+\s+runs?\b/i.test(line) || /^scores?\s+level\b/i.test(line)) {
+      continue;
+    }
     if (/^(?:notes?|remarks?|extras?|target|results?|mom|cpom|thanks|toss|stumps|day\s*\d+|[1-4](?:st|nd|rd|th)\s+innings)\b/i.test(line)) {
       section = 'other';
       continue;
@@ -196,25 +201,36 @@ export function summaryToReplay(match: {
       current.batters.push(batter);
       if (incomplete) missing.add(batter);
     } else if (section === 'bowling') {
-      const row = line.match(bowlingPattern);
-      if (!row) warnings.push(`Unparsed bowling line: ${line}`);
-      if (row) {
-        const rawTags = Array.from((row[5] || '').matchAll(/\(([^)]*)\)/g))
+      const row4 = line.match(bowlingPattern4);
+      const row3 = row4 ? null : line.match(bowlingPattern);
+      if (!row4 && !row3) warnings.push(`Unparsed bowling line: ${line}`);
+      if (row4 || row3) {
+        const bName = (row4 ? row4[1] : row3![1]).trim();
+        const bOvers = normalizeOvers(row4 ? row4[2] : row3![2]);
+        const bMaidens = row4 ? Number(row4[3]) : 0;
+        const bRuns = Number(row4 ? row4[4] : row3![3]);
+        const bWickets = Number(row4 ? row4[5] : row3![4]);
+        const rawRemarkStr = (row4 ? row4[6] : row3![5]) || '';
+        const rawTags = Array.from(rawRemarkStr.matchAll(/\(([^)]*)\)/g))
           .flatMap(m => m[1].split(/[,;|/]+/))
           .map(t => t.trim())
           .filter(Boolean);
         const hatTrick = rawTags.some(t => /^(?:h|hat[\s-]*trick)$/i.test(t));
         const cleanTags = rawTags.map(t => (/^(?:h|hat[\s-]*trick)$/i.test(t) ? 'H' : t));
         const remark = cleanTags.length ? cleanTags.join(' · ') : undefined;
-        current.bowlers!.push(row[1].trim());
+        current.bowlers!.push(bName);
         current.bowlingFigures!.push({
-          name: row[1].trim(),
-          overs: normalizeOvers(row[2]),
-          runs: Number(row[3]),
-          wickets: Number(row[4]),
+          name: bName,
+          overs: bOvers,
+          ...(row4 ? { maidens: bMaidens } : {}),
+          runs: bRuns,
+          wickets: bWickets,
           remark,
           hatTrick,
         });
+        if (bMaidens > 0 && current.maidens && !current.maidens.some(m => m.name.toLowerCase() === bName.toLowerCase())) {
+          current.maidens.push({ name: bName, count: bMaidens });
+        }
       }
     } else if (section === 'oversBowled') {
       if (current.overBowlers) {
@@ -376,7 +392,10 @@ export function summaryToReplay(match: {
   const oversPerDay = Number(fullText.match(/(\d+)\s*overs?\s*\/\s*day/i)?.[1]) || (isTest ? 20 : undefined);
   const dayStumpsLine = lines.find(l => /^day\s*\d+\s*stumps\b/i.test(l));
   const stumpsText = lines.find(l => /^stumps\s*[:：]\s*\S/i.test(l) && !/\b(?:am|pm|bst)\b/i.test(l))?.replace(/^stumps\s*[:：]\s*/i, '').trim();
-  const daySummary = lines.find(l => /^day\s*\d+\s*[·•]\s*/i.test(l));
+  const daySummaries = lines.filter(l => /^day\s*\d+\s*[·•]\s*/i.test(l));
+  const daySummary = daySummaries.length ? daySummaries[daySummaries.length - 1] : undefined;
+  const leadTrailLines = lines.filter(l => /\b(?:lead|trail)s?\s+by\s+\d+\s+runs?\b/i.test(l) || /^scores?\s+level\b/i.test(l));
+  const leadTrailText = leadTrailLines.length ? leadTrailLines[leadTrailLines.length - 1].trim() : undefined;
   const dayNumMatch =
     (dayStumpsLine || daySummary || match.title || '').match(/\bday\s*(\d+)\b/i)
     ?? fullText.match(/\bday\s*(\d+)\s*start\s*time\b/i);
@@ -409,6 +428,8 @@ export function summaryToReplay(match: {
     oversPerDay,
     stumpsText,
     daySummary,
+    daySummaries: daySummaries.length ? daySummaries : undefined,
+    leadTrailText,
     followOn: innings.some(i => i.followOn) || undefined,
     mom: awards('MOM'),
     cpom: awards('CPOM'),

@@ -41,7 +41,7 @@ export type ReplayInnings = {
   followOn?: boolean;
   batters: ReplayBatter[];
   bowlers?: string[];
-  bowlingFigures?: { name: string; overs: string; runs: number; wickets: number; remark?: string; hatTrick?: boolean }[];
+  bowlingFigures?: { name: string; overs: string; maidens?: number; runs: number; wickets: number; remark?: string; hatTrick?: boolean }[];
   /** Explicit 0-based overIndex -> bowler name map (parsed from Test "Overs Bowled:" section). */
   overBowlers?: Record<number, string>;
   maidens?: { name: string; count: number }[];
@@ -72,6 +72,8 @@ export type ReplayMatch = {
   oversPerDay?: number;
   stumpsText?: string;
   daySummary?: string;
+  daySummaries?: string[];
+  leadTrailText?: string;
   followOn?: boolean;
   format?: string;
   maxOvers?: number;
@@ -837,6 +839,131 @@ function solveTestInnings(inn: ReplayInnings): Draft[] | null {
           if (improved) break;
         }
         if (improved) break;
+      }
+      // Step 2: Non-boundary run transfer (2/3 -> 1/2) within the same batter: preserves runs, balls, 4s, 6s, and 0s!
+      if (!improved && maxDiff > 0) {
+        for (const rg of ranges) {
+          for (let a = rg.start; a < rg.nwEnd; a++) {
+            const va = ballRuns[a];
+            if (va !== 2 && va !== 3) continue;
+            const ba = assignedIdx[Math.floor(a / 6)];
+            const da = bowlerSum[ba] - bowlerTargets[ba].runs;
+            if (da <= 0) continue;
+            for (let b = rg.start; b < rg.nwEnd; b++) {
+              if (a === b) continue;
+              const vb = ballRuns[b];
+              if (vb !== 1 && vb !== 2) continue;
+              const bb = assignedIdx[Math.floor(b / 6)];
+              if (ba === bb) continue;
+              const db = bowlerSum[bb] - bowlerTargets[bb].runs;
+              if (db >= 0) continue;
+              ballRuns[a] = va - 1;
+              ballRuns[b] = vb + 1;
+              bowlerSum[ba] -= 1;
+              bowlerSum[bb] += 1;
+              improved = true;
+              break;
+            }
+            if (improved) break;
+          }
+          if (improved) break;
+        }
+      }
+      // Step 3: 2-ball pair swap within the same batter (escapes 6 vs 3+2 / 3+1+1 local minima)
+      if (!improved && maxDiff > 0) {
+        for (const rg of ranges) {
+          for (let a1 = rg.start; a1 < rg.nwEnd; a1++) {
+            const ba = assignedIdx[Math.floor(a1 / 6)];
+            const da = bowlerSum[ba] - bowlerTargets[ba].runs;
+            if (da <= 0) continue;
+            for (let a2 = a1 + 1; a2 < rg.nwEnd; a2++) {
+              if (assignedIdx[Math.floor(a2 / 6)] !== ba) continue;
+              const sumA = ballRuns[a1] + ballRuns[a2];
+              for (let b1 = rg.start; b1 < rg.nwEnd; b1++) {
+                const bb = assignedIdx[Math.floor(b1 / 6)];
+                if (bb === ba) continue;
+                const db = bowlerSum[bb] - bowlerTargets[bb].runs;
+                if (db >= 0) continue;
+                for (let b2 = b1 + 1; b2 < rg.nwEnd; b2++) {
+                  if (assignedIdx[Math.floor(b2 / 6)] !== bb) continue;
+                  const delta = sumA - (ballRuns[b1] + ballRuns[b2]);
+                  if (delta <= 0) continue;
+                  const before = Math.abs(da) + Math.abs(db);
+                  const after = Math.abs(da - delta) + Math.abs(db + delta);
+                  if (after < before) {
+                    const t1 = ballRuns[a1], t2 = ballRuns[a2];
+                    ballRuns[a1] = ballRuns[b1]; ballRuns[a2] = ballRuns[b2];
+                    ballRuns[b1] = t1; ballRuns[b2] = t2;
+                    bowlerSum[ba] -= delta; bowlerSum[bb] += delta;
+                    improved = true;
+                    break;
+                  }
+                }
+                if (improved) break;
+              }
+              if (improved) break;
+            }
+            if (improved) break;
+          }
+          if (improved) break;
+        }
+      }
+      // Step 4: 3-ball triple swap within the same batter (escapes 6+0+0 vs 3+1+1 local minima!)
+      if (!improved && maxDiff > 0) {
+        for (const rg of ranges) {
+          const byBowler = new Map<number, number[]>();
+          for (let p = rg.start; p < rg.nwEnd; p++) {
+            const bi = assignedIdx[Math.floor(p / 6)];
+            let arr = byBowler.get(bi);
+            if (!arr) { arr = []; byBowler.set(bi, arr); }
+            arr.push(p);
+          }
+          const bKeys = Array.from(byBowler.keys());
+          for (const ba of bKeys) {
+            const da = bowlerSum[ba] - bowlerTargets[ba].runs;
+            if (da <= 0) continue;
+            const posA = byBowler.get(ba)!;
+            if (posA.length < 3) continue;
+            for (const bb of bKeys) {
+              if (bb === ba) continue;
+              const db = bowlerSum[bb] - bowlerTargets[bb].runs;
+              if (db >= 0) continue;
+              const posB = byBowler.get(bb)!;
+              if (posB.length < 3) continue;
+              // Limit to first 12 slots per bowler in this batter range for instant speed
+              const la = Math.min(posA.length, 12), lb = Math.min(posB.length, 12);
+              for (let i1 = 0; i1 < la && !improved; i1++) {
+                for (let i2 = i1 + 1; i2 < la && !improved; i2++) {
+                  for (let i3 = i2 + 1; i3 < la && !improved; i3++) {
+                    const a1 = posA[i1], a2 = posA[i2], a3 = posA[i3];
+                    const sumA = ballRuns[a1] + ballRuns[a2] + ballRuns[a3];
+                    for (let j1 = 0; j1 < lb && !improved; j1++) {
+                      for (let j2 = j1 + 1; j2 < lb && !improved; j2++) {
+                        for (let j3 = j2 + 1; j3 < lb && !improved; j3++) {
+                          const b1 = posB[j1], b2 = posB[j2], b3 = posB[j3];
+                          const delta = sumA - (ballRuns[b1] + ballRuns[b2] + ballRuns[b3]);
+                          if (delta <= 0) continue;
+                          const before = Math.abs(da) + Math.abs(db);
+                          const after = Math.abs(da - delta) + Math.abs(db + delta);
+                          if (after < before) {
+                            const t1 = ballRuns[a1], t2 = ballRuns[a2], t3 = ballRuns[a3];
+                            ballRuns[a1] = ballRuns[b1]; ballRuns[a2] = ballRuns[b2]; ballRuns[a3] = ballRuns[b3];
+                            ballRuns[b1] = t1; ballRuns[b2] = t2; ballRuns[b3] = t3;
+                            bowlerSum[ba] -= delta; bowlerSum[bb] += delta;
+                            improved = true;
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+              if (improved) break;
+            }
+            if (improved) break;
+          }
+          if (improved) break;
+        }
       }
       if (!improved || maxDiff === 0) break;
     }
