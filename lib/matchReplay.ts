@@ -42,6 +42,8 @@ export type ReplayInnings = {
   batters: ReplayBatter[];
   bowlers?: string[];
   bowlingFigures?: { name: string; overs: string; runs: number; wickets: number; remark?: string; hatTrick?: boolean }[];
+  /** Explicit 0-based overIndex -> bowler name map (parsed from Test "Overs Bowled:" section). */
+  overBowlers?: Record<number, string>;
   maidens?: { name: string; count: number }[];
   penalties?: ReplayPenalty[];
   extras?: number;
@@ -580,10 +582,82 @@ function solveTestInnings(inn: ReplayInnings): Draft[] | null {
       maidens: mEntry?.count ?? 0,
     };
   });
+  // Match explicit "Overs Bowled:" names (e.g., "Md Tofayel Ahmed", "Shahriar Khan Shovon")
+  // against abbreviated bowling table names (e.g., "Md Ahmed", "S. K. Shovon", "মোঃ তন্ময়")
+  const matchBowlerIdx = (rawName: string): number => {
+    const clean = (s: string) => s.toLowerCase().replace(/[.\-_'’]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const target = clean(rawName);
+    if (!target) return -1;
+    // 1. Exact normalized match
+    let idx = bowlerTargets.findIndex(f => clean(f.name) === target);
+    if (idx >= 0) return idx;
+    // 2. Last-word + first-initial match (handles "S. Hossain" <-> "Shishir Hossain", "N. Saifullah" <-> "Nahid Saifullah", "Md Ahmed" <-> "Md Tofayel Ahmed", "মোঃ তন্ময়" <-> "মোঃ আশিকুর রহমান তন্ময়")
+    const tParts = target.split(' ').filter(Boolean);
+    const tFirst = tParts[0] || '';
+    const tLast = tParts[tParts.length - 1] || '';
+    idx = bowlerTargets.findIndex(f => {
+      const fParts = clean(f.name).split(' ').filter(Boolean);
+      if (!fParts.length) return false;
+      const fFirst = fParts[0];
+      const fLast = fParts[fParts.length - 1];
+      if (fLast !== tLast) return false;
+      if (fFirst === tFirst) return true;
+      if (fFirst.length === 1 && tFirst.startsWith(fFirst)) return true;
+      if (tFirst.length === 1 && fFirst.startsWith(tFirst)) return true;
+      return false;
+    });
+    if (idx >= 0) return idx;
+    // 3. Fallback: every token of shorter name appears in longer name
+    idx = bowlerTargets.findIndex(f => {
+      const fParts = clean(f.name).split(' ').filter(p => p.length > 1);
+      const tLong = tParts.filter(p => p.length > 1);
+      if (!fParts.length || !tLong.length) return false;
+      const [shortP, longP] = fParts.length <= tLong.length ? [fParts, tLong] : [tLong, fParts];
+      return shortP.every(p => longP.includes(p));
+    });
+    return idx;
+  };
+
+  const explicitMap = inn.overBowlers;
   const totalFigOvers = bowlerTargets.reduce((s, f) => s + f.overs, 0);
   const canAssignExact = bowlerTargets.length > 0 && totalFigOvers === totalOvers && bowlerTargets.every(f => f.balls % 6 === 0 || f.overs === 1);
   let assignedIdx: number[] | null = null;
-  if (canAssignExact) {
+
+  // Priority 1: Use explicit "Overs Bowled:" mapping when provided in Test summary
+  if (explicitMap && Object.keys(explicitMap).length > 0 && bowlerTargets.length > 0) {
+    const expAssign = new Array<number>(totalOvers).fill(-1);
+    let matchedCount = 0;
+    for (let oi = 0; oi < totalOvers; oi++) {
+      const bName = explicitMap[oi];
+      if (!bName) continue;
+      const bi = matchBowlerIdx(bName);
+      if (bi >= 0) {
+        expAssign[oi] = bi;
+        matchedCount++;
+      } else {
+        overBowlers[oi] = bName;
+      }
+    }
+    if (matchedCount === totalOvers) {
+      assignedIdx = expAssign;
+    } else if (matchedCount > 0) {
+      // Fill any remaining unspecified overs greedily from remaining bowler quotas
+      const rem = bowlerTargets.map(f => f.overs);
+      for (let oi = 0; oi < totalOvers; oi++) {
+        if (expAssign[oi] >= 0) rem[expAssign[oi]] = Math.max(0, rem[expAssign[oi]] - 1);
+      }
+      for (let oi = 0; oi < totalOvers; oi++) {
+        if (expAssign[oi] >= 0) continue;
+        const prev = oi > 0 ? expAssign[oi - 1] : -1;
+        let pick = rem.findIndex((r, bi) => r > 0 && bi !== prev);
+        if (pick < 0) pick = rem.findIndex(r => r > 0);
+        if (pick >= 0) { expAssign[oi] = pick; rem[pick]--; }
+      }
+      if (expAssign.every(x => x >= 0)) assignedIdx = expAssign;
+    }
+  }
+
+  if (!assignedIdx && canAssignExact) {
     const remOv = bowlerTargets.map(f => f.overs);
     const remWk = bowlerTargets.map(f => f.wickets);
     const remRn = bowlerTargets.map(f => f.runs);

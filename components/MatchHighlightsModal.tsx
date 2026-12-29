@@ -2617,7 +2617,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             {testBreakActive && completedTestBreakKind && (() => { const bi = testBreakIntro(completedTestBreakKind, lang); return <div key={`tb-${testBreakKey}`} className={`${styles.ppSplash} ${completedTestBreakKind === 'dinner' ? styles.ppBat : styles.ppBowl}`} role="status"><div className={styles.ppSweep}/><small>FCL OFFICIAL TEST · DAY {live.dayNumber || match.currentDay || 1}</small><b>{completedTestBreakKind === 'dinner' ? '🍽️ SCHEDULED INTERVAL' : '☕ SESSION BREAK'}</b><strong>{bi.label}</strong><span>{bi.rule}</span><em>{bi.outro}</em><i className={styles.ppTimer}/></div>; })()}
             {ppActive && ppIntro && nextPpBall && <div key={ppKey} className={`${styles.ppSplash} ${nextPpMode?.startsWith('bat')?styles.ppBat:styles.ppBowl} ${nextPpMode?.endsWith('spp')?styles.ppSuper:''}`} role="status"><div className={styles.ppSweep}/><small>FCL LIVE TV · OVER {nextPpBall.overIndex+1}</small><b>{ppIntro.hype}</b><strong>{ppIntro.label}</strong><span>{ppIntro.rule}</span><em>{ppIntro.outro}</em><i className={styles.ppTimer}/></div>}
             {!lightweight && burstClass && <div key={`burst-${position}`} className={`${styles.burst} ${burstClass}`} />}
-            {!presentationSequenceActive && <span className={styles.replayLabel}><span className={styles.liveDot} /> REPLAY · FCL SPORTS</span>}
             {!presentationSequenceActive && (
               scoreLayout === 'layout1' ? (
                 <span className={styles.channelBug} aria-label="FCL Sports HD">
@@ -2625,51 +2624,52 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   <small>HD</small>
                 </span>
               ) : (
-                <span className={styles.channelBugNew} aria-label="FCL Sports HD Live">
-                  <svg viewBox="0 0 360 128" className={styles.channelBugSvg} role="img" aria-hidden="true">
-                    <defs>
-                      <radialGradient id="fclOrbGrad" cx="35%" cy="28%" r="68%">
-                        <stop offset="0%" stopColor="#ff7b6e" />
-                        <stop offset="32%" stopColor="#ee1d1d" />
-                        <stop offset="76%" stopColor="#b80707" />
-                        <stop offset="100%" stopColor="#6e0000" />
-                      </radialGradient>
-                      <linearGradient id="fclOrbShine" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="rgba(255,255,255,0.75)" />
-                        <stop offset="55%" stopColor="rgba(255,255,255,0.08)" />
-                        <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-                      </linearGradient>
-                      <linearGradient id="fclLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="rgba(239,68,68,0)" />
-                        <stop offset="18%" stopColor="#ef4444" />
-                        <stop offset="38%" stopColor="#ffffff" />
-                        <stop offset="85%" stopColor="#ffffff" />
-                        <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-                      </linearGradient>
-                      <filter id="fclBugShadow" x="-15%" y="-15%" width="130%" height="135%">
-                        <feDropShadow dx="0" dy="3" stdDeviation="3.2" floodColor="#000000" floodOpacity="0.72" />
-                      </filter>
-                    </defs>
-                    <g filter="url(#fclBugShadow)">
-                      {/* 3D Red Glossy Sphere */}
-                      <circle cx="62" cy="58" r="46" fill="url(#fclOrbGrad)" />
-                      <ellipse cx="48" cy="34" rx="26" ry="15" transform="rotate(-24 48 34)" fill="url(#fclOrbShine)" />
-                      {/* FCL */}
-                      <text x="16" y="74" fill="#ffffff" fontSize="50" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="-1.5">FCL</text>
-                      {/* SPORTS */}
-                      <text x="122" y="74" fill="#ffffff" fontSize="34" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="0.8">SPORTS</text>
-                      {/* HD Badge */}
-                      <rect x="294" y="45" width="48" height="30" rx="7" fill="rgba(0,0,0,0.32)" stroke="#ffffff" strokeWidth="2.6" />
-                      <text x="318" y="67" textAnchor="middle" fill="#ffffff" fontSize="20" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">HD</text>
-                      {/* Glowing Red-to-White Divider Line */}
-                      <rect x="52" y="81" width="248" height="3.2" rx="1.6" fill="url(#fclLineGrad)" />
-                      {/* Broadcast Waves + LIVE */}
-                      <g className={styles.channelBugWaves} fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round">
-                        <path d="M180 96 A 14 14 0 0 0 180 116" />
-                        <path d="M172 91 A 21 21 0 0 0 172 121" />
-                        <path d="M164 87 A 28 28 0 0 0 164 125" />
-                      </g>
-                      <text x="190" y="117" fill="#ffffff" fontSize="32" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="2">LIVE</text>
+                <span
+                  className={styles.channelBugNew}
+                  aria-label="FCL Sports HD Replay"
+                  style={{ position: 'absolute', top: 12, right: 20, zIndex: 25, display: 'block', pointerEvents: 'none' }}
+                >
+                  {/* 3D Red Glossy Sphere — spans FCL + the 'S' of SPORTS */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: '5.5%',
+                      top: '6%',
+                      width: '32%',
+                      height: '82%',
+                      borderRadius: '50%',
+                      background: 'radial-gradient(circle at 34% 26%, #ff7b6e 0%, #ee1d1d 34%, #b80707 76%, #6e0000 100%)',
+                      boxShadow: 'inset 4px 5px 10px rgba(255,255,255,0.45), 0 4px 12px rgba(0,0,0,0.65)',
+                    }}
+                  />
+                  {/* Red-to-White Glowing Divider Line */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: '22%',
+                      top: '62.5%',
+                      width: '62%',
+                      height: '2.4px',
+                      borderRadius: '99px',
+                      background: 'linear-gradient(90deg, rgba(239,68,68,0) 0%, #ef4444 18%, #ffffff 42%, #ffffff 86%, rgba(255,255,255,0) 100%)',
+                      boxShadow: '0 0 6px rgba(255,255,255,0.45)',
+                    }}
+                  />
+                  <svg width="160" height="57" viewBox="0 0 360 128" className={styles.channelBugSvg} role="img" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
+                    <g>
+                      {/* FCL — inside the red sphere */}
+                      <text x="20" y="73" fill="#ffffff" fontSize="42" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="-1.4">FCL</text>
+                      {/* SPORTS — 'S' emerges from the right edge of the red sphere */}
+                      <text x="108" y="73" textLength="166" lengthAdjust="spacingAndGlyphs" fill="#ffffff" fontSize="34" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="1">SPORTS</text>
+                      {/* Compact Premium HD Badge */}
+                      <rect x="282" y="50" width="38" height="23" rx="5.5" fill="rgba(0,0,0,0.38)" stroke="#ffffff" strokeWidth="2.1" />
+                      <text x="301" y="66.5" textAnchor="middle" fill="#ffffff" fontSize="15.5" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">HD</text>
+                      {/* Compact Red-Background REPLAY Pill with Pulsing White/Red Dot */}
+                      <rect x="164" y="88" width="114" height="26" rx="6" fill="#dc2626" stroke="rgba(255,255,255,0.35)" strokeWidth="1.2" />
+                      <circle className={styles.channelBugWaves} cx="179" cy="101" r="4.6" fill="#ffffff" />
+                      <text x="190" y="107.5" fill="#ffffff" fontSize="18.5" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="1.2">REPLAY</text>
                     </g>
                   </svg>
                 </span>

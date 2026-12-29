@@ -54,7 +54,7 @@ export function summaryToReplay(match: {
   const specialPerformers: { label: string; text: string }[] = [];
   let current: ReplayInnings | null = null;
   const missing = new Set<ReplayBatter>();
-  let section: 'batting' | 'bowling' | 'maidens' | 'fow' | 'special' | 'penalty' | 'other' = 'other';
+  let section: 'batting' | 'bowling' | 'oversBowled' | 'maidens' | 'fow' | 'special' | 'penalty' | 'other' = 'other';
   const matchPenalties: { inningsIndex?: number; overIndex?: number; runs: number; reason: string }[] = [];
   let nextFollowOn = false;
 
@@ -83,6 +83,7 @@ export function summaryToReplay(match: {
         batters: [],
         bowlers: [],
         bowlingFigures: [],
+        overBowlers: {},
         maidens: [],
         penalties: [],
         extras: 0,
@@ -118,6 +119,18 @@ export function summaryToReplay(match: {
       if (inline) {
         const mm = inline.match(/^(.+?)\s*[:\-–]\s*(\d+)\s*$/);
         if (mm) current.maidens!.push({ name: mm[1].trim(), count: Number(mm[2]) });
+      }
+      continue;
+    }
+    if (/^overs?\s*bowled\s*:?/i.test(line)) {
+      section = 'oversBowled';
+      const inline = line.replace(/^overs?\s*bowled\s*:?\s*/i, '').trim();
+      if (inline && current.overBowlers) {
+        for (const m of inline.matchAll(/([^,()]+?)\s*\(([^)]+)\)/g)) {
+          const bName = m[1].trim();
+          const nums = m[2].split(/[\s,]+/).map(Number).filter(n => Number.isInteger(n) && n >= 1);
+          for (const n of nums) current.overBowlers[n - 1] = bName;
+        }
       }
       continue;
     }
@@ -202,6 +215,14 @@ export function summaryToReplay(match: {
           remark,
           hatTrick,
         });
+      }
+    } else if (section === 'oversBowled') {
+      if (current.overBowlers) {
+        for (const m of line.matchAll(/([^,()]+?)\s*\(([^)]+)\)/g)) {
+          const bName = m[1].trim();
+          const nums = m[2].split(/[\s,]+/).map(Number).filter(n => Number.isInteger(n) && n >= 1);
+          for (const n of nums) current.overBowlers[n - 1] = bName;
+        }
       }
     } else if (section === 'maidens') {
       const mm = line.match(/^(.+?)\s*[:\-–]\s*(\d+)\s*$/);
