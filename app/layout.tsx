@@ -9,6 +9,7 @@ import "./globals.css";
 import AdaptivePerformanceProvider from "@/components/AdaptivePerformanceProvider";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import AppBrowserGuard from "@/components/AppBrowserGuard";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
 const chakraPetch = Chakra_Petch({
@@ -95,6 +96,9 @@ export default function RootLayout({
       >
         <ThemeProvider>
           <AdaptivePerformanceProvider>
+            {/* Smart Open in Chrome / FCL App Popup */}
+            <AppBrowserGuard />
+
             {/* Central Header */}
             <Navbar />
 

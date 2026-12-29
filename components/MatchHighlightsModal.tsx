@@ -7,6 +7,8 @@ import { buildReplayBalls, computeReplayState, inningsBoundaryIndices, inningsLe
 import type { CommentaryLang, CommentaryTag } from '@/lib/replayCommentary';
 import { ballTag, chipLabel, commentaryFor, milestoneAt, chaseMessage, powerplayIntro, testBreakIntro, deliveryDetail, replayRandom } from '@/lib/replayCommentary';
 import styles from './MatchHighlightsModal.module.css';
+import HighlightsMusicPlayer from './HighlightsMusicPlayer';
+import { renderHighlightsVideo, type RenderVideoResult } from '@/lib/highlightsVideoRenderer';
 
 type Props = { match: ReplayMatch; open: boolean; onClose: () => void };
 type PlayMode = 'full' | 'highlights';
@@ -2476,9 +2478,30 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     ['DURATION', match.duration || '—'], ['TOSS', match.toss?.replace(/^TOSS:\s*/i,'') || 'Not provided'],
     ...(match.powerplay ? [['POWERPLAY', match.powerplay]] : []),
   ];
+  const renderRichText = (txt: string, darkBg = false) => {
+    if (!txt) return null;
+    const parts = txt.split(/(\*\*[^*]+\*\*|!![^!]+!!)/g);
+    return parts.map((part, idx) => {
+      if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+        return (
+          <strong key={idx} style={{ fontWeight: 900, color: darkBg ? '#ffffff' : (theme === 'light' ? '#090e1a' : '#ffffff') }}>
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      if (part.startsWith('!!') && part.endsWith('!!') && part.length > 4) {
+        return (
+          <strong key={idx} style={{ fontWeight: 900, color: '#ef4444' }}>
+            {part.slice(2, -2)}
+          </strong>
+        );
+      }
+      return <span key={idx}>{part}</span>;
+    });
+  };
   const commentaryBody = (c: ReturnType<typeof commentaryFor>) => <span className={`${styles.ballText} ${theme==='light'?'v84-light':''}`}>
     <b>{c.lead}</b><strong className={`v84-headline ${c.tag==='wicket'?'v84-wicket':''}`}>{c.headline}</strong>
-    <span className="v84-detail">{c.detail}</span>
+    <span className="v84-detail">{renderRichText(c.detail)}</span>
     {c.telemetry && <strong className={`v84-telemetry ${c.tag==='wicket'?'v84-speed':''}`}>{c.telemetry}</strong>}
     {c.humor && <span className="v84-humor">{c.humor}</span>}
     {c.verdict && <span className={`v84-verdict v84-${c.verdictTone||'support'}`}><strong>{c.verdictTitle}</strong><span>{c.verdict}</span></span>}
@@ -2585,6 +2608,70 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     } catch (error) {
       console.error('FCL scorecard export:', error);
       window.alert('Could not download the scorecard. ' + (error instanceof Error ? error.message : 'Please try again.'));
+    }
+  };
+
+  // V75: Broadcast Highlights Video Renderer (MP4 / WebM) in Final Summary Preview
+  const [videoRendering, setVideoRendering] = useState(false);
+  const [videoProgress, setVideoProgress] = useState(0);
+  const [videoStage, setVideoStage] = useState('');
+  const [videoResult, setVideoResult] = useState<RenderVideoResult | null>(null);
+  const [videoError, setVideoError] = useState('');
+  const videoAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!open && videoResult?.url) {
+      URL.revokeObjectURL(videoResult.url);
+      setVideoResult(null);
+    }
+    if (!open && videoAbortRef.current) {
+      videoAbortRef.current.abort();
+      videoAbortRef.current = null;
+      setVideoRendering(false);
+    }
+  }, [open, videoResult]);
+
+  const startVideoRender = async () => {
+    if (videoRendering) return;
+    if (videoResult?.url) {
+      URL.revokeObjectURL(videoResult.url);
+      setVideoResult(null);
+    }
+    setVideoError('');
+    setVideoProgress(2);
+    setVideoStage('Preparing scorecard & highlights...');
+    setVideoRendering(true);
+    const ac = new AbortController();
+    videoAbortRef.current = ac;
+    let scUrl: string | undefined;
+    try {
+      if (document.fonts) await document.fonts.ready;
+      try {
+        const { blob } = await renderScorecardPng(scorecardInput());
+        scUrl = URL.createObjectURL(blob);
+      } catch {
+        /* continue without embedded scorecard PNG */
+      }
+      const res = await renderHighlightsVideo({
+        match,
+        balls,
+        lang,
+        scorecardImageUrl: scUrl,
+        onProgress: (pct, stg) => {
+          setVideoProgress(pct);
+          setVideoStage(stg);
+        },
+        signal: ac.signal,
+      });
+      setVideoResult(res);
+    } catch (err) {
+      if (!ac.signal.aborted) {
+        setVideoError(err instanceof Error ? err.message : 'Video render failed');
+      }
+    } finally {
+      if (scUrl) URL.revokeObjectURL(scUrl);
+      videoAbortRef.current = null;
+      setVideoRendering(false);
     }
   };
 
@@ -2830,7 +2917,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
             {hypeActive && situation && !ended && !ppActive && !celebration && <div key={`hype-${position}`} className={styles.chaseHype} role="status"><small>FCL LIVE TV · HIGH VOLTAGE MOMENT</small><div className={styles.hypeNumbers}><div><strong>{live.need}</strong><span>RUNS NEEDED</span></div><i>FROM</i><div><strong>{live.ballsLeft}</strong><span>BALLS LEFT</span></div></div><b>{(()=>{const batter=nextPpBall?.batter||innings.team;const bowler=nextPpBall?.bowler&&!/unverified/i.test(nextPpBall.bowler)?nextPpBall.bowler:match.innings[0].team;const bn=lang==='bn';const options=cur?.wicket?(bn?[`${bowler} কি চাপ ধরে রাখতে পারবে?`,`${batter} কি ঘুরে দাঁড়াবে?`]:[`${bowler}: can the pressure continue?`, `Can ${batter} rebuild?`]):(bn?[`${batter} কি জয়ের পথ দেখাবে?`,`${bowler} কি ম্যাচ ঘুরিয়ে দেবে?`,`${innings.team} কি শেষ হাসি হাসবে?`]:[`Can ${batter} deliver the finish?`,`Can ${bowler} turn the game?`,`Will ${innings.team} hold their nerve?`]);return options[position%options.length];})()}</b><p>{nextPpBall?.batter && nextPpBall?.bowler && !/unverified/i.test(nextPpBall.bowler)?`${nextPpBall.batter} vs ${nextPpBall.bowler} · `:''}{situation}</p><div className={styles.hypeProgress}/></div>}
             {chasing && !ended && !ppActive && !celebration && !hypeActive && <FloatingStagePanel title="AT THE SAME STAGE" className={styles.sameStageBox} layout={comparisonLayout} update={setComparisonLayout}><small>{comparable?(simulated?'EST.':'LIVE'):'FINAL REF.'}</small><div className={styles.sameStageGrid}><div><span>1ST · {shortTeams[0]}</span><b>{comparable?`${previousScore}/${previousWickets}`:`${match.innings[0].total}/${match.innings[0].wickets}`}</b><em>{comparable?`${live.oversText} OV`:`${match.innings[0].overs} OV · FINAL`}</em></div><div><span>2ND · {shortTeams[1]}</span><b>{live.score}/{live.wickets}</b><em>{live.oversText} OV</em></div></div><p className={comparable?(delta>0?styles.ahead:delta<0?styles.behind:''):''}>{comparable?(delta===0?'LEVEL ON RUNS':`${Math.abs(delta)} RUNS ${delta>0?'AHEAD':'BEHIND'}`):'FINAL SCORE REFERENCE'}</p></FloatingStagePanel>}
-            {stageMode!=='normal' && !preToss && !ended && !celebration && !atBreak && !ppActive && !hypeActive && <FloatingStagePanel title={`🎙 COMMENTARY · ${simulated?'REPLAY':'LIVE'}`} className={styles.stageCommentary} layout={commentaryLayout} update={setCommentaryLayout} extraOptions={<><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button></>}>{stageFeed.length ? stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit);return <button type="button" key={b.ballInInnings} className={styles.stageCommentaryRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead}<strong className={styles.floatEvent} data-event={c.tag}>{c.headline}</strong>{c.detail}{c.telemetry&&<span className={styles.floatTelemetry}>{c.telemetry}</span>}{c.humor&&<span className={styles.floatHumor}>😄 {c.humor}</span>}{c.verdict&&<span className={c.verdictTone==='funny'?styles.floatHumor:styles.floatVerdict}>{c.verdictTitle} · {c.verdict}</span>}</span></button>;}):<p className={styles.stageCommentaryEmpty}>Commentary will appear here.</p>}</FloatingStagePanel>}
+            {stageMode!=='normal' && !preToss && !ended && !celebration && !atBreak && !ppActive && !hypeActive && <FloatingStagePanel title={`🎙 COMMENTARY · ${simulated?'REPLAY':'LIVE'}`} className={styles.stageCommentary} layout={commentaryLayout} update={setCommentaryLayout} extraOptions={<><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button></>}>{stageFeed.length ? stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit);return <button type="button" key={b.ballInInnings} className={styles.stageCommentaryRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead}<strong className={styles.floatEvent} data-event={c.tag}>{c.headline}</strong>{renderRichText(c.detail, true)}{c.telemetry&&<span className={styles.floatTelemetry}>{c.telemetry}</span>}{c.humor&&<span className={styles.floatHumor}>😄 {c.humor}</span>}{c.verdict&&<span className={c.verdictTone==='funny'?styles.floatHumor:styles.floatVerdict}>{c.verdictTitle} · {c.verdict}</span>}</span></button>;}):<p className={styles.stageCommentaryEmpty}>Commentary will appear here.</p>}</FloatingStagePanel>}
 
             {!lightweight && presentationSequenceActive && <div className="v8-fireworks" aria-hidden="true">{Array.from({length:performanceLevel==='high'?2:5},(_,j)=><div key={j} className="v8-fire-center" style={{left:`${[12,82,48,25,70][j]}%`,top:`${[22,30,12,62,55][j]}%`,animationDelay:`${j*.35}s`}}>{Array.from({length:16},(_,i)=><i key={i} style={{background:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],color:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],transform:`rotate(${i*22.5}deg)`,animationDelay:`${j*.35}s`}}/>)}</div>)}</div>}
             {presentationSequenceActive && <div className={styles.presentationBackdrop} aria-hidden="true"><div className={styles.presentationBackdropInner}>{Array.from({length:lightweight?0:performanceLevel==='high'?6:18},(_,i)=><i key={i} style={{left:`${4+(i*11)%92}%`,top:`${8+(i*17)%76}%`,animationDelay:`${i*.18}s`,animationDuration:`${3.8+(i%4)*.7}s`}} />)}</div></div>}
@@ -2841,7 +2928,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <div className={styles.victoryFx} aria-hidden="true">{Array.from({length:lightweight?0:performanceLevel==='high'?8:24},(_,n)=><i key={n} style={{left:`${(n*43)%100}%`,animationDelay:`${(n%9)*.16}s`,background:['#f9d56e','#55eaff','#ffffff'][n%3]}}/>)}</div><div className={styles.resultKicker}><span className={styles.victoryTrophy}>{isMatchInProgress ? '🌙' : '🏆'}</span><div>{isMatchInProgress ? (match.status || `DAY ${match.currentDay || 1} STUMPS`) : 'MATCH COMPLETE'} <span>{isMatchInProgress ? 'DAY SUMMARY' : 'FINAL RESULT'}</span></div></div>
               <strong className={styles.resultWinner}>{isMatchInProgress ? (match.daySummary || `${teamA} ${s0.text} (${s0.overs} OV)`) : (match.result || 'Match finished')}</strong>
               <div className={styles.resultScores}>{match.innings.map((inn,i)=>{const t=top(i);return <div key={i} className={styles.resultTeam} data-team={i%2} data-winner={!!match.winner && norm(match.winner)===norm(inn.team)}><span>{testMode ? `${inningsOrdinalLabel(i)} · ` : ''}{inn.team}</span><strong>{inn.total}/{inn.wickets}{inn.declared?'d':''} <small>({inn.overs} OV)</small></strong>{t.bat&&<p>🏏 {t.bat.name} <b>{t.bat.runs} ({t.bat.balls})</b></p>}{t.bowl&&<p>🎯 {t.bowl.name} <b>{t.bowl.wickets}/{t.bowl.runs} ({t.bowl.overs})</b></p>}</div>;})}</div>
-              {isMatchInProgress && match.specialPerformers?.length ? <div className={styles.resultAwards}>{match.specialPerformers.slice(0,2).map((sp,i)=><div key={sp.label} data-award={i}><span>{i===0?'🏏':'🎯'} {sp.label.toUpperCase()}</span><strong>{sp.text}</strong></div>)}</div> : <div className={styles.resultAwards}>{([['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const).map(([label,a],i)=><div key={label} data-award={i}><span>{i===0?'🏆':'★'} {label}</span><strong>{a?.name||'Not recorded'}</strong>{a?.impact&&<small>{a.impact}</small>}</div>)}</div>}
+              {isMatchInProgress && match.specialPerformers?.length ? <div className={styles.resultAwards}>{match.specialPerformers.slice(0,2).map((sp,i)=><div key={`${sp.label}-${i}`} data-award={i}><span>{i===0?'🏏':'🎯'} {sp.label.toUpperCase()}</span><strong>{sp.text}</strong></div>)}</div> : <div className={styles.resultAwards}>{([['MAN OF THE MATCH',match.mom],['COOL PLAYER OF THE MATCH',match.cpom]] as const).map(([label,a],i)=><div key={label} data-award={i}><span>{i===0?'🏆':'★'} {label}</span><strong>{a?.name||'Not recorded'}</strong>{a?.impact&&<small>{a.impact}</small>}</div>)}</div>}
               <div className={styles.resultBrand}><img src="/fcl-logo.png" alt=""/> ©️ FCL ONLINE</div>
             </AutoScrollBox>}
 
@@ -3648,10 +3735,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <p className={`${styles.disclaimer} ${styles.mobileDisclaimer}`}>ⓘ Virtual reconstruction, not real footage. Delivery order, bowling allocation and shot descriptions may differ from recorded figures. Crowd sound is synthesised.</p>
       </div>
 
+      <HighlightsMusicPlayer open={open} />
       <footer className={styles.controls}>{replayControls(false)}</footer>
       {ended && !summaryClosed && !selectedMoment && !milestoneActive && (summaryOnly || skipResult || finishPhase>=6) && stageMode==='normal' && <div className={`fcl-final-sheet fcl-final-${theme} fcl-final-instant`} role="region" aria-label="Final match scorecard">
         <div className="fcl-final-inner">
-          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● {testMode && !match.result ? `DAY ${match.currentDay || 1} STUMPS` : "FINAL"}</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button className="fcl-preview-close" type="button" aria-label="Close scorecard preview and return to match summary" onClick={() => {setManualSummary(false);setSummaryClosed(true);}}>✕ Close</button></div></div>
+          <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● {testMode && !match.result ? `DAY ${match.currentDay || 1} STUMPS` : "FINAL"}</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void startVideoRender()} disabled={videoRendering}>{videoRendering ? `🎬 Rendering ${videoProgress}%` : "🎬 Render Video (MP4)"}</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button className="fcl-preview-close" type="button" aria-label="Close scorecard preview and return to match summary" onClick={() => {setManualSummary(false);setSummaryClosed(true);}}>✕ Close</button></div></div>
           <div className="fcl-view-switcher" role="group" aria-label="Scorecard PNG layout view">
             <span className="fcl-view-label">SCORECARD VIEW:</span>
             {([
@@ -3674,6 +3762,91 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           {manualSummary&&<textarea className={styles.resultText} readOnly value={shortSummary} onFocus={e=>e.currentTarget.select()} aria-label="Short match summary"/>}
           {summaryOnly && <p className="fcl-validation">Replay unavailable: the recorded batting, ball count, powerplay or wicket checkpoints could not be reconciled. This is not a completed playback. Recorded figures are shown unchanged.</p>}
           {!!match.warnings?.length && <p className="fcl-validation">Data check: {match.warnings.join(" · ")}</p>}
+          {(videoRendering || videoResult || videoError) && (
+            <div
+              style={{
+                margin: '10px 0 12px',
+                padding: '12px 14px',
+                borderRadius: 12,
+                border: '1px solid rgba(56, 189, 248, 0.48)',
+                background: 'linear-gradient(135deg, rgba(6, 24, 54, 0.94), rgba(10, 18, 38, 0.96))',
+                color: '#f8fafc',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: 13, color: '#38bdf8' }}>
+                  🎬 {videoRendering ? `Rendering Highlights Video (${videoProgress}%)` : videoResult ? `Highlights Video Ready (.${videoResult.extension.toUpperCase()})` : 'Video Render Error'}
+                </strong>
+                {videoRendering ? (
+                  <button
+                    type="button"
+                    onClick={() => videoAbortRef.current?.abort()}
+                    style={{ border: '1px solid rgba(244,63,94,0.6)', background: 'rgba(244,63,94,0.2)', color: '#fda4af', borderRadius: 7, padding: '4px 10px', fontSize: 11.5, fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    Cancel
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (videoResult?.url) URL.revokeObjectURL(videoResult.url);
+                      setVideoResult(null);
+                      setVideoError('');
+                    }}
+                    style={{ border: '1px solid rgba(255,255,255,0.2)', background: 'rgba(255,255,255,0.08)', color: '#e2e8f0', borderRadius: 7, padding: '3px 9px', fontSize: 11, fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    ✕ Close
+                  </button>
+                )}
+              </div>
+              {videoRendering && (
+                <div style={{ marginTop: 8 }}>
+                  <div style={{ fontSize: 11.5, color: '#cbd5e1', marginBottom: 5 }}>{videoStage}</div>
+                  <div style={{ height: 8, borderRadius: 99, background: 'rgba(255,255,255,0.12)', overflow: 'hidden' }}>
+                    <div style={{ width: `${videoProgress}%`, height: '100%', background: 'linear-gradient(90deg, #06b6d4, #facc15)', transition: 'width 0.15s linear' }} />
+                  </div>
+                </div>
+              )}
+              {videoError && <p style={{ marginTop: 6, fontSize: 12, color: '#fda4af' }}>{videoError}</p>}
+              {videoResult && (
+                <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <video
+                    src={videoResult.url}
+                    controls
+                    playsInline
+                    style={{ width: '100%', maxHeight: 340, borderRadius: 10, background: '#000', border: '1px solid rgba(255,255,255,0.15)' }}
+                  />
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <a
+                      href={videoResult.url}
+                      download={videoResult.filename}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        borderRadius: 9,
+                        background: 'linear-gradient(90deg, #10b981, #06b6d4)',
+                        color: '#04121f',
+                        padding: '8px 16px',
+                        fontSize: 12.5,
+                        fontWeight: 900,
+                        textDecoration: 'none',
+                      }}
+                    >
+                      ↓ Download {videoResult.extension.toUpperCase()} Video
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => void startVideoRender()}
+                      style={{ borderRadius: 9, border: '1px solid rgba(56,189,248,0.45)', background: 'rgba(56,189,248,0.14)', color: '#bae6fd', padding: '8px 14px', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      ↻ Re-render
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <ScorecardPreview input={scorecardInput()}>
           <div className="fcl-final-hero">
             

@@ -73,9 +73,11 @@ export function deliveryDetail(ball: ReplayBall, match?: ReplayMatch) {
   const team = match ? oppositionTeamOf(match, ball.inningsIndex) : undefined;
   const squad = Object.entries(match?.squads ?? {}).find(([k])=>clean(k)===clean(team||''))?.[1] ?? [];
   const fielders = squad.filter(n=>clean(n)!==clean(ball.bowler) && !clean(n).includes(clean(ball.bowler)) && !clean(ball.bowler).includes(clean(n)));
-  const types = ['bowled','caught','lbw','caught & bowled','stumped'] as const;
+  const types = ['bowled','caught','caught','caught','lbw','caught & bowled','stumped','runout'] as const;
   const dismissal = types[Math.floor(rnd(21)*types.length)];
-  return { distance:90+Math.floor(rnd(31)*61), speed:140+Math.floor(rnd(41)*11), dismissal, fielder:fielders[Math.floor(rnd(51)*fielders.length)] };
+  const rawFielder = fielders.length ? fielders[Math.floor(rnd(51)*fielders.length)] : undefined;
+  const fielder = rawFielder ? rawFielder.replace(/\s*\((?:c|vc|wk|c\/wk)\)/gi, '').trim() : undefined;
+  return { distance:90+Math.floor(rnd(31)*61), speed:140+Math.floor(rnd(41)*11), dismissal, fielder };
 }
 export type ReplayCelebration = { title:string; name:string; stat:string; detailEn:string; detailBn:string; estimated?:boolean };
 export function milestoneAt(ball:ReplayBall, balls:ReplayBall[], match:ReplayMatch): ReplayCelebration[] {
@@ -238,41 +240,301 @@ const VERDICT = {"golden": [["আজকের হাইলাইটস খুঁ
 
 const SINGLE_TROLLS = {"bn": ["এক রান! কিবোর্ডে ছয় সংখ্যাটা কি ছুটিতে?", "এক রান! এক রান দিয়ে স্কোরবোর্ডের হাজিরা দিলেন!", "এক রান! রানের বাজেট আজ খুব সীমিত!", "এক রান! বোলারকে সান্ত্বনা পুরস্কার দিলেন!", "এক রান! এক রান করে সেঞ্চুরির মহাপরিকল্পনা!", "এক রান! খুচরা রানের দোকান খুলেছেন মনে হয়!", "এক রান! ছয়ের বদলে এক, কী অসাধারণ ছাড়!", "এক রান! এত হিসাবের পর মাত্র এক!", "এক রান! বিপক্ষের পক্ষ থেকে আন্তরিক ধন্যবাদ!", "এক রান! আজ সংখ্যার মধ্যে এক নম্বরটাই সবচেয়ে প্রিয়!", "মাত্র এক! কিবোর্ডে ছয় সংখ্যাটা কি ছুটিতে?", "মাত্র এক! এক রান দিয়ে স্কোরবোর্ডের হাজিরা দিলেন!", "মাত্র এক! রানের বাজেট আজ খুব সীমিত!", "মাত্র এক! বোলারকে সান্ত্বনা পুরস্কার দিলেন!", "মাত্র এক! এক রান করে সেঞ্চুরির মহাপরিকল্পনা!", "মাত্র এক! খুচরা রানের দোকান খুলেছেন মনে হয়!", "মাত্র এক! ছয়ের বদলে এক, কী অসাধারণ ছাড়!", "মাত্র এক! এত হিসাবের পর মাত্র এক!", "মাত্র এক! বিপক্ষের পক্ষ থেকে আন্তরিক ধন্যবাদ!", "মাত্র এক! আজ সংখ্যার মধ্যে এক নম্বরটাই সবচেয়ে প্রিয়!", "ব্রেকিং নিউজ—এক রান! কিবোর্ডে ছয় সংখ্যাটা কি ছুটিতে?", "ব্রেকিং নিউজ—এক রান! এক রান দিয়ে স্কোরবোর্ডের হাজিরা দিলেন!", "ব্রেকিং নিউজ—এক রান! রানের বাজেট আজ খুব সীমিত!", "ব্রেকিং নিউজ—এক রান! বোলারকে সান্ত্বনা পুরস্কার দিলেন!", "ব্রেকিং নিউজ—এক রান! এক রান করে সেঞ্চুরির মহাপরিকল্পনা!", "ব্রেকিং নিউজ—এক রান! খুচরা রানের দোকান খুলেছেন মনে হয়!", "ব্রেকিং নিউজ—এক রান! ছয়ের বদলে এক, কী অসাধারণ ছাড়!", "ব্রেকিং নিউজ—এক রান! এত হিসাবের পর মাত্র এক!", "ব্রেকিং নিউজ—এক রান! বিপক্ষের পক্ষ থেকে আন্তরিক ধন্যবাদ!", "ব্রেকিং নিউজ—এক রান! আজ সংখ্যার মধ্যে এক নম্বরটাই সবচেয়ে প্রিয়!", "স্কোরবোর্ডে এক যোগ! কিবোর্ডে ছয় সংখ্যাটা কি ছুটিতে?", "স্কোরবোর্ডে এক যোগ! এক রান দিয়ে স্কোরবোর্ডের হাজিরা দিলেন!", "স্কোরবোর্ডে এক যোগ! রানের বাজেট আজ খুব সীমিত!", "স্কোরবোর্ডে এক যোগ! বোলারকে সান্ত্বনা পুরস্কার দিলেন!", "স্কোরবোর্ডে এক যোগ! এক রান করে সেঞ্চুরির মহাপরিকল্পনা!", "স্কোরবোর্ডে এক যোগ! খুচরা রানের দোকান খুলেছেন মনে হয়!", "স্কোরবোর্ডে এক যোগ! ছয়ের বদলে এক, কী অসাধারণ ছাড়!", "স্কোরবোর্ডে এক যোগ! এত হিসাবের পর মাত্র এক!", "স্কোরবোর্ডে এক যোগ! বিপক্ষের পক্ষ থেকে আন্তরিক ধন্যবাদ!", "স্কোরবোর্ডে এক যোগ! আজ সংখ্যার মধ্যে এক নম্বরটাই সবচেয়ে প্রিয়!", "আবারও এক! কিবোর্ডে ছয় সংখ্যাটা কি ছুটিতে?", "আবারও এক! এক রান দিয়ে স্কোরবোর্ডের হাজিরা দিলেন!", "আবারও এক! রানের বাজেট আজ খুব সীমিত!", "আবারও এক! বোলারকে সান্ত্বনা পুরস্কার দিলেন!", "আবারও এক! এক রান করে সেঞ্চুরির মহাপরিকল্পনা!", "আবারও এক! খুচরা রানের দোকান খুলেছেন মনে হয়!", "আবারও এক! ছয়ের বদলে এক, কী অসাধারণ ছাড়!", "আবারও এক! এত হিসাবের পর মাত্র এক!", "আবারও এক! বিপক্ষের পক্ষ থেকে আন্তরিক ধন্যবাদ!", "আবারও এক! আজ সংখ্যার মধ্যে এক নম্বরটাই সবচেয়ে প্রিয়!"], "en": ["One run! Is the number six on holiday?", "One run! Attendance marked on the scoreboard!", "One run! The run budget looks very tight!", "One run! A consolation prize for the bowler!", "One run! A century in one-run installments!", "One run! The batter has opened a small-change shop!", "One run! One instead of six: what a generous discount!", "One run! All that calculation for just one!", "One run! Warm regards from the opposition!", "One run! Number one is clearly the favorite today!", "Just one! Is the number six on holiday?", "Just one! Attendance marked on the scoreboard!", "Just one! The run budget looks very tight!", "Just one! A consolation prize for the bowler!", "Just one! A century in one-run installments!", "Just one! The batter has opened a small-change shop!", "Just one! One instead of six: what a generous discount!", "Just one! All that calculation for just one!", "Just one! Warm regards from the opposition!", "Just one! Number one is clearly the favorite today!", "Breaking news: one run! Is the number six on holiday?", "Breaking news: one run! Attendance marked on the scoreboard!", "Breaking news: one run! The run budget looks very tight!", "Breaking news: one run! A consolation prize for the bowler!", "Breaking news: one run! A century in one-run installments!", "Breaking news: one run! The batter has opened a small-change shop!", "Breaking news: one run! One instead of six: what a generous discount!", "Breaking news: one run! All that calculation for just one!", "Breaking news: one run! Warm regards from the opposition!", "Breaking news: one run! Number one is clearly the favorite today!", "One added to the board! Is the number six on holiday?", "One added to the board! Attendance marked on the scoreboard!", "One added to the board! The run budget looks very tight!", "One added to the board! A consolation prize for the bowler!", "One added to the board! A century in one-run installments!", "One added to the board! The batter has opened a small-change shop!", "One added to the board! One instead of six: what a generous discount!", "One added to the board! All that calculation for just one!", "One added to the board! Warm regards from the opposition!", "One added to the board! Number one is clearly the favorite today!", "Another single! Is the number six on holiday?", "Another single! Attendance marked on the scoreboard!", "Another single! The run budget looks very tight!", "Another single! A consolation prize for the bowler!", "Another single! A century in one-run installments!", "Another single! The batter has opened a small-change shop!", "Another single! One instead of six: what a generous discount!", "Another single! All that calculation for just one!", "Another single! Warm regards from the opposition!", "Another single! Number one is clearly the favorite today!"]};
 
+// V76: Format-Aware Real Cricket Commentary + Varied Phrasing + Bold Names & Red Culprit Fielders
+type FormatKind = 'test' | 'odi' | 't20';
+
+function detectFormatKind(match?: ReplayMatch, limit = 0): FormatKind {
+  if (isTestMatch(match)) return 'test';
+  const fmt = (match?.format || '').toLowerCase();
+  if (/odi|one[\s-]*day|50[\s-]*over/i.test(fmt) || limit >= 15) return 'odi';
+  return 't20';
+}
+
+const TEST_DOT_BN = [
+  'নিখুঁত ফরোয়ার্ড ডিফেন্স! টেস্ট মেজাজে শান্ত মাথায় বলটা আটকে দিলেন **{bat}**।',
+  'অফ স্টাম্পের বাইরের বল—কোনো ঝুঁকি না নিয়ে সুন্দরভাবে ছেড়ে দিলেন **{bat}**। এটাই আসল টেস্ট ক্রিকেট!',
+  'সলিড ডিফেন্স! **{bowl}**-এর গুড লেংথ বলের প্রতি পূর্ণ সম্মান দেখালেন **{bat}**।',
+  'ধৈর্যের পরীক্ষা চলছে! রান না এলেও উইকেটটা আগলে রেখেছেন **{bat}**।',
+  'স্লিপে ফিল্ডার দাঁড়ানো, কিন্তু **{bat}** একদম নিখুঁত নিয়ন্ত্রণে খেলে বলটা মাটিতে নামিয়ে দিলেন।',
+  'টানটান টেস্ট সেশন! **{bowl}** দারুণ লাইন-লেংথ ধরে রেখেছেন, **{bat}**-ও এক ইঞ্চি ছাড় দিচ্ছেন না।',
+  'বলটাকে চোখের সামনে আসতে দিয়ে ধীরস্থির হাতে ব্লক করলেন **{bat}**—টেস্ট ব্যাটিংয়ের দারুণ নমুনা।',
+  'কভারের দিকে আলতো ঠেলে দিলেন **{bat}**, ফিল্ডার দ্রুত কুড়িয়ে নেওয়ায় কোনো রান হলো না।',
+  'ব্যাটের মাঝখান দিয়েই রক্ষণ করলেন **{bat}**—কোনো তাড়াহুড়ো নেই, পুরোপুরি লাল বলের ছন্দ।',
+];
+const TEST_DOT_EN = [
+  'Textbook forward defence! **{bat}** plays it with a dead straight bat and pure Test temperament.',
+  'Good leave outside off! **{bat}** knows exactly where the off stump is — proper red-ball discipline.',
+  'Solid block right under the eyes. **{bowl}** asks the question, **{bat}** answers with patience.',
+  'No rush at all — this is Test cricket, and **{bat}** is happy to absorb the pressure.',
+  'Calm control into the off side! **{bat}** keeps it down well away from the slip cordon.',
+  'Absorbing contest! **{bowl}** hits a probing length and **{bat}** defends with calm authority.',
+  'Left alone with confidence. Every dot ball builds the tension in this Test session.',
+  'Played late with steady wrists by **{bat}** — straight to cover, no run.',
+];
+
+const TEST_SINGLE_BN = [
+  'সফট হ্যান্ডে গ্যাপে ঠেলে দিয়েই স্মার্ট সিঙ্গেল নিলেন **{bat}**! টেস্টে এভাবেই স্কোরবোর্ড সচল রাখতে হয়।',
+  'কব্জির মোচড়ে মিড-উইকেটে ১ রান—দারুণ স্ট্রাইক রোটেশন **{bat}**-এর!',
+  'পয়েন্টের ফাঁক গলে শান্ত ১ রান! তাড়াহুড়ো নেই, একদম টেস্ট মেজাজে ইনিংস গড়ছেন **{bat}**।',
+  'হালকা টোকা দিয়েই দ্রুত সিঙ্গেল! **{bowl}**-এর ছন্দটা একটু নষ্ট করে দিলেন **{bat}**।',
+  'কভারের দিকে ঠেলে ১ রান। টেস্ট ক্রিকেটে এই সিঙ্গেলগুলোই বড় জুটির ভিত গড়ে দেয়।',
+  'ফাইন লেগের দিকে আলতো গ্লান্স করে ১ রান চুরি করে নিলেন **{bat}**—চমৎকার রানিং বিটুইন দ্য উইকেট!',
+  'মিড-অনের পাশ দিয়ে ঠেলে দিয়েই দৌড়ে ১ রান! **{bat}** একদম ঠান্ডা মাথায় ব্যাটিং করছেন।',
+];
+const TEST_SINGLE_EN = [
+  'Guided with soft hands into the gap for a smart single — classic Test strike rotation from **{bat}**.',
+  'Worked off the hips into the leg side for one. Keeps the scoreboard ticking calmly.',
+  'Dabbed past point for a composed single — **{bat}** is building this innings brick by brick.',
+  'Gentle tap into the covers and they stroll through for one. Good, sensible batting from **{bat}**.',
+  'Smart cricket! **{bat}** tucks it away for a single and refuses to let **{bowl}** settle on one line.',
+  'Glanced neatly down to fine leg for an easy single by **{bat}**.',
+];
+
+const ODI_DOT_BN = [
+  'ডট বল! **{bowl}** সুন্দরভাবে গতি কমিয়ে **{bat}**-কে বেঁধে রাখলেন।',
+  'স্ট্রেট টু দ্য ফিল্ডার—কোনো রান নেই। ওডিআইতে গ্যাপ খুঁজে বের করাটাই আসল।',
+  'টাইট লাইন **{bowl}**-এর! রান বের করার কোনো জায়গা পেলেন না **{bat}**।',
+  'রক্ষণের পথ বেছে নিলেন **{bat}**—মাঝের ওভারে একটু সময় নিয়ে সেট হচ্ছেন।',
+];
+const ODI_DOT_EN = [
+  'Dot ball! **{bowl}** takes the pace off nicely and keeps **{bat}** quiet.',
+  'Straight to the fielder — no run. Good disciplined ODI bowling from **{bowl}**.',
+  'Tight line from **{bowl}**, giving **{bat}** zero room to free the arms.',
+  'Defended back down the track. **{bat}** is taking a breath to rebuild the tempo.',
+];
+
+const ODI_SINGLE_BN = [
+  'গ্যাপে ঠেলে চমৎকার ১ রান! ওডিআইতে এভাবেই স্ট্রাইক রোটেট করতে হয়।',
+  'মিড-অনের পাশ দিয়ে স্মার্ট সিঙ্গেল—স্কোরবোর্ড সচল রাখলেন **{bat}**।',
+  'কোনো ঝুঁকি ছাড়াই ১ রান আদায় করে নিলেন **{bat}**।',
+];
+const ODI_SINGLE_EN = [
+  'Milked into the gap for a smart single — textbook ODI strike rotation from **{bat}**.',
+  'Pushed past mid-on for one, keeping the scoreboard ticking over.',
+  'Risk-free single from **{bat}**. Good middle-overs craft.',
+];
+
+const T20_DOT_BN = [
+  'ডট বল! টি-টোয়েন্টিতে একটা ডট বল মানেই সোনার হরিণ **{bowl}**-এর জন্য!',
+  'ব্যাট ছোঁয়াতেই পারলেন না **{bat}**! শর্ট ফরম্যাটে এই ডট বলটা কিন্তু চাপ বাড়াচ্ছে!',
+  'চমৎকার ডেলিভারি **{bowl}**-এর! বড় শট খেলতে গিয়েও মিস করলেন **{bat}**।',
+  'কোনো রান নেই! টি-টোয়েন্টি ম্যাচে এত শান্ত থাকলে কিন্তু গ্যালারি ঘুমিয়ে পড়বে!',
+];
+const T20_DOT_EN = [
+  'Dot ball! Pure gold for **{bowl}** in this format!',
+  'Swing and a miss! Every dot ball cranks up the pressure on **{bat}**.',
+  'Clever delivery from **{bowl}** — **{bat}** went looking for the big shot and found thin air.',
+  'No run! Careful now, this is a fast-paced game — the crowd wants fireworks!',
+];
+
+const SLEDGE_BEFORE_BIG_BN = [
+  '🔥 ডট বলের পরপরই **{bowl}** এগিয়ে এসে **{bat}**-কে কিছু একটা বললেন—মাঠে হালকা স্লেজিংয়ের উত্তাপ!',
+  '😏 বলটা করেই **{bat}**-এর চোখে চোখ রাখলেন **{bowl}**! মনে হচ্ছে হালকা খোঁচা দিলেন—“ব্যাটটা কি শুধু সাজিয়ে রাখার জন্য?”',
+  '⚡ ডট বল! **{bowl}** মুচকি হেসে **{bat}**-কে উদ্দেশ্য করে কিছু একটা ছুড়ে দিলেন—দেখা যাক পরের বলে কী হয়!',
+];
+const SLEDGE_BEFORE_BIG_EN = [
+  '🔥 **{bowl}** walks right down the pitch and has a cheeky word with **{bat}** — proper cricket sledging out there!',
+  '😏 A fierce stare and a few choice words from **{bowl}** after that dot ball! Tension is rising!',
+  '⚡ **{bowl}** gives **{bat}** a playful chirp on the follow-through — let us see how the batter responds!',
+];
+
+const SLEDGE_REPLY_SIX_BN = [
+  '💥 আগের বলেই স্লেজিং করেছিলেন **{bowl}**—পরের বলেই **{bat}**-এর ব্যাট থেকে বিশাল ছক্কার কড়া জবাব! মুখ একদম বন্ধ!',
+  '🔥 কথার জবাব দিলেন ব্যাট দিয়ে! ডট বলের খোঁচা হজম করেই **{bowl}**-কে গ্যালারিতে পাঠালেন **{bat}**!',
+  '😎 স্লেজিং ব্যাকফায়ার করল! **{bowl}** আগের বলে যা-ই বলে থাকুন, **{bat}** ছক্কা মেরে হিসাব চুকিয়ে দিলেন!',
+];
+const SLEDGE_REPLY_SIX_EN = [
+  '💥 **{bowl}** had plenty to say on the previous ball — and **{bat}** answers with a MONSTER SIX! Talk with the bat!',
+  '🔥 Sledging instantly backfires! **{bat}** launches **{bowl}** deep into the stands to silence the chatter!',
+  '😎 What a reply! After that dot-ball chirp, **{bat}** sends **{bowl}** straight into orbit!',
+];
+
+const SLEDGE_REPLY_FOUR_BN = [
+  '💥 আগের ডট বলের খোঁচাটা ভালোভাবে নেননি **{bat}**—দুর্দান্ত চারে **{bowl}**-কে জবাব দিয়ে দিলেন!',
+  '🔥 স্লেজিংয়ের পরের বলেই দারুণ বাউন্ডারি! **{bat}** বুঝিয়ে দিলেন চাপ তিনি নিতে জানেন!',
+];
+const SLEDGE_REPLY_FOUR_EN = [
+  '💥 **{bat}** did not appreciate that previous-ball banter — crisp FOUR right back past **{bowl}**!',
+  '🔥 Instant answer! Right after the dot-ball stare, **{bat}** threads the gap for FOUR!',
+];
+
+const FOUR_MISFIELD_FUNNY_BN = [
+  '😂 ফিল্ডার !!{f}!! বলটা ধরতে গিয়ে মিসফিল্ড করে ফেললেন—বলের বদলে ঘাস ধরে বসে আছেন! ফ্রি চার পেলেন **{bat}**!',
+  '😅 ওহো! !!{f}!!-এর পায়ের ফাঁক দিয়ে গলে গেল বল—বাউন্ডারি! **{bowl}** কিন্তু হতাশ চোখে !!{f}!!-এর দিকে তাকাচ্ছেন!',
+  '😂 !!{f}!! দৌড়ে গিয়েও হাত ফসকে চার বানিয়ে দিলেন! আজকে ড্রেসিংরুমে !!{f}!!-কে নিয়ে ভালোই মজা হবে!',
+  '🤦‍♂️ সহজ ক্যাচ/স্টপ ছিল, কিন্তু !!{f}!! মিস করে বসলেন—বাউন্ডারি! ক্যাপ্টেন মাথায় হাত দিয়ে বসেছেন!',
+];
+const FOUR_MISFIELD_FUNNY_EN = [
+  '😂 Oh no! !!{f}!! fumbles it at the fence and watches it trickle over — **{bowl}** cannot believe it! Free FOUR!',
+  '😅 Through the legs of !!{f}!!! That will be clipped and shared in the group chat tonight — FOUR runs!',
+  '😂 !!{f}!! chased it down, dived, and somehow nudged it onto the rope! Costly misfield, FOUR to **{bat}**!',
+  '🤦‍♂️ Routine stop turned into a gift! !!{f}!! lets it slip under the hands — captain is shaking his head!',
+];
+
+const DROP_CATCH_BN = [
+  '😱 ক্যাচ মিস!! সহজ ক্যাচ হাতছাড়া করলেন !!{f}!!—জীবন পেলেন **{bat}**! **{bowl}** বিশ্বাসই করতে পারছেন না!',
+  '🤦‍♂️ ওহো! একদম হাতের মুঠোয় আসা ক্যাচ ফেলে দিলেন !!{f}!!—এই মিসটা ম্যাচের মোড় ঘুরিয়ে দিতে পারে!',
+  '😅 ক্যাচ ড্রপ করলেন !!{f}!!—হাতে কি আজ তেল মেখে নেমেছেন? বেঁচে গেলেন **{bat}**!',
+];
+const DROP_CATCH_EN = [
+  '😱 DROPPED!! !!{f}!! puts down a sitter — huge lifeline for **{bat}**! **{bowl}** has hands on head!',
+  '🤦‍♂️ Oh dear! Straight in and straight out of the hands of !!{f}!! — how costly will that drop prove?',
+  '😅 Catch spilled by !!{f}!! — **{bat}** gets a massive reprieve!',
+];
+
+const FOUR_GREAT_TRY_BN = [
+  '👏 বাউন্ডারি লাইনে অসাধারণ ডাইভ দিয়েছিলেন **{f}**! সেরা চেষ্টা ছিল, কিন্তু বলটা সীমানা পেরিয়েই গেল—চার!',
+  '🔥 দারুণ এফোর্ট ছিল **{f}**-এর! শেষ মুহূর্তে হাত লাগিয়েও ঠেকাতে পারলেন না—দুর্দান্ত বাউন্ডারি **{bat}**-এর!',
+];
+const FOUR_GREAT_TRY_EN = [
+  '👏 Brilliant diving effort on the rope by **{f}**! Gave it everything, just could not reel it in — FOUR!',
+  '🔥 Top commitment from **{f}** in the deep! Gets fingertips to it, but the timing from **{bat}** beats him for FOUR!',
+];
+
+const SIX_ROPE_DRAMA_BN = [
+  '😱 বাউন্ডারি লাইনের একদম ওপরে জাম্প দিয়ে ক্যাচ ধরার চেষ্টা করেছিলেন **{f}**! দুর্দান্ত ট্রাই ছিল **{f}**-এর, কিন্তু আনফরচুনেটলি ছক্কা হয়ে গেল!',
+  '🔥 ওহ! শূন্যে ভেসে বলটা প্রায় ধরেই ফেলেছিলেন **{f}**, কিন্তু ভারসাম্য রাখতে গিয়ে সীমানার ওপারে—অসাধারণ চেষ্টা, তবুও ছক্কা!',
+  '😱 ওহো! বাউন্ডারি লাইনে ক্যাচটা প্রায় মুঠোয় নিয়েও হাত ফসকে ছক্কা বানিয়ে দিলেন !!{f}!!—জীবন পেলেন **{bat}**!',
+];
+const SIX_ROPE_DRAMA_EN = [
+  '😱 What an athletic leap on the boundary rope by **{f}**! Almost pulled off a screamer, but it sails over for SIX!',
+  '🔥 **{f}** launches into the air at the fence — valiant effort, fingertips on it, unfortunately it is SIX!',
+  '😱 Oh no! !!{f}!! had it in his palms on the rope and parried it over for SIX — **{bat}** survives!',
+];
+
+const stripRichTags = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/!!(.+?)!!/g, '$1');
+
 export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', match?: ReplayMatch, balls:ReplayBall[] = [], limit=match?.maxOvers ?? 0): BallCommentary {
-  const tag=ballTag(ball), bn=lang==='bn', batter=ball.batter.replace(/\*$/,''), bowler=ball.bowler;
-  const ordinal=eventOrdinal(ball,balls,tag), pool=POOLS[lang][tag];
-  const values:Record<string,string>={bat:batter,bowl:bowler,fig:`${ball.batterRuns} (${ball.batterBalls})`,ex:String(ball.extras??1),r:String(ball.runs)};
-  let detail=pool[ordinal%pool.length].replace(/\{(\w+)\}/g,(_,key:string)=>values[key]??'');
-  const lead=bn?`${bowler}-এর বলে ${batter}`:`${bowler} to ${batter}`;
-  const headline=tag==='runs'?`${ball.runs} ${HEAD[lang][tag]}`:HEAD[lang][tag];
-  let big:string=BIG[lang][tag];
-  const tele=deliveryDetail(ball,match);
-  const T=bn?BN:EN;
-  // Descriptive shot/line is illustrative, and only added for reconstructed balls.
-  if(ball.simulated && !ball.commentary && !ball.extras && ['dot','two','three','four','six','runs'].includes(tag)){
-    const shotPool=T[tag as 'dot'|'single'|'two'|'three'|'four'|'six'|'runs'];
-    const shot=shotPool[ordinal%shotPool.length];
-    const length=T.length[ordinal%T.length.length];
-    const line=T.line[(ordinal+Math.floor(ordinal/T.length.length))%T.line.length];
-    detail=bn?`${length} ডেলিভারি, ${line}। ${batter} ${shot}। ${detail}`:`${length[0].toUpperCase()+length.slice(1)} delivery, ${line}. ${batter} ${shot}. ${detail}`;
-    detail=detail.replace(/[!?।.]([।.])/g,m=>m[0]);
+  const tag = ballTag(ball), bn = lang === 'bn', batter = ball.batter.replace(/\*$/, ''), bowler = ball.bowler;
+  const ordinal = eventOrdinal(ball, balls, tag), pool = POOLS[lang][tag];
+  const fmt = detectFormatKind(match, limit);
+  const tele = deliveryDetail(ball, match);
+  const fName = tele.fielder || (bn ? 'একজন ফিল্ডার' : 'a fielder');
+  const values: Record<string, string> = {
+    bat: batter,
+    bowl: bowler,
+    f: fName,
+    fig: `${ball.batterRuns} (${ball.batterBalls})`,
+    ex: String(ball.extras ?? 1),
+    r: String(ball.runs),
+  };
+  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? '');
+
+  // Check previous & next legal balls in the same innings for real-time sledging & comeback arcs
+  const innBalls = balls.filter(x => x.inningsIndex === ball.inningsIndex && !x.penaltyEvent);
+  const posInInn = innBalls.findIndex(x => x.ballInInnings === ball.ballInInnings);
+  const prevBall = posInInn > 0 ? innBalls[posInInn - 1] : undefined;
+  const nextBall = posInInn >= 0 && posInInn < innBalls.length - 1 ? innBalls[posInInn + 1] : undefined;
+  const samePairPrev = !!prevBall && prevBall.batter.replace(/\*$/, '') === batter && prevBall.bowler === bowler;
+  const samePairNext = !!nextBall && nextBall.batter.replace(/\*$/, '') === batter && nextBall.bowler === bowler;
+  const nextIsBig = samePairNext && !nextBall.wicket && (nextBall.runs === 6 || (nextBall.runs === 4 && ordinal % 2 === 0));
+  const prevWasDot = samePairPrev && !prevBall.wicket && prevBall.runs === 0 && !prevBall.extras;
+
+  let detail = fill(pool[ordinal % pool.length]);
+  const lead = bn ? `${bowler}-এর বলে ${batter}` : `${bowler} to ${batter}`;
+  const headline = tag === 'runs' ? `${ball.runs} ${HEAD[lang][tag]}` : HEAD[lang][tag];
+  let big: string = BIG[lang][tag];
+  const T = bn ? BN : EN;
+
+  if (!ball.commentary && !ball.extras) {
+    if (tag === 'dot') {
+      if (nextIsBig) {
+        detail = fill((bn ? SLEDGE_BEFORE_BIG_BN : SLEDGE_BEFORE_BIG_EN)[ordinal % 3]);
+      } else if (fmt === 'test') {
+        detail = fill((bn ? TEST_DOT_BN : TEST_DOT_EN)[ordinal % TEST_DOT_BN.length]);
+      } else if (fmt === 'odi') {
+        detail = fill((bn ? ODI_DOT_BN : ODI_DOT_EN)[ordinal % ODI_DOT_BN.length]);
+      } else {
+        detail = fill((bn ? T20_DOT_BN : T20_DOT_EN)[ordinal % T20_DOT_BN.length]);
+      }
+    } else if (tag === 'single') {
+      if (tele.fielder && ordinal % 9 === 4) {
+        detail = fill((bn ? DROP_CATCH_BN : DROP_CATCH_EN)[ordinal % DROP_CATCH_BN.length]);
+      } else if (fmt === 'test') {
+        detail = fill((bn ? TEST_SINGLE_BN : TEST_SINGLE_EN)[ordinal % TEST_SINGLE_BN.length]);
+      } else if (fmt === 'odi') {
+        detail = fill((bn ? ODI_SINGLE_BN : ODI_SINGLE_EN)[ordinal % ODI_SINGLE_BN.length]);
+      } else if (ball.simulated) {
+        const shot = T.single[ordinal % T.single.length];
+        detail = bn ? `**${batter}** ${shot}।` : `**${batter}** ${shot}.`;
+      }
+    } else if (tag === 'two' && tele.fielder && ordinal % 7 === 3) {
+      detail = fill((bn ? DROP_CATCH_BN : DROP_CATCH_EN)[ordinal % DROP_CATCH_BN.length]);
+    } else if (tag === 'four') {
+      const roll = ordinal % 6;
+      if (prevWasDot && ordinal % 2 === 0) {
+        detail = fill((bn ? SLEDGE_REPLY_FOUR_BN : SLEDGE_REPLY_FOUR_EN)[ordinal % 2]);
+      } else if (tele.fielder && (roll === 1 || roll === 4)) {
+        detail = fill((bn ? FOUR_MISFIELD_FUNNY_BN : FOUR_MISFIELD_FUNNY_EN)[ordinal % FOUR_MISFIELD_FUNNY_BN.length]);
+      } else if (tele.fielder && roll === 2) {
+        detail = fill((bn ? FOUR_GREAT_TRY_BN : FOUR_GREAT_TRY_EN)[ordinal % FOUR_GREAT_TRY_BN.length]);
+      } else if (ball.simulated) {
+        const shot = T.four[ordinal % T.four.length];
+        const length = T.length[ordinal % T.length.length];
+        const line = T.line[(ordinal + Math.floor(ordinal / T.length.length)) % T.line.length];
+        detail = bn ? `${length} ডেলিভারি, ${line}। **${batter}** ${shot}।` : `${length[0].toUpperCase() + length.slice(1)} delivery, ${line}. **${batter}** ${shot}.`;
+      }
+    } else if (tag === 'six') {
+      const roll = ordinal % 5;
+      if (prevWasDot) {
+        detail = fill((bn ? SLEDGE_REPLY_SIX_BN : SLEDGE_REPLY_SIX_EN)[ordinal % SLEDGE_REPLY_SIX_BN.length]);
+      } else if (tele.fielder && (roll === 1 || roll === 3)) {
+        detail = fill((bn ? SIX_ROPE_DRAMA_BN : SIX_ROPE_DRAMA_EN)[ordinal % SIX_ROPE_DRAMA_BN.length]);
+      } else if (ball.simulated) {
+        const shot = T.six[ordinal % T.six.length];
+        const length = T.length[ordinal % T.length.length];
+        const line = T.line[(ordinal + Math.floor(ordinal / T.length.length)) % T.line.length];
+        detail = bn ? `${length} ডেলিভারি, ${line}। **${batter}** ${shot}।` : `${length[0].toUpperCase() + length.slice(1)} delivery, ${line}. **${batter}** ${shot}.`;
+      }
+    } else if (ball.simulated && ['two', 'three', 'runs'].includes(tag)) {
+      const shotPool = T[tag as 'two' | 'three' | 'runs'];
+      const shot = shotPool[ordinal % shotPool.length];
+      const length = T.length[ordinal % T.length.length];
+      const line = T.line[(ordinal + Math.floor(ordinal / T.length.length)) % T.line.length];
+      detail = bn ? `${length} ডেলিভারি, ${line}। **${batter}** ${shot}। ${detail}` : `${length[0].toUpperCase() + length.slice(1)} delivery, ${line}. **${batter}** ${shot}. ${detail}`;
+    }
+    detail = detail.replace(/[!?।.]([।.])/g, m => m[0]);
   }
+
+  // Format-respecting humor / banter
   const funny = ordinal % 2 === 1;
-  const jokeIndex = Math.floor(ordinal/2)%5;
-  const eligibleDismissal=tag==='wicket' && ball.simulated && !ball.commentary && !ball.runs && ball.legal;
-  const jokes=eligibleDismissal && (tele.dismissal==='bowled'||tele.dismissal==='caught'||tele.dismissal==='lbw') ? DISMISSAL_JOKES[tele.dismissal] : SLEDGE[tag];
-  const humor=tag==='single'&&!ball.commentary?SINGLE_TROLLS[lang][ordinal%50]:funny&&!ball.commentary?jokes[bn?0:1][jokeIndex]:undefined;
-  if(tag==='single'&&!ball.commentary)detail='';
-  let telemetry:string|undefined, verdict:string|undefined, verdictTitle:string|undefined, verdictTone:BallCommentary['verdictTone'];
-  if(tag==='wicket'){
-    const r=ball.batterRuns,b=ball.batterBalls,sr=b?r*100/b:0;
-    const kind=r===0&&b===1?'golden':r===0?'duck':r>=50||(r>=15&&sr>=200)?'good':b>=5&&sr<100?'slow':'support';
-    const previous=balls.filter(x=>x.wicket&&(x.inningsIndex<ball.inningsIndex||(x.inningsIndex===ball.inningsIndex&&x.ballInInnings<ball.ballInInnings))).filter(x=>{const r=x.batterRuns,b=x.batterBalls,sr=b?r*100/b:0;return (r===0&&b===1?'golden':r===0?'duck':r>=50||(r>=15&&sr>=200)?'good':b>=5&&sr<100?'slow':'support')===kind;}).length;
-    const options=VERDICT[kind][bn?0:1];
-    verdict=kind==='golden'||kind==='support'||funny?options[previous%options.length]:kind==='good'?(bn?'দলের জন্য গুরুত্বপূর্ণ অবদান রেখে গেলেন।':'A valuable contribution to the team.'):(bn?'আজ প্রত্যাশিত ছন্দ আসেনি, পরের ম্যাচে নতুন সুযোগ।':'A difficult innings; another opportunity awaits.');
-    verdictTitle=`${kind==='golden'?'GOLDEN DUCK':kind==='duck'?'DUCK':kind==='good'?(r>=100?'CENTURY':r>=50?'HALF CENTURY':'EXPLOSIVE INNINGS'):kind==='slow'?'SLOW INNINGS':'INNINGS VERDICT'} · ${r} (${b}) · SR ${sr.toFixed(2)}`;
-    verdictTone=kind==='good'?'good':kind==='support'?'support':'funny';
+  const jokeIndex = Math.floor(ordinal / 2) % 5;
+  const eligibleDismissal = tag === 'wicket' && ball.simulated && !ball.commentary && !ball.runs && ball.legal;
+  const jokes = eligibleDismissal && (tele.dismissal === 'bowled' || tele.dismissal === 'caught' || tele.dismissal === 'lbw')
+    ? DISMISSAL_JOKES[tele.dismissal]
+    : SLEDGE[tag];
+  let humor: string | undefined;
+  if (!ball.commentary) {
+    if (fmt === 'test') {
+      if (['four', 'six', 'wicket', 'wide', 'noball'].includes(tag) && funny && !prevWasDot) {
+        humor = jokes[bn ? 0 : 1][jokeIndex];
+      }
+    } else if (fmt === 'odi') {
+      if (tag !== 'dot' && tag !== 'single' && funny && !prevWasDot) {
+        humor = jokes[bn ? 0 : 1][jokeIndex];
+      }
+    } else {
+      humor = tag === 'single' ? SINGLE_TROLLS[lang][ordinal % 50] : (funny && !prevWasDot && !nextIsBig ? jokes[bn ? 0 : 1][jokeIndex] : undefined);
+    }
   }
+
+  let telemetry: string | undefined, verdict: string | undefined, verdictTitle: string | undefined, verdictTone: BallCommentary['verdictTone'];
+  if (tag === 'wicket') {
+    const r = ball.batterRuns, b = ball.batterBalls, sr = b ? r * 100 / b : 0;
+    const isSlow = fmt === 'test' ? (b >= 25 && sr < 25) : fmt === 'odi' ? (b >= 10 && sr < 65) : (b >= 5 && sr < 100);
+    const isGood = fmt === 'test' ? (r >= 40 || (r >= 25 && b >= 20)) : (r >= 50 || (r >= 15 && sr >= 200));
+    const kind = r === 0 && b === 1 ? 'golden' : r === 0 ? 'duck' : isGood ? 'good' : isSlow ? 'slow' : 'support';
+    const previous = balls.filter(x => x.wicket && (x.inningsIndex < ball.inningsIndex || (x.inningsIndex === ball.inningsIndex && x.ballInInnings < ball.ballInInnings))).length;
+    const options = VERDICT[kind][bn ? 0 : 1];
+    verdict = kind === 'golden' || kind === 'support' || funny
+      ? options[previous % options.length]
+      : kind === 'good'
+        ? (bn ? 'দলের জন্য গুরুত্বপূর্ণ অবদান রেখে গেলেন।' : 'A valuable contribution to the team.')
+        : (bn ? 'আজ প্রত্যাশিত ছন্দ আসেনি, পরের ইনিংসে ঘুরে দাঁড়ানোর সুযোগ আছে।' : 'A tough outing; another chance awaits in the next innings.');
+    verdictTitle = `${kind === 'golden' ? 'GOLDEN DUCK' : kind === 'duck' ? 'DUCK' : kind === 'good' ? (r >= 100 ? 'CENTURY' : r >= 50 ? 'HALF CENTURY' : fmt === 'test' ? 'GRITTY KNOCK' : 'EXPLOSIVE INNINGS') : kind === 'slow' ? 'SLOW INNINGS' : 'INNINGS VERDICT'} · ${r} (${b}) · SR ${sr.toFixed(2)}`;
+    verdictTone = kind === 'good' ? 'good' : kind === 'support' ? 'support' : 'funny';
+  }
+
   if (ball.penaltyEvent) {
     const seed = Math.abs(ball.ballInInnings * 13 + ball.overIndex * 7 + (ball.score || 0) * 3);
     if ((ball.extras ?? 0) > 5) {
@@ -319,24 +581,76 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
       detail = (bn ? bnNeg : enNeg)[seed % enNeg.length];
     }
   }
-  if(ball.commentary) detail=ball.commentary;
-  if(tag==='six' && !ball.commentary){
-    big+=` · ${tele.distance}m`;
-    const distance=bn?[`দূরত্ব প্রায় ${tele.distance} মিটার।`,`রিপ্লের হিসাবে ${tele.distance} মিটার দূরে বল।`,`আনুমানিক ${tele.distance} মিটারের উড়ান!`]:[`An estimated ${tele.distance} metres.`,`The virtual replay puts it at ${tele.distance} metres.`,`A projected flight of ${tele.distance} metres.`];
-    telemetry=distance[ordinal%3];
+  if (ball.commentary) detail = ball.commentary;
+
+  if (tag === 'six' && !ball.commentary) {
+    big += ` · ${tele.distance}m`;
+    const distance = bn
+      ? [`দূরত্ব প্রায় ${tele.distance} মিটার।`, `রিপ্লের হিসাবে ${tele.distance} মিটার দূরে বল।`, `আনুমানিক ${tele.distance} মিটারের উড়ান!`]
+      : [`An estimated ${tele.distance} metres.`, `The virtual replay puts it at ${tele.distance} metres.`, `A projected flight of ${tele.distance} metres.`];
+    telemetry = distance[ordinal % 3];
   }
-  if(tag==='wicket' && ball.simulated && !ball.commentary && !ball.runs && ball.legal){
-    const d=tele.dismissal;
-    const desc=bn?(d==='bowled'?`প্রায় ${tele.speed} কিমি/ঘণ্টার গতির বলে স্টাম্প উড়ল!`:d==='caught & bowled'?`${bowler} নিজের বলেই ক্যাচটি নিলেন।`:d==='caught'?`${tele.fielder||'একজন ফিল্ডার'} ক্যাচটি তালুবন্দি করলেন।`:d==='lbw'?'এলবিডব্লিউর ফাঁদে পড়লেন।':'স্টাম্পিংয়ে শেষ হলো লড়াই।'):(d==='bowled'?`The stumps fly at an estimated ${tele.speed} km/h!`:d==='caught & bowled'?`${bowler} holds a return catch.`:d==='caught'?`${tele.fielder||'A fielder'} holds the catch.`:d==='lbw'?'Trapped LBW.':'Stumped!');
-    detail+=' '+desc;
-    if(d==='bowled') telemetry=bn?`আনুমানিক বোলিং গতি — ${tele.speed} কিমি/ঘণ্টা`:`Estimated bowling speed — ${tele.speed} km/h`;
+
+  // Vivid wicket descriptions with bold hero player names
+  if (tag === 'wicket' && ball.simulated && !ball.commentary && !ball.runs && ball.legal) {
+    const d = tele.dismissal;
+    const catchStyle = ordinal % 4;
+    let desc = '';
+    if (d === 'bowled') {
+      desc = bn
+        ? `প্রায় ${tele.speed} কিমি/ঘণ্টার গতির বলে স্টাম্প উড়ল!`
+        : `The stumps fly at an estimated ${tele.speed} km/h!`;
+      telemetry = bn ? `আনুমানিক বোলিং গতি — ${tele.speed} কিমি/ঘণ্টা` : `Estimated bowling speed — ${tele.speed} km/h`;
+    } else if (d === 'caught & bowled') {
+      desc = bn ? `**${bowler}** নিজের বলেই ক্ষিপ্রগতিতে ক্যাচটি লুফে নিলেন!` : `**${bowler}** takes a sharp return catch off his own bowling!`;
+    } else if (d === 'runout') {
+      desc = bn
+        ? `⚡ দুর্দান্ত ডিরেক্ট হিটে রান আউট করলেন **${fName}**! ক্রিজের বাইরেই আটকে গেলেন **${batter}**!`
+        : `⚡ Direct hit! Brilliant run-out by **${fName}** — **${batter}** is caught well short of the crease!`;
+    } else if (d === 'caught') {
+      if (catchStyle === 0) {
+        desc = bn
+          ? `🔥 অবিশ্বাস্য! বাউন্ডারি লাইন থেকে অসাধারণ এক জাম্প দিয়ে ক্যাচটি লুফে নিলেন **${fName}**!`
+          : `🔥 Unbelievable! **${fName}** leaps high right on the boundary rope to pull off a stunner!`;
+      } else if (catchStyle === 1) {
+        desc = bn
+          ? `👏 স্লিপে ডাইভ দিয়ে দুর্দান্ত এক ক্যাচ তালুবন্দি করলেন **${fName}**!`
+          : `👏 Sharp diving catch in the slips by **${fName}**!`;
+      } else if (catchStyle === 2) {
+        desc = bn
+          ? `মিড-অনে শান্ত মাথায় নিখুঁত ক্যাচটি ধরে ফেললেন **${fName}**।`
+          : `Safe pair of hands! **${fName}** settles underneath it and completes a clean catch.`;
+      } else {
+        desc = bn
+          ? `ডিপ মিড-উইকেটে দারুণ জাজমেন্টে ক্যাচটি নিলেন **${fName}**!`
+          : `Judged to perfection in the deep by **${fName}**!`;
+      }
+    } else if (d === 'lbw') {
+      desc = bn ? 'সরাসরি প্যাডে আঘাত — এলবিডব্লিউর ফাঁদে পড়লেন!' : 'Dead in front — trapped plumb LBW!';
+    } else {
+      desc = bn ? 'ক্রিজের বাইরে পা, বিদ্যুৎগতিতে স্টাম্পিংয়ে শেষ হলো লড়াই!' : 'Stepped out, missed it — lightning-fast stumping!';
+    }
+    detail = `${detail} ${desc}`;
   }
-  if(tag==='wicket'&&!ball.commentary) detail+=bn?` দলীয় স্কোর ${ball.score}/${ball.wickets}।`:` The score is ${ball.score}/${ball.wickets}.`;
-  if(ball.runs>0 && ['wide','noball','wicket'].includes(tag) && !ball.commentary) detail+=bn?` ব্যাট থেকে ${ball.runs} রানও যোগ হয়েছে।`:` ${ball.runs} runs off the bat also count.`;
-  if(match){const m=milestoneAt(ball,balls,match); detail+=m.map(e=>' '+(bn?e.detailBn:e.detailEn)).join(''); const chase=chaseMessage(ball,match,lang,limit);if(chase && (ball.legal || ball.wicket))detail+=' '+chase;}
-  if(match){const pp=powerplayAt(match,ball.overIndex,ball.inningsIndex);if(pp){const r=ball.creditedRuns??ball.runs;detail+=bn?` ${pp.toUpperCase()}: এই বলে ${r} রান গণনা।`:` ${pp.toUpperCase()}: ${r} credited runs on this ball.`;}}
-  const badge:BallCommentary['badge']=tag==='wicket'?'W':tag==='six'?'6':tag==='four'?'4':'';
-  return {tag,badge,big,lead,headline,detail,humor,telemetry,verdict,verdictTitle,verdictTone,speak:[lead,headline,detail,telemetry,humor,verdictTitle,verdict].filter(Boolean).join(". ")};
+
+  if (tag === 'wicket' && !ball.commentary) detail += bn ? ` দলীয় স্কোর ${ball.score}/${ball.wickets}।` : ` The score is ${ball.score}/${ball.wickets}.`;
+  if (ball.runs > 0 && ['wide', 'noball', 'wicket'].includes(tag) && !ball.commentary) detail += bn ? ` ব্যাট থেকে ${ball.runs} রানও যোগ হয়েছে।` : ` ${ball.runs} runs off the bat also count.`;
+  if (match) {
+    const m = milestoneAt(ball, balls, match);
+    detail += m.map(e => ' ' + (bn ? e.detailBn : e.detailEn)).join('');
+    const chase = chaseMessage(ball, match, lang, limit);
+    if (chase && (ball.legal || ball.wicket)) detail += ' ' + chase;
+  }
+  if (match) {
+    const pp = powerplayAt(match, ball.overIndex, ball.inningsIndex);
+    if (pp) {
+      const r = ball.creditedRuns ?? ball.runs;
+      detail += bn ? ` ${pp.toUpperCase()}: এই বলে ${r} রান গণনা।` : ` ${pp.toUpperCase()}: ${r} credited runs on this ball.`;
+    }
+  }
+  const badge: BallCommentary['badge'] = tag === 'wicket' ? 'W' : tag === 'six' ? '6' : tag === 'four' ? '4' : '';
+  const speak = stripRichTags([lead, headline, detail, telemetry, humor, verdictTitle, verdict].filter(Boolean).join('. '));
+  return { tag, badge, big, lead, headline, detail, humor, telemetry, verdict, verdictTitle, verdictTone, speak };
 }
 
 export function powerplayIntro(mode: NonNullable<ReturnType<typeof powerplayAt>>, lang: CommentaryLang) {

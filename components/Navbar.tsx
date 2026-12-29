@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import GlobalSearch from "./GlobalSearch";
 import PerformanceSettings from "./PerformanceSettings";
+import ExitConfirmModal from "./ExitConfirmModal";
 
 function ArenaNavIcon({ name, className = "h-3.5 w-3.5" }: { name: string; className?: string }) {
   const p = {
@@ -72,6 +73,14 @@ function ArenaNavIcon({ name, className = "h-3.5 w-3.5" }: { name: string; class
           <path d="m19.5 19.5-3.6-3.6" />
         </svg>
       );
+    case "exit":
+      return (
+        <svg {...p}>
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+      );
     case "sun":
       return (
         <svg {...p}>
@@ -112,6 +121,7 @@ export default function Navbar() {
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [exitModalOpen, setExitModalOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -469,6 +479,20 @@ export default function Navbar() {
             </button>
           )}
 
+          {/* Stylish Exit App Button */}
+          <button
+            type="button"
+            onClick={() => setExitModalOpen(true)}
+            aria-label="Exit FCL App"
+            title="Exit FCL"
+            className="fcl-cut-btn-shell h-8 w-8 sm:h-[34px] sm:w-[34px] cursor-pointer"
+            style={{ background: isDark ? "linear-gradient(135deg, rgba(244,63,94,0.65), rgba(225,29,72,0.35))" : "linear-gradient(135deg, #fb7185, #e11d48)" }}
+          >
+            <span className={`fcl-cut-btn-inner ${isDark ? "bg-[#1a0b14] text-rose-300 hover:bg-rose-950/80 hover:text-rose-200" : "bg-rose-50 text-rose-600 hover:bg-rose-100"}`}>
+              <ArenaNavIcon name="exit" className="h-4 w-4" />
+            </span>
+          </button>
+
           {/* Mobile Menu Toggle — visible ONLY below lg (properly hidden on PC!) */}
           <button
             type="button"
@@ -586,8 +610,30 @@ export default function Navbar() {
               <span>Super Admin Panel</span>
             </span>
           </Link>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setExitModalOpen(true);
+            }}
+            className="fcl-cut-btn-shell w-full cursor-pointer"
+            style={{ background: "linear-gradient(135deg, rgba(244,63,94,0.75), rgba(225,29,72,0.45))" }}
+          >
+            <span
+              className={`fcl-cut-btn-inner !justify-start gap-2.5 px-3.5 py-2.5 text-[12.5px] font-bold uppercase tracking-[0.05em] ${
+                isDark ? "bg-[#1a0b14] text-rose-300" : "bg-rose-50 text-rose-600"
+              }`}
+              style={{ fontFamily: "var(--font-arena), sans-serif" }}
+            >
+              <ArenaNavIcon name="exit" className="h-4 w-4" />
+              <span>Exit FCL App</span>
+            </span>
+          </button>
         </div>
       )}
+
+      <ExitConfirmModal open={exitModalOpen} onClose={() => setExitModalOpen(false)} />
     </header>
   );
 }
