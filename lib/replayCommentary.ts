@@ -244,7 +244,7 @@ const SINGLE_TROLLS = {"bn": ["এক রান! কিবোর্ডে ছয়
 type FormatKind = 'test' | 'odi' | 't20';
 
 function detectFormatKind(match?: ReplayMatch, limit = 0): FormatKind {
-  if (isTestMatch(match)) return 'test';
+  if (match && isTestMatch(match)) return 'test';
   const fmt = (match?.format || '').toLowerCase();
   if (/odi|one[\s-]*day|50[\s-]*over/i.test(fmt) || limit >= 15) return 'odi';
   return 't20';

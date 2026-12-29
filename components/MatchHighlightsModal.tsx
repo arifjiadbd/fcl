@@ -1249,6 +1249,7 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
         const legal = (whole || 0) * 6 + (part || 0);
         const econTxt = legal ? two(o.runs * 6 / legal) : '—';
         if (hasMCol) {
+          const lastTok = (s: string) => norm(s).split(' ').pop() || '';
           const mVal = o.maidens !== undefined
             ? o.maidens
             : ((inn.maidens ?? []).find(md => norm(md.name) === norm(o.name) || lastTok(md.name) === lastTok(o.name))?.count ?? 0);
