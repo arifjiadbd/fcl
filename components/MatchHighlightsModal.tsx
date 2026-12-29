@@ -2618,7 +2618,63 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             {ppActive && ppIntro && nextPpBall && <div key={ppKey} className={`${styles.ppSplash} ${nextPpMode?.startsWith('bat')?styles.ppBat:styles.ppBowl} ${nextPpMode?.endsWith('spp')?styles.ppSuper:''}`} role="status"><div className={styles.ppSweep}/><small>FCL LIVE TV · OVER {nextPpBall.overIndex+1}</small><b>{ppIntro.hype}</b><strong>{ppIntro.label}</strong><span>{ppIntro.rule}</span><em>{ppIntro.outro}</em><i className={styles.ppTimer}/></div>}
             {!lightweight && burstClass && <div key={`burst-${position}`} className={`${styles.burst} ${burstClass}`} />}
             {!presentationSequenceActive && <span className={styles.replayLabel}><span className={styles.liveDot} /> REPLAY · FCL SPORTS</span>}
-            {!presentationSequenceActive && <span className={styles.channelBug} aria-label="FCL Sports HD"><b>FCL SPORTS</b><small>HD</small></span>}
+            {!presentationSequenceActive && (
+              scoreLayout === 'layout1' ? (
+                <span className={styles.channelBug} aria-label="FCL Sports HD">
+                  <b>FCL SPORTS</b>
+                  <small>HD</small>
+                </span>
+              ) : (
+                <span className={styles.channelBugNew} aria-label="FCL Sports HD Live">
+                  <svg viewBox="0 0 360 128" className={styles.channelBugSvg} role="img" aria-hidden="true">
+                    <defs>
+                      <radialGradient id="fclOrbGrad" cx="35%" cy="28%" r="68%">
+                        <stop offset="0%" stopColor="#ff7b6e" />
+                        <stop offset="32%" stopColor="#ee1d1d" />
+                        <stop offset="76%" stopColor="#b80707" />
+                        <stop offset="100%" stopColor="#6e0000" />
+                      </radialGradient>
+                      <linearGradient id="fclOrbShine" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stopColor="rgba(255,255,255,0.75)" />
+                        <stop offset="55%" stopColor="rgba(255,255,255,0.08)" />
+                        <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                      </linearGradient>
+                      <linearGradient id="fclLineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="rgba(239,68,68,0)" />
+                        <stop offset="18%" stopColor="#ef4444" />
+                        <stop offset="38%" stopColor="#ffffff" />
+                        <stop offset="85%" stopColor="#ffffff" />
+                        <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                      </linearGradient>
+                      <filter id="fclBugShadow" x="-15%" y="-15%" width="130%" height="135%">
+                        <feDropShadow dx="0" dy="3" stdDeviation="3.2" floodColor="#000000" floodOpacity="0.72" />
+                      </filter>
+                    </defs>
+                    <g filter="url(#fclBugShadow)">
+                      {/* 3D Red Glossy Sphere */}
+                      <circle cx="62" cy="58" r="46" fill="url(#fclOrbGrad)" />
+                      <ellipse cx="48" cy="34" rx="26" ry="15" transform="rotate(-24 48 34)" fill="url(#fclOrbShine)" />
+                      {/* FCL */}
+                      <text x="16" y="74" fill="#ffffff" fontSize="50" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="-1.5">FCL</text>
+                      {/* SPORTS */}
+                      <text x="122" y="74" fill="#ffffff" fontSize="34" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="0.8">SPORTS</text>
+                      {/* HD Badge */}
+                      <rect x="294" y="45" width="48" height="30" rx="7" fill="rgba(0,0,0,0.32)" stroke="#ffffff" strokeWidth="2.6" />
+                      <text x="318" y="67" textAnchor="middle" fill="#ffffff" fontSize="20" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">HD</text>
+                      {/* Glowing Red-to-White Divider Line */}
+                      <rect x="52" y="81" width="248" height="3.2" rx="1.6" fill="url(#fclLineGrad)" />
+                      {/* Broadcast Waves + LIVE */}
+                      <g className={styles.channelBugWaves} fill="none" stroke="#ffffff" strokeWidth="3" strokeLinecap="round">
+                        <path d="M180 96 A 14 14 0 0 0 180 116" />
+                        <path d="M172 91 A 21 21 0 0 0 172 121" />
+                        <path d="M164 87 A 28 28 0 0 0 164 125" />
+                      </g>
+                      <text x="190" y="117" fill="#ffffff" fontSize="32" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="2">LIVE</text>
+                    </g>
+                  </svg>
+                </span>
+              )
+            )}
             {position === 0 && !ended && tossPhase === 0 && <div className={styles.introCard}>
               <span>FCL NATIONAL CRICKET GROUND</span>
               <strong>{teamA} VS {teamB}</strong>

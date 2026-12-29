@@ -1774,8 +1774,46 @@
   font-weight: 950;
   letter-spacing: .12em;
 }
-.stadium[data-presentation='true'] .channelBug {
+.stadium[data-presentation='true'] .channelBug,
+.stadium[data-presentation='true'] .channelBugNew {
   visibility: hidden;
+}
+
+/* V62: New Broadcast FCL SPORTS HD LIVE TV Bug (Layout 2, 3, 4, 5...) */
+.channelBugNew {
+  position: absolute;
+  top: clamp(8px, 1.3cqh, 15px);
+  right: clamp(16px, 2.6cqw, 34px);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+  user-select: none;
+  background: transparent;
+}
+.channelBugSvg {
+  display: block;
+  width: clamp(104px, 13.5cqw, 186px);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.55));
+}
+.channelBugWaves {
+  animation: fclLiveWavePulse 2.1s ease-in-out infinite;
+}
+@keyframes fclLiveWavePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.42; }
+}
+@media (max-width: 700px) {
+  .channelBugNew {
+    right: 16px;
+    top: 8px;
+  }
+  .channelBugSvg {
+    width: clamp(92px, 24vw, 132px);
+  }
 }
 
 /* Match Opening Faceoff: Prominent 3D flags with bold team short name */
