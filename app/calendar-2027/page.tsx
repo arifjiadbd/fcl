@@ -34,7 +34,8 @@ type CalendarLayoutId =
   | "emerald-heritage"
   | "crimson-trophy"
   | "champagne-ivory"
-  | "aurora-prism";
+  | "aurora-prism"
+  | "fcl-edition";
 
 type WishLang = "en" | "bn";
 
@@ -42,6 +43,7 @@ type LayoutMeta = {
   id: CalendarLayoutId;
   name: string;
   frameShape: "Square" | "Circle";
+  featured?: boolean;
   tag: string;
   swatches: [string, string, string];
   fileTag: string;
@@ -133,6 +135,15 @@ const CALENDAR_LAYOUTS: LayoutMeta[] = [
     tag: "Vibrant Dusk · Prism Circle · Multi 2027",
     swatches: ["#23446b", "#fb7185", "#38bdf8"],
     fileTag: "10_Aurora_Prism",
+  },
+  {
+    id: "fcl-edition",
+    name: "FCL Edition",
+    frameShape: "Circle",
+    featured: true,
+    tag: "Official FCL Jersey Blue · Neon Cyan Crest · Stadium 2027",
+    swatches: ["#0052d4", "#00d2ff", "#facc15"],
+    fileTag: "11_FCL_Official_Edition",
   },
 ];
 
@@ -926,53 +937,154 @@ function drawFooterStrip(
   ctx: CanvasRenderingContext2D,
   player: FclPlayer,
   bday: { month: number; day: number } | null,
+  wishLang: WishLang,
   opts: {
     bg: string;
     border: string;
     leftColor: string;
     rightColor: string;
     iconColor: string;
+    lightBar?: boolean;
     chamfer?: boolean;
   }
 ) {
   const padX = 28;
-  const footY = 1286;
-  const footH = 42;
-  const footW = 1080 - padX * 2;
+  const footY = 1283;
+  const footH = 46;
+  const footW = 1080 - padX * 2; // 1024
+  const isLight = Boolean(opts.lightBar);
 
   ctx.save();
   ctx.fillStyle = opts.bg;
-  if (opts.chamfer) chamferRectPath(ctx, padX, footY, footW, footH, 8);
-  else roundedRectPath(ctx, padX, footY, footW, footH, 10);
+  if (opts.chamfer) chamferRectPath(ctx, padX, footY, footW, footH, 9);
+  else roundedRectPath(ctx, padX, footY, footW, footH, 11);
   ctx.fill();
   ctx.strokeStyle = opts.border;
-  ctx.lineWidth = 1.2;
+  ctx.lineWidth = 1.4;
   ctx.stroke();
 
-  if (bday && player.birthday) {
-    drawVectorCake(ctx, padX + 24, footY + footH / 2 + 1, 10.5, opts.iconColor);
-  } else {
-    drawVectorStar(ctx, padX + 24, footY + footH / 2, 6, opts.iconColor);
-  }
+  // Helper to draw a crisp highlighted URL invite pill from right-to-left
+  const drawUrlPill = (
+    rightEdgeX: number,
+    title: string,
+    urlText: string,
+    pillBg: string,
+    pillBorder: string,
+    titleBg: string,
+    titleFg: string,
+    urlFg: string
+  ): number => {
+    const pillH = 28;
+    const pillY = footY + (footH - pillH) / 2;
 
-  const displayName = (player.name || "FCL Player").trim().toUpperCase();
-  const leftNote =
-    bday && player.birthday
-      ? `BIRTHDAY HIGHLIGHTED: ${player.birthday.toUpperCase()}   ·   HAPPY NEW YEAR 2027`
-      : `WISHING ${displayName} A CHAMPION YEAR 2027`;
+    ctx.font = `900 10.2px ${DISPLAY_FONT}`;
+    const titleW = Math.ceil(ctx.measureText(title).width) + 14;
+    ctx.font = `800 12px ${DISPLAY_FONT}`;
+    const urlW = Math.ceil(ctx.measureText(urlText).width);
 
-  drawFittedText(ctx, leftNote, padX + 42, footY + 26, {
-    size: 13,
-    minSize: 9.5,
-    weight: 800,
-    color: opts.leftColor,
-    maxW: 680,
-  });
+    const totalW = titleW + urlW + 20;
+    const px = rightEdgeX - totalW;
 
+    ctx.save();
+    ctx.fillStyle = pillBg;
+    roundedRectPath(ctx, px, pillY, totalW, pillH, 7);
+    ctx.fill();
+    ctx.strokeStyle = pillBorder;
+    ctx.lineWidth = 1.15;
+    ctx.stroke();
+
+    // Title tag chip on left of pill
+    ctx.fillStyle = titleBg;
+    roundedRectPath(ctx, px + 3, pillY + 3, titleW, pillH - 6, 5);
+    ctx.fill();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = titleFg;
+    ctx.font = `900 10.2px ${DISPLAY_FONT}`;
+    ctx.fillText(title, px + 3 + titleW / 2, pillY + 18);
+
+    // Highlighted URL domain text
+    ctx.textAlign = "left";
+    ctx.fillStyle = urlFg;
+    ctx.font = `800 12px ${DISPLAY_FONT}`;
+    ctx.fillText(urlText, px + 3 + titleW + 8, pillY + 18.5);
+    ctx.restore();
+
+    return px;
+  };
+
+  const isBn = wishLang === "bn";
+  const officialLabel = isBn ? "FCL অফিসিয়াল" : "FCL OFFICIAL";
+  const playLabel = isBn ? "প্লে FCL" : "PLAY FCL";
+  const visitLabel = isBn ? "ভিজিট করুন:" : "VISIT:";
+
+  // Right Pill 2: Play FCL -> www.playfcl.online (High-visibility Accent Pill)
+  const rightEdge = 1080 - padX - 10;
+  const playPillX = drawUrlPill(
+    rightEdge,
+    playLabel,
+    "www.playfcl.online",
+    isLight ? "#eef6ff" : "rgba(0, 210, 255, 0.16)",
+    isLight ? "#0284c7" : "rgba(56, 189, 248, 0.65)",
+    isLight ? "#0284c7" : "#38bdf8",
+    isLight ? "#ffffff" : "#061936",
+    isLight ? "#0c3a6e" : "#ffffff"
+  );
+
+  // Right Pill 1: FCL Official -> fclbd.vercel.app (Gold Accent Pill)
+  const officialPillX = drawUrlPill(
+    playPillX - 8,
+    officialLabel,
+    "fclbd.vercel.app",
+    isLight ? "#fff8e8" : "rgba(250, 204, 21, 0.15)",
+    isLight ? "#c28c2c" : "rgba(250, 204, 21, 0.65)",
+    isLight ? "#1d3561" : "#facc15",
+    isLight ? "#fff8e8" : "#111e38",
+    isLight ? "#1d3561" : "#fff7d6"
+  );
+
+  // Invitation prefix right before the two URL pills
+  ctx.font = `900 10.5px ${DISPLAY_FONT}`;
+  const visitW = Math.ceil(ctx.measureText(visitLabel).width);
+  const visitX = officialPillX - 9;
   ctx.textAlign = "right";
   ctx.fillStyle = opts.rightColor;
-  ctx.font = `800 12.5px ${DISPLAY_FONT}`;
-  ctx.fillText("© FCL ONLINE  ·  fclbd.vercel.app", 1080 - padX - 16, footY + 26);
+  ctx.fillText(visitLabel, visitX, footY + 27);
+
+  // Subtle vertical separator between Left Celebration Note and Right Visit Zone
+  const sepX = visitX - visitW - 12;
+  ctx.strokeStyle = isLight ? "rgba(29, 53, 97, 0.22)" : "rgba(255, 255, 255, 0.22)";
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(sepX, footY + 11);
+  ctx.lineTo(sepX, footY + footH - 11);
+  ctx.stroke();
+
+  // Left Zone: Birthday Highlight or New Year Greeting (auto-fitted strictly before sepX!)
+  if (bday && player.birthday) {
+    drawVectorCake(ctx, padX + 20, footY + footH / 2 + 1, 10, opts.iconColor);
+  } else {
+    drawVectorStar(ctx, padX + 20, footY + footH / 2, 5.8, opts.iconColor);
+  }
+
+  const leftNote =
+    bday && player.birthday
+      ? isBn
+        ? `জন্মদিন: ${player.birthday} · শুভ নববর্ষ ২০২৭`
+        : `BDAY: ${player.birthday.toUpperCase()} · HAPPY 2027`
+      : isBn
+      ? `শুভ নববর্ষ ২০২৭ · FCL পরিবার`
+      : `HAPPY NEW YEAR 2027 · FCL`;
+
+  const leftAvailW = Math.max(120, sepX - (padX + 36) - 10);
+  drawFittedText(ctx, leftNote, padX + 36, footY + 27.5, {
+    size: 12.2,
+    minSize: 9.2,
+    weight: 800,
+    color: opts.leftColor,
+    maxW: leftAvailW,
+  });
+
   ctx.restore();
 }
 
@@ -1201,6 +1313,51 @@ function draw2027Prism(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.restore();
 }
 
+/** 11: Official FCL Edition — Electric Jersey Blue & Neon Cyan 3D Shield Wordmark */
+function draw2027FclEdition(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.font = `italic 900 80px ${DISPLAY_FONT}`;
+  ctx.textAlign = "left";
+  ctx.lineJoin = "round";
+
+  // Deep Stadium Cobalt 3D Extrusion
+  for (let d = 6; d >= 1; d--) {
+    ctx.fillStyle = d > 3 ? "#051436" : "#0047b3";
+    ctx.fillText("2027", x + d * 1.15, y + d * 1.15);
+  }
+
+  // Luminous Neon Cyan Outer Glow
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 210, 255, 0.72)";
+  ctx.shadowBlur = 16;
+  ctx.strokeStyle = "#00e1ff";
+  ctx.lineWidth = 3.2;
+  ctx.strokeText("2027", x, y);
+  ctx.restore();
+
+  // Official Jersey White -> Sky Cyan -> Gold Crest Gradient Fill
+  const grad = ctx.createLinearGradient(x, y - 64, x + 215, y);
+  grad.addColorStop(0, "#ffffff");
+  grad.addColorStop(0.42, "#bae6fd");
+  grad.addColorStop(0.76, "#38bdf8");
+  grad.addColorStop(1, "#fde047");
+  ctx.fillStyle = grad;
+  ctx.fillText("2027", x, y);
+
+  // Sleek FCL Jersey Ribbon Bar underneath "2027" (Cyan + Gold + Crimson)
+  const barY = y + 7;
+  ctx.fillStyle = "#00d2ff";
+  roundedRectPath(ctx, x, barY, 126, 4, 2);
+  ctx.fill();
+  ctx.fillStyle = "#facc15";
+  roundedRectPath(ctx, x + 132, barY, 44, 4, 2);
+  ctx.fill();
+  ctx.fillStyle = "#f43f5e";
+  roundedRectPath(ctx, x + 182, barY, 26, 4, 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /* ==================== UNIFIED WISH CONTENT HELPER ==================== */
 
 function drawUnifiedWishColumn(
@@ -1244,14 +1401,58 @@ function drawUnifiedWishColumn(
 ) {
   const { x, w, logoImg, logoSide, displayName, metaLine, wish, stats } = opts;
 
-  // Small FCL crest tucked gracefully in opposite upper corner of the text column
-  const logoSize = 36;
-  const hnyX = logoSide === "left" && logoImg ? x + 54 : x + 12;
-  const hnyMaxW = logoImg ? w - 68 : w - 24;
+  // Upgraded Focal-Point Neon-Lit FCL Logo Crest Badge (Bigger + Luminous Neon Aura!)
+  const badgeR = 30; // 60px diameter focal spotlight crest
+  const logoDraw = 50;
+  const hnyX = logoSide === "left" && logoImg ? x + 78 : x + 12;
+  const hnyMaxW = logoImg ? w - 94 : w - 24;
 
   if (logoImg) {
-    const lx = logoSide === "left" ? x + 2 : x + w - logoSize - 2;
-    ctx.drawImage(logoImg, lx, 36, logoSize, logoSize);
+    const lcx = logoSide === "left" ? x + badgeR + 2 : x + w - badgeR - 2;
+    const lcy = 60;
+    const neonCol = opts.hnyStar || "#38bdf8";
+    const glowCol = opts.wishBarColor || "#facc15";
+
+    ctx.save();
+    // 1. Wide atmospheric neon spotlight glow behind the FCL crest
+    const aura = ctx.createRadialGradient(lcx, lcy, 6, lcx, lcy, badgeR + 22);
+    aura.addColorStop(0, neonCol);
+    aura.addColorStop(0.42, glowCol);
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.globalAlpha = 0.52;
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(lcx, lcy, badgeR + 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // 2. Crisp illuminated neon badge plate with soft glow shadow
+    ctx.save();
+    ctx.shadowColor = neonCol;
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "rgba(8, 22, 48, 0.42)";
+    ctx.beginPath();
+    ctx.arc(lcx, lcy, badgeR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = neonCol;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Inner bright highlight ring
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(lcx, lcy, badgeR - 3, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 4. Crisp FCL Logo drawn prominently at center of the neon spotlight
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
+    ctx.shadowBlur = 8;
+    ctx.drawImage(logoImg, lcx - logoDraw / 2, lcy - logoDraw / 2, logoDraw, logoDraw);
+    ctx.restore();
+    ctx.restore();
   }
 
   // Row 1: Large Multi-Color S-Wave Curved "HAPPY NEW YEAR"
@@ -1456,7 +1657,7 @@ async function render2027CalendarPng(
       watermarkAlpha: 0.085,
     });
 
-    drawFooterStrip(ctx, player, bday, {
+    drawFooterStrip(ctx, player, bday, wishLang, {
       bg: "#234378",
       border: "#f0c250",
       leftColor: "#ffe8a3",
@@ -1578,7 +1779,7 @@ async function render2027CalendarPng(
       watermarkAlpha: 0.085,
     });
 
-    drawFooterStrip(ctx, player, bday, {
+    drawFooterStrip(ctx, player, bday, wishLang, {
       bg: "#0b5ba8",
       border: "#38bdf8",
       leftColor: "#ffffff",
@@ -1696,7 +1897,7 @@ async function render2027CalendarPng(
       watermarkAlpha: 0.08,
     });
 
-    drawFooterStrip(ctx, player, bday, {
+    drawFooterStrip(ctx, player, bday, wishLang, {
       bg: "#b83539",
       border: "#f39c6b",
       leftColor: "#fff4e6",
@@ -1823,7 +2024,7 @@ async function render2027CalendarPng(
       watermarkAlpha: 0.085,
     });
 
-    drawFooterStrip(ctx, player, bday, {
+    drawFooterStrip(ctx, player, bday, wishLang, {
       bg: "#0f766e",
       border: "#34d399",
       leftColor: "#ecfdf5",
@@ -1929,7 +2130,7 @@ async function render2027CalendarPng(
       watermarkAlpha: 0.085,
     });
 
-    drawFooterStrip(ctx, player, bday, {
+    drawFooterStrip(ctx, player, bday, wishLang, {
       bg: "#3f2f78",
       border: "#f7cf68",
       leftColor: "#ffe7a3",
@@ -2040,7 +2241,7 @@ async function render2027CalendarPng(
       watermarkAlpha: 0.11,
     });
 
-    drawFooterStrip(ctx, player, bday, {
+    drawFooterStrip(ctx, player, bday, wishLang, {
       bg: "#2d4b7a",
       border: "rgba(125, 211, 252, 0.45)",
       leftColor: "#fae29c",
@@ -2144,7 +2345,7 @@ async function render2027CalendarPng(
       watermarkAlpha: 0.085,
     });
 
-    drawFooterStrip(ctx, player, bday, {
+    drawFooterStrip(ctx, player, bday, wishLang, {
       bg: "#1f5c4b",
       border: "#dfb052",
       leftColor: "#fff0c4",
@@ -2253,7 +2454,7 @@ async function render2027CalendarPng(
       watermarkAlpha: 0.08,
     });
 
-    drawFooterStrip(ctx, player, bday, {
+    drawFooterStrip(ctx, player, bday, wishLang, {
       bg: "#63243f",
       border: "#e3b578",
       leftColor: "#ffdfb0",
@@ -2358,19 +2559,20 @@ async function render2027CalendarPng(
       watermarkAlpha: 0.08,
     });
 
-    drawFooterStrip(ctx, player, bday, {
+    drawFooterStrip(ctx, player, bday, wishLang, {
       bg: "#ffffff",
       border: "rgba(29, 53, 97, 0.22)",
       leftColor: "#1d3561",
       rightColor: "#54627a",
       iconColor: "#c23b3b",
+      lightBar: true,
     });
   }
 
   /* ------------------------------------------------------------------------
    * 10. AURORA PRISM — Vibrant Dusk Gradient + Left 1:1 Prism Circle + Multi-Color 2027
    * ------------------------------------------------------------------------ */
-  else {
+  else if (layoutId === "aurora-prism") {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#f1f5fb");
     bg.addColorStop(1, "#e5edf8");
@@ -2471,12 +2673,239 @@ async function render2027CalendarPng(
       watermarkAlpha: 0.085,
     });
 
-    drawFooterStrip(ctx, player, bday, {
+    drawFooterStrip(ctx, player, bday, wishLang, {
       bg: "#23446b",
       border: "#fb7185",
       leftColor: "#fde68a",
       rightColor: "#d6e5f7",
       iconColor: "#fb7185",
+      chamfer: true,
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 11. FCL EDITION — Official FCL Jersey Cobalt Blue, Neon Cyan & Crest Gold Flagship
+   * ------------------------------------------------------------------------ */
+  else {
+    // Crisp bright jersey-ice canvas base
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#edf6ff");
+    bg.addColorStop(0.5, "#e4f1ff");
+    bg.addColorStop(1, "#d9ebff");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle jersey diagonal pattern streaks across outer background
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 102, 255, 0.035)";
+    for (let sx = -120; sx < W + 240; sx += 92) {
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx + 34, 0);
+      ctx.lineTo(sx - 210, H);
+      ctx.lineTo(sx - 244, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Precision outer FCL cyan-cobalt architectural frame
+    ctx.strokeStyle = "rgba(0, 114, 255, 0.38)";
+    ctx.lineWidth = 2;
+    roundedRectPath(ctx, 14, 14, W - 28, H - 28, 22);
+    ctx.stroke();
+
+    // Hero Showcase Panel: Official FCL Jersey Cobalt -> Electric Royal Blue
+    const heroGrad = ctx.createLinearGradient(28, 20, W - 28, 354);
+    heroGrad.addColorStop(0, "#092661");
+    heroGrad.addColorStop(0.45, "#0d47a1");
+    heroGrad.addColorStop(0.8, "#0b3987");
+    heroGrad.addColorStop(1, "#08245c");
+    ctx.fillStyle = heroGrad;
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
+    ctx.fill();
+
+    // Inside Hero Clip: Stadium Floodlight Glows + Jersey Dynamic Diagonal Brush Stripes
+    ctx.save();
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
+    ctx.clip();
+
+    if (stadiumImg) {
+      const r = Math.max((W - 56) / stadiumImg.width, 334 / stadiumImg.height);
+      ctx.globalAlpha = 0.16;
+      ctx.drawImage(
+        stadiumImg,
+        28 + ((W - 56) - stadiumImg.width * r) / 2,
+        20 + (334 - stadiumImg.height * r) / 2,
+        stadiumImg.width * r,
+        stadiumImg.height * r
+      );
+      ctx.globalAlpha = 1;
+    }
+
+    // FCL Jersey Diagonal Speed Ribbons (Electric Cyan + Sky Blue)
+    ctx.fillStyle = "rgba(0, 210, 255, 0.10)";
+    for (let jx = 240; jx < W + 120; jx += 78) {
+      ctx.beginPath();
+      ctx.moveTo(jx, 20);
+      ctx.lineTo(jx + 26, 20);
+      ctx.lineTo(jx - 84, 354);
+      ctx.lineTo(jx - 110, 354);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Stadium Floodlight Radial Beams (matching the FCL avatar stadium lights!)
+    const floodL = ctx.createRadialGradient(174, 184, 16, 174, 184, 215);
+    floodL.addColorStop(0, "rgba(0, 225, 255, 0.34)");
+    floodL.addColorStop(1, "transparent");
+    ctx.fillStyle = floodL;
+    ctx.fillRect(28, 20, 420, 334);
+
+    const floodR = ctx.createRadialGradient(990, 62, 8, 990, 62, 230);
+    floodR.addColorStop(0, "rgba(250, 204, 21, 0.22)");
+    floodR.addColorStop(1, "transparent");
+    ctx.fillStyle = floodR;
+    ctx.fillRect(680, 20, 380, 334);
+
+    // Top FCL Jersey Collar Trim Bar (Cyan -> Gold -> Crimson -> Cyan)
+    const collarBar = ctx.createLinearGradient(28, 20, W - 28, 20);
+    collarBar.addColorStop(0, "#00e1ff");
+    collarBar.addColorStop(0.35, "#38bdf8");
+    collarBar.addColorStop(0.55, "#facc15");
+    collarBar.addColorStop(0.75, "#f43f5e");
+    collarBar.addColorStop(1, "#00e1ff");
+    ctx.fillStyle = collarBar;
+    ctx.fillRect(28, 20, W - 56, 6);
+    ctx.restore();
+
+    // Neon Cyan-Gold Outer Border on Hero Card
+    const heroBorder = ctx.createLinearGradient(28, 20, W - 28, 354);
+    heroBorder.addColorStop(0, "#00e1ff");
+    heroBorder.addColorStop(0.5, "#38bdf8");
+    heroBorder.addColorStop(1, "#facc15");
+    ctx.strokeStyle = heroBorder;
+    ctx.lineWidth = 2.6;
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
+    ctx.stroke();
+
+    // Left 1:1 Official FCL Electric-Cyan Circle Frame (Matches Player Jersey Avatar Ring!)
+    const pCx = 172, pCy = 176, pR = 112;
+    ctx.save();
+    // Outer dashed stadium orbit ring
+    ctx.strokeStyle = "rgba(0, 225, 255, 0.45)";
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([9, 6]);
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR + 15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Neon Glowing Electric Cyan Ring
+    ctx.shadowColor = "rgba(0, 225, 255, 0.80)";
+    ctx.shadowBlur = 22;
+    const fclRing = ctx.createLinearGradient(pCx - pR, pCy - pR, pCx + pR, pCy + pR);
+    fclRing.addColorStop(0, "#00f0ff");
+    fclRing.addColorStop(0.45, "#38bdf8");
+    fclRing.addColorStop(0.75, "#facc15");
+    fclRing.addColorStop(1, "#00e1ff");
+    ctx.fillStyle = fclRing;
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR + 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR, 0, Math.PI * 2);
+    ctx.clip();
+    drawAvatarPhoto(ctx, playerImg, pCx - pR, pCy - pR, pR * 2, pR * 2, "#0d47a1");
+    ctx.restore();
+
+    // Crisp "FCL OFFICIAL EDITION" Jersey Ribbon Tag right under the Circle Photo
+    ctx.save();
+    const tagW = 194, tagH = 26, tagX = pCx - tagW / 2, tagY = pCy + pR + 10;
+    const tagGrad = ctx.createLinearGradient(tagX, tagY, tagX + tagW, tagY);
+    tagGrad.addColorStop(0, "#00b4ff");
+    tagGrad.addColorStop(0.5, "#0066ff");
+    tagGrad.addColorStop(1, "#00b4ff");
+    ctx.fillStyle = tagGrad;
+    chamferRectPath(ctx, tagX, tagY, tagW, tagH, 7);
+    ctx.fill();
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `900 11.2px ${DISPLAY_FONT}`;
+    ctx.fillText("FCL OFFICIAL EDITION", pCx, tagY + 17);
+    ctx.restore();
+
+    // Right Unified Wish Column (Official FCL Crest Palette!)
+    drawUnifiedWishColumn(ctx, {
+      x: 316,
+      w: 710,
+      logoImg,
+      logoSide: "right",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#00e5ff", "#ffffff", "#facc15", "#fb7185", "#7dd3fc", "#fde047"],
+      hnyStroke: "#061942",
+      hnyShadow: "rgba(4, 15, 42, 0.70)",
+      hnySwoosh: "rgba(0, 225, 255, 0.75)",
+      hnyStar: "#00e5ff",
+      hnyItalic: true,
+      draw2027: draw2027FclEdition,
+      wishBarColor: "#00e1ff",
+      wishLine1Color: "#ffffff",
+      wishLine2Color: "#cbe8ff",
+      dividerColor: "rgba(0, 225, 255, 0.36)",
+      fromColor: "#fde047",
+      nameColor: "#ffffff",
+      nameUppercase: true,
+      statStyle: {
+        pillBg: "rgba(6, 25, 66, 0.64)",
+        pillBorder: "rgba(0, 225, 255, 0.50)",
+        valColor: "#ffffff",
+        accentValColor: "#fde047",
+        labelColor: "#bae6fd",
+        chamfer: 8,
+      },
+    });
+
+    // Official FCL Jersey Cobalt-Cyan 12-Month Calendar Grid + Centered FCL Logo Watermark
+    draw12MonthGrid(ctx, bday, logoImg, {
+      variant: "steel",
+      cardBg: "#ffffff",
+      cardBorder: "rgba(0, 102, 255, 0.24)",
+      bdayCardBorder: "#eab308",
+      headerBg: "#0d47a1",
+      bdayHeaderBg: "#0066ff",
+      monthColor: "#ffffff",
+      bdayMonthColor: "#fde047",
+      yearColor: "#7dd3fc",
+      dowColor: "#33588a",
+      weekendColor: "#e11d48",
+      weekendBg: "rgba(225, 29, 72, 0.06)",
+      dayColor: "#0b2554",
+      dayCellBg: "#f0f7ff",
+      dividerColor: "rgba(0, 102, 255, 0.14)",
+      bdayFill: "#facc15",
+      bdayRing: "#0052d4",
+      bdayText: "#091d45",
+      jan1Fill: "#0066ff",
+      jan1Text: "#ffffff",
+      watermarkAlpha: 0.10,
+    });
+
+    drawFooterStrip(ctx, player, bday, wishLang, {
+      bg: "#0b2d6e",
+      border: "#00d2ff",
+      leftColor: "#fde047",
+      rightColor: "#bae6fd",
+      iconColor: "#00e1ff",
       chamfer: true,
     });
   }
@@ -2577,7 +3006,7 @@ export default function Calendar2027GiftPage() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-amber-300/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-amber-200">
-                FCL New Year 2027 · 10 Signature Wish Editions
+                FCL New Year 2027 · 11 Signature Editions · Including FCL Edition
               </span>
               <h1
                 className="mt-2 text-2xl sm:text-3xl font-black tracking-wide text-white"
@@ -2586,7 +3015,7 @@ export default function Calendar2027GiftPage() {
                 PERSONALIZED 2027 WISH &amp; CALENDAR (4:5 HD)
               </h1>
               <p className="mt-1.5 text-sm text-slate-100/90 max-w-2xl">
-                আপনার নাম খুঁজে সিলেক্ট করুন এবং <strong className="text-amber-200">১০টি ভিন্ন ডিজাইনের হ্যাপি নিউ ইয়ার ২০২৭ উইশ ক্যালেন্ডার</strong> (গোল ও স্কয়ার ফটো ফ্রেম + মাঝে FCL ওয়াটারমার্কসহ) থেকে পছন্দেরটা বেছে <strong className="text-cyan-200">4:5 Ultra HD PNG</strong> ডাউনলোড করুন!
+                আপনার নাম খুঁজে সিলেক্ট করুন এবং <strong className="text-amber-200">১১টি ভিন্ন ডিজাইনের হ্যাপি নিউ ইয়ার ২০২৭ উইশ ক্যালেন্ডার (অফিশিয়াল FCL এডিশনসহ)</strong> (গোল ও স্কয়ার ফটো ফ্রেম + মাঝে FCL ওয়াটারমার্কসহ) থেকে পছন্দেরটা বেছে <strong className="text-cyan-200">4:5 Ultra HD PNG</strong> ডাউনলোড করুন!
               </p>
             </div>
             <Link
@@ -2657,10 +3086,10 @@ export default function Calendar2027GiftPage() {
             <div className="mt-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-300">
-                  Select Poster Design (10 Unique Wish Frames · Square &amp; Circle)
+                  Select Poster Design (11 Unique Editions · Including Official FCL Edition)
                 </span>
                 <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  All 10 include S-Wave Happy New Year + Stylized 2027 + FCL Watermark
+                  All 11 include Neon FCL Crest + S-Wave Happy New Year + Both FCL Links
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -2673,20 +3102,28 @@ export default function Calendar2027GiftPage() {
                       type="button"
                       onClick={() => setLayoutId(lay.id)}
                       className={`group flex flex-col items-start rounded-xl border p-2.5 text-left transition cursor-pointer ${
+                        lay.featured ? "col-span-2 sm:col-span-5" : ""
+                      } ${
                         active
-                          ? "border-amber-400 bg-amber-400/15 ring-1 ring-amber-400/50 shadow-md"
+                          ? lay.featured
+                            ? "border-cyan-400 bg-gradient-to-r from-blue-600/25 via-cyan-500/20 to-amber-400/20 ring-1 ring-cyan-400/70 shadow-lg"
+                            : "border-amber-400 bg-amber-400/15 ring-1 ring-amber-400/50 shadow-md"
+                          : lay.featured
+                          ? "border-blue-500/50 dark:border-cyan-400/45 bg-gradient-to-r from-blue-50 via-sky-50 to-amber-50/70 dark:from-[#0b2454]/80 dark:via-[#0d3a82]/70 dark:to-[#18274d]/80 hover:border-cyan-400"
                           : "border-slate-200 dark:border-slate-600/70 bg-slate-50 dark:bg-slate-800/50 hover:border-cyan-400/60"
                       }`}
                     >
                       <div className="flex w-full items-center justify-between gap-1">
                         <span
                           className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${
-                            isCircle
+                            lay.featured
+                              ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-sm"
+                              : isCircle
                               ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
                               : "bg-amber-400/20 text-amber-700 dark:text-amber-300"
                           }`}
                         >
-                          {String(idx + 1).padStart(2, "0")} · {lay.frameShape}
+                          {String(idx + 1).padStart(2, "0")} · {lay.featured ? "OFFICIAL SIGNATURE" : lay.frameShape}
                         </span>
                         <span className="flex items-center gap-0.5">
                           {lay.swatches.map((hex, si) => (
