@@ -42,7 +42,7 @@ const toBnDigits=(s:string)=>s.replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'
 const PLAYER_PHOTO_DIR='/players'; // public folder that holds player photos when a sheet stores only a file name
 function playerPhoto(r:Row){const v=read(r,'photoUrl','photo','Photo','Photo URL','imageUrl');if(!v)return '';if(/^https?:\/\//i.test(v)||v.startsWith('/'))return v;if(/^[^\s\\:/]+\.(jpe?g|png|webp|gif|avif)$/i.test(v))return `${PLAYER_PHOTO_DIR}/${encodeURIComponent(v)}`;return v;}
 const preview=(s:string)=>s.replace(/#+\s*/g,'').replace(/\*+/g,'').replace(/\s+/g,' ').trim();
-const bnOrdinal=(n:number)=>n===1?'১ম':n===2?'২য়':n===3?'৩য়':`${bn(n)}ম`;
+const bnOrdinal=(n:number)=>({1:'১ম',2:'২য়',3:'৩য়',4:'৪র্থ',5:'৫ম',6:'৬ষ্ঠ',7:'৭ম',8:'৮ম',9:'৯ম',10:'১০ম'} as Record<number,string>)[n]||`${bn(n)}তম`;
 const isEntertainment=(s:Story)=>s.category===CATEGORIES[9]||s.category===CATEGORIES[10]||s.portal==='memories';
 function formatEditorialText(raw:string):string{
  return raw
@@ -221,6 +221,150 @@ function splitIntoTwoCols(textStr:string):[string,string]{
  if(cut===-1)return [t,''];
  return [t.slice(0,cut+1).trim(),t.slice(cut+1).trim()];
 }
+type PlayerPhotoEntry={name:string;nick:string;photo:string;phonName:string;phonNick:string;skelName:string;skelNick:string;tokens:string[]};
+const BN_LATIN:Record<string,string>={
+ 'অ':'a','আ':'a','ই':'i','ঈ':'i','উ':'u','ঊ':'u','ঋ':'ri','এ':'e','ঐ':'oi','ও':'o','ঔ':'ou',
+ 'ক':'k','খ':'kh','গ':'g','ঘ':'gh','ঙ':'ng','চ':'ch','ছ':'ch','জ':'j','ঝ':'jh','ঞ':'n',
+ 'ট':'t','ঠ':'th','ড':'d','ঢ':'dh','ণ':'n','ত':'t','থ':'th','দ':'d','ধ':'dh','ন':'n',
+ 'প':'p','ফ':'f','ব':'b','ভ':'v','ম':'m','য':'j','র':'r','ল':'l','শ':'s','ষ':'s','স':'s','হ':'h',
+ 'ড়':'r','ঢ়':'r','য়':'y','ৎ':'t','ং':'ng','ঃ':'h','ঁ':'n',
+ 'া':'a','ি':'i','ী':'i','ু':'u','ূ':'u','ৃ':'ri','ে':'e','ৈ':'oi','ো':'o','ৌ':'ou','্':''
+};
+function bnToLatin(s:string):string{
+ let out='';
+ for(const ch of s)out+=BN_LATIN[ch]??ch;
+ return out;
+}
+function phoneticNorm(s:string):string{
+ let t=s.replace(/মোঃ|মো\.|মুহাম্মদ|মোহাম্মদ|শেখ/g,' ');
+ t=bnToLatin(t).toLowerCase().replace(/[^a-z0-9\s]/g,' ');
+ t=t.replace(/\b(md|mohammad|mohammed|muhammad|sk|sheikh|syed|mr)\b/g,' ');
+ const pairs:[string,string][]=[['ph','f'],['bh','v'],['v','b'],['w','b'],['sh','s'],['ch','c'],['kh','k'],['gh','g'],['th','t'],['dh','d'],['jh','j'],['z','j'],['q','k'],['c','k'],['ee','i'],['oo','u'],['y','i'],['ou','o'],['au','o']];
+ for(const [a,b] of pairs)t=t.split(a).join(b);
+ return t.replace(/([a-z])\1+/g,'$1').replace(/\s+/g,' ').trim();
+}
+function levSim(a:string,b:string):number{
+ if(!a||!b)return 0;
+ if(a===b)return 1;
+ const m=a.length,n=b.length;
+ let prev=new Array<number>(n+1);
+ for(let j=0;j<=n;j++)prev[j]=j;
+ for(let i=1;i<=m;i++){
+  const curr=new Array<number>(n+1);curr[0]=i;
+  for(let j=1;j<=n;j++){
+   curr[j]=Math.min(prev[j]+1,curr[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+  }
+  prev=curr;
+ }
+ return 1-prev[n]/Math.max(m,n);
+}
+function buildPlayerDirectory(playerRows:Row[]):PlayerPhotoEntry[]{
+ const out:PlayerPhotoEntry[]=[];
+ const seen=new Set<string>();
+ for(const r of playerRows){
+  const name=known(r,'name','Full Name');
+  const photo=playerPhoto(r);
+  if(!name||!photo)continue;
+  const key=name.toLowerCase();
+  if(seen.has(key))continue;
+  seen.add(key);
+  const nick=known(r,'nickName','nickname','Nick Name');
+  const phonName=phoneticNorm(name);
+  const phonNick=phoneticNorm(nick);
+  const skelName=phonName.replace(/[aeiou\s]/g,'');
+  const skelNick=phonNick.replace(/[aeiou\s]/g,'');
+  const tokens=phonName.split(' ').filter(x=>x.length>=3);
+  out.push({name,nick,photo,phonName,phonNick,skelName,skelNick,tokens});
+ }
+ return out;
+}
+function matchPlayerByName(query:string,dir:PlayerPhotoEntry[],minScore=0.8):PlayerPhotoEntry|null{
+ const raw=query.trim();
+ if(!raw||!dir.length)return null;
+ const hasBn=/[\u0980-\u09FF]/.test(raw);
+ const pq=phoneticNorm(raw);
+ if(pq.length<3)return null;
+ const sq=pq.replace(/[aeiou\s]/g,'');
+ const qToks=pq.split(' ').filter(x=>x.length>=3);
+ let best:PlayerPhotoEntry|null=null,bestScore=0;
+ for(const p of dir){
+  let sc=levSim(pq,p.phonName);
+  if(p.phonNick.length>=3)sc=Math.max(sc,levSim(pq,p.phonNick));
+  if(hasBn&&sq.length>=4){
+   if(p.skelName.length>=4)sc=Math.max(sc,levSim(sq,p.skelName)*0.96);
+   if(p.skelNick.length>=4)sc=Math.max(sc,levSim(sq,p.skelNick)*0.96);
+  }
+  if(qToks.length>=2&&p.tokens.length>=2){
+   const avg=qToks.reduce((sum,qt)=>sum+Math.max(...p.tokens.map(nt=>levSim(qt,nt))),0)/qToks.length;
+   sc=Math.max(sc,avg);
+  }
+  if(sc>bestScore){bestScore=sc;best=p;}
+ }
+ return bestScore>=minScore?best:null;
+}
+function matchPlayerInHeadline(titleStr:string,dir:PlayerPhotoEntry[]):PlayerPhotoEntry|null{
+ if(!titleStr||!dir.length)return null;
+ const pt=phoneticNorm(titleStr);
+ if(pt.length<4)return null;
+ const tWords=pt.split(' ').filter(x=>x.length>=3);
+ let best:PlayerPhotoEntry|null=null,bestScore=0;
+ for(const p of dir){
+  if(p.phonName.length>=5&&pt.includes(p.phonName)){return p;}
+  if(p.tokens.length>=2){
+   const matched=p.tokens.filter(nt=>tWords.some(tw=>levSim(tw,nt)>=0.84)).length;
+   const ratio=matched/p.tokens.length;
+   if(ratio>=0.8&&ratio>bestScore){bestScore=ratio;best=p;}
+  }
+  if(p.phonNick.length>=4){
+   for(const tw of tWords){
+    const s=levSim(tw,p.phonNick);
+    if(s>=0.88&&s>bestScore){bestScore=s;best=p;}
+   }
+  }
+ }
+ return best;
+}
+function resolveStoryPhoto(story:Story,dir:PlayerPhotoEntry[]):{url:string;isAutoPlayer:boolean;caption:string}{
+ const direct=proxyImage(story.imageUrl);
+ if(direct)return {url:direct,isAutoPlayer:false,caption:''};
+ if(!dir.length||isEntertainment(story)||story.portal==='fclOnline')return {url:'',isAutoPlayer:false,caption:''};
+ // 1. Match Reports -> Man of the Match (MOM) photo
+ if(story.portal==='matches'){
+  const m=story.content.match(/(?:ম্যাচসেরা\s*[:\-]\s*|ম্যাচসেরার পুরস্কার জিতে নেন\s+|MOM\s*[:\-]\s*)([^\n।|(]+)/i);
+  if(m){
+   const hit=matchPlayerByName(cleanName(m[1]),dir,0.8);
+   if(hit)return {url:proxyImage(hit.photo),isAutoPlayer:true,caption:`ম্যাচসেরা: ${hit.name}`};
+  }
+  return {url:'',isAutoPlayer:false,caption:''};
+ }
+ // 2. Player Spotlight / Rankings / Records / Birthday
+ if(story.portal==='players'||story.portal==='rankings'||story.portal==='records'||story.portal==='birthday'){
+  const mTitle=story.title.match(/(?:খেলোয়াড় পরিচিতি:|পরিসংখ্যানের আলোয়|এফসিএলের খেলোয়াড়|নম্বরে|জন্মদিন:|আজ|দিন পর)\s*([^:—–\n]+?)(?:-এর|:|$)/);
+  const cand=mTitle?mTitle[1]:(story.title.split(':')[1]||story.title);
+  const hit=matchPlayerByName(cand.split(',')[0].trim(),dir,0.8)||matchPlayerInHeadline(story.title,dir);
+  if(hit)return {url:proxyImage(hit.photo),isAutoPlayer:true,caption:hit.name};
+  return {url:'',isAutoPlayer:false,caption:''};
+ }
+ // 3. Extraordinary Performance -> playerName (stored in story.author)
+ if(story.portal==='extraordinary'){
+  const hit=matchPlayerByName(story.author,dir,0.8)||matchPlayerInHeadline(story.title,dir);
+  if(hit)return {url:proxyImage(hit.photo),isAutoPlayer:true,caption:hit.name};
+  return {url:'',isAutoPlayer:false,caption:''};
+ }
+ // 4. Tournament Summary -> Tournament Best (MOT)
+ if(story.portal==='tournaments'){
+  const mMot=story.content.match(/টুর্নামেন্টসেরা\s*(?:\(MOT\))?\s*[:\-]\s*([^\n(।;]+)/i);
+  if(mMot){
+   const hit=matchPlayerByName(cleanName(mMot[1]),dir,0.8);
+   if(hit)return {url:proxyImage(hit.photo),isAutoPlayer:true,caption:`টুর্নামেন্টসেরা: ${hit.name}`};
+  }
+  return {url:'',isAutoPlayer:false,caption:''};
+ }
+ // 5. Manual news without image -> match distinct player name in headline
+ const hit=matchPlayerInHeadline(story.title,dir);
+ if(hit)return {url:proxyImage(hit.photo),isAutoPlayer:true,caption:hit.name};
+ return {url:'',isAutoPlayer:false,caption:''};
+}
 type AutoCard={
  key:string;
  story:Story;
@@ -232,6 +376,10 @@ type AutoCard={
  isCont?:boolean;
  jumpNote?:string;
  badge?:string;
+ contLinkId?:string;
+ photoUrl:string;
+ photoCaption:string;
+ isAutoPlayerPhoto:boolean;
  estH:number;
 };
 type AutoPage={
@@ -242,7 +390,8 @@ type AutoPage={
  cols:[AutoCard[],AutoCard[],AutoCard[]];
 };
 function estimateCardHeight(card:Omit<AutoCard,'estH'>,span:1|2):number{
- const hasImg=!card.isFiller&&!card.isCont&&!!proxyImage(card.story.imageUrl);
+ const hasImg=!!card.photoUrl;
+ const isPlayerThumb=hasImg&&card.isAutoPlayerPhoto;
  const titleChars=span===2?42:25;
  const titleLines=Math.max(1,Math.ceil(card.story.title.length/titleChars));
  const titleH=titleLines*(span===2?21.5:card.isFiller?15.2:16.5)+4;
@@ -259,8 +408,8 @@ function estimateCardHeight(card:Omit<AutoCard,'estH'>,span:1|2):number{
  }else{
   const paras=card.body.split(/\n\s*\n/).filter(Boolean);
   const fullChars=span===2?88:card.isFiller?47:44;
-  const sideChars=span===2?56:30;
-  const imgLines=hasImg?(span===2?13:6):0;
+  const sideChars=span===2?(isPlayerThumb?68:56):(isPlayerThumb?31:30);
+  const imgLines=hasImg?(span===2?(isPlayerThumb?8:13):(isPlayerThumb?6:6)):0;
   let usedLines=0;
   for(let p=0;p<paras.length;p++){
    const len=paras[p].trim().length;
@@ -283,16 +432,20 @@ function estimateCardHeight(card:Omit<AutoCard,'estH'>,span:1|2):number{
   }
  }
  const rawBodyH=bodyLines*lineH;
- const imgMinH=hasImg?(span===2?178:84):0;
+ const imgMinH=hasImg?(span===2?(isPlayerThumb?108:178):(isPlayerThumb?78:84)):0;
  const bodyH=Math.max(rawBodyH,imgMinH);
  const scoreH=card.scoreBox?(card.scoreBox.split('\n').length*11.6+26):0;
  return Math.ceil(titleH+metaH+bodyH+scoreH+(card.isFiller?12:14));
 }
-function makeAutoCard(story:Story,span:1|2,opts?:{isFiller?:boolean;isCont?:boolean;overrideBody?:string;overrideScore?:string;badge?:string;jumpNote?:string;keySuffix?:string}):AutoCard{
+function makeAutoCard(story:Story,span:1|2,playerDir:PlayerPhotoEntry[],opts?:{isFiller?:boolean;isCont?:boolean;hideImg?:boolean;overrideBody?:string;overrideScore?:string;badge?:string;jumpNote?:string;contLinkId?:string;keySuffix?:string}):AutoCard{
  const ep=epaperParts(story);
  const isEnt=isEntertainment(story);
  const body=opts?.overrideBody!==undefined?opts.overrideBody:ep.body;
  const scoreBox=opts?.overrideScore!==undefined?opts.overrideScore:(opts?.isFiller?'':ep.scoreBox);
+ const allowPhoto=!opts?.hideImg&&!opts?.isCont&&(!opts?.isFiller||body.length>=130);
+ const resolved=allowPhoto?resolveStoryPhoto(story,playerDir):{url:'',isAutoPlayer:false,caption:''};
+ // Layout-safe: skip auto-matched player photo on very tiny blurbs so text doesn't squeeze
+ const usePhoto=resolved.url&&(!resolved.isAutoPlayer||body.length>=105);
  const base:Omit<AutoCard,'estH'>={
   key:`${story.id}${opts?.keySuffix||''}`,
   story,
@@ -303,7 +456,11 @@ function makeAutoCard(story:Story,span:1|2,opts?:{isFiller?:boolean;isCont?:bool
   isFiller:opts?.isFiller,
   isCont:opts?.isCont,
   badge:opts?.badge,
-  jumpNote:opts?.jumpNote
+  jumpNote:opts?.jumpNote,
+  contLinkId:opts?.contLinkId,
+  photoUrl:usePhoto?resolved.url:'',
+  photoCaption:usePhoto?resolved.caption:'',
+  isAutoPlayerPhoto:usePhoto?resolved.isAutoPlayer:false
  };
  return {...base,estH:estimateCardHeight(base,span)};
 }
@@ -324,7 +481,7 @@ function fitBodyToHeight(story:Story,body:string,isEnt:boolean,targetH:number,sp
  const charLimit=Math.max(110,Math.floor(maxLines*charsPerLine*0.92));
  return splitForPrint(body,charLimit);
 }
-function buildAutoEpaperPages(primaryStories:Story[],fillerStories:Story[],allowFillers:boolean,maxPages=6):AutoPage[]{
+function buildAutoEpaperPages(primaryStories:Story[],fillerStories:Story[],allowFillers:boolean,maxPages=6,playerDir:PlayerPhotoEntry[]=[]):AutoPage[]{
  if(!primaryStories.length)return [];
  const sectionLabels=[
   'প্রথম পাতা · প্রধান সংবাদ ও সর্বশেষ ম্যাচ',
@@ -332,23 +489,26 @@ function buildAutoEpaperPages(primaryStories:Story[],fillerStories:Story[],allow
   'খেলোয়াড় পরিচিতি · র‍্যাংকিং ও হল অব ফেম',
   'সাহিত্য, বিনোদন ও স্মৃতিচারণ',
   'এফসিএল আর্কাইভ · রেকর্ড ও কমিউনিটি',
-  'বিশেষ আর্কাইভ · এফসিএল ডাইজেস্ট'
+  'বিশেষ আর্কাইভ · এফসিএল ডাইজেস্ট',
+  'এফসিএল বিশেষ সংকলন'
  ];
  const usedIds=new Set<string>();
  const queue:AutoCard[]=[];
  for(const s of primaryStories){
   if(usedIds.has(s.id))continue;
   usedIds.add(s.id);
-  queue.push(makeAutoCard(s,1));
+  queue.push(makeAutoCard(s,1,playerDir));
  }
  const fillers:AutoCard[]=[];
  if(allowFillers){
   for(const s of fillerStories){
    if(usedIds.has(s.id))continue;
    usedIds.add(s.id);
-   fillers.push(makeAutoCard(s,1,{isFiller:true}));
+   fillers.push(makeAutoCard(s,1,playerDir,{isFiller:true}));
   }
  }
+ let linkSeq=0;
+ const nextLinkId=()=>`lnk-${++linkSeq}`;
  const pages:AutoPage[]=[];
  while(queue.length>0&&pages.length<maxPages){
   const pageNo=pages.length+1;
@@ -358,36 +518,42 @@ function buildAutoEpaperPages(primaryStories:Story[],fillerStories:Story[],allow
   const side:AutoCard[]=[];
   let bottomAvailH=pageAvailH;
 
-  // Decide if top band should be a 2-col Lead + 1-col Side stack
   const first=queue[0];
-  const wantsLead=!!first&&(pageNo===1||(!first.isEnt&&(first.body.length>=380||!!proxyImage(first.story.imageUrl))))&&queue.length>=2;
+  const wantsLead=!!first&&(pageNo===1||(!first.isEnt&&(first.body.length>=380||!!first.photoUrl)))&&queue.length>=2;
   if(wantsLead){
    const rawLead=queue.shift()!;
    const leadMaxH=445;
-   const fullLead=makeAutoCard(rawLead.story,2,{
+   const leadBadge=rawLead.isCont?(rawLead.badge||`${bnOrdinal(Math.max(1,pageNo-1))} পৃষ্ঠার পর`):(pageNo===1?'প্রধান প্রতিবেদন':'বিশেষ প্রতিবেদন');
+   const fullLead=makeAutoCard(rawLead.story,2,playerDir,{
     overrideBody:rawLead.body,
     overrideScore:rawLead.scoreBox,
     isCont:rawLead.isCont,
-    badge:pageNo===1?'প্রধান প্রতিবেদন':rawLead.isCont?'আগের পাতার পর':'বিশেষ প্রতিবেদন',
-    keySuffix:rawLead.isCont?'-c':''
+    badge:leadBadge,
+    contLinkId:rawLead.contLinkId,
+    keySuffix:rawLead.isCont?`-cl${pageNo}`:''
    });
    if(fullLead.estH>leadMaxH){
     const sp=fitBodyToHeight(rawLead.story,rawLead.body,rawLead.isEnt,leadMaxH-16,2,false,rawLead.scoreBox);
     const hasMore=sp.tail.length>75&&pageNo<maxPages;
-    lead=makeAutoCard(rawLead.story,2,{
+    const outLink=hasMore?nextLinkId():undefined;
+    lead=makeAutoCard(rawLead.story,2,playerDir,{
      overrideBody:sp.head,
      overrideScore:hasMore?'':rawLead.scoreBox,
      isCont:rawLead.isCont,
-     badge:pageNo===1?'প্রধান প্রতিবেদন':'বিশেষ প্রতিবেদন',
+     badge:leadBadge,
+     contLinkId:rawLead.isCont?rawLead.contLinkId:outLink,
      jumpNote:hasMore?`এরপর ${bnOrdinal(pageNo+1)} পৃষ্ঠায় →`:undefined,
-     keySuffix:'-lead'
+     keySuffix:`-lead${pageNo}`
     });
-    if(hasMore){
-     nextConts.push(makeAutoCard(rawLead.story,1,{
+    if(hasMore&&outLink){
+     if(rawLead.isCont)lead.contLinkId=rawLead.contLinkId;
+     (lead as AutoCard & {outLinkId?:string}).outLinkId=outLink;
+     nextConts.push(makeAutoCard(rawLead.story,1,playerDir,{
       overrideBody:sp.tail,
       overrideScore:rawLead.scoreBox,
       isCont:true,
-      badge:`${bnOrdinal(pageNo)} পৃষ্ঠার পর`,
+      contLinkId:outLink,
+      badge:`${bnOrdinal(pageNo)} পৃষ্ঠার ১ম কলামের পর`,
       keySuffix:`-cont-${pageNo}`
      }));
     }
@@ -395,58 +561,67 @@ function buildAutoEpaperPages(primaryStories:Story[],fillerStories:Story[],allow
     lead=fullLead;
    }
    const leadH=Math.min(leadMaxH,Math.max(185,lead.estH));
-   // Pack Side column beside Lead so there is ZERO empty gap next to the Lead!
+   // Pack Side column (Column 3) beside Lead with layout-safe photo drop
    let sideH=0;
    const sideTarget=leadH+14;
-   // Try taking 1-2 primary stories that fit cleanly in side stack
    let sideTries=0;
    while(sideH<sideTarget-85&&queue.length>0&&sideTries<3){
     sideTries++;
     const rem=sideTarget-sideH;
     let pickIdx=queue.findIndex((c,idx)=>idx<6&&c.estH<=rem+18);
-    if(pickIdx===-1&&side.length===0){
-     // Always place at least one side story on Page 1; clip/continue if huge
-     pickIdx=0;
-    }
+    if(pickIdx===-1&&side.length===0)pickIdx=0;
     if(pickIdx===-1)break;
-    const cand=queue.splice(pickIdx,1)[0];
+    let cand=queue.splice(pickIdx,1)[0];
+    // Layout-safe auto-drop: if removing auto photo lets it fit without clipping, drop photo!
+    if(cand.estH>rem+18&&cand.photoUrl){
+     const noImg=makeAutoCard(cand.story,1,playerDir,{hideImg:true,overrideBody:cand.body,overrideScore:cand.scoreBox,isCont:cand.isCont,badge:cand.badge,contLinkId:cand.contLinkId,keySuffix:`-sni${pageNo}`});
+     if(noImg.estH<=rem+22)cand=noImg;
+    }
     if(cand.estH>rem+22){
      const sp=fitBodyToHeight(cand.story,cand.body,cand.isEnt,rem-12,1,false,cand.scoreBox);
      const hasMore=sp.tail.length>75&&pageNo<maxPages;
-     const fitted=makeAutoCard(cand.story,1,{
+     const outLink=hasMore?nextLinkId():undefined;
+     const fitted=makeAutoCard(cand.story,1,playerDir,{
+      hideImg:rem<170,
       overrideBody:sp.head,
       overrideScore:hasMore?'':cand.scoreBox,
       isCont:cand.isCont,
+      badge:cand.badge,
+      contLinkId:cand.isCont?cand.contLinkId:outLink,
       jumpNote:hasMore?`এরপর ${bnOrdinal(pageNo+1)} পৃষ্ঠায় →`:undefined,
-      keySuffix:'-side'
+      keySuffix:`-side${pageNo}`
      });
-     side.push(fitted);
-     sideH+=fitted.estH;
-     if(hasMore){
-      nextConts.push(makeAutoCard(cand.story,1,{
+     if(hasMore&&outLink){
+      (fitted as AutoCard & {outLinkId?:string}).outLinkId=outLink;
+      nextConts.push(makeAutoCard(cand.story,1,playerDir,{
        overrideBody:sp.tail,
        overrideScore:cand.scoreBox,
        isCont:true,
-       badge:`${bnOrdinal(pageNo)} পৃষ্ঠার পর`,
+       contLinkId:outLink,
+       badge:`${bnOrdinal(pageNo)} পৃষ্ঠার ৩য় কলামের পর`,
        keySuffix:`-scont-${pageNo}`
       }));
      }
+     side.push(fitted);
+     sideH+=fitted.estH;
     }else{
      side.push(cand);
      sideH+=cand.estH;
     }
    }
-   // Top off remaining gap in side column with compact filler(s)
    let sfTries=0;
    while(allowFillers&&sideTarget-sideH>=85&&fillers.length>0&&sfTries<3){
     sfTries++;
     const rem=sideTarget-sideH;
     let fIdx=fillers.findIndex(f=>f.estH<=rem);
     if(fIdx===-1)fIdx=0;
-    const f=fillers.splice(fIdx,1)[0];
+    let f=fillers.splice(fIdx,1)[0];
+    if(f.estH>rem&&f.photoUrl){
+     f=makeAutoCard(f.story,1,playerDir,{isFiller:true,hideImg:true,keySuffix:`-sfni${pageNo}`});
+    }
     if(f.estH>rem){
      const sp=fitBodyToHeight(f.story,f.body,f.isEnt,rem-4,1,true,'');
-     const clipped=makeAutoCard(f.story,1,{isFiller:true,overrideBody:sp.head,overrideScore:'',keySuffix:'-sf'});
+     const clipped=makeAutoCard(f.story,1,playerDir,{isFiller:true,hideImg:true,overrideBody:sp.head,overrideScore:'',keySuffix:`-sf${pageNo}`});
      side.push(clipped);
      sideH+=clipped.estH;
     }else{
@@ -464,73 +639,93 @@ function buildAutoEpaperPages(primaryStories:Story[],fillerStories:Story[],allow
   let safety=0;
   while(queue.length>0&&safety<40){
    safety++;
-   // Pick shortest column
    let c=0;
    if(colH[1]<colH[c])c=1;
    if(colH[2]<colH[c])c=2;
    const rem=bottomAvailH-colH[c];
    if(rem<75)break;
-   // Look within first 6 items in queue for one that fits
    const fitIdx=queue.findIndex((item,idx)=>idx<6&&item.estH<=rem+14);
    if(fitIdx!==-1){
     const item=queue.splice(fitIdx,1)[0];
     cols[c].push(item);
     colH[c]+=item.estH;
-   }else if(colH[c]===0){
-    // Column is empty, item is taller than column -> split cleanly across pages!
-    const big=queue.shift()!;
-    const sp=fitBodyToHeight(big.story,big.body,big.isEnt,rem-12,1,false,big.scoreBox);
-    const hasMore=sp.tail.length>75&&pageNo<maxPages;
-    const fitted=makeAutoCard(big.story,1,{
-     overrideBody:sp.head,
-     overrideScore:hasMore?'':big.scoreBox,
-     isCont:big.isCont,
-     badge:big.badge,
-     jumpNote:hasMore?`এরপর ${bnOrdinal(pageNo+1)} পৃষ্ঠায় →`:undefined,
-     keySuffix:`-p${pageNo}`
-    });
-    cols[c].push(fitted);
-    colH[c]+=fitted.estH;
-    if(hasMore){
-     nextConts.push(makeAutoCard(big.story,1,{
-      overrideBody:sp.tail,
-      overrideScore:big.scoreBox,
-      isCont:true,
-      badge:`${bnOrdinal(pageNo)} পৃষ্ঠার পর`,
-      keySuffix:`-ccont-${pageNo}`
-     }));
-    }
    }else{
-    // Shortest column has remaining room < next item height; try fitting a clipped continuation only if large gap (>185px)
-    if(rem>=185&&queue.length>0&&!queue[0].isEnt&&!queue[0].scoreBox){
+    // Layout-safe check: see if dropping photo on an early queue item makes it fit cleanly
+    let dropFit=-1;
+    let dropCard:AutoCard|null=null;
+    for(let idx=0;idx<Math.min(queue.length,5);idx++){
+     if(!queue[idx].photoUrl)continue;
+     const cand=queue[idx];
+     const noImg=makeAutoCard(cand.story,1,playerDir,{hideImg:true,overrideBody:cand.body,overrideScore:cand.scoreBox,isCont:cand.isCont,badge:cand.badge,contLinkId:cand.contLinkId,keySuffix:`-cni${pageNo}-${c}`});
+     if(noImg.estH<=rem+14){dropFit=idx;dropCard=noImg;break;}
+    }
+    if(dropFit!==-1&&dropCard){
+     queue.splice(dropFit,1);
+     cols[c].push(dropCard);
+     colH[c]+=dropCard.estH;
+    }else if(colH[c]===0){
+     const big=queue.shift()!;
+     const sp=fitBodyToHeight(big.story,big.body,big.isEnt,rem-12,1,false,big.scoreBox);
+     const hasMore=sp.tail.length>75&&pageNo<maxPages;
+     const outLink=hasMore?nextLinkId():undefined;
+     const fitted=makeAutoCard(big.story,1,playerDir,{
+      hideImg:rem<170,
+      overrideBody:sp.head,
+      overrideScore:hasMore?'':big.scoreBox,
+      isCont:big.isCont,
+      badge:big.badge,
+      contLinkId:big.isCont?big.contLinkId:outLink,
+      jumpNote:hasMore?`এরপর ${bnOrdinal(pageNo+1)} পৃষ্ঠায় →`:undefined,
+      keySuffix:`-p${pageNo}-${c}`
+     });
+     if(hasMore&&outLink){
+      (fitted as AutoCard & {outLinkId?:string}).outLinkId=outLink;
+      nextConts.push(makeAutoCard(big.story,1,playerDir,{
+       overrideBody:sp.tail,
+       overrideScore:big.scoreBox,
+       isCont:true,
+       contLinkId:outLink,
+       badge:`${bnOrdinal(pageNo)} পৃষ্ঠার ${bnOrdinal(c+1)} কলামের পর`,
+       keySuffix:`-ccont-${pageNo}-${c}`
+      }));
+     }
+     cols[c].push(fitted);
+     colH[c]+=fitted.estH;
+    }else if(rem>=185&&queue.length>0&&!queue[0].isEnt&&!queue[0].scoreBox){
      const big=queue.shift()!;
      const sp=fitBodyToHeight(big.story,big.body,big.isEnt,rem-12,1,false,'');
      const hasMore=sp.tail.length>75&&pageNo<maxPages;
-     const fitted=makeAutoCard(big.story,1,{
+     const outLink=hasMore?nextLinkId():undefined;
+     const fitted=makeAutoCard(big.story,1,playerDir,{
+      hideImg:true,
       overrideBody:sp.head,
       overrideScore:'',
       isCont:big.isCont,
+      badge:big.badge,
+      contLinkId:big.isCont?big.contLinkId:outLink,
       jumpNote:hasMore?`এরপর ${bnOrdinal(pageNo+1)} পৃষ্ঠায় →`:undefined,
-      keySuffix:`-part-${pageNo}`
+      keySuffix:`-part-${pageNo}-${c}`
      });
-     cols[c].push(fitted);
-     colH[c]+=fitted.estH;
-     if(hasMore){
-      nextConts.push(makeAutoCard(big.story,1,{
+     if(hasMore&&outLink){
+      (fitted as AutoCard & {outLinkId?:string}).outLinkId=outLink;
+      nextConts.push(makeAutoCard(big.story,1,playerDir,{
        overrideBody:sp.tail,
        overrideScore:'',
        isCont:true,
-       badge:`${bnOrdinal(pageNo)} পৃষ্ঠার পর`,
-       keySuffix:`-pcont-${pageNo}`
+       contLinkId:outLink,
+       badge:`${bnOrdinal(pageNo)} পৃষ্ঠার ${bnOrdinal(c+1)} কলামের পর`,
+       keySuffix:`-pcont-${pageNo}-${c}`
       }));
      }
+     cols[c].push(fitted);
+     colH[c]+=fitted.estH;
     }else{
      break;
     }
    }
   }
 
-  // Zero-Gap Auto Filler Packing for EVERY column on the page!
+  // Zero-Gap Auto Filler Packing for EVERY column (layout-safe photo drop)
   if(allowFillers){
    for(let c=0;c<3;c++){
     let fTries=0;
@@ -539,16 +734,18 @@ function buildAutoEpaperPages(primaryStories:Story[],fillerStories:Story[],allow
      const rem=bottomAvailH-colH[c];
      let fIdx=fillers.findIndex(f=>f.estH<=rem);
      if(fIdx===-1){
-      // Find shortest available filler and cleanly clip it to fit the exact gap
       let bestI=0;
       for(let i=1;i<Math.min(fillers.length,12);i++)if(fillers[i].estH<fillers[bestI].estH)bestI=i;
       fIdx=bestI;
      }
-     const f=fillers.splice(fIdx,1)[0];
+     let f=fillers.splice(fIdx,1)[0];
+     if((f.estH>rem||rem<135)&&f.photoUrl){
+      f=makeAutoCard(f.story,1,playerDir,{isFiller:true,hideImg:true,keySuffix:`-cfni${pageNo}-${c}`});
+     }
      if(f.estH>rem){
       const sp=fitBodyToHeight(f.story,f.body,f.isEnt,rem-4,1,true,'');
       if(sp.head.length<45)break;
-      const clipped=makeAutoCard(f.story,1,{isFiller:true,overrideBody:sp.head,overrideScore:'',keySuffix:`-cf${pageNo}-${c}`});
+      const clipped=makeAutoCard(f.story,1,playerDir,{isFiller:true,hideImg:true,overrideBody:sp.head,overrideScore:'',keySuffix:`-cf${pageNo}-${c}`});
       cols[c].push(clipped);
       colH[c]+=clipped.estH;
      }else{
@@ -559,7 +756,6 @@ function buildAutoEpaperPages(primaryStories:Story[],fillerStories:Story[],allow
    }
   }
 
-  // Prepend continuations so they appear at the top of the next page
   if(nextConts.length)queue.unshift(...nextConts);
   pages.push({
    pageNo,
@@ -568,6 +764,31 @@ function buildAutoEpaperPages(primaryStories:Story[],fillerStories:Story[],allow
    side,
    cols
   });
+ }
+
+ // Pass 2: Resolve EXACT destination page & column for every jumpNote!
+ const destMap=new Map<string,{pageNo:number;colNo:number}>();
+ for(const pg of pages){
+  if(pg.lead&&pg.lead.isCont&&pg.lead.contLinkId)destMap.set(pg.lead.contLinkId,{pageNo:pg.pageNo,colNo:1});
+  for(const sc of pg.side)if(sc.isCont&&sc.contLinkId)destMap.set(sc.contLinkId,{pageNo:pg.pageNo,colNo:3});
+  for(let c=0;c<3;c++){
+   for(const cc of pg.cols[c])if(cc.isCont&&cc.contLinkId)destMap.set(cc.contLinkId,{pageNo:pg.pageNo,colNo:c+1});
+  }
+ }
+ const fixJump=(card:AutoCard)=>{
+  const link=(card as AutoCard & {outLinkId?:string}).outLinkId||(!card.isCont?card.contLinkId:undefined);
+  if(!link||!card.jumpNote)return;
+  const dest=destMap.get(link);
+  if(dest){
+   card.jumpNote=`এরপর ${bnOrdinal(dest.pageNo)} পৃষ্ঠার ${bnOrdinal(dest.colNo)} কলামে →`;
+  }else{
+   card.jumpNote=undefined;
+  }
+ };
+ for(const pg of pages){
+  if(pg.lead)fixJump(pg.lead);
+  pg.side.forEach(fixJump);
+  pg.cols.forEach(col=>col.forEach(fixJump));
  }
  return pages;
 }
@@ -960,7 +1181,7 @@ function Article({story,onOpen,lead=false,compact=false,showCover=false}:{story:
 async function get(path:string,signal:AbortSignal){const r=await fetch(path,{cache:'no-store',signal});if(!r.ok)throw Error(path);return r.json();}
 function FCLPaperNewsPortalContent(){
  const router=useRouter();const searchParams=useSearchParams();const requestedArticle=searchParams.get('article');const openedArticleRef=useRef<string|null>(null);
- const [news,setNews]=useState<Story[]>([]),[pool,setPool]=useState<Story[]>([]),[random,setRandom]=useState<Story[]>([]),[category,setCategory]=useState('সব খবর'),[query,setQuery]=useState(''),[page,setPage]=useState(1),[open,setOpen]=useState<Story|null>(null),[loading,setLoading]=useState(true),[errors,setErrors]=useState<string[]>([]),[updated,setUpdated]=useState(''),[edition,setEdition]=useState(''),[logoError,setLogoError]=useState(false),[catMenuOpen,setCatMenuOpen]=useState(false),[layoutMode,setLayoutMode]=useState<'web'|'epaper'>('web'),[downloading,setDownloading]=useState(false),[pdfProgress,setPdfProgress]=useState(''),[specialOpen,setSpecialOpen]=useState(false),[specialActive,setSpecialActive]=useState(false),[specialTitle,setSpecialTitle]=useState('স্পেশাল সংস্করণ'),[specialSub,setSpecialSub]=useState('বিশেষ সংখ্যা · প্রকাশনায় - এফসিএল'),[specialIds,setSpecialIds]=useState<string[]>([]),[specialSearch,setSpecialSearch]=useState(''),[specialCat,setSpecialCat]=useState('সব খবর');const epaperRef=useRef<HTMLDivElement>(null);const dataRef=useRef({news:[] as Story[],pool:[] as Story[],signature:''});const closeRef=useRef<HTMLButtonElement>(null);const [editionPool,setEditionPool]=useState<Story[]>([]);
+ const [news,setNews]=useState<Story[]>([]),[pool,setPool]=useState<Story[]>([]),[random,setRandom]=useState<Story[]>([]),[category,setCategory]=useState('সব খবর'),[query,setQuery]=useState(''),[page,setPage]=useState(1),[open,setOpen]=useState<Story|null>(null),[loading,setLoading]=useState(true),[errors,setErrors]=useState<string[]>([]),[updated,setUpdated]=useState(''),[edition,setEdition]=useState(''),[logoError,setLogoError]=useState(false),[catMenuOpen,setCatMenuOpen]=useState(false),[layoutMode,setLayoutMode]=useState<'web'|'epaper'>('web'),[downloading,setDownloading]=useState(false),[pdfProgress,setPdfProgress]=useState(''),[playerDir,setPlayerDir]=useState<PlayerPhotoEntry[]>([]),[clipStory,setClipStory]=useState<Story|null>(null),[clipSaving,setClipSaving]=useState(false),[clipCopied,setClipCopied]=useState(false),[specialOpen,setSpecialOpen]=useState(false),[specialActive,setSpecialActive]=useState(false),[specialTitle,setSpecialTitle]=useState('স্পেশাল সংস্করণ'),[specialSub,setSpecialSub]=useState('বিশেষ সংখ্যা · প্রকাশনায় - এফসিএল'),[specialIds,setSpecialIds]=useState<string[]>([]),[specialSearch,setSpecialSearch]=useState(''),[specialCat,setSpecialCat]=useState('সব খবর');const epaperRef=useRef<HTMLDivElement>(null);const clipRef=useRef<HTMLDivElement>(null);const dataRef=useRef({news:[] as Story[],pool:[] as Story[],signature:''});const closeRef=useRef<HTMLButtonElement>(null);const [editionPool,setEditionPool]=useState<Story[]>([]);
  const [copied,setCopied]=useState(false);const [showTop,setShowTop]=useState(false);useEffect(()=>{const onScroll=()=>setShowTop(window.scrollY>320);window.addEventListener('scroll',onScroll,{passive:true});onScroll();return()=>window.removeEventListener('scroll',onScroll);},[]);const scrollToTop=()=>window.scrollTo({top:0,behavior:'smooth'});const closeArticle=()=>{setOpen(null);setCopied(false);if(requestedArticle){router.replace('/news',{scroll:false});}};const copyArticle=async()=>{if(!open)return;const cleanContent=open.content.replace(/\*\*([^*]+)\*\*/g,'$1').replace(/\*([^*]+)\*/g,'$1');const em=entertainmentMeta(open);const text=em?`${em.typeLabel}\n${em.titleLabel}: ${open.title}${open.author?`\n${em.authorLabel}: ${open.author}`:''}\n\n${cleanContent}`:`${open.title}\n\n${cleanContent}`;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);}else{throw new Error('fallback');}}catch{const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);}setCopied(true);setTimeout(()=>setCopied(false),2000);};
  useEffect(()=>{if(!requestedArticle){openedArticleRef.current=null;return;}if(loading||openedArticleRef.current===requestedArticle)return;const target=[...news,...pool].find(x=>x.id===requestedArticle);if(target){openedArticleRef.current=requestedArticle;setOpen(target);}},[requestedArticle,loading,news,pool]);
  const fixed=useMemo(()=>{const p=editionPool;return unique(['matches','highVoltage','extraordinary','rankings','records','tournaments','series','players','fclOnline','birthday','memories'].flatMap(k=>{const item=p.find(x=>x.portal===k);return item?[item]:[];}));},[editionPool]);
@@ -970,8 +1191,11 @@ function FCLPaperNewsPortalContent(){
  const subLeads=useMemo(()=>manualLatest.slice(1,4),[manualLatest]);
  const sideLists=useMemo(()=>{const centerIds=new Set([featured?.id,...subLeads.map(x=>x.id)].filter(Boolean));const birthdays=pool.filter(x=>x.id.startsWith('birthday-today-'));const manualSide=news.filter(x=>!centerIds.has(x.id));const pf=fixed.filter(x=>!centerIds.has(x.id)&&!birthdays.some(b=>b.id===x.id));const right=unique([...birthdays,...manualSide.slice(0,3),...pf.slice(0,5)]);const used=new Set(right.map(x=>x.id));return {left:unique([...manualSide,...pf]).filter(x=>!used.has(x.id)).slice(0,7),right};},[news,fixed,featured,subLeads,pool]);
 
- useEffect(()=>{const controller=new AbortController();let busy=false;setEdition(new Intl.DateTimeFormat('bn-BD',{dateStyle:'full',timeZone:'Asia/Dhaka'}).format(new Date()));async function load(){if(busy||controller.signal.aborted||document.visibilityState==='hidden')return;busy=true;const paths=['/api/newspaper','/api/matches','/api/thrillers-data','/api/fcl-memories','/api/fcl-data','/api/fcl-series'];const result=await Promise.allSettled(paths.map(p=>get(p,controller.signal)));if(controller.signal.aborted)return;const old=dataRef.current;let nextNews=old.news;let nextPool=old.pool;const failures:string[]=[];result.forEach((r,i)=>{if(r.status==='rejected'){failures.push(paths[i]);return;}const d=r.value;let incoming:Story[]=[];let keys:string[]=[];if(i===0){if(!Array.isArray(d.news)){failures.push(paths[i]);return;}nextNews=ordered(rows(d.news).map(manual).filter(x=>x.title&&x.content));return;}if(i===1){incoming=rows(d.matches??d).map((r,j)=>portal(r,j,'matches')).filter(x=>x.title&&x.content);keys=['matches'];}else if(i===2){incoming=[...rows(d.highVoltage).map((r,j)=>portal(r,j,'highVoltage')),...rows(d.extraordinary).map((r,j)=>portal(r,j,'extraordinary'))].filter(x=>x.title&&x.content);keys=['highVoltage','extraordinary'];}else if(i===3){incoming=rows(d.memories??d.data).map((r,j)=>portal(r,j,'memories')).filter(x=>x.title&&x.content);keys=['memories'];}else if(i===4){incoming=fclPortalStories(d).filter(x=>x.title&&x.content);keys=['rankings','records','tournaments','players','fclOnline','birthday'];}else if(i===5){incoming=seriesFeatures(rows(d.series??d));keys=['series'];}nextPool=[...nextPool.filter(x=>!keys.includes(x.portal||'')),...incoming];});const hasLalu=nextPool.some(x=>x.id==='series-feature-lalu-kalu');nextPool=nextPool.filter(x=>x.portal!=='fclOnline'&&!(hasLalu&&x.portal==='memories'&&/লালু.*কালু|lalu.*kalu/i.test(x.title)));if(!nextNews.some(x=>x.category===CATEGORIES[3]))nextPool.push(...onlineInvitations());nextPool=ordered(nextPool);const sig=JSON.stringify([nextNews,nextPool]);{dataRef.current={news:nextNews,pool:nextPool,signature:sig};setNews(nextNews);setPool(nextPool);let previous:Story[]=[];try{const ids:unknown=JSON.parse(sessionStorage.getItem('fcl-news-edition-ids')||'[]');if(Array.isArray(ids))previous=nextPool.filter(x=>ids.includes(x.id));}catch{}const sample=categoryEdition(nextPool,previous);setEditionPool(sample);setRandom(prev=>randomSix(sample,[...nextNews,...(!nextNews.length&&heroFor(sample)?[heroFor(sample)!]:[])],prev));try{sessionStorage.setItem('fcl-news-edition-ids',JSON.stringify(sample.map(x=>x.id)));}catch{}}setErrors(failures);setUpdated(new Intl.DateTimeFormat('bn-BD',{timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date()));setLoading(false);busy=false;}void load();const timer=setInterval(()=>void load(),300000);const onVisible=()=>{if(document.visibilityState==='visible')void load();};document.addEventListener('visibilitychange',onVisible);return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);};},[]);
+ useEffect(()=>{const controller=new AbortController();let busy=false;setEdition(new Intl.DateTimeFormat('bn-BD',{dateStyle:'full',timeZone:'Asia/Dhaka'}).format(new Date()));async function load(){if(busy||controller.signal.aborted||document.visibilityState==='hidden')return;busy=true;const paths=['/api/newspaper','/api/matches','/api/thrillers-data','/api/fcl-memories','/api/fcl-data','/api/fcl-series'];const result=await Promise.allSettled(paths.map(p=>get(p,controller.signal)));if(controller.signal.aborted)return;const old=dataRef.current;let nextNews=old.news;let nextPool=old.pool;const failures:string[]=[];result.forEach((r,i)=>{if(r.status==='rejected'){failures.push(paths[i]);return;}const d=r.value;let incoming:Story[]=[];let keys:string[]=[];if(i===0){if(!Array.isArray(d.news)){failures.push(paths[i]);return;}nextNews=ordered(rows(d.news).map(manual).filter(x=>x.title&&x.content));return;}if(i===1){incoming=rows(d.matches??d).map((r,j)=>portal(r,j,'matches')).filter(x=>x.title&&x.content);keys=['matches'];}else if(i===2){incoming=[...rows(d.highVoltage).map((r,j)=>portal(r,j,'highVoltage')),...rows(d.extraordinary).map((r,j)=>portal(r,j,'extraordinary'))].filter(x=>x.title&&x.content);keys=['highVoltage','extraordinary'];}else if(i===3){incoming=rows(d.memories??d.data).map((r,j)=>portal(r,j,'memories')).filter(x=>x.title&&x.content);keys=['memories'];}else if(i===4){setPlayerDir(buildPlayerDirectory(rows(d.players)));incoming=fclPortalStories(d).filter(x=>x.title&&x.content);keys=['rankings','records','tournaments','players','fclOnline','birthday'];}else if(i===5){incoming=seriesFeatures(rows(d.series??d));keys=['series'];}nextPool=[...nextPool.filter(x=>!keys.includes(x.portal||'')),...incoming];});const hasLalu=nextPool.some(x=>x.id==='series-feature-lalu-kalu');nextPool=nextPool.filter(x=>x.portal!=='fclOnline'&&!(hasLalu&&x.portal==='memories'&&/লালু.*কালু|lalu.*kalu/i.test(x.title)));if(!nextNews.some(x=>x.category===CATEGORIES[3]))nextPool.push(...onlineInvitations());nextPool=ordered(nextPool);const sig=JSON.stringify([nextNews,nextPool]);{dataRef.current={news:nextNews,pool:nextPool,signature:sig};setNews(nextNews);setPool(nextPool);let previous:Story[]=[];try{const ids:unknown=JSON.parse(sessionStorage.getItem('fcl-news-edition-ids')||'[]');if(Array.isArray(ids))previous=nextPool.filter(x=>ids.includes(x.id));}catch{}const sample=categoryEdition(nextPool,previous);setEditionPool(sample);setRandom(prev=>randomSix(sample,[...nextNews,...(!nextNews.length&&heroFor(sample)?[heroFor(sample)!]:[])],prev));try{sessionStorage.setItem('fcl-news-edition-ids',JSON.stringify(sample.map(x=>x.id)));}catch{}}setErrors(failures);setUpdated(new Intl.DateTimeFormat('bn-BD',{timeStyle:'short',timeZone:'Asia/Dhaka'}).format(new Date()));setLoading(false);busy=false;}void load();const timer=setInterval(()=>void load(),300000);const onVisible=()=>{if(document.visibilityState==='visible')void load();};document.addEventListener('visibilitychange',onVisible);return()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);};},[]);
  useEffect(()=>{if(!open)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';const prev=document.activeElement as HTMLElement|null;closeRef.current?.focus();const key=(e:KeyboardEvent)=>{if(e.key==='Escape')closeArticle();};window.addEventListener('keydown',key);return()=>{document.body.style.overflow=before;window.removeEventListener('keydown',key);prev?.focus();};},[open]);
+ useEffect(()=>{if(!clipStory)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setClipStory(null);setClipCopied(false);}};window.addEventListener('keydown',key);return()=>{document.body.style.overflow=before;window.removeEventListener('keydown',key);};},[clipStory]);
+ const copyClipArticle=async()=>{if(!clipStory)return;const cleanContent=clipStory.content.replace(/\*\*([^*]+)\*\*/g,'$1').replace(/\*([^*]+)\*/g,'$1');const em=entertainmentMeta(clipStory);const txt=em?`${em.typeLabel}\n${em.titleLabel}: ${clipStory.title}${clipStory.author?`\n${em.authorLabel}: ${clipStory.author}`:''}\n\n${cleanContent}`:`${clipStory.title}\n\n${cleanContent}`;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(txt);}else{throw new Error('fallback');}}catch{const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);}setClipCopied(true);setTimeout(()=>setClipCopied(false),2000);};
+ const downloadClipJpg=async()=>{if(!clipRef.current||!clipStory||clipSaving)return;setClipSaving(true);try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;const {toJpeg}=await import('html-to-image');const safeFilter=(node:HTMLElement)=>{if(node instanceof HTMLElement&&node.dataset?.noExport==='true')return false;if(node instanceof HTMLImageElement){const s=node.getAttribute('src')||'';if(/^https?:\/\//i.test(s)&&!s.startsWith(window.location.origin))return false;}return true;};let dataUrl='';for(const [ratio,qual,useF] of [[3,0.96,false],[2.5,0.95,true],[2,0.93,true]] as [number,number,boolean][]){try{dataUrl=await toJpeg(clipRef.current,{quality:qual,pixelRatio:ratio,backgroundColor:'#ffffff',cacheBust:true,...(useF?{filter:safeFilter}:{})});if(dataUrl&&dataUrl.length>1500)break;}catch{}}if(dataUrl){const a=document.createElement('a');a.href=dataUrl;const slug=clipStory.title.replace(/[^\u0980-\u09FFA-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,42)||'news';a.download=`FCL-Clip-${slug}.jpg`;document.body.appendChild(a);a.click();document.body.removeChild(a);}}finally{setClipSaving(false);}};
  const breaking=news.filter(x=>x.newsType==='Breaking');const allStories=useMemo(()=>ordered([...news,...pool]),[news,pool]);const filtered=useMemo(()=>(category==='সব খবর'&&!query.trim()?news:query.trim()?allStories:[...news,...editionPool]).filter(x=>(category==='সব খবর'||x.category===category)&&`${x.title} ${x.content} ${x.author}`.toLowerCase().includes(query.trim().toLowerCase())),[news,allStories,editionPool,category,query]);const active=category!=='সব খবর'||!!query.trim();const remaining=filtered;const total=Math.max(1,Math.ceil(remaining.length/8));const current=Math.min(page,total);
  const categoryList=['সব খবর',...CATEGORIES,...Array.from(new Set([...news,...pool].map(x=>x.category))).filter(x=>x&&x!=='সব খবর'&&!CATEGORIES.includes(x))];
  useEffect(()=>{try{if(window.matchMedia('(max-width: 768px)').matches){setLayoutMode('web');return;}const savedLayout=localStorage.getItem('fcl-news-layout');if(savedLayout==='epaper'||savedLayout==='web')setLayoutMode(savedLayout);}catch{}},[]);
@@ -1017,12 +1241,12 @@ function FCLPaperNewsPortalContent(){
   ...rankingsOnly,
   ...allClean.filter(x=>x.portal==='tournaments'||x.portal==='players'||x.portal==='memories'||x.portal==='fclOnline')
  ]);
- return buildAutoEpaperPages(primary,fillers,true,7);
-},[news,editionPool,pool]);
+ return buildAutoEpaperPages(primary,fillers,true,7,playerDir);
+},[news,editionPool,pool,playerDir]);
  const specialPages=useMemo(()=>{
   if(!specialActive||!specialSelected.length)return [];
-  return buildAutoEpaperPages(specialSelected,[],false,8);
- },[specialActive,specialSelected]);
+  return buildAutoEpaperPages(specialSelected,[],false,8,playerDir);
+ },[specialActive,specialSelected,playerDir]);
  const activeEpaperPages=specialActive&&specialPages.length>0?specialPages:autoEpaperPages;
  const printEpaperA4=()=>{const prevTitle=document.title;document.title=`FCL-Newspaper-${new Date().toISOString().slice(0,10)}`;window.print();setTimeout(()=>{document.title=prevTitle;},500);};
  const downloadEpaperPdf=async()=>{
@@ -1034,6 +1258,7 @@ function FCLPaperNewsPortalContent(){
    const pageEls=Array.from(epaperRef.current.querySelectorAll<HTMLElement>('[data-bs-page="true"]'));
    const rendered:{bytes:Uint8Array;w:number;h:number}[]=[];
    const safeFilter=(node:HTMLElement)=>{
+    if(node instanceof HTMLElement&&node.dataset?.noExport==='true')return false;
     if(node instanceof HTMLImageElement){const s=node.getAttribute('src')||'';if(/^https?:\/\//i.test(s)&&!s.startsWith(window.location.origin))return false;}
     return true;
    };
@@ -1041,7 +1266,7 @@ function FCLPaperNewsPortalContent(){
     let dataUrl='';
     for(const [ratio,qual,useFilter] of [[4,0.98,false],[3,0.97,false],[3,0.95,true],[2,0.94,true]] as [number,number,boolean][]){
      try{
-      dataUrl=await toJpeg(el,{quality:qual,pixelRatio:ratio,backgroundColor:'#ffffff',cacheBust:true,...(useFilter?{filter:safeFilter}:{})});
+      dataUrl=await toJpeg(el,{quality:qual,pixelRatio:ratio,backgroundColor:'#ffffff',cacheBust:true,filter:useFilter?safeFilter:(node)=>!(node instanceof HTMLElement&&node.dataset?.noExport==='true')});
       if(dataUrl&&dataUrl.length>2000)break;
      }catch{}
     }
@@ -1070,7 +1295,7 @@ function FCLPaperNewsPortalContent(){
  const navRef=useRef<HTMLElement>(null);
  const chooseCategory=(c:string)=>{setCategory(c);setPage(1);setQuery('');};
  useEffect(()=>{const nav=navRef.current;const button=nav?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');if(nav&&button){const n=nav.getBoundingClientRect(),b=button.getBoundingClientRect();if(b.left<n.left||b.right>n.right)nav.scrollBy({left:b.left-n.left-(n.width-b.width)/2,behavior:'smooth'});}},[category]);
- return <div className={styles.paper}><main className={styles.shell}><div className={styles.stickyTopBar}><header className={styles.proHeader}><div className={styles.proLeft}><div className={styles.proMenuWrap}><button type="button" className={styles.proMenuBtn} onClick={()=>setCatMenuOpen(v=>!v)} aria-expanded={catMenuOpen} aria-label="বিভাগসমূহ" title="বিভাগসমূহ">☰</button>{catMenuOpen&&<div className={styles.proCatMenu} role="menu"><div className={styles.proCatHead}><span>বিভাগসমূহ</span><button type="button" onClick={()=>setCatMenuOpen(false)} aria-label="বন্ধ করুন">✕</button></div><div className={styles.proCatList}>{categoryList.map(c=><button key={c} type="button" className={`${styles.proCatItem} ${category===c?styles.proCatItemActive:''}`} onClick={()=>{chooseCategory(c);if(layoutMode==='epaper')switchLayout('web');setCatMenuOpen(false);}}>{c}</button>)}</div></div>}</div><span className={styles.proLoc}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>বাংলাদেশ</span><span className={styles.proDate}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>{edition||'ডিজিটাল সংস্করণ'}, {bongabdoLabel()}</span></div><div className={styles.proCenter}><PatrikaMasthead logoErr={logoError} onLogoErr={()=>setLogoError(true)}/></div><div className={styles.proRight}><div className={styles.proBtnRow}><button type="button" className={`${styles.proActionBox} ${layoutMode==='epaper'?styles.proActionActive:''}`} onClick={()=>switchLayout(layoutMode==='epaper'?'web':'epaper')}>{layoutMode==='epaper'?'ওয়েব ভার্সন':'ই-পেপার'}</button></div>{updated&&<span className={styles.proUpdated}>আপডেট {updated}</span>}</div></header>{layoutMode==='web'&&<><div className={styles.categoryDock}><div className={styles.categoryRail}><button type="button" className={styles.categoryArrow} aria-label="আগের বিভাগগুলো" onClick={()=>navRef.current?.scrollBy({left:-300,behavior:'smooth'})}>‹</button><nav ref={navRef} className={styles.nav} aria-label="News categories">{categoryList.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>chooseCategory(c)}>{c}</button>)}</nav><button type="button" className={styles.categoryArrow} aria-label="পরের বিভাগগুলো" onClick={()=>navRef.current?.scrollBy({left:300,behavior:'smooth'})}>›</button></div></div><div className={styles.search}><input type="search" aria-label="Search newspaper" placeholder="সংবাদ খুঁজুন…" value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/>{active&&<button onClick={()=>{setQuery('');setCategory('সব খবর');setPage(1);}}>সব দেখুন</button>}</div></>}</div>{layoutMode==='epaper'?(<section className={styles.epaperWrap}><div className={styles.epaperBar}><div className={styles.epaperBarInfo}><strong>{specialActive?`✨ ${specialTitle} (${bn(activeEpaperPages.length)} পাতা · ৪:৫)`:`এফসিএল ই-পেপার (${bn(activeEpaperPages.length)} পাতা · অটো লেআউট)`}</strong><span>যেকোনো সংবাদে ক্লিক করে আলাদাভাবে পড়তে পারবেন</span></div><div className={styles.epaperBarActions}><button type="button" className={`${styles.epaperBtnSpecial} ${specialOpen||specialActive?styles.epaperBtnSpecialOn:''}`} onClick={()=>setSpecialOpen(v=>!v)}>✨ স্পেশাল পর্ব তৈরি</button><button type="button" className={styles.epaperBtnPrimary} onClick={downloadEpaperPdf} disabled={downloading}>{downloading?`পিডিএফ তৈরি হচ্ছে${pdfProgress?` (${pdfProgress})`:'…'}`:'⬇ ৪কে পিডিএফ ডাউনলোড (4K PDF)'}</button><button type="button" className={styles.epaperBtn} onClick={printEpaperA4}>🖨️ প্রিন্ট / ভেক্টর PDF</button></div></div>{specialOpen&&<div className={styles.specialPanel}><div className={styles.specialHead}><div><strong>✨ স্পেশাল পর্ব / স্পেশাল পেপার তৈরি করুন</strong><p>নিচের তালিকা থেকে পছন্দের নিউজগুলো সিলেক্ট করে রেন্ডার করুন (১মটি প্রধান লিড, ২য়টি সাইড লিড, পরেরগুলো কলামে সাজবে)</p></div><button type="button" className={styles.specialClose} onClick={()=>setSpecialOpen(false)} aria-label="বন্ধ করুন">✕</button></div><div className={styles.specialInputs}><label><span>পর্বের শিরোনাম</span><input type="text" value={specialTitle} onChange={e=>setSpecialTitle(e.target.value)} placeholder="যেমন: ফাইনাল স্পেশাল সংখ্যা"/></label><label><span>সাব-টাইটেল / প্রকাশনা লাইন</span><input type="text" value={specialSub} onChange={e=>setSpecialSub(e.target.value)} placeholder="যেমন: পর্ব - ০৭ · প্রকাশনায় - এফসিএল"/></label></div><div className={styles.specialFilters}><input type="search" value={specialSearch} onChange={e=>setSpecialSearch(e.target.value)} placeholder="নিউজ খুঁজুন…"/><select value={specialCat} onChange={e=>setSpecialCat(e.target.value)}>{categoryList.map(c=><option key={c} value={c}>{c}</option>)}</select></div><div className={styles.specialGrid}><div className={styles.specialListBox}><div className={styles.specialBoxTitle}>সব নিউজ ({bn(specialCatalog.length)})</div><div className={styles.specialList}>{specialCatalog.slice(0,80).map(s=>{const checked=specialIds.includes(s.id);return <label key={s.id} className={`${styles.specialRow} ${checked?styles.specialRowOn:''}`}><input type="checkbox" checked={checked} onChange={()=>toggleSpecialId(s.id)}/><div><strong>{s.title}</strong><small>{s.category.split('(')[0].trim()} · {s.author||s.source}</small></div></label>;})}</div></div><div className={styles.specialListBox}><div className={styles.specialBoxTitle}>সিলেক্টেড নিউজ ({bn(specialSelected.length)}) {specialSelected.length>0&&<button type="button" className={styles.specialClearBtn} onClick={()=>{setSpecialIds([]);setSpecialActive(false);}}>সব মুছুন</button>}</div><div className={styles.specialList}>{!specialSelected.length?<p className={styles.specialEmpty}>বাম পাশ থেকে অন্তত ১টি নিউজ সিলেক্ট করুন।</p>:specialSelected.map((s,idx)=>(<div key={s.id} className={styles.specialSelItem}><span>{bn(idx+1)}. {s.title}</span><div className={styles.specialSelBtns}><button type="button" disabled={idx===0} onClick={()=>moveSpecialId(idx,-1)} title="ওপরে নিন">↑</button><button type="button" disabled={idx===specialSelected.length-1} onClick={()=>moveSpecialId(idx,1)} title="নিচে নিন">↓</button><button type="button" onClick={()=>toggleSpecialId(s.id)} title="বাদ দিন">✕</button></div></div>))}</div></div></div><div className={styles.specialFoot}><button type="button" className={styles.epaperBtnPrimary} disabled={!specialSelected.length} onClick={()=>{setSpecialActive(true);setSpecialOpen(false);setTimeout(()=>epaperRef.current?.scrollIntoView({behavior:'smooth'}),100);}}>⚡ পেপার রেন্ডার করুন ({bn(specialSelected.length)} নিউজ)</button><button type="button" className={styles.epaperBtn} disabled={!specialSelected.length||downloading} onClick={()=>{setSpecialActive(true);setSpecialOpen(false);setTimeout(()=>void downloadEpaperPdf(),350);}}>⬇ সরাসরি স্পেশাল PDF ডাউনলোড</button>{specialActive&&<button type="button" className={styles.epaperBtn} onClick={()=>{setSpecialActive(false);setSpecialOpen(false);}}>↺ অটো সংস্করণে ফিরুন</button>}</div></div>}{loading?<div className={styles.notice}>ই-পেপার প্রস্তুত হচ্ছে…</div>:(<div className={styles.epaperScroll}><div ref={epaperRef} className={styles.epaperPages}>{(()=>{const renderCard=(card:AutoCard)=>{const s=card.story;if(card.isFiller){return <div key={card.key} className={styles.patrikaFillerCard} onClick={()=>setOpen(s)} role="button" tabIndex={0}><span className={styles.patrikaFillerTag}>{s.category.split('(')[0].trim()}</span><h4 className={styles.patrikaFillerTitle}>{s.title}</h4><p className={styles.patrikaFillerText}>{card.isEnt?card.body:highlightTeams(card.body,card.teams)}</p></div>;}return <div key={card.key} className={styles.patrikaStory} onClick={()=>setOpen(s)} role="button" tabIndex={0}><h3 className={styles.patrikaHeadline}>{s.title}</h3>{card.isCont?<div className={styles.patrikaContLabel}>{card.badge||'আগের পাতার পর'}</div>:<div className={styles.patrikaByline}>{card.isEnt?'লেখক / কবি':'প্রতিবেদক'} - {s.author||s.source}{s.date?` · ${dateLabel(s.date)}`:''}</div>}{!card.isCont&&!card.isEnt&&<span className={styles.patrikaBadge}>{card.badge||s.category.split('(')[0].trim()}</span>}<div className={styles.patrikaBodyWrap}>{!card.isCont&&proxyImage(s.imageUrl)&&<img src={proxyImage(s.imageUrl)} alt={s.title} className={styles.patrikaThumbNatural}/>}<p className={card.isEnt?styles.patrikaLitText:`${styles.patrikaText} ${!card.isCont?styles.patrikaDropCap:''}`}>{card.isEnt?card.body:highlightTeams(card.body,card.teams)}{card.jumpNote&&<strong className={styles.patrikaJump}> {card.jumpNote}</strong>}</p></div>{card.scoreBox&&<div className={styles.patrikaScoreBoxSm}><span className={styles.patrikaScoreTag}>সংক্ষিপ্ত স্কোর</span><div className={styles.patrikaScoreTextSm}>{highlightTeams(card.scoreBox,card.teams)}</div></div>}</div>;};return activeEpaperPages.map(pg=>(<article key={`${specialActive?'sp':'auto'}-${pg.pageNo}`} data-bs-page="true" className={styles.bsPage}><div className={styles.patrikaTop}><div className={styles.patrikaLogoRow}><PatrikaMasthead compact={pg.pageNo>1} logoErr={logoError} onLogoErr={()=>setLogoError(true)}/><span className={styles.patrikaPageBadge}>{bnOrdinal(pg.pageNo)} পৃষ্ঠা</span></div><div className={styles.patrikaRedBar}><span>{specialActive?(specialTitle||'স্পেশাল সংস্করণ'):(pg.pageNo===1?'আজকের সংখ্যা':pg.sectionLabel)}</span><span>{specialActive?(specialSub||'বিশেষ সংখ্যা · প্রকাশনায় - এফসিএল'):(pg.pageNo===1?'ডিজিটাল সংস্করণ · প্রকাশনায় - এফসিএল':'এফসিএল পত্রিকা')}</span><span>{edition}{pg.pageNo===1?` · ${bongabdoLabel()}`:''}</span></div></div>{pg.lead&&<div className={styles.patrikaTopRow}><div className={styles.patrikaLeadSpan2} onClick={()=>setOpen(pg.lead!.story)} role="button" tabIndex={0}><h2 className={styles.patrikaLeadTitle}>{pg.lead.story.title}</h2>{pg.lead.isCont?<div className={styles.patrikaContLabel}>{pg.lead.badge||'আগের পাতার পর'}</div>:<div className={styles.patrikaByline}>{pg.lead.isEnt?'লেখক / কবি':'প্রতিবেদক'} - {pg.lead.story.author||pg.lead.story.source}{pg.lead.story.date?` · ${dateLabel(pg.lead.story.date)}`:''}</div>}<span className={styles.patrikaBadge}>{pg.lead.badge||'প্রধান প্রতিবেদন'}</span><div className={styles.patrikaLeadFlow}>{!pg.lead.isCont&&proxyImage(pg.lead.story.imageUrl)&&<img src={proxyImage(pg.lead.story.imageUrl)} alt={pg.lead.story.title} className={styles.patrikaLeadFloatImg}/>}<p className={pg.lead.isEnt?styles.patrikaLitText:`${styles.patrikaText} ${!pg.lead.isCont?styles.patrikaDropCap:''}`}>{pg.lead.isEnt?pg.lead.body:highlightTeams(pg.lead.body,pg.lead.teams)}{pg.lead.jumpNote&&<strong className={styles.patrikaJump}> {pg.lead.jumpNote}</strong>}</p></div>{pg.lead.scoreBox&&<div className={styles.patrikaScoreBoxSm}><span className={styles.patrikaScoreTag}>সংক্ষিপ্ত স্কোর</span><div className={styles.patrikaScoreTextSm}>{highlightTeams(pg.lead.scoreBox,pg.lead.teams)}</div></div>}</div><div className={styles.patrikaSideCol}>{pg.side.map(renderCard)}</div></div>}<div className={pg.lead?styles.patrikaBottom3:styles.patrikaCols3}>{pg.cols.map((colCards,cIdx)=>(<div key={cIdx} className={styles.patrikaCol}>{colCards.map(renderCard)}</div>))}</div><div className={styles.patrikaFooter}>এফসিএল পত্রিকা · {specialActive?(specialTitle||'স্পেশাল সংস্করণ'):pg.sectionLabel} · পৃষ্ঠা {bn(pg.pageNo)} / {bn(activeEpaperPages.length)}</div></article>));})()}</div></div>)}</section>):(<>{errors.length>0&&<p className={styles.notice}>কিছু সংবাদ উৎস এখন পাওয়া যাচ্ছে না। আগের পাওয়া তথ্য থাকলে সেটি দেখানো হচ্ছে।</p>}{loading?<div className={styles.notice}>সংবাদ লোড হচ্ছে…</div>:<>{!active&&<>{breaking.length>0&&<div className={styles.breaking}><strong>BREAKING</strong><div>{breaking.map(x=><button key={x.id} onClick={()=>setOpen(x)}>{x.title}</button>)}</div></div>}<div className={styles.front}><aside className={styles.sidebar}><h2 className={styles.sectionTitle}>সর্বশেষ সংবাদ</h2>{sideLists.left.map(x=><Article key={x.id} story={x} onOpen={setOpen} compact/>)}{!sideLists.left.length&&<p className={styles.meta}>আরও সংবাদ প্রকাশিত হলে এখানে দেখা যাবে।</p>}</aside><section className={styles.center}><div className={styles.sectionTitle}>প্রধান সংবাদ <span>EDITOR'S DESK</span></div>{featured?<Article story={featured} onOpen={setOpen} lead/>:<div className={styles.empty}>নতুন সংবাদ প্রকাশের পর এখানে প্রধান শিরোনাম দেখা যাবে।</div>}{subLeads.length>0&&<div className={styles.subLeadGrid}>{subLeads.map(x=><Article key={x.id} story={x} onOpen={setOpen} compact showCover/>)}</div>}</section><aside className={styles.sidebar}><h2 className={styles.sectionTitle}>FCL আপডেট</h2>{sideLists.right.map(x=><Article key={x.id} story={x} onOpen={setOpen} compact/>)}{!fixed.length&&<p className={styles.meta}>পোর্টালের তথ্য পাওয়া যায়নি।</p>}</aside></div><section className={styles.universe}><div className={styles.sectionHead}><div><div className={styles.eyebrow}>DISCOVER FCL</div><h2>From the FCL Universe</h2><p>নতুন ও পুরোনো গল্পের সমন্বয় · স্বয়ংক্রিয় নির্বাচন</p></div><button onClick={()=>{const sample=categoryEdition(pool,editionPool);setEditionPool(sample);setRandom(prev=>randomSix(sample,[...news,...(!news.length&&heroFor(sample)?[heroFor(sample)!]:[])],prev));try{sessionStorage.setItem('fcl-news-edition-ids',JSON.stringify(sample.map(x=>x.id)));}catch{}}}>↻ নতুন গল্প</button></div><div className={styles.grid}>{random.filter(x=>x.id!==featured?.id).map(x=><Article key={x.id} story={x} onOpen={setOpen}/>)}</div>{!random.length&&<p className={styles.meta}>পর্যাপ্ত আলাদা পোর্টাল সংবাদ পাওয়া যায়নি।</p>}</section></>}<section><div className={styles.sectionHead}><h2>{active?'খোঁজার ফলাফল':'সব প্রকাশিত সংবাদ'}</h2><span>{remaining.length} সংবাদ</span></div><div className={styles.archive}>{remaining.slice((current-1)*8,current*8).map(x=><Article key={x.id} story={x} onOpen={setOpen}/>)}</div>{!remaining.length&&<div className={styles.empty}>কোনো সংবাদ পাওয়া যায়নি।</div>}{total>1&&<div className={styles.pagination}><button disabled={current===1} onClick={()=>setPage(current-1)}>← পূর্ববর্তী</button><span>{current} / {total}</span><button disabled={current===total} onClick={()=>setPage(current+1)}>পরবর্তী →</button></div>}</section></>}</>)}<footer className={styles.footer}><strong>FCL NEWSPAPER</strong><p>FCL-এর প্রতিটি গল্প, এক মলাটে।</p><small>Facebook Cricket League · Digital Gaming Community</small></footer></main>{showTop&&<button type="button" className={styles.backToTop} onClick={scrollToTop} aria-label="উপরে যান" title="উপরে যান">↑ উপরে যান</button>}{open&&<div className={styles.overlay} onClick={closeArticle}><section role="dialog" aria-modal="true" aria-labelledby="paper-article-title" className={styles.dialog} onClick={e=>e.stopPropagation()}><div className={styles.dialogTop}><span>FCL NEWSPAPER</span><div className={styles.dialogActions}><button type="button" className={`${styles.copyBtn} ${copied?styles.copyBtnDone:''}`} onClick={copyArticle} aria-label="কন্টেন্ট কপি করুন" title={copied?'কপি হয়েছে!':'কন্টেন্ট কপি করুন'}>{copied?<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>:<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>}</button><button ref={closeRef} onClick={closeArticle} aria-label="Close article">✕</button></div></div><div className={styles.dialogBody}><div className={styles.kicker}>{open.category}</div><h2 id="paper-article-title">{open.title}</h2><div className={styles.meta}>{open.portal==='fclOnline'?'খেলার আমন্ত্রণ':dateLabel(open.date)} · {open.author||open.source}</div><Cover story={open}/><div className={styles.fullText}>{(()=>{const em=entertainmentMeta(open);return em?<div className={styles.entContentHead}><span className={styles.entTypeBadge}>{em.typeLabel}</span><div><strong>{em.titleLabel}:</strong> {open.title}</div>{open.author&&<div><strong>{em.authorLabel}:</strong> {open.author}</div>}</div>:null;})()}{open.portal==='matches'?highlightTeams(open.content.replace(/#+\s*/g,'').replace(/\*+/g,''),open.title.split(/\s+vs\s+/i).map(x=>cleanTeamName(x)).filter(x=>x.length>2)):open.content.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((s,i)=>s.startsWith('*')&&s.endsWith('*')?<strong key={i}>{s.replace(/^\*+|\*+$/g,'')}</strong>:<span key={i}>{s}</span>)}</div>{open.category===CATEGORIES[3]&&open.portal!=='fclOnline'&&<Link className={styles.source} href="/play">FCL Online — খেলতে যান ↗</Link>}{safeLink(open.sourceUrl)&&<a className={styles.source} href={safeLink(open.sourceUrl)} target="_blank" rel="noopener noreferrer" onClick={e=>{if(window.matchMedia('(max-width: 767px), (pointer: coarse) and (max-width: 1024px)').matches){e.currentTarget.target='_self';if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&open.sourceUrl.startsWith('/')&&!open.sourceUrl.startsWith('//')){e.preventDefault();router.push(open.sourceUrl);}}else{e.currentTarget.target='_blank';}}}>{open.portal?`মূল পোর্টাল: ${open.source}`:'মূল Facebook পোস্ট'} ↗</a>}</div></section></div>}</div>;
+ return <div className={styles.paper}><main className={styles.shell}><div className={styles.stickyTopBar}><header className={styles.proHeader}><div className={styles.proLeft}><div className={styles.proMenuWrap}><button type="button" className={styles.proMenuBtn} onClick={()=>setCatMenuOpen(v=>!v)} aria-expanded={catMenuOpen} aria-label="বিভাগসমূহ" title="বিভাগসমূহ">☰</button>{catMenuOpen&&<div className={styles.proCatMenu} role="menu"><div className={styles.proCatHead}><span>বিভাগসমূহ</span><button type="button" onClick={()=>setCatMenuOpen(false)} aria-label="বন্ধ করুন">✕</button></div><div className={styles.proCatList}>{categoryList.map(c=><button key={c} type="button" className={`${styles.proCatItem} ${category===c?styles.proCatItemActive:''}`} onClick={()=>{chooseCategory(c);if(layoutMode==='epaper')switchLayout('web');setCatMenuOpen(false);}}>{c}</button>)}</div></div>}</div><span className={styles.proLoc}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>বাংলাদেশ</span><span className={styles.proDate}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>{edition||'ডিজিটাল সংস্করণ'}, {bongabdoLabel()}</span></div><div className={styles.proCenter}><PatrikaMasthead logoErr={logoError} onLogoErr={()=>setLogoError(true)}/></div><div className={styles.proRight}><div className={styles.proBtnRow}><button type="button" className={`${styles.proActionBox} ${layoutMode==='epaper'?styles.proActionActive:''}`} onClick={()=>switchLayout(layoutMode==='epaper'?'web':'epaper')}>{layoutMode==='epaper'?'ওয়েব ভার্সন':'ই-পেপার'}</button></div>{updated&&<span className={styles.proUpdated}>আপডেট {updated}</span>}</div></header>{layoutMode==='web'&&<><div className={styles.categoryDock}><div className={styles.categoryRail}><button type="button" className={styles.categoryArrow} aria-label="আগের বিভাগগুলো" onClick={()=>navRef.current?.scrollBy({left:-300,behavior:'smooth'})}>‹</button><nav ref={navRef} className={styles.nav} aria-label="News categories">{categoryList.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>chooseCategory(c)}>{c}</button>)}</nav><button type="button" className={styles.categoryArrow} aria-label="পরের বিভাগগুলো" onClick={()=>navRef.current?.scrollBy({left:300,behavior:'smooth'})}>›</button></div></div><div className={styles.search}><input type="search" aria-label="Search newspaper" placeholder="সংবাদ খুঁজুন…" value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}}/>{active&&<button onClick={()=>{setQuery('');setCategory('সব খবর');setPage(1);}}>সব দেখুন</button>}</div></>}</div>{layoutMode==='epaper'?(<section className={styles.epaperWrap}><div className={styles.epaperBar}><div className={styles.epaperBarInfo}><strong>{specialActive?`✨ ${specialTitle} (${bn(activeEpaperPages.length)} পাতা · ৪:৫)`:`এফসিএল ই-পেপার (${bn(activeEpaperPages.length)} পাতা · অটো লেআউট)`}</strong><span>যেকোনো সংবাদে ক্লিক করে পূর্ণাঙ্গ নিউজ পড়ুন ও আলাদা JPG সেভ করুন</span></div><div className={styles.epaperBarActions}><button type="button" className={`${styles.epaperBtnSpecial} ${specialOpen||specialActive?styles.epaperBtnSpecialOn:''}`} onClick={()=>setSpecialOpen(v=>!v)}>✨ স্পেশাল পর্ব তৈরি</button><button type="button" className={styles.epaperBtnPrimary} onClick={downloadEpaperPdf} disabled={downloading}>{downloading?`পিডিএফ তৈরি হচ্ছে${pdfProgress?` (${pdfProgress})`:'…'}`:'⬇ ৪কে পিডিএফ ডাউনলোড (4K PDF)'}</button><button type="button" className={styles.epaperBtn} onClick={printEpaperA4}>🖨️ প্রিন্ট / ভেক্টর PDF</button></div></div>{specialOpen&&<div className={styles.specialPanel}><div className={styles.specialHead}><div><strong>✨ স্পেশাল পর্ব / স্পেশাল পেপার তৈরি করুন</strong><p>নিচের তালিকা থেকে পছন্দের নিউজগুলো সিলেক্ট করে রেন্ডার করুন (১মটি প্রধান লিড, ২য়টি সাইড লিড, পরেরগুলো কলামে সাজবে)</p></div><button type="button" className={styles.specialClose} onClick={()=>setSpecialOpen(false)} aria-label="বন্ধ করুন">✕</button></div><div className={styles.specialInputs}><label><span>পর্বের শিরোনাম</span><input type="text" value={specialTitle} onChange={e=>setSpecialTitle(e.target.value)} placeholder="যেমন: ফাইনাল স্পেশাল সংখ্যা"/></label><label><span>সাব-টাইটেল / প্রকাশনা লাইন</span><input type="text" value={specialSub} onChange={e=>setSpecialSub(e.target.value)} placeholder="যেমন: পর্ব - ০৭ · প্রকাশনায় - এফসিএল"/></label></div><div className={styles.specialFilters}><input type="search" value={specialSearch} onChange={e=>setSpecialSearch(e.target.value)} placeholder="নিউজ খুঁজুন…"/><select value={specialCat} onChange={e=>setSpecialCat(e.target.value)}>{categoryList.map(c=><option key={c} value={c}>{c}</option>)}</select></div><div className={styles.specialGrid}><div className={styles.specialListBox}><div className={styles.specialBoxTitle}>সব নিউজ ({bn(specialCatalog.length)})</div><div className={styles.specialList}>{specialCatalog.slice(0,80).map(s=>{const checked=specialIds.includes(s.id);return <label key={s.id} className={`${styles.specialRow} ${checked?styles.specialRowOn:''}`}><input type="checkbox" checked={checked} onChange={()=>toggleSpecialId(s.id)}/><div><strong>{s.title}</strong><small>{s.category.split('(')[0].trim()} · {s.author||s.source}</small></div></label>;})}</div></div><div className={styles.specialListBox}><div className={styles.specialBoxTitle}>সিলেক্টেড নিউজ ({bn(specialSelected.length)}) {specialSelected.length>0&&<button type="button" className={styles.specialClearBtn} onClick={()=>{setSpecialIds([]);setSpecialActive(false);}}>সব মুছুন</button>}</div><div className={styles.specialList}>{!specialSelected.length?<p className={styles.specialEmpty}>বাম পাশ থেকে অন্তত ১টি নিউজ সিলেক্ট করুন।</p>:specialSelected.map((s,idx)=>(<div key={s.id} className={styles.specialSelItem}><span>{bn(idx+1)}. {s.title}</span><div className={styles.specialSelBtns}><button type="button" disabled={idx===0} onClick={()=>moveSpecialId(idx,-1)} title="ওপরে নিন">↑</button><button type="button" disabled={idx===specialSelected.length-1} onClick={()=>moveSpecialId(idx,1)} title="নিচে নিন">↓</button><button type="button" onClick={()=>toggleSpecialId(s.id)} title="বাদ দিন">✕</button></div></div>))}</div></div></div><div className={styles.specialFoot}><button type="button" className={styles.epaperBtnPrimary} disabled={!specialSelected.length} onClick={()=>{setSpecialActive(true);setSpecialOpen(false);setTimeout(()=>epaperRef.current?.scrollIntoView({behavior:'smooth'}),100);}}>⚡ পেপার রেন্ডার করুন ({bn(specialSelected.length)} নিউজ)</button><button type="button" className={styles.epaperBtn} disabled={!specialSelected.length||downloading} onClick={()=>{setSpecialActive(true);setSpecialOpen(false);setTimeout(()=>void downloadEpaperPdf(),350);}}>⬇ সরাসরি স্পেশাল PDF ডাউনলোড</button>{specialActive&&<button type="button" className={styles.epaperBtn} onClick={()=>{setSpecialActive(false);setSpecialOpen(false);}}>↺ অটো সংস্করণে ফিরুন</button>}</div></div>}{loading?<div className={styles.notice}>ই-পেপার প্রস্তুত হচ্ছে…</div>:(<div className={styles.epaperScroll}><div ref={epaperRef} className={styles.epaperPages}>{(()=>{const renderCard=(card:AutoCard)=>{const s=card.story;const photoEl=card.photoUrl?(card.isAutoPlayerPhoto?<figure className={styles.patrikaPlayerFig}><img src={card.photoUrl} alt={card.photoCaption||s.title} className={styles.patrikaPlayerThumb} onError={e=>{const fig=e.currentTarget.closest('figure');if(fig)fig.style.display='none';}}/>{card.photoCaption&&<figcaption className={styles.patrikaPlayerCap}>{card.photoCaption}</figcaption>}</figure>:<img src={card.photoUrl} alt={s.title} className={styles.patrikaThumbNatural} onError={e=>{e.currentTarget.style.display='none';}}/>):null;if(card.isFiller){return <div key={card.key} className={styles.patrikaFillerCard} onClick={()=>{setClipCopied(false);setClipStory(s);}} role="button" tabIndex={0} title="ক্লিক করে পূর্ণাঙ্গ নিউজ ও JPG সেভ করুন"><span className={styles.patrikaClipHint} data-no-export="true">📷 JPG</span><span className={styles.patrikaFillerTag}>{s.category.split('(')[0].trim()}</span><h4 className={styles.patrikaFillerTitle}>{s.title}</h4><div className={styles.patrikaBodyWrap}>{photoEl}<p className={styles.patrikaFillerText}>{card.isEnt?card.body:highlightTeams(card.body,card.teams)}</p></div></div>;}return <div key={card.key} className={styles.patrikaStory} onClick={()=>{setClipCopied(false);setClipStory(s);}} role="button" tabIndex={0} title="ক্লিক করে পূর্ণাঙ্গ নিউজ ও JPG সেভ করুন"><span className={styles.patrikaClipHint} data-no-export="true">📷 JPG</span><h3 className={styles.patrikaHeadline}>{s.title}</h3>{card.isCont?<div className={styles.patrikaContLabel}>{card.badge||'পূর্ববর্তী পৃষ্ঠার পর'}</div>:<div className={styles.patrikaByline}>{card.isEnt?'লেখক / কবি':'প্রতিবেদক'} - {s.author||s.source}{s.date?` · ${dateLabel(s.date)}`:''}</div>}{!card.isCont&&!card.isEnt&&<span className={styles.patrikaBadge}>{card.badge||s.category.split('(')[0].trim()}</span>}<div className={styles.patrikaBodyWrap}>{photoEl}<p className={card.isEnt?styles.patrikaLitText:`${styles.patrikaText} ${!card.isCont?styles.patrikaDropCap:''}`}>{card.isEnt?card.body:highlightTeams(card.body,card.teams)}{card.jumpNote&&<strong className={styles.patrikaJump}> {card.jumpNote}</strong>}</p></div>{card.scoreBox&&<div className={styles.patrikaScoreBoxSm}><span className={styles.patrikaScoreTag}>সংক্ষিপ্ত স্কোর</span><div className={styles.patrikaScoreTextSm}>{highlightTeams(card.scoreBox,card.teams)}</div></div>}</div>;};return activeEpaperPages.map(pg=>(<article key={`${specialActive?'sp':'auto'}-${pg.pageNo}`} data-bs-page="true" className={styles.bsPage}><div className={styles.patrikaTop}><div className={styles.patrikaLogoRow}><PatrikaMasthead compact={pg.pageNo>1} logoErr={logoError} onLogoErr={()=>setLogoError(true)}/><span className={styles.patrikaPageBadge}>{bnOrdinal(pg.pageNo)} পৃষ্ঠা</span></div><div className={styles.patrikaRedBar}><span>{specialActive?(specialTitle||'স্পেশাল সংস্করণ'):(pg.pageNo===1?'আজকের সংখ্যা':pg.sectionLabel)}</span><span>{specialActive?(specialSub||'বিশেষ সংখ্যা · প্রকাশনায় - এফসিএল'):(pg.pageNo===1?'ডিজিটাল সংস্করণ · প্রকাশনায় - এফসিএল':'এফসিএল পত্রিকা')}</span><span>{edition}{pg.pageNo===1?` · ${bongabdoLabel()}`:''}</span></div></div>{pg.lead&&<div className={styles.patrikaTopRow}><div className={styles.patrikaLeadSpan2} onClick={()=>{setClipCopied(false);setClipStory(pg.lead!.story);}} role="button" tabIndex={0} title="ক্লিক করে পূর্ণাঙ্গ নিউজ ও JPG সেভ করুন"><span className={styles.patrikaClipHint} data-no-export="true">📷 JPG ক্লিপ</span><h2 className={styles.patrikaLeadTitle}>{pg.lead.story.title}</h2>{pg.lead.isCont?<div className={styles.patrikaContLabel}>{pg.lead.badge||'পূর্ববর্তী পৃষ্ঠার পর'}</div>:<div className={styles.patrikaByline}>{pg.lead.isEnt?'লেখক / কবি':'প্রতিবেদক'} - {pg.lead.story.author||pg.lead.story.source}{pg.lead.story.date?` · ${dateLabel(pg.lead.story.date)}`:''}</div>}<span className={styles.patrikaBadge}>{pg.lead.badge||'প্রধান প্রতিবেদন'}</span><div className={styles.patrikaLeadFlow}>{pg.lead.photoUrl&&(pg.lead.isAutoPlayerPhoto?<figure className={styles.patrikaLeadPlayerFig}><img src={pg.lead.photoUrl} alt={pg.lead.photoCaption||pg.lead.story.title} className={styles.patrikaLeadPlayerThumb} onError={e=>{const fig=e.currentTarget.closest('figure');if(fig)fig.style.display='none';}}/>{pg.lead.photoCaption&&<figcaption className={styles.patrikaPlayerCap}>{pg.lead.photoCaption}</figcaption>}</figure>:<img src={pg.lead.photoUrl} alt={pg.lead.story.title} className={styles.patrikaLeadFloatImg} onError={e=>{e.currentTarget.style.display='none';}}/>)}<p className={pg.lead.isEnt?styles.patrikaLitText:`${styles.patrikaText} ${!pg.lead.isCont?styles.patrikaDropCap:''}`}>{pg.lead.isEnt?pg.lead.body:highlightTeams(pg.lead.body,pg.lead.teams)}{pg.lead.jumpNote&&<strong className={styles.patrikaJump}> {pg.lead.jumpNote}</strong>}</p></div>{pg.lead.scoreBox&&<div className={styles.patrikaScoreBoxSm}><span className={styles.patrikaScoreTag}>সংক্ষিপ্ত স্কোর</span><div className={styles.patrikaScoreTextSm}>{highlightTeams(pg.lead.scoreBox,pg.lead.teams)}</div></div>}</div><div className={styles.patrikaSideCol}>{pg.side.map(renderCard)}</div></div>}<div className={pg.lead?styles.patrikaBottom3:styles.patrikaCols3}>{pg.cols.map((colCards,cIdx)=>(<div key={cIdx} className={styles.patrikaCol}>{colCards.map(renderCard)}</div>))}</div><div className={styles.patrikaFooter}>এফসিএল পত্রিকা · {specialActive?(specialTitle||'স্পেশাল সংস্করণ'):pg.sectionLabel} · পৃষ্ঠা {bn(pg.pageNo)} / {bn(activeEpaperPages.length)}</div></article>));})()}</div></div>)}</section>):(<>{errors.length>0&&<p className={styles.notice}>কিছু সংবাদ উৎস এখন পাওয়া যাচ্ছে না। আগের পাওয়া তথ্য থাকলে সেটি দেখানো হচ্ছে।</p>}{loading?<div className={styles.notice}>সংবাদ লোড হচ্ছে…</div>:<>{!active&&<>{breaking.length>0&&<div className={styles.breaking}><strong>BREAKING</strong><div>{breaking.map(x=><button key={x.id} onClick={()=>setOpen(x)}>{x.title}</button>)}</div></div>}<div className={styles.front}><aside className={styles.sidebar}><h2 className={styles.sectionTitle}>সর্বশেষ সংবাদ</h2>{sideLists.left.map(x=><Article key={x.id} story={x} onOpen={setOpen} compact/>)}{!sideLists.left.length&&<p className={styles.meta}>আরও সংবাদ প্রকাশিত হলে এখানে দেখা যাবে।</p>}</aside><section className={styles.center}><div className={styles.sectionTitle}>প্রধান সংবাদ <span>EDITOR'S DESK</span></div>{featured?<Article story={featured} onOpen={setOpen} lead/>:<div className={styles.empty}>নতুন সংবাদ প্রকাশের পর এখানে প্রধান শিরোনাম দেখা যাবে।</div>}{subLeads.length>0&&<div className={styles.subLeadGrid}>{subLeads.map(x=><Article key={x.id} story={x} onOpen={setOpen} compact showCover/>)}</div>}</section><aside className={styles.sidebar}><h2 className={styles.sectionTitle}>FCL আপডেট</h2>{sideLists.right.map(x=><Article key={x.id} story={x} onOpen={setOpen} compact/>)}{!fixed.length&&<p className={styles.meta}>পোর্টালের তথ্য পাওয়া যায়নি।</p>}</aside></div><section className={styles.universe}><div className={styles.sectionHead}><div><div className={styles.eyebrow}>DISCOVER FCL</div><h2>From the FCL Universe</h2><p>নতুন ও পুরোনো গল্পের সমন্বয় · স্বয়ংক্রিয় নির্বাচন</p></div><button onClick={()=>{const sample=categoryEdition(pool,editionPool);setEditionPool(sample);setRandom(prev=>randomSix(sample,[...news,...(!news.length&&heroFor(sample)?[heroFor(sample)!]:[])],prev));try{sessionStorage.setItem('fcl-news-edition-ids',JSON.stringify(sample.map(x=>x.id)));}catch{}}}>↻ নতুন গল্প</button></div><div className={styles.grid}>{random.filter(x=>x.id!==featured?.id).map(x=><Article key={x.id} story={x} onOpen={setOpen}/>)}</div>{!random.length&&<p className={styles.meta}>পর্যাপ্ত আলাদা পোর্টাল সংবাদ পাওয়া যায়নি।</p>}</section></>}<section><div className={styles.sectionHead}><h2>{active?'খোঁজার ফলাফল':'সব প্রকাশিত সংবাদ'}</h2><span>{remaining.length} সংবাদ</span></div><div className={styles.archive}>{remaining.slice((current-1)*8,current*8).map(x=><Article key={x.id} story={x} onOpen={setOpen}/>)}</div>{!remaining.length&&<div className={styles.empty}>কোনো সংবাদ পাওয়া যায়নি।</div>}{total>1&&<div className={styles.pagination}><button disabled={current===1} onClick={()=>setPage(current-1)}>← পূর্ববর্তী</button><span>{current} / {total}</span><button disabled={current===total} onClick={()=>setPage(current+1)}>পরবর্তী →</button></div>}</section></>}</>)}<footer className={styles.footer}><strong>FCL NEWSPAPER</strong><p>FCL-এর প্রতিটি গল্প, এক মলাটে।</p><small>Facebook Cricket League · Digital Gaming Community</small></footer></main>{showTop&&<button type="button" className={styles.backToTop} onClick={scrollToTop} aria-label="উপরে যান" title="উপরে যান">↑ উপরে যান</button>}{open&&<div className={styles.overlay} onClick={closeArticle}><section role="dialog" aria-modal="true" aria-labelledby="paper-article-title" className={styles.dialog} onClick={e=>e.stopPropagation()}><div className={styles.dialogTop}><span>FCL NEWSPAPER</span><div className={styles.dialogActions}><button type="button" className={styles.clipSwitchBtn} onClick={()=>{if(open){setClipCopied(false);setClipStory(open);setOpen(null);}}} title="পত্রিকা ক্লিপ (JPG সেভ)">📷 JPG ক্লিপ</button><button type="button" className={`${styles.copyBtn} ${copied?styles.copyBtnDone:''}`} onClick={copyArticle} aria-label="কন্টেন্ট কপি করুন" title={copied?'কপি হয়েছে!':'কন্টেন্ট কপি করুন'}>{copied?<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>:<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>}</button><button ref={closeRef} onClick={closeArticle} aria-label="Close article">✕</button></div></div><div className={styles.dialogBody}><div className={styles.kicker}>{open.category}</div><h2 id="paper-article-title">{open.title}</h2><div className={styles.meta}>{open.portal==='fclOnline'?'খেলার আমন্ত্রণ':dateLabel(open.date)} · {open.author||open.source}</div><Cover story={open}/><div className={styles.fullText}>{(()=>{const em=entertainmentMeta(open);return em?<div className={styles.entContentHead}><span className={styles.entTypeBadge}>{em.typeLabel}</span><div><strong>{em.titleLabel}:</strong> {open.title}</div>{open.author&&<div><strong>{em.authorLabel}:</strong> {open.author}</div>}</div>:null;})()}{open.portal==='matches'?highlightTeams(open.content.replace(/#+\s*/g,'').replace(/\*+/g,''),open.title.split(/\s+vs\s+/i).map(x=>cleanTeamName(x)).filter(x=>x.length>2)):open.content.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((s,i)=>s.startsWith('*')&&s.endsWith('*')?<strong key={i}>{s.replace(/^\*+|\*+$/g,'')}</strong>:<span key={i}>{s}</span>)}</div>{open.category===CATEGORIES[3]&&open.portal!=='fclOnline'&&<Link className={styles.source} href="/play">FCL Online — খেলতে যান ↗</Link>}{safeLink(open.sourceUrl)&&<a className={styles.source} href={safeLink(open.sourceUrl)} target="_blank" rel="noopener noreferrer" onClick={e=>{if(window.matchMedia('(max-width: 767px), (pointer: coarse) and (max-width: 1024px)').matches){e.currentTarget.target='_self';if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&open.sourceUrl.startsWith('/')&&!open.sourceUrl.startsWith('//')){e.preventDefault();router.push(open.sourceUrl);}}else{e.currentTarget.target='_blank';}}}>{open.portal?`মূল পোর্টাল: ${open.source}`:'মূল Facebook পোস্ট'} ↗</a>}</div></section></div>}{clipStory&&(()=>{const ep=epaperParts(clipStory);const ent=isEntertainment(clipStory);const em=entertainmentMeta(clipStory);const ph=resolveStoryPhoto(clipStory,playerDir);return <div className={styles.overlay} onClick={()=>{setClipStory(null);setClipCopied(false);}}><section role="dialog" aria-modal="true" aria-labelledby="clip-article-title" className={styles.clipDialog} onClick={e=>e.stopPropagation()}><div className={styles.clipTopBar}><strong>📰 নিউজ ক্লিপ (পূর্ণাঙ্গ সংবাদ)</strong><div className={styles.clipTopActions}><button type="button" className={styles.clipBtnPrimary} onClick={downloadClipJpg} disabled={clipSaving}>{clipSaving?'সেভ হচ্ছে…':'⬇ JPG ডাউনলোড (HD)'}</button><button type="button" className={styles.clipBtn} onClick={copyClipArticle}>{clipCopied?'✓ কপি হয়েছে':'📋 কপি'}</button><button type="button" className={styles.clipBtn} onClick={()=>{const s=clipStory;setClipStory(null);setOpen(s);}}>🌐 ওয়েব ভিউ</button><button type="button" className={styles.clipCloseBtn} onClick={()=>{setClipStory(null);setClipCopied(false);}} aria-label="বন্ধ করুন">✕</button></div></div><div className={styles.clipPreviewScroll}><div ref={clipRef} className={styles.clipCard}><div className={styles.clipMasthead}><div className={styles.clipBrandLeft}>{!logoError&&<img src="/fcl-logo.png" alt="FCL" className={styles.clipCrest}/>}<div className={styles.clipBrandText}><div className={styles.clipBrandName}><span className={styles.brandRed}>এফসিএল</span> <span className={styles.brandGreen}>পত্রিকা</span></div><span className={styles.clipBrandTag}>আমরা ন্যায় এবং সত্যের পক্ষে...</span></div></div><div className={styles.clipDateCol}><span>{edition||'ডিজিটাল সংস্করণ'}</span><span>{bongabdoLabel()}</span></div></div><div className={styles.clipRedStrip}><span>{clipStory.category.split('(')[0].trim()}</span><span>{clipStory.date?dateLabel(clipStory.date):'এফসিএল ডিজিটাল সংস্করণ'}</span></div><div className={styles.clipBody}><h2 id="clip-article-title" className={styles.clipHeadline}>{clipStory.title}</h2><div className={styles.clipByline}>{ent?'লেখক / কবি':'প্রতিবেদক'} - {clipStory.author||clipStory.source}{clipStory.date?` · ${dateLabel(clipStory.date)}`:''}</div>{em&&<div className={styles.clipEntMeta}><span>{em.typeLabel}</span> · <strong>{em.titleLabel}:</strong> {clipStory.title}{clipStory.author?` · ${em.authorLabel}: ${clipStory.author}`:''}</div>}<div className={styles.clipContentWrap}>{ph.url&&(ph.isAutoPlayer?<figure className={styles.clipPlayerFig}><img src={ph.url} alt={ph.caption||clipStory.title} className={styles.clipPlayerImg} onError={e=>{const fig=e.currentTarget.closest('figure');if(fig)fig.style.display='none';}}/>{ph.caption&&<figcaption className={styles.clipPlayerCap}>{ph.caption}</figcaption>}</figure>:<img src={ph.url} alt={clipStory.title} className={styles.clipFullImg} onError={e=>{e.currentTarget.style.display='none';}}/>)}<p className={ent?styles.clipLitText:`${styles.clipText} ${styles.clipDropCap}`}>{ent?ep.body:highlightTeams(ep.body,ep.teams)}</p></div>{ep.scoreBox&&<div className={styles.clipScoreBox}><span className={styles.patrikaScoreTag}>সংক্ষিপ্ত স্কোর</span><div className={styles.clipScoreText}>{highlightTeams(ep.scoreBox,ep.teams)}</div></div>}</div><div className={styles.clipFooter}>এফসিএল পত্রিকা · Facebook Cricket League · ডিজিটাল ই-পেপার ক্লিপ</div></div></div></section></div>;})()}</div>;
 }
 
 export default function FCLPaperNewsPortal(){return <Suspense fallback={<div className={styles.notice}>সংবাদ লোড হচ্ছে…</div>}><FCLPaperNewsPortalContent/></Suspense>;}
