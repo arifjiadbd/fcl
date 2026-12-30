@@ -352,7 +352,7 @@ function buildAutoEpaperPages(primaryStories:Story[],fillerStories:Story[],allow
  const pages:AutoPage[]=[];
  while(queue.length>0&&pages.length<maxPages){
   const pageNo=pages.length+1;
-  const pageAvailH=pageNo===1?842:868;
+  const pageAvailH=pageNo===1?842:852;
   const nextConts:AutoCard[]=[];
   let lead:AutoCard|null=null;
   const side:AutoCard[]=[];
@@ -934,12 +934,12 @@ function PatrikaMasthead({compact=false,onLogoErr,logoErr}:{compact?:boolean;onL
  return <div className={`${styles.brandMasthead} ${compact?styles.brandMastheadSm:''}`}>
   {!logoErr&&<img src="/fcl-logo.png" alt="FCL" className={styles.brandCrest} onError={onLogoErr}/>}
   <div className={styles.brandWordmark}>
-   {!compact&&<span className={styles.brandTopLine}>দৈনিক, সাপ্তাহিক, পাক্ষিক, মাসিক</span>}
+   <span className={styles.brandTopLine}>দৈনিক, সাপ্তাহিক, পাক্ষিক, মাসিক</span>
    <div className={styles.brandTitle}>
     <span className={styles.brandRed}>এফসিএল</span>{' '}
     <span className={styles.brandGreen}>পত্রিকা</span>
    </div>
-   {!compact&&<span className={styles.brandTagline}>আমরা ন্যায় এবং সত্যের পক্ষে...</span>}
+   <span className={styles.brandTagline}>আমরা ন্যায় এবং সত্যের পক্ষে...</span>
   </div>
  </div>;
 }

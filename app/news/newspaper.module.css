@@ -2092,3 +2092,34 @@
   line-height: 1.38 !important;
   color: #05070a !important;
 }
+
+
+/* v22: Consistent Full Masthead (with both slogans) on Pages 2, 3, 4+ — proportionally scaled */
+.bsPage .brandMastheadSm {
+  gap: 11px !important;
+  padding: 2px 4px !important;
+}
+.bsPage .brandMastheadSm .brandCrest {
+  height: 46px !important;
+  width: 46px !important;
+}
+.bsPage .brandMastheadSm .brandWordmark {
+  gap: 1px !important;
+}
+.bsPage .brandMastheadSm .brandTopLine {
+  font-size: 8.5px !important;
+  line-height: 1.25 !important;
+  padding-left: 1px !important;
+}
+.bsPage .brandMastheadSm .brandTitle {
+  font-size: 31px !important;
+  line-height: 1.26 !important;
+  padding: 1px 0 !important;
+}
+.bsPage .brandMastheadSm .brandTagline {
+  font-size: 8.5px !important;
+  line-height: 1.25 !important;
+  margin-top: 1px !important;
+  padding-top: 2px !important;
+  padding-bottom: 1px !important;
+}
