@@ -11,6 +11,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AppBrowserGuard from "@/components/AppBrowserGuard";
 import NewYear2027Provider from "@/components/NewYear2027Provider";
+import MemberFeedbackWidget from "@/components/MemberFeedbackWidget";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
 const chakraPetch = Chakra_Petch({
@@ -109,6 +110,9 @@ export default function RootLayout({
 
             {/* Central Footer */}
             <Footer />
+
+            {/* Bottom-Left FCL Family Idea & Messenger Widget */}
+            <MemberFeedbackWidget />
             </NewYear2027Provider>
           </AdaptivePerformanceProvider>
         </ThemeProvider>
