@@ -1521,10 +1521,11 @@ function drawCornerLogoCrest(
   const boxX = side === "right" ? heroRight - boxW : heroLeft;
   const boxY = heroTop;
 
-  // 1. Small "2027" Swallowtail Pennant Flag extending from BEHIND the white box along the top edge
-  const flagW = 74;
-  const flagH = 26;
-  const flagY = heroTop + 8;
+  // 1. Bold "FCL" Swallowtail Pennant Flag extending from BEHIND the white box along the top edge
+  const flagW = 78;
+  const flagH = 31;
+  const flagY = heroTop + 7;
+  const notch = 11;
 
   ctx.save();
   ctx.shadowColor = "rgba(0, 0, 0, 0.24)";
@@ -1538,12 +1539,12 @@ function drawCornerLogoCrest(
     ctx.lineTo(boxX + 8, flagY);
     ctx.lineTo(boxX + 8, flagY + flagH);
     ctx.lineTo(fx, flagY + flagH);
-    ctx.lineTo(fx + 10, flagY + flagH / 2); // crisp swallowtail V-notch
+    ctx.lineTo(fx + notch, flagY + flagH / 2); // crisp swallowtail V-notch
   } else {
     const fx = boxX + boxW - 8; // tucked 8px behind white box right edge
     ctx.moveTo(fx, flagY);
     ctx.lineTo(fx + flagW, flagY);
-    ctx.lineTo(fx + flagW - 10, flagY + flagH / 2); // crisp swallowtail V-notch
+    ctx.lineTo(fx + flagW - notch, flagY + flagH / 2); // crisp swallowtail V-notch
     ctx.lineTo(fx + flagW, flagY + flagH);
     ctx.lineTo(fx, flagY + flagH);
   }
@@ -1551,17 +1552,19 @@ function drawCornerLogoCrest(
   ctx.fillStyle = style.flagBg;
   ctx.fill();
   ctx.strokeStyle = style.flagBorder;
-  ctx.lineWidth = 1.3;
+  ctx.lineWidth = 1.4;
   ctx.stroke();
 
-  // Crisp bold "2027" centered cleanly inside the pennant flag
+  // Large, bold "FCL" optically centered inside the pennant ribbon frame
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
   ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   ctx.fillStyle = style.flagText;
-  ctx.font = `900 13.5px ${DISPLAY_FONT}`;
-  const flagTextCx = side === "right" ? boxX - (flagW - 14) / 2 : boxX + boxW + (flagW - 14) / 2;
-  ctx.fillText("2027", flagTextCx, flagY + 18);
+  ctx.font = `900 20.5px ${DISPLAY_FONT}`;
+  const solidHalf = (flagW - 8 - notch) / 2;
+  const flagTextCx = side === "right" ? boxX - solidHalf : boxX + boxW + solidHalf;
+  ctx.fillText("FCL", flagTextCx, flagY + flagH / 2 + 1);
   ctx.restore();
 
   // 2. Crisp Pure-White Corner-Docked Square Box hugging the Hero Card's Corner Border
@@ -3470,7 +3473,7 @@ export default function Calendar2027GiftPage() {
                   Select Poster Design (11 Unique Editions · Including Official FCL Edition)
                 </span>
                 <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  All 11 include Corner White FCL Crest + 2027 Flag + S-Wave Happy New Year + Both Links
+                  All 11 include Corner White FCL Crest + FCL Flag + S-Wave Happy New Year + Both Links
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
