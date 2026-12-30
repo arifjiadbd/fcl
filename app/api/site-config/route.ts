@@ -79,8 +79,19 @@ export async function GET() {
       });
       if (res.ok) {
         const data = await res.json();
-        if (data && (isValidThemeId(data.activeTheme) || typeof data.newYear2027 === 'boolean')) {
-          const cfg = normalizeSiteConfig(data);
+        let mergedRaw: Record<string, unknown> = data && typeof data === 'object' ? { ...data } : {};
+        if (typeof data?.configJson === 'string' && data.configJson.trim()) {
+          try {
+            const parsed = JSON.parse(data.configJson);
+            if (parsed && typeof parsed === 'object') {
+              mergedRaw = { ...mergedRaw, ...parsed };
+            }
+          } catch {
+            /* ignore malformed configJson */
+          }
+        }
+        if (isValidThemeId(mergedRaw.activeTheme) || typeof mergedRaw.newYear2027 === 'boolean') {
+          const cfg = normalizeSiteConfig(mergedRaw);
           memoryConfig = cfg;
           return NextResponse.json(
             { ...cfg, storage: 'apps-script' },
@@ -142,7 +153,7 @@ export async function POST(req: NextRequest) {
       const res = await fetch(scriptUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...cfg, secret }),
+        body: JSON.stringify({ ...cfg, configJson: JSON.stringify(cfg), secret }),
         cache: 'no-store',
         redirect: 'follow',
         signal: AbortSignal.timeout(15000),

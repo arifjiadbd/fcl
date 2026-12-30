@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import NewspaperForm from './NewspaperForm';
-import { SITE_THEME_LIST, SITE_THEMES, resolveEffectiveThemeId } from '@/lib/siteThemes';
+import { SITE_THEME_LIST, SITE_THEMES, TOURNAMENT_PRESET_LIST, DEFAULT_TOURNAMENT_CONFIG, normalizeShowcaseImageUrl, resolveEffectiveThemeId } from '@/lib/siteThemes';
 
 export default function SuperAdminHub() {
 
@@ -54,13 +54,18 @@ export default function SuperAdminHub() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
-  // 🎨 Central Event Theme Engine State (All Days & Festivals in One Place)
+  // 🎨 Central Event Theme Engine State (All Days, Custom Messages & 100% Custom Tournament Mode)
   const [siteThemeId, setSiteThemeId] = useState('new_year_2027');
   const [autoSchedule, setAutoSchedule] = useState(true);
   const [calendarGiftEnabled, setCalendarGiftEnabled] = useState(true);
+  const [customMsgTitle, setCustomMsgTitle] = useState('');
+  const [customMsgText, setCustomMsgText] = useState('');
+  const [tournamentCfg, setTournamentCfg] = useState({ ...DEFAULT_TOURNAMENT_CONFIG });
+  const [tourImgInput, setTourImgInput] = useState('');
   const [themeSaving, setThemeSaving] = useState(false);
   const [themeStatus, setThemeStatus] = useState('');
   const [themeStorage, setThemeStorage] = useState('');
+  const tourFileRef = useRef(null);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -74,10 +79,71 @@ export default function SuperAdminHub() {
         }
         if (typeof d?.autoSchedule === 'boolean') setAutoSchedule(d.autoSchedule);
         if (typeof d?.calendarGiftEnabled === 'boolean') setCalendarGiftEnabled(d.calendarGiftEnabled);
+        if (typeof d?.customMessageTitle === 'string') setCustomMsgTitle(d.customMessageTitle);
+        if (typeof d?.customMessageText === 'string') setCustomMsgText(d.customMessageText);
+        if (d?.tournament && typeof d.tournament === 'object') {
+          setTournamentCfg({
+            ...DEFAULT_TOURNAMENT_CONFIG,
+            ...d.tournament,
+            images: Array.isArray(d.tournament.images) ? d.tournament.images.slice(0, 3) : [],
+          });
+        }
         if (d?.storage) setThemeStorage(d.storage);
       })
       .catch(() => {});
   }, [isAuthenticated]);
+
+  const handleAddTournamentImgUrl = () => {
+    const clean = tourImgInput.trim();
+    if (!clean) return;
+    setTournamentCfg(prev => {
+      const existing = Array.isArray(prev.images) ? prev.images : [];
+      if (existing.length >= 3) return prev;
+      return { ...prev, images: [...existing, clean] };
+    });
+    setTourImgInput('');
+  };
+
+  // Compress uploaded mini badge to a crisp ~84x84 JPEG (< 2.2 KB) so Google Apps Script PropertiesService always saves cleanly
+  const handleUploadTournamentMiniPhoto = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if ((tournamentCfg.images || []).length >= 3) {
+      setThemeStatus('⚠️ সর্বোচ্চ ৩টি ছোট ছবি যোগ করা যাবে (ডিজাইন ক্লিন রাখার জন্য)।');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const size = 84;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        const scale = Math.max(size / img.width, size / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, (size - dw) / 2, (size - dh) / 2, dw, dh);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+        setTournamentCfg(prev => ({
+          ...prev,
+          images: [...(prev.images || []).slice(0, 2), dataUrl],
+        }));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveTournamentImg = (idx) => {
+    setTournamentCfg(prev => ({
+      ...prev,
+      images: (prev.images || []).filter((_, i) => i !== idx),
+    }));
+  };
 
   const handleSaveSiteTheme = async () => {
     setThemeSaving(true);
@@ -87,6 +153,12 @@ export default function SuperAdminHub() {
         activeTheme: siteThemeId,
         autoSchedule,
         calendarGiftEnabled,
+        customMessageTitle: customMsgTitle.trim(),
+        customMessageText: customMsgText.trim(),
+        tournament: {
+          ...tournamentCfg,
+          images: (tournamentCfg.images || []).slice(0, 3),
+        },
         newYear2027: siteThemeId === 'new_year_2027',
       };
       const res = await fetch('/api/site-config', {
@@ -102,10 +174,13 @@ export default function SuperAdminHub() {
       window.dispatchEvent(new CustomEvent('fcl-site-config-changed', { detail: payload }));
       const effId = resolveEffectiveThemeId({ activeTheme: siteThemeId, autoSchedule });
       const effTheme = SITE_THEMES[effId] || SITE_THEMES.none;
+      const liveLabel = effId === 'fcl_special'
+        ? `🏆 ${(tournamentCfg.title || '').trim() || 'Tournament Mode'}`
+        : `${effTheme.emoji} ${effTheme.labelBn}`;
       setThemeStatus(
         effId === 'none'
           ? '✅ Saved! সব ইভেন্ট থিম OFF — সাইট এখন ক্লিন নরমাল মোডে আছে।'
-          : `✅ Saved! এখন পুরো সাইটে চালু আছে: ${effTheme.emoji} ${effTheme.labelBn}`
+          : `✅ Saved! এখন পুরো সাইটে চালু আছে: ${liveLabel}`
       );
     } catch (err) {
       setThemeStatus('❌ ' + (err instanceof Error ? err.message : 'Save failed'));
@@ -788,9 +863,207 @@ export default function SuperAdminHub() {
             </div>
 
             {/* Selected Theme Description */}
-            <div style={{ fontSize: '12px', color: '#334155', background: 'rgba(255,255,255,0.75)', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 10px', marginBottom: '10px' }}>
+            <div style={{ fontSize: '12px', color: '#334155', background: 'rgba(255,255,255,0.8)', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 10px', marginBottom: '12px' }}>
               <strong>{pickedTheme.emoji} {pickedTheme.name}:</strong> {pickedTheme.descriptionBn}
             </div>
+
+            {/* 💬 Custom Bottom-Corner Message (Works for EVERY Event! Blank = Auto) */}
+            <div style={{ marginBottom: '12px', padding: '11px 12px', borderRadius: '10px', background: 'rgba(255,255,255,0.85)', border: '1px solid #cbd5e1' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '12px', fontWeight: 800, color: '#0f172a' }}>
+                  💬 নিজস্ব কর্নার মেসেজ (ঐচ্ছিক — খালি রাখলে অটো মেসেজ দেখাবে)
+                </span>
+                {(customMsgTitle || customMsgText) && (
+                  <button
+                    type="button"
+                    onClick={() => { setCustomMsgTitle(''); setCustomMsgText(''); }}
+                    style={{ border: '1px solid #cbd5e1', background: '#f1f5f9', color: '#334155', borderRadius: '6px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    ↺ Clear (Use Auto)
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+                <input
+                  type="text"
+                  value={customMsgTitle}
+                  onChange={(e) => setCustomMsgTitle(e.target.value)}
+                  placeholder="কাস্টম টাইটেল (যেমন: শুভ নববর্ষ ২০২৭ · FCL!)"
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '12.5px', color: '#0f172a', background: '#ffffff', boxSizing: 'border-box' }}
+                />
+                <input
+                  type="text"
+                  value={customMsgText}
+                  onChange={(e) => setCustomMsgText(e.target.value)}
+                  placeholder="কাস্টম মেসেজ (যেমন: আজ রাত ৯টায় ফাইনাল ম্যাচ!)"
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '7px', border: '1px solid #cbd5e1', fontSize: '12.5px', color: '#0f172a', background: '#ffffff', boxSizing: 'border-box' }}
+                />
+              </div>
+            </div>
+
+            {/* 🏆 Full Tournament / Series Customizer (Shown when Tournament Mode is selected) */}
+            {siteThemeId === 'fcl_special' && (
+              <div style={{ marginBottom: '12px', padding: '12px 13px', borderRadius: '10px', background: 'linear-gradient(135deg, #eff6ff 0%, #fefce8 100%)', border: '1.5px solid #38bdf8' }}>
+                <div style={{ fontSize: '13px', fontWeight: 900, color: '#0c4a6e', marginBottom: '8px' }}>
+                  🏆 TOURNAMENT / SERIES CUSTOMIZER (সম্পূর্ণ আপনার কন্ট্রোলে)
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px', marginBottom: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '3px' }}>টুর্নামেন্ট / সিরিজের নাম</label>
+                    <input
+                      type="text"
+                      value={tournamentCfg.title}
+                      onChange={(e) => setTournamentCfg(p => ({ ...p, title: e.target.value }))}
+                      placeholder="যেমন: বিজয় দিবস কাপ ২০২৬"
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '7px', border: '1px solid #94a3b8', fontSize: '12.5px', color: '#0f172a', background: '#ffffff', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '3px' }}>ট্যাগলাইন / ম্যাচ স্ট্যাটাস</label>
+                    <input
+                      type="text"
+                      value={tournamentCfg.subtitle}
+                      onChange={(e) => setTournamentCfg(p => ({ ...p, subtitle: e.target.value }))}
+                      placeholder="যেমন: Bengal Patriots vs Victory Legends · Live"
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '7px', border: '1px solid #94a3b8', fontSize: '12.5px', color: '#0f172a', background: '#ffffff', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px', marginBottom: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '3px' }}>বাম ফ্ল্যাগের লেখা (কমা দিয়ে লাইন)</label>
+                    <input
+                      type="text"
+                      value={tournamentCfg.leftFlagText}
+                      onChange={(e) => setTournamentCfg(p => ({ ...p, leftFlagText: e.target.value }))}
+                      placeholder="যেমন: বিজয়, কাপ"
+                      style={{ width: '100%', padding: '7px 9px', borderRadius: '7px', border: '1px solid #94a3b8', fontSize: '12px', color: '#0f172a', background: '#ffffff', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '3px' }}>ডান ফ্ল্যাগের লেখা (কমা দিয়ে লাইন)</label>
+                    <input
+                      type="text"
+                      value={tournamentCfg.rightFlagText}
+                      onChange={(e) => setTournamentCfg(p => ({ ...p, rightFlagText: e.target.value }))}
+                      placeholder="যেমন: LIVE, SERIES"
+                      style={{ width: '100%', padding: '7px 9px', borderRadius: '7px', border: '1px solid #94a3b8', fontSize: '12px', color: '#0f172a', background: '#ffffff', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '3px' }}>উপরের বেন্টিং (সর্বোচ্চ ৭ অক্ষর)</label>
+                    <input
+                      type="text"
+                      value={tournamentCfg.buntingText}
+                      onChange={(e) => setTournamentCfg(p => ({ ...p, buntingText: e.target.value }))}
+                      placeholder="যেমন: ★FCL★ বা বি,জ,য়"
+                      style={{ width: '100%', padding: '7px 9px', borderRadius: '7px', border: '1px solid #94a3b8', fontSize: '12px', color: '#0f172a', background: '#ffffff', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                </div>
+
+                {/* Color Preset Picker */}
+                <div style={{ marginBottom: '10px' }}>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '5px' }}>কালার থিম ও নিয়ন ভাইব বেছে নিন</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                    {TOURNAMENT_PRESET_LIST.map((pr) => {
+                      const active = tournamentCfg.preset === pr.id;
+                      return (
+                        <button
+                          key={pr.id}
+                          type="button"
+                          onClick={() => setTournamentCfg(p => ({ ...p, preset: pr.id }))}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '5px 10px',
+                            borderRadius: '999px',
+                            border: active ? '2px solid #1d4ed8' : '1px solid #cbd5e1',
+                            background: active ? '#dbeafe' : '#ffffff',
+                            color: '#0f172a',
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span style={{ display: 'inline-flex', gap: '2px' }}>
+                            {pr.swatches.map((hex, si) => (
+                              <span key={si} style={{ width: '8px', height: '8px', borderRadius: '50%', background: hex, display: 'inline-block' }} />
+                            ))}
+                          </span>
+                          <span>{pr.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Optional Small Tournament Photos / Logos (Max 3) */}
+                <div>
+                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 800, color: '#334155', marginBottom: '4px' }}>
+                    ছোট টুর্নামেন্ট ছবি / টিম লোগো (সর্বোচ্চ ৩টি — পিসি ফ্ল্যাগের নিচে ও কর্নার কার্ডে ক্লিনভাবে দেখাবে)
+                  </label>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '7px' }}>
+                    <input
+                      type="text"
+                      value={tourImgInput}
+                      onChange={(e) => setTourImgInput(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddTournamentImgUrl(); } }}
+                      placeholder="ছবির URL বা /fcl-logo.png বা প্লেয়ার ফাইলের নাম..."
+                      style={{ flex: '1 1 200px', padding: '6px 9px', borderRadius: '7px', border: '1px solid #94a3b8', fontSize: '12px', color: '#0f172a', background: '#ffffff' }}
+                    />
+                    <button
+                      type="button"
+                      disabled={(tournamentCfg.images || []).length >= 3}
+                      onClick={handleAddTournamentImgUrl}
+                      style={{ padding: '6px 11px', borderRadius: '7px', border: 'none', background: '#0284c7', color: '#ffffff', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer', opacity: (tournamentCfg.images || []).length >= 3 ? 0.5 : 1 }}
+                    >
+                      + Add URL
+                    </button>
+                    <input
+                      ref={tourFileRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleUploadTournamentMiniPhoto}
+                      style={{ display: 'none' }}
+                    />
+                    <button
+                      type="button"
+                      disabled={(tournamentCfg.images || []).length >= 3}
+                      onClick={() => tourFileRef.current?.click()}
+                      style={{ padding: '6px 11px', borderRadius: '7px', border: '1px solid #0284c7', background: '#ffffff', color: '#0369a1', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer', opacity: (tournamentCfg.images || []).length >= 3 ? 0.5 : 1 }}
+                    >
+                      📷 Upload Mini Photo
+                    </button>
+                  </div>
+
+                  {(tournamentCfg.images || []).length > 0 && (
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                      {(tournamentCfg.images || []).map((imgRaw, ii) => (
+                        <div key={ii} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 8px 4px 4px', borderRadius: '999px', background: '#ffffff', border: '1px solid #cbd5e1' }}>
+                          <img
+                            src={normalizeShowcaseImageUrl(imgRaw)}
+                            alt=""
+                            style={{ width: '28px', height: '28px', borderRadius: '50%', objectFit: 'cover', background: '#e2e8f0' }}
+                          />
+                          <span style={{ fontSize: '11px', fontWeight: 700, color: '#334155' }}>Photo #{ii + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTournamentImg(ii)}
+                            style={{ border: 'none', background: '#fee2e2', color: '#dc2626', borderRadius: '50%', width: '18px', height: '18px', fontSize: '10px', fontWeight: 900, cursor: 'pointer' }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Independent Controls: Auto-Date BST Schedule + 2027 Calendar Gift Toggle */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>

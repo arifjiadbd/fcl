@@ -8,11 +8,34 @@ export type SiteThemeId =
   | "victory_16_dec"
   | "fcl_special";
 
+export type TournamentPresetId =
+  | "championship_cyan"
+  | "bijoy_red_green"
+  | "fire_amber_crimson"
+  | "royal_purple_gold"
+  | "emerald_gold";
+
+export type TournamentCustomConfig = {
+  title: string;
+  subtitle: string;
+  leftFlagText: string;
+  rightFlagText: string;
+  buntingText: string;
+  preset: TournamentPresetId;
+  images: string[];
+};
+
 export type SiteConfig = {
   activeTheme: SiteThemeId;
   autoSchedule: boolean;
   calendarGiftEnabled: boolean;
-  /** Backward-compatible boolean mirror (true when effective theme is new_year_2027) */
+  /** Optional custom title for the bottom-right corner pill (blank = theme auto) */
+  customMessageTitle: string;
+  /** Optional custom message for the bottom-right corner pill (blank = theme auto) */
+  customMessageText: string;
+  /** Full customization for the Tournament / Series Vibe (fcl_special) */
+  tournament: TournamentCustomConfig;
+  /** Backward-compatible boolean mirror */
   newYear2027: boolean;
   updatedAt: string;
 };
@@ -46,6 +69,9 @@ export type SiteThemeDef = {
   canvasEffect: CanvasEffectKind;
   particleColors: string[];
   sideDecor: SideDecorKind;
+  neonGlowLeft: string;
+  neonGlowRight: string;
+  neonEdgeGrad: string;
   topTrimGradient: string;
   navRadialDark: string;
   navRadialLight: string;
@@ -77,6 +103,8 @@ export type SiteThemeDef = {
   footerTextBn: string;
   footerAccentDark: string;
   footerAccentLight: string;
+  /** Optional small badges/photos for Tournament Vibe (max 3) */
+  showcaseImages?: string[];
 };
 
 export const VALID_THEME_IDS: SiteThemeId[] = [
@@ -90,9 +118,285 @@ export const VALID_THEME_IDS: SiteThemeId[] = [
   "fcl_special",
 ];
 
+export const VALID_TOURNAMENT_PRESETS: TournamentPresetId[] = [
+  "championship_cyan",
+  "bijoy_red_green",
+  "fire_amber_crimson",
+  "royal_purple_gold",
+  "emerald_gold",
+];
+
 export function isValidThemeId(val: unknown): val is SiteThemeId {
   return typeof val === "string" && (VALID_THEME_IDS as string[]).includes(val);
 }
+
+export function isValidTournamentPreset(val: unknown): val is TournamentPresetId {
+  return typeof val === "string" && (VALID_TOURNAMENT_PRESETS as string[]).includes(val);
+}
+
+export type TournamentPresetMeta = {
+  id: TournamentPresetId;
+  name: string;
+  swatches: [string, string, string];
+  particleColors: string[];
+  neonGlowLeft: string;
+  neonGlowRight: string;
+  neonEdgeGrad: string;
+  topTrimGradient: string;
+  navRadialDark: string;
+  navRadialLight: string;
+  watermarkGradientDark: string;
+  watermarkGradientLight: string;
+  fairyLightDark: string;
+  fairyLightLight: string;
+  leftFlagBg: string;
+  leftFlagFg: string;
+  rightFlagBg: string;
+  rightFlagFg: string;
+  buntingPalette: { bg: string; fg: string }[];
+  drawerCardDark: string;
+  drawerCardLight: string;
+  drawerAccentDark: string;
+  drawerAccentLight: string;
+  homePillBorder: string;
+  homePillBg: string;
+  homePillTitleColor: string;
+  footerStripBorder: string;
+  footerStripBg: string;
+  footerAccentDark: string;
+  footerAccentLight: string;
+};
+
+export const TOURNAMENT_PRESETS: Record<TournamentPresetId, TournamentPresetMeta> = {
+  championship_cyan: {
+    id: "championship_cyan",
+    name: "⚡ Championship Cyan & Gold",
+    swatches: ["#06b6d4", "#facc15", "#6366f1"],
+    particleColors: ["#38bdf8", "#facc15", "#818cf8", "#34d399", "#ffffff"],
+    neonGlowLeft: "rgba(250, 204, 21, 0.72)",
+    neonGlowRight: "rgba(56, 189, 248, 0.75)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(56,189,248,0.65), rgba(250,204,21,0.55), transparent)",
+    topTrimGradient: "linear-gradient(90deg, #06b6d4 0%, #3b82f6 32%, #facc15 50%, #8b5cf6 70%, #06b6d4 100%)",
+    navRadialDark:
+      "radial-gradient(ellipse 35% 120% at 15% 50%, rgba(6,182,212,0.18), transparent 70%), radial-gradient(ellipse 35% 120% at 85% 50%, rgba(250,204,21,0.15), transparent 70%)",
+    navRadialLight:
+      "radial-gradient(ellipse 35% 120% at 15% 50%, rgba(2,132,199,0.13), transparent 70%), radial-gradient(ellipse 35% 120% at 85% 50%, rgba(217,119,6,0.13), transparent 70%)",
+    watermarkGradientDark:
+      "linear-gradient(90deg, rgba(56,189,248,0.20) 0%, rgba(250,204,21,0.24) 50%, rgba(129,140,248,0.20) 100%)",
+    watermarkGradientLight:
+      "linear-gradient(90deg, rgba(2,132,199,0.14) 0%, rgba(180,83,9,0.15) 50%, rgba(79,70,229,0.14) 100%)",
+    fairyLightDark:
+      "repeating-linear-gradient(90deg, #38bdf8 0 8px, transparent 8px 20px, #facc15 20px 28px, transparent 28px 40px)",
+    fairyLightLight:
+      "repeating-linear-gradient(90deg, #0284c7 0 8px, transparent 8px 20px, #d97706 20px 28px, transparent 28px 40px)",
+    leftFlagBg: "linear-gradient(180deg, #b45309 0%, #f59e0b 50%, #fde047 100%)",
+    leftFlagFg: "#09101f",
+    rightFlagBg: "linear-gradient(180deg, #0369a1 0%, #06b6d4 55%, #38bdf8 100%)",
+    rightFlagFg: "#04121f",
+    buntingPalette: [
+      { bg: "linear-gradient(180deg, #d97706, #facc15)", fg: "#09101f" },
+      { bg: "linear-gradient(180deg, #0284c7, #38bdf8)", fg: "#04121f" },
+      { bg: "linear-gradient(180deg, #4f46e5, #818cf8)", fg: "#ffffff" },
+    ],
+    drawerCardDark: "border-cyan-400/55 bg-gradient-to-br from-[#071a36]/95 via-[#13183d]/95 to-[#1f1a0c]/95 text-white",
+    drawerCardLight: "border-sky-400/60 bg-gradient-to-br from-sky-50 via-white to-amber-50 text-slate-900",
+    drawerAccentDark: "text-cyan-300",
+    drawerAccentLight: "text-blue-700",
+    homePillBorder: "border-cyan-400/60",
+    homePillBg: "from-[#071a36]/95 via-[#102048]/95 to-[#1d180a]/95",
+    homePillTitleColor: "text-amber-300",
+    footerStripBorder: "border-cyan-400/45",
+    footerStripBg: "from-cyan-500/15 via-blue-500/12 to-amber-500/15",
+    footerAccentDark: "text-cyan-300",
+    footerAccentLight: "text-blue-800",
+  },
+
+  bijoy_red_green: {
+    id: "bijoy_red_green",
+    name: "🇧🇩 Bijoy Red & Green (বিজয় কাপ)",
+    swatches: ["#006a4e", "#f42a41", "#facc15"],
+    particleColors: ["#10b981", "#f42a41", "#facc15", "#34d399", "#ffffff"],
+    neonGlowLeft: "rgba(16, 185, 129, 0.78)",
+    neonGlowRight: "rgba(244, 42, 65, 0.78)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(16,185,129,0.68), rgba(244,42,65,0.62), transparent)",
+    topTrimGradient: "linear-gradient(90deg, #006a4e 0%, #10b981 30%, #f42a41 50%, #facc15 70%, #006a4e 100%)",
+    navRadialDark:
+      "radial-gradient(ellipse 35% 120% at 18% 50%, rgba(0,106,78,0.24), transparent 72%), radial-gradient(ellipse 35% 120% at 82% 50%, rgba(244,42,65,0.18), transparent 72%)",
+    navRadialLight:
+      "radial-gradient(ellipse 35% 120% at 18% 50%, rgba(0,106,78,0.15), transparent 72%), radial-gradient(ellipse 35% 120% at 82% 50%, rgba(244,42,65,0.12), transparent 72%)",
+    watermarkGradientDark:
+      "linear-gradient(90deg, rgba(52,211,153,0.20) 0%, rgba(244,42,65,0.24) 50%, rgba(250,204,21,0.20) 100%)",
+    watermarkGradientLight:
+      "linear-gradient(90deg, rgba(0,106,78,0.16) 0%, rgba(220,38,38,0.16) 50%, rgba(180,83,9,0.15) 100%)",
+    fairyLightDark:
+      "repeating-linear-gradient(90deg, #10b981 0 8px, transparent 8px 20px, #f42a41 20px 28px, transparent 28px 40px, #facc15 40px 46px, transparent 46px 58px)",
+    fairyLightLight:
+      "repeating-linear-gradient(90deg, #006a4e 0 8px, transparent 8px 20px, #dc2626 20px 28px, transparent 28px 40px)",
+    leftFlagBg: "linear-gradient(180deg, #00573f 0%, #006a4e 62%, #f42a41 100%)",
+    leftFlagFg: "#ffffff",
+    rightFlagBg: "linear-gradient(180deg, #b91c1c 0%, #f42a41 58%, #facc15 100%)",
+    rightFlagFg: "#ffffff",
+    buntingPalette: [
+      { bg: "linear-gradient(180deg, #006a4e, #10b981)", fg: "#ffffff" },
+      { bg: "linear-gradient(180deg, #dc2626, #f42a41)", fg: "#ffffff" },
+      { bg: "linear-gradient(180deg, #d97706, #facc15)", fg: "#09101f" },
+    ],
+    drawerCardDark: "border-emerald-400/55 bg-gradient-to-br from-[#06241b]/95 via-[#1f0d14]/95 to-[#062018]/95 text-white",
+    drawerCardLight: "border-emerald-500/55 bg-gradient-to-br from-emerald-50 via-white to-rose-50 text-slate-900",
+    drawerAccentDark: "text-emerald-300",
+    drawerAccentLight: "text-emerald-800",
+    homePillBorder: "border-emerald-400/60",
+    homePillBg: "from-[#06241b]/95 via-[#0b2e23]/95 to-[#280e16]/95",
+    homePillTitleColor: "text-amber-300",
+    footerStripBorder: "border-emerald-400/45",
+    footerStripBg: "from-emerald-600/15 via-rose-600/12 to-amber-500/12",
+    footerAccentDark: "text-emerald-300",
+    footerAccentLight: "text-emerald-800",
+  },
+
+  fire_amber_crimson: {
+    id: "fire_amber_crimson",
+    name: "🔥 Fire Amber & Crimson (T20 Knockout)",
+    swatches: ["#f97316", "#e11d48", "#fde047"],
+    particleColors: ["#fb923c", "#f43f5e", "#fde047", "#f59e0b", "#ffffff"],
+    neonGlowLeft: "rgba(249, 115, 22, 0.78)",
+    neonGlowRight: "rgba(244, 63, 94, 0.78)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(249,115,22,0.70), rgba(244,63,94,0.65), transparent)",
+    topTrimGradient: "linear-gradient(90deg, #ea580c 0%, #facc15 35%, #e11d48 65%, #f97316 100%)",
+    navRadialDark:
+      "radial-gradient(ellipse 35% 120% at 15% 50%, rgba(249,115,22,0.22), transparent 70%), radial-gradient(ellipse 35% 120% at 85% 50%, rgba(225,29,72,0.20), transparent 70%)",
+    navRadialLight:
+      "radial-gradient(ellipse 35% 120% at 15% 50%, rgba(234,88,12,0.14), transparent 70%), radial-gradient(ellipse 35% 120% at 85% 50%, rgba(225,29,72,0.12), transparent 70%)",
+    watermarkGradientDark:
+      "linear-gradient(90deg, rgba(251,146,60,0.22) 0%, rgba(253,224,71,0.24) 50%, rgba(251,113,133,0.22) 100%)",
+    watermarkGradientLight:
+      "linear-gradient(90deg, rgba(194,65,12,0.15) 0%, rgba(190,18,60,0.15) 50%, rgba(180,83,9,0.15) 100%)",
+    fairyLightDark:
+      "repeating-linear-gradient(90deg, #fb923c 0 8px, transparent 8px 20px, #fb7185 20px 28px, transparent 28px 40px, #fde047 40px 46px, transparent 46px 58px)",
+    fairyLightLight:
+      "repeating-linear-gradient(90deg, #ea580c 0 8px, transparent 8px 20px, #e11d48 20px 28px, transparent 28px 40px)",
+    leftFlagBg: "linear-gradient(180deg, #c2410c 0%, #f97316 55%, #fde047 100%)",
+    leftFlagFg: "#140804",
+    rightFlagBg: "linear-gradient(180deg, #9f1239 0%, #e11d48 58%, #fb923c 100%)",
+    rightFlagFg: "#ffffff",
+    buntingPalette: [
+      { bg: "linear-gradient(180deg, #ea580c, #fb923c)", fg: "#ffffff" },
+      { bg: "linear-gradient(180deg, #e11d48, #fb7185)", fg: "#ffffff" },
+      { bg: "linear-gradient(180deg, #d97706, #fde047)", fg: "#09101f" },
+    ],
+    drawerCardDark: "border-orange-400/55 bg-gradient-to-br from-[#2b1008]/95 via-[#2a0c18]/95 to-[#1f1308]/95 text-white",
+    drawerCardLight: "border-orange-400/60 bg-gradient-to-br from-orange-50 via-white to-rose-50 text-slate-900",
+    drawerAccentDark: "text-orange-300",
+    drawerAccentLight: "text-orange-700",
+    homePillBorder: "border-orange-400/60",
+    homePillBg: "from-[#2b1008]/95 via-[#2a0d19]/95 to-[#211508]/95",
+    homePillTitleColor: "text-amber-300",
+    footerStripBorder: "border-orange-400/45",
+    footerStripBg: "from-orange-500/15 via-rose-500/14 to-amber-500/15",
+    footerAccentDark: "text-orange-300",
+    footerAccentLight: "text-orange-800",
+  },
+
+  royal_purple_gold: {
+    id: "royal_purple_gold",
+    name: "👑 Royal Purple & Gold (Premier League)",
+    swatches: ["#7c3aed", "#f59e0b", "#38bdf8"],
+    particleColors: ["#a78bfa", "#fbbf24", "#38bdf8", "#f472b6", "#ffffff"],
+    neonGlowLeft: "rgba(167, 139, 250, 0.78)",
+    neonGlowRight: "rgba(251, 191, 36, 0.78)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(167,139,250,0.70), rgba(251,191,36,0.62), transparent)",
+    topTrimGradient: "linear-gradient(90deg, #7c3aed 0%, #c084fc 32%, #fbbf24 52%, #38bdf8 78%, #7c3aed 100%)",
+    navRadialDark:
+      "radial-gradient(ellipse 35% 120% at 15% 50%, rgba(124,58,237,0.24), transparent 70%), radial-gradient(ellipse 35% 120% at 85% 50%, rgba(251,191,36,0.18), transparent 70%)",
+    navRadialLight:
+      "radial-gradient(ellipse 35% 120% at 15% 50%, rgba(124,58,237,0.14), transparent 70%), radial-gradient(ellipse 35% 120% at 85% 50%, rgba(217,119,6,0.13), transparent 70%)",
+    watermarkGradientDark:
+      "linear-gradient(90deg, rgba(196,181,253,0.22) 0%, rgba(253,224,71,0.24) 50%, rgba(125,211,252,0.20) 100%)",
+    watermarkGradientLight:
+      "linear-gradient(90deg, rgba(109,40,217,0.15) 0%, rgba(180,83,9,0.15) 50%, rgba(3,105,161,0.14) 100%)",
+    fairyLightDark:
+      "repeating-linear-gradient(90deg, #c084fc 0 8px, transparent 8px 20px, #fbbf24 20px 28px, transparent 28px 40px)",
+    fairyLightLight:
+      "repeating-linear-gradient(90deg, #7c3aed 0 8px, transparent 8px 20px, #d97706 20px 28px, transparent 28px 40px)",
+    leftFlagBg: "linear-gradient(180deg, #5b21b6 0%, #7c3aed 58%, #c084fc 100%)",
+    leftFlagFg: "#ffffff",
+    rightFlagBg: "linear-gradient(180deg, #b45309 0%, #f59e0b 52%, #fef08a 100%)",
+    rightFlagFg: "#09101f",
+    buntingPalette: [
+      { bg: "linear-gradient(180deg, #6d28d9, #a78bfa)", fg: "#ffffff" },
+      { bg: "linear-gradient(180deg, #d97706, #fde047)", fg: "#09101f" },
+      { bg: "linear-gradient(180deg, #0284c7, #38bdf8)", fg: "#04121f" },
+    ],
+    drawerCardDark: "border-violet-400/55 bg-gradient-to-br from-[#1d1038]/95 via-[#28154a]/95 to-[#22190a]/95 text-white",
+    drawerCardLight: "border-violet-400/60 bg-gradient-to-br from-violet-50 via-white to-amber-50 text-slate-900",
+    drawerAccentDark: "text-violet-300",
+    drawerAccentLight: "text-violet-800",
+    homePillBorder: "border-violet-400/60",
+    homePillBg: "from-[#1d1038]/95 via-[#29164c]/95 to-[#241a0b]/95",
+    homePillTitleColor: "text-amber-300",
+    footerStripBorder: "border-violet-400/45",
+    footerStripBg: "from-violet-600/16 via-fuchsia-500/10 to-amber-500/14",
+    footerAccentDark: "text-violet-300",
+    footerAccentLight: "text-violet-800",
+  },
+
+  emerald_gold: {
+    id: "emerald_gold",
+    name: "🏏 Heritage Emerald & Gold (Test Series)",
+    swatches: ["#047857", "#d97706", "#34d399"],
+    particleColors: ["#34d399", "#fbbf24", "#fef3c7", "#10b981", "#ffffff"],
+    neonGlowLeft: "rgba(52, 211, 153, 0.75)",
+    neonGlowRight: "rgba(251, 191, 36, 0.75)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(52,211,153,0.65), rgba(251,191,36,0.60), transparent)",
+    topTrimGradient: "linear-gradient(90deg, #065f46 0%, #34d399 34%, #fbbf24 52%, #34d399 72%, #065f46 100%)",
+    navRadialDark:
+      "radial-gradient(ellipse 35% 120% at 18% 50%, rgba(16,185,129,0.20), transparent 72%), radial-gradient(ellipse 35% 120% at 82% 50%, rgba(251,191,36,0.16), transparent 72%)",
+    navRadialLight:
+      "radial-gradient(ellipse 35% 120% at 18% 50%, rgba(5,150,105,0.14), transparent 72%), radial-gradient(ellipse 35% 120% at 82% 50%, rgba(217,119,6,0.14), transparent 72%)",
+    watermarkGradientDark:
+      "linear-gradient(90deg, rgba(110,231,183,0.20) 0%, rgba(253,224,71,0.22) 50%, rgba(110,231,183,0.20) 100%)",
+    watermarkGradientLight:
+      "linear-gradient(90deg, rgba(4,120,87,0.15) 0%, rgba(180,83,9,0.15) 50%, rgba(4,120,87,0.15) 100%)",
+    fairyLightDark:
+      "repeating-linear-gradient(90deg, #34d399 0 8px, transparent 8px 20px, #fbbf24 20px 28px, transparent 28px 40px)",
+    fairyLightLight:
+      "repeating-linear-gradient(90deg, #059669 0 8px, transparent 8px 20px, #d97706 20px 28px, transparent 28px 40px)",
+    leftFlagBg: "linear-gradient(180deg, #064e3b 0%, #059669 60%, #34d399 100%)",
+    leftFlagFg: "#ffffff",
+    rightFlagBg: "linear-gradient(180deg, #92400e 0%, #d97706 55%, #fde047 100%)",
+    rightFlagFg: "#09101f",
+    buntingPalette: [
+      { bg: "linear-gradient(180deg, #047857, #34d399)", fg: "#04121f" },
+      { bg: "linear-gradient(180deg, #b45309, #fbbf24)", fg: "#09101f" },
+      { bg: "linear-gradient(180deg, #065f46, #10b981)", fg: "#ffffff" },
+    ],
+    drawerCardDark: "border-emerald-400/55 bg-gradient-to-br from-[#062920]/95 via-[#0b3328]/95 to-[#241b09]/95 text-white",
+    drawerCardLight: "border-emerald-500/55 bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-slate-900",
+    drawerAccentDark: "text-emerald-300",
+    drawerAccentLight: "text-emerald-800",
+    homePillBorder: "border-emerald-400/60",
+    homePillBg: "from-[#062920]/95 via-[#0a3529]/95 to-[#231908]/95",
+    homePillTitleColor: "text-amber-300",
+    footerStripBorder: "border-emerald-400/45",
+    footerStripBg: "from-emerald-600/15 via-amber-500/14 to-emerald-600/15",
+    footerAccentDark: "text-emerald-300",
+    footerAccentLight: "text-emerald-800",
+  },
+};
+
+export const TOURNAMENT_PRESET_LIST: TournamentPresetMeta[] = VALID_TOURNAMENT_PRESETS.map(
+  (id) => TOURNAMENT_PRESETS[id]
+);
+
+export const DEFAULT_TOURNAMENT_CONFIG: TournamentCustomConfig = {
+  title: "FCL Championship Cup",
+  subtitle: "হাই-ভোল্টেজ ম্যাচডে ভাইব — মাঠ কাঁপানোর সময়!",
+  leftFlagText: "FCL, FINAL",
+  rightFlagText: "MATCH, DAY, LIVE",
+  buntingText: "★FCL★",
+  preset: "championship_cyan",
+  images: [],
+};
 
 export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
   none: {
@@ -106,6 +410,9 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
     canvasEffect: "none",
     particleColors: [],
     sideDecor: "none",
+    neonGlowLeft: "transparent",
+    neonGlowRight: "transparent",
+    neonEdgeGrad: "none",
     topTrimGradient: "",
     navRadialDark: "",
     navRadialLight: "",
@@ -144,12 +451,15 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
     name: "New Year 2027",
     labelBn: "শুভ নববর্ষ ২০২৭ (New Year Launch)",
     emoji: "🎆",
-    descriptionBn: "আতশবাজি, রঙিন বেলুন, ফ্ল্যাগ, ২০২৭ ওয়াটারমার্ক ও নিউ ইয়ার লঞ্চ ভাইব।",
+    descriptionBn: "আতশবাজি, রঙিন বেলুন, নিয়ন ফ্ল্যাগ, ২০২৭ ওয়াটারমার্ক ও নিউ ইয়ার লঞ্চ ভাইব।",
     scheduleHint: "Auto: Jan 1 – Jan 7",
     swatches: ["#fbbf24", "#38bdf8", "#f43f5e"],
     canvasEffect: "fireworks",
     particleColors: ["#fbbf24", "#38bdf8", "#f43f5e", "#34d399", "#fde047", "#e0f2fe"],
     sideDecor: "balloons_flags",
+    neonGlowLeft: "rgba(251, 191, 36, 0.78)",
+    neonGlowRight: "rgba(56, 189, 248, 0.78)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(251,191,36,0.65), rgba(56,189,248,0.65), transparent)",
     topTrimGradient: "linear-gradient(90deg, #fbbf24 0%, #f43f5e 28%, #38bdf8 55%, #fbbf24 80%, #10b981 100%)",
     navRadialDark:
       "radial-gradient(ellipse 35% 120% at 15% 50%, rgba(251,191,36,0.14), transparent 70%), radial-gradient(ellipse 35% 120% at 85% 50%, rgba(56,189,248,0.14), transparent 70%), radial-gradient(ellipse 30% 100% at 50% 50%, rgba(244,63,94,0.08), transparent 75%)",
@@ -178,14 +488,14 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
       lines: ["FCL", "2027"],
       bg: "linear-gradient(180deg, #b45309 0%, #f59e0b 45%, #fde047 100%)",
       fg: "#09101f",
-      shadow: "0 8px 20px rgba(245,158,11,0.35)",
+      shadow: "0 10px 26px rgba(245,158,11,0.5)",
     },
     rightFlag: {
       icon: "🎆",
       lines: ["NEW", "YEAR", "2027"],
       bg: "linear-gradient(180deg, #0284c7 0%, #06b6d4 52%, #34d399 100%)",
       fg: "#04121f",
-      shadow: "0 8px 20px rgba(6,182,212,0.35)",
+      shadow: "0 10px 26px rgba(6,182,212,0.5)",
     },
     drawerWatermark: "2027",
     drawerTitle: "🎆 Happy New Year 2027 🎆",
@@ -213,12 +523,15 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
     name: "21 February (Ekushey)",
     labelBn: "২১শে ফেব্রুয়ারি · আন্তর্জাতিক মাতৃভাষা দিবস",
     emoji: "🖤",
-    descriptionBn: "ভাবগম্ভীর সাদা-কালো ও লাল শ্রদ্ধাঞ্জলি ট্রিম, শহীদ মিনার প্রতীক ও ধীরগতির ফুলের পাপড়ি (কোনো আতশবাজি নয়)।",
+    descriptionBn: "ভাবগম্ভীর সাদা-কালো ও লাল শ্রদ্ধাঞ্জলি ট্রিম, শহীদ মিনার প্রতীক ও ধীরগতির ফুলের পাপড়ি।",
     scheduleHint: "Auto: Feb 21",
     swatches: ["#18181b", "#f4f4f5", "#dc2626"],
     canvasEffect: "petals",
     particleColors: ["#f8fafc", "#e2e8f0", "#dc2626", "#991b1b"],
     sideDecor: "shaheed_tribute",
+    neonGlowLeft: "rgba(220, 38, 38, 0.45)",
+    neonGlowRight: "rgba(244, 244, 245, 0.35)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(244,244,245,0.35), rgba(220,38,38,0.45), transparent)",
     topTrimGradient: "linear-gradient(90deg, #18181b 0%, #f4f4f5 32%, #dc2626 50%, #f4f4f5 68%, #18181b 100%)",
     navRadialDark:
       "radial-gradient(ellipse 35% 120% at 50% 50%, rgba(220,38,38,0.14), transparent 72%), radial-gradient(ellipse 35% 120% at 15% 50%, rgba(244,244,245,0.08), transparent 70%)",
@@ -240,14 +553,14 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
       lines: ["অমর", "২১শে"],
       bg: "linear-gradient(180deg, #18181b 0%, #27272a 68%, #991b1b 100%)",
       fg: "#f8fafc",
-      shadow: "0 8px 18px rgba(0,0,0,0.45)",
+      shadow: "0 8px 22px rgba(220,38,38,0.35)",
     },
     rightFlag: {
       icon: "🕊️",
       lines: ["মাতৃ", "ভাষা", "দিবস"],
       bg: "linear-gradient(180deg, #27272a 0%, #18181b 68%, #b91c1c 100%)",
       fg: "#f8fafc",
-      shadow: "0 8px 18px rgba(0,0,0,0.45)",
+      shadow: "0 8px 22px rgba(220,38,38,0.35)",
     },
     drawerWatermark: "২১শে",
     drawerTitle: "অমর একুশে · বিনম্র শ্রদ্ধা",
@@ -275,12 +588,15 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
     name: "26 March (Independence)",
     labelBn: "২৬শে মার্চ · মহান স্বাধীনতা দিবস",
     emoji: "🇧🇩",
-    descriptionBn: "লাল-সবুজের গৌরবময় ট্রিম, জাতীয় পতাকার রঙে সাইড পেনান্ট ও স্বাধীনতা দিবসের শুভেচ্ছা।",
+    descriptionBn: "লাল-সবুজের গৌরবময় ট্রিম, জাতীয় পতাকার রঙে নিয়ন পেনান্ট ও স্বাধীনতা দিবসের শুভেচ্ছা।",
     scheduleHint: "Auto: Mar 26",
     swatches: ["#006a4e", "#f42a41", "#fbbf24"],
     canvasEffect: "patriotic_sparks",
     particleColors: ["#006a4e", "#10b981", "#f42a41", "#fbbf24", "#ffffff"],
     sideDecor: "bd_flags",
+    neonGlowLeft: "rgba(16, 185, 129, 0.78)",
+    neonGlowRight: "rgba(244, 42, 65, 0.78)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(16,185,129,0.68), rgba(244,42,65,0.62), transparent)",
     topTrimGradient: "linear-gradient(90deg, #006a4e 0%, #10b981 35%, #f42a41 50%, #10b981 65%, #006a4e 100%)",
     navRadialDark:
       "radial-gradient(ellipse 35% 120% at 20% 50%, rgba(0,106,78,0.22), transparent 72%), radial-gradient(ellipse 30% 120% at 50% 50%, rgba(244,42,65,0.14), transparent 72%), radial-gradient(ellipse 35% 120% at 80% 50%, rgba(0,106,78,0.20), transparent 72%)",
@@ -308,14 +624,14 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
       lines: ["২৬শে", "মার্চ"],
       bg: "linear-gradient(180deg, #00573f 0%, #006a4e 65%, #f42a41 100%)",
       fg: "#ffffff",
-      shadow: "0 8px 20px rgba(0,106,78,0.38)",
+      shadow: "0 10px 26px rgba(0,106,78,0.52)",
     },
     rightFlag: {
       icon: "✨",
       lines: ["স্বাধীন", "বাংলা", "দেশ"],
       bg: "linear-gradient(180deg, #b91c1c 0%, #f42a41 55%, #006a4e 100%)",
       fg: "#ffffff",
-      shadow: "0 8px 20px rgba(244,42,65,0.35)",
+      shadow: "0 10px 26px rgba(244,42,65,0.52)",
     },
     drawerWatermark: "২৬ মার্চ",
     drawerTitle: "🇧🇩 মহান স্বাধীনতা দিবস",
@@ -349,6 +665,9 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
     canvasEffect: "boishakh_petals",
     particleColors: ["#dc2626", "#ffffff", "#f59e0b", "#fb7185", "#fde68a"],
     sideDecor: "boishakh_alpona",
+    neonGlowLeft: "rgba(239, 68, 68, 0.75)",
+    neonGlowRight: "rgba(245, 158, 11, 0.75)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(239,68,68,0.65), rgba(245,158,11,0.60), transparent)",
     topTrimGradient: "linear-gradient(90deg, #dc2626 0%, #ffffff 30%, #dc2626 52%, #f59e0b 75%, #dc2626 100%)",
     navRadialDark:
       "radial-gradient(ellipse 35% 120% at 18% 50%, rgba(220,38,38,0.18), transparent 72%), radial-gradient(ellipse 35% 120% at 82% 50%, rgba(245,158,11,0.14), transparent 72%)",
@@ -376,14 +695,14 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
       lines: ["শুভ", "নববর্ষ"],
       bg: "linear-gradient(180deg, #b91c1c 0%, #dc2626 60%, #fef2f2 100%)",
       fg: "#ffffff",
-      shadow: "0 8px 20px rgba(220,38,38,0.35)",
+      shadow: "0 10px 26px rgba(220,38,38,0.5)",
     },
     rightFlag: {
       icon: "🥁",
       lines: ["পহেলা", "বৈশাখ", "১৪৩৪"],
       bg: "linear-gradient(180deg, #fef2f2 0%, #fee2e2 45%, #dc2626 100%)",
       fg: "#7f1d1d",
-      shadow: "0 8px 20px rgba(220,38,38,0.28)",
+      shadow: "0 10px 26px rgba(220,38,38,0.45)",
     },
     drawerWatermark: "বৈশাখ",
     drawerTitle: "🌺 শুভ বাংলা নববর্ষ ১৪৩৪",
@@ -417,6 +736,9 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
     canvasEffect: "eid_stars",
     particleColors: ["#fde047", "#fbbf24", "#34d399", "#fef3c7", "#ffffff"],
     sideDecor: "eid_lanterns",
+    neonGlowLeft: "rgba(52, 211, 153, 0.78)",
+    neonGlowRight: "rgba(251, 191, 36, 0.80)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(52,211,153,0.65), rgba(251,191,36,0.68), transparent)",
     topTrimGradient: "linear-gradient(90deg, #047857 0%, #fbbf24 35%, #fef08a 50%, #fbbf24 65%, #047857 100%)",
     navRadialDark:
       "radial-gradient(ellipse 38% 120% at 18% 50%, rgba(16,185,129,0.18), transparent 72%), radial-gradient(ellipse 38% 120% at 82% 50%, rgba(251,191,36,0.16), transparent 72%)",
@@ -444,14 +766,14 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
       lines: ["EID", "MUBARAK"],
       bg: "linear-gradient(180deg, #064e3b 0%, #047857 62%, #d97706 100%)",
       fg: "#fef3c7",
-      shadow: "0 8px 20px rgba(4,120,87,0.38)",
+      shadow: "0 10px 26px rgba(4,120,87,0.52)",
     },
     rightFlag: {
       icon: "✨",
       lines: ["ঈদ", "মোবারক"],
       bg: "linear-gradient(180deg, #92400e 0%, #d97706 58%, #fde047 100%)",
       fg: "#09101f",
-      shadow: "0 8px 20px rgba(245,158,11,0.35)",
+      shadow: "0 10px 26px rgba(245,158,11,0.52)",
     },
     drawerWatermark: "EID",
     drawerTitle: "🌙 ঈদ মোবারক · Eid Mubarak",
@@ -485,6 +807,9 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
     canvasEffect: "fireworks",
     particleColors: ["#006a4e", "#10b981", "#f42a41", "#facc15", "#ffffff"],
     sideDecor: "bd_flags",
+    neonGlowLeft: "rgba(16, 185, 129, 0.80)",
+    neonGlowRight: "rgba(244, 42, 65, 0.80)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(16,185,129,0.68), rgba(244,42,65,0.65), transparent)",
     topTrimGradient: "linear-gradient(90deg, #006a4e 0%, #f42a41 35%, #facc15 50%, #f42a41 65%, #006a4e 100%)",
     navRadialDark:
       "radial-gradient(ellipse 35% 120% at 18% 50%, rgba(0,106,78,0.22), transparent 72%), radial-gradient(ellipse 35% 120% at 82% 50%, rgba(244,42,65,0.16), transparent 72%)",
@@ -512,14 +837,14 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
       lines: ["১৬ই", "ডিসেম্বর"],
       bg: "linear-gradient(180deg, #00573f 0%, #006a4e 62%, #f42a41 100%)",
       fg: "#ffffff",
-      shadow: "0 8px 20px rgba(0,106,78,0.38)",
+      shadow: "0 10px 26px rgba(0,106,78,0.52)",
     },
     rightFlag: {
       icon: "🏆",
       lines: ["বিজয়", "দিবস"],
       bg: "linear-gradient(180deg, #b91c1c 0%, #f42a41 60%, #facc15 100%)",
       fg: "#ffffff",
-      shadow: "0 8px 20px rgba(244,42,65,0.35)",
+      shadow: "0 10px 26px rgba(244,42,65,0.52)",
     },
     drawerWatermark: "বিজয়",
     drawerTitle: "🇧🇩 মহান বিজয় দিবস · ১৬ই ডিসেম্বর",
@@ -544,15 +869,18 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
 
   fcl_special: {
     id: "fcl_special",
-    name: "FCL Championship Cup",
-    labelBn: "FCL স্পেশাল টুর্নামেন্ট / ফাইনাল ভাইব",
+    name: "Tournament / Series Mode",
+    labelBn: "🏆 টুর্নামেন্ট / সিরিজ মোড (সম্পূর্ণ কাস্টমাইজেবল)",
     emoji: "🏆",
-    descriptionBn: "বড় টুর্নামেন্ট বা গ্র্যান্ড ফাইনালের জন্য ইলেকট্রিক সায়ান ও চ্যাম্পিয়নশিপ গোল্ড অ্যারেনা ভাইব।",
-    scheduleHint: "Manual (Big Match / Final)",
+    descriptionBn: "যেকোনো চলমান টুর্নামেন্ট বা সিরিজের নাম, ফ্ল্যাগের লেখা, কালার ও ছোট ছবি নিজের মতো সেট করুন!",
+    scheduleHint: "100% Custom Tournament",
     swatches: ["#06b6d4", "#facc15", "#6366f1"],
     canvasEffect: "arena_sparks",
     particleColors: ["#38bdf8", "#facc15", "#818cf8", "#34d399", "#ffffff"],
     sideDecor: "trophy_pennants",
+    neonGlowLeft: "rgba(250, 204, 21, 0.78)",
+    neonGlowRight: "rgba(56, 189, 248, 0.78)",
+    neonEdgeGrad: "linear-gradient(180deg, transparent, rgba(56,189,248,0.65), rgba(250,204,21,0.55), transparent)",
     topTrimGradient: "linear-gradient(90deg, #06b6d4 0%, #3b82f6 32%, #facc15 50%, #8b5cf6 70%, #06b6d4 100%)",
     navRadialDark:
       "radial-gradient(ellipse 35% 120% at 15% 50%, rgba(6,182,212,0.18), transparent 70%), radial-gradient(ellipse 35% 120% at 85% 50%, rgba(250,204,21,0.15), transparent 70%)",
@@ -580,14 +908,14 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
       lines: ["FCL", "FINAL"],
       bg: "linear-gradient(180deg, #b45309 0%, #f59e0b 50%, #fde047 100%)",
       fg: "#09101f",
-      shadow: "0 8px 20px rgba(245,158,11,0.38)",
+      shadow: "0 10px 26px rgba(245,158,11,0.52)",
     },
     rightFlag: {
       icon: "⚡",
       lines: ["MATCH", "DAY", "LIVE"],
       bg: "linear-gradient(180deg, #0369a1 0%, #06b6d4 55%, #38bdf8 100%)",
       fg: "#04121f",
-      shadow: "0 8px 20px rgba(6,182,212,0.38)",
+      shadow: "0 10px 26px rgba(6,182,212,0.52)",
     },
     drawerWatermark: "CUP",
     drawerTitle: "🏆 FCL Championship Special",
@@ -608,20 +936,65 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDef> = {
     footerTextBn: "🏆 FCL চ্যাম্পিয়নশিপ স্পেশাল · উত্তেজনাপূর্ণ ম্যাচডে অ্যারেনা",
     footerAccentDark: "text-cyan-300",
     footerAccentLight: "text-blue-800",
+    showcaseImages: [],
   },
 };
 
 export const SITE_THEME_LIST: SiteThemeDef[] = VALID_THEME_IDS.map((id) => SITE_THEMES[id]);
 
-/**
- * Returns the fixed-date national/event theme for Bangladesh Standard Time (UTC+6).
- * Note: Lunar events like Eid are activated manually via Super Admin.
- */
+/** Convert comma, pipe, slash, or newline-separated flag text into 1..3 clean lines */
+export function parseFlagLines(raw: string, fallback: string[]): string[] {
+  const cleaned = (raw || "").trim();
+  if (!cleaned) return fallback;
+  const parts = cleaned
+    .split(/[,|/\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length > 0) return parts.slice(0, 3);
+  return cleaned.split(/\s+/).filter(Boolean).slice(0, 3);
+}
+
+/** Convert short bunting string into up to 7 individual bunting flags */
+export function buildBuntingFlags(
+  raw: string,
+  palette: { bg: string; fg: string }[]
+): { char: string; bg: string; fg: string }[] {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return [];
+  // Support comma-separated Bengali syllables (e.g. "বি,জ,য়,কা,প") OR single characters ("FCLCUP")
+  const tokens = trimmed.includes(",")
+    ? trimmed.split(",").map((t) => t.trim()).filter(Boolean)
+    : Array.from(trimmed.replace(/\s+/g, ""));
+  return tokens.slice(0, 7).map((ch, idx) => {
+    const p = palette[idx % palette.length];
+    return { char: ch, bg: p.bg, fg: p.fg };
+  });
+}
+
+/** Normalize external or Google Drive image URLs cleanly for Tournament badges */
+export function normalizeShowcaseImageUrl(raw: string): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("/") || trimmed.startsWith("data:image/")) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const u = new URL(trimmed);
+      if (u.hostname === "drive.google.com") {
+        const id = u.searchParams.get("id") || u.pathname.match(/\/d\/([-\w]+)/)?.[1];
+        if (id) return `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w240`;
+      }
+    } catch {
+      /* keep raw */
+    }
+    return trimmed;
+  }
+  return `/players/${trimmed.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 export function resolveScheduledThemeBst(now: Date = new Date()): SiteThemeId {
-  // Shift UTC timestamp by +6 hours to compute exact Bangladesh calendar date
   const bst = new Date(now.getTime() + 6 * 60 * 60 * 1000);
-  const month = bst.getUTCMonth() + 1; // 1..12
-  const day = bst.getUTCDate();        // 1..31
+  const month = bst.getUTCMonth() + 1;
+  const day = bst.getUTCDate();
 
   if (month === 1 && day >= 1 && day <= 7) return "new_year_2027";
   if (month === 2 && day === 21) return "ekushey_feb";
@@ -631,10 +1004,6 @@ export function resolveScheduledThemeBst(now: Date = new Date()): SiteThemeId {
   return "none";
 }
 
-/**
- * Manual theme ALWAYS takes precedence over auto-schedule.
- * When activeTheme is "none" and autoSchedule is true, fixed-date BST events activate automatically.
- */
 export function resolveEffectiveThemeId(
   cfg: Pick<SiteConfig, "activeTheme" | "autoSchedule">,
   now: Date = new Date()
@@ -648,6 +1017,110 @@ export function resolveEffectiveThemeId(
   return "none";
 }
 
+/**
+ * Resolves the final ready-to-render SiteThemeDef by applying:
+ * 1. Full Tournament / Series customization when effective theme is "fcl_special"
+ * 2. Custom bottom-corner message (Title & Text) override for ANY active theme
+ */
+export function resolveRenderedTheme(
+  cfg: SiteConfig,
+  now: Date = new Date()
+): { themeId: SiteThemeId; theme: SiteThemeDef; hasCustomMessage: boolean } {
+  const themeId = resolveEffectiveThemeId(cfg, now);
+  const base = SITE_THEMES[themeId];
+  if (themeId === "none") {
+    return { themeId, theme: base, hasCustomMessage: false };
+  }
+
+  let merged: SiteThemeDef = { ...base };
+
+  // Apply 100% Custom Tournament / Series Config when fcl_special is active
+  if (themeId === "fcl_special") {
+    const tc = cfg.tournament || DEFAULT_TOURNAMENT_CONFIG;
+    const preset = TOURNAMENT_PRESETS[tc.preset] || TOURNAMENT_PRESETS.championship_cyan;
+    const tTitle = (tc.title || "").trim() || DEFAULT_TOURNAMENT_CONFIG.title;
+    const tSub = (tc.subtitle || "").trim() || DEFAULT_TOURNAMENT_CONFIG.subtitle;
+    const leftLines = parseFlagLines(tc.leftFlagText, ["FCL", "CUP"]);
+    const rightLines = parseFlagLines(tc.rightFlagText, ["LIVE", "SERIES"]);
+    const buntFlags = buildBuntingFlags(
+      tc.buntingText?.trim() ? tc.buntingText : "★FCL★",
+      preset.buntingPalette
+    );
+    const images = (Array.isArray(tc.images) ? tc.images : [])
+      .map(normalizeShowcaseImageUrl)
+      .filter(Boolean)
+      .slice(0, 3);
+
+    merged = {
+      ...merged,
+      name: tTitle,
+      swatches: preset.swatches,
+      particleColors: preset.particleColors,
+      neonGlowLeft: preset.neonGlowLeft,
+      neonGlowRight: preset.neonGlowRight,
+      neonEdgeGrad: preset.neonEdgeGrad,
+      topTrimGradient: preset.topTrimGradient,
+      navRadialDark: preset.navRadialDark,
+      navRadialLight: preset.navRadialLight,
+      watermarkText: `✦ ${tTitle.toUpperCase()} · LIVE ARENA ✦`,
+      watermarkGradientDark: preset.watermarkGradientDark,
+      watermarkGradientLight: preset.watermarkGradientLight,
+      fairyLightDark: preset.fairyLightDark,
+      fairyLightLight: preset.fairyLightLight,
+      brandSubtext: `🏆 ${tTitle} · Live Arena`,
+      buntingFlags: buntFlags,
+      leftFlag: {
+        icon: "🏆",
+        lines: leftLines,
+        bg: preset.leftFlagBg,
+        fg: preset.leftFlagFg,
+        shadow: `0 10px 26px ${preset.neonGlowLeft}`,
+      },
+      rightFlag: {
+        icon: "⚡",
+        lines: rightLines,
+        bg: preset.rightFlagBg,
+        fg: preset.rightFlagFg,
+        shadow: `0 10px 26px ${preset.neonGlowRight}`,
+      },
+      drawerWatermark: leftLines[0] || "CUP",
+      drawerTitle: `🏆 ${tTitle}`,
+      drawerSubtitle: tSub,
+      drawerCardDark: preset.drawerCardDark,
+      drawerCardLight: preset.drawerCardLight,
+      drawerAccentDark: preset.drawerAccentDark,
+      drawerAccentLight: preset.drawerAccentLight,
+      homePillIcon: "🏆",
+      homePillTitle: tTitle,
+      homePillSubtitle: tSub,
+      homePillBorder: preset.homePillBorder,
+      homePillBg: preset.homePillBg,
+      homePillTitleColor: preset.homePillTitleColor,
+      footerStripBorder: preset.footerStripBorder,
+      footerStripBg: preset.footerStripBg,
+      footerTextEn: `🏆 ${tTitle.toUpperCase()} · ${tSub}`,
+      footerTextBn: `🏆 ${tTitle} · ${tSub}`,
+      footerAccentDark: preset.footerAccentDark,
+      footerAccentLight: preset.footerAccentLight,
+      showcaseImages: images,
+    };
+  }
+
+  // Apply optional Custom Bottom-Corner Message Override (works for EVERY event!)
+  const customTitle = (cfg.customMessageTitle || "").trim();
+  const customText = (cfg.customMessageText || "").trim();
+  const hasCustomMessage = Boolean(customTitle || customText);
+
+  if (customTitle) {
+    merged = { ...merged, homePillTitle: customTitle };
+  }
+  if (customText) {
+    merged = { ...merged, homePillSubtitle: customText };
+  }
+
+  return { themeId, theme: merged, hasCustomMessage };
+}
+
 export function defaultSiteConfig(): SiteConfig {
   const envDefault = process.env.NEXT_PUBLIC_NEW_YEAR_2027;
   const nyOn = envDefault !== undefined ? envDefault.toLowerCase() !== "false" : true;
@@ -655,13 +1128,18 @@ export function defaultSiteConfig(): SiteConfig {
     activeTheme: nyOn ? "new_year_2027" : "none",
     autoSchedule: true,
     calendarGiftEnabled: nyOn,
+    customMessageTitle: "",
+    customMessageText: "",
+    tournament: { ...DEFAULT_TOURNAMENT_CONFIG },
     newYear2027: nyOn,
     updatedAt: new Date().toISOString(),
   };
 }
 
-/** Backward-compatible parser (handles both legacy { newYear2027 } and new full SiteConfig) */
-export function normalizeSiteConfig(raw: unknown, fallback: SiteConfig = defaultSiteConfig()): SiteConfig {
+export function normalizeSiteConfig(
+  raw: unknown,
+  fallback: SiteConfig = defaultSiteConfig()
+): SiteConfig {
   if (!raw || typeof raw !== "object") return fallback;
   const obj = raw as Record<string, unknown>;
 
@@ -682,6 +1160,38 @@ export function normalizeSiteConfig(raw: unknown, fallback: SiteConfig = default
       ? obj.newYear2027
       : fallback.calendarGiftEnabled;
 
+  const customMessageTitle =
+    typeof obj.customMessageTitle === "string"
+      ? obj.customMessageTitle.slice(0, 100)
+      : fallback.customMessageTitle;
+
+  const customMessageText =
+    typeof obj.customMessageText === "string"
+      ? obj.customMessageText.slice(0, 200)
+      : fallback.customMessageText;
+
+  const rawTour =
+    obj.tournament && typeof obj.tournament === "object"
+      ? (obj.tournament as Record<string, unknown>)
+      : {};
+  const fbTour = fallback.tournament || DEFAULT_TOURNAMENT_CONFIG;
+  const rawImages = Array.isArray(rawTour.images)
+    ? rawTour.images.filter((x): x is string => typeof x === "string" && x.trim().length > 0).slice(0, 3)
+    : fbTour.images;
+
+  const tournament: TournamentCustomConfig = {
+    title: typeof rawTour.title === "string" ? rawTour.title.slice(0, 80) : fbTour.title,
+    subtitle: typeof rawTour.subtitle === "string" ? rawTour.subtitle.slice(0, 140) : fbTour.subtitle,
+    leftFlagText:
+      typeof rawTour.leftFlagText === "string" ? rawTour.leftFlagText.slice(0, 40) : fbTour.leftFlagText,
+    rightFlagText:
+      typeof rawTour.rightFlagText === "string" ? rawTour.rightFlagText.slice(0, 40) : fbTour.rightFlagText,
+    buntingText:
+      typeof rawTour.buntingText === "string" ? rawTour.buntingText.slice(0, 28) : fbTour.buntingText,
+    preset: isValidTournamentPreset(rawTour.preset) ? rawTour.preset : fbTour.preset,
+    images: rawImages,
+  };
+
   const updatedAt =
     typeof obj.updatedAt === "string" && obj.updatedAt.trim()
       ? obj.updatedAt
@@ -691,6 +1201,9 @@ export function normalizeSiteConfig(raw: unknown, fallback: SiteConfig = default
     activeTheme,
     autoSchedule,
     calendarGiftEnabled,
+    customMessageTitle,
+    customMessageText,
+    tournament,
     newYear2027: activeTheme === "new_year_2027",
     updatedAt,
   };

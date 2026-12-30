@@ -692,6 +692,23 @@ export default function Navbar() {
                 </>
               )}
 
+              {/* Optional Compact Tournament Mini-Photo Badges inside Mobile Drawer */}
+              {evTheme.showcaseImages && evTheme.showcaseImages.length > 0 && (
+                <div className="relative z-10 flex items-center justify-center gap-2 mb-2">
+                  {evTheme.showcaseImages.slice(0, 3).map((imgUrl, ii) => (
+                    <img
+                      key={ii}
+                      src={imgUrl}
+                      alt=""
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                      className="h-9 w-9 rounded-full object-cover object-top border-2 border-amber-300/80 shadow-md bg-slate-900"
+                    />
+                  ))}
+                </div>
+              )}
+
               {/* Center Greeting + Optional Calendar Gift CTA */}
               <div className="relative z-10 text-center">
                 <div
