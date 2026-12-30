@@ -25,112 +25,114 @@ type FclPlayer = {
 };
 
 type CalendarLayoutId =
-  | "slate-gold"
-  | "wish-golden-dawn"
-  | "ivory-editorial"
-  | "wish-azure-celebration"
-  | "emerald-pavilion"
-  | "wish-coral-sunrise"
-  | "stadium-steel"
-  | "wish-mint-breeze"
-  | "burgundy-luxe"
-  | "wish-royal-amber";
+  | "golden-dawn"
+  | "azure-celebration"
+  | "coral-sunrise"
+  | "mint-breeze"
+  | "royal-amber"
+  | "sapphire-spotlight"
+  | "emerald-heritage"
+  | "crimson-trophy"
+  | "champagne-ivory"
+  | "aurora-prism";
 
 type WishLang = "en" | "bn";
 
 type LayoutMeta = {
   id: CalendarLayoutId;
   name: string;
-  badge: "Classic" | "Wish Pro";
+  frameShape: "Square" | "Circle";
   tag: string;
   swatches: [string, string, string];
   fileTag: string;
 };
 
 /**
- * 10 Layouts strictly interleaved:
- * 01 Classic -> 02 Wish Pro -> 03 Classic -> 04 Wish Pro -> ... -> 10 Wish Pro
+ * 10 Distinct Top-Notch Wish + 2027 Calendar Layouts
+ * - All 10 feature Curved Multi-Color "HAPPY NEW YEAR", unique Stylized "2027",
+ *   unified Wish + Player Photo (strictly 1:1 Circle or Square!), Core Stats,
+ *   and Centered FCL Logo Watermark across the 12-Month Calendar Grid.
  */
 const CALENDAR_LAYOUTS: LayoutMeta[] = [
   {
-    id: "slate-gold",
-    name: "Royal Slate",
-    badge: "Classic",
-    tag: "Luminous Navy · Arch Frame",
-    swatches: ["#263c63", "#f2cb6e", "#93d5ff"],
-    fileTag: "01_Royal_Slate",
-  },
-  {
-    id: "wish-golden-dawn",
+    id: "golden-dawn",
     name: "Golden Dawn",
-    badge: "Wish Pro",
-    tag: "Gold 2027 · Unified Wish Card",
-    swatches: ["#244173", "#f4c44e", "#fdf8ee"],
-    fileTag: "02_Golden_Dawn_Wish",
+    frameShape: "Square",
+    tag: "Royal Navy · Square Mat · Gold 2027",
+    swatches: ["#214175", "#f4c44e", "#fdf8ee"],
+    fileTag: "01_Golden_Dawn",
   },
   {
-    id: "ivory-editorial",
-    name: "Ivory Magazine",
-    badge: "Classic",
-    tag: "Warm Print · Tall Right Photo",
-    swatches: ["#f7f3eb", "#1d335f", "#c24141"],
-    fileTag: "03_Ivory_Magazine",
+    id: "azure-celebration",
+    name: "Azure Sky",
+    frameShape: "Circle",
+    tag: "Bright Sky · Circle Ring · Split 2027",
+    swatches: ["#0284c7", "#38bdf8", "#f2f8ff"],
+    fileTag: "02_Azure_Sky",
   },
   {
-    id: "wish-azure-celebration",
-    name: "Azure Celebration",
-    badge: "Wish Pro",
-    tag: "Split 2027 · Sky Wish Frame",
-    swatches: ["#0d66c2", "#38bdf8", "#f3f9ff"],
-    fileTag: "04_Azure_Celebration_Wish",
-  },
-  {
-    id: "emerald-pavilion",
-    name: "Emerald Pavilion",
-    badge: "Classic",
-    tag: "Cricket Heritage · Center Crest",
-    swatches: ["#1e5c4b", "#faf6ed", "#dfb052"],
-    fileTag: "05_Emerald_Pavilion",
-  },
-  {
-    id: "wish-coral-sunrise",
+    id: "coral-sunrise",
     name: "Coral Sunrise",
-    badge: "Wish Pro",
-    tag: "Serif 2027 · Polaroid Wish",
+    frameShape: "Square",
+    tag: "Warm Peach · Square Polaroid · Serif 2027",
     swatches: ["#d9534f", "#f39c6b", "#fff6ee"],
-    fileTag: "06_Coral_Sunrise_Wish",
+    fileTag: "03_Coral_Sunrise",
   },
   {
-    id: "stadium-steel",
-    name: "Arena Broadcast",
-    badge: "Classic",
-    tag: "Sports Pro · Chamfered Frame",
-    swatches: ["#234e8a", "#edf3fa", "#eba014"],
-    fileTag: "07_Arena_Broadcast",
-  },
-  {
-    id: "wish-mint-breeze",
+    id: "mint-breeze",
     name: "Mint Breeze",
-    badge: "Wish Pro",
-    tag: "Block 2027 · Fresh Teal Wish",
+    frameShape: "Circle",
+    tag: "Fresh Teal · Orbital Circle · Tile 2027",
     swatches: ["#0f766e", "#34d399", "#f2fbf8"],
-    fileTag: "08_Mint_Breeze_Wish",
+    fileTag: "04_Mint_Breeze",
   },
   {
-    id: "burgundy-luxe",
-    name: "Velvet Wine",
-    badge: "Classic",
-    tag: "Collector Luxe · Large Portrait",
-    swatches: ["#632741", "#faf4eb", "#e0b277"],
-    fileTag: "09_Velvet_Wine",
-  },
-  {
-    id: "wish-royal-amber",
+    id: "royal-amber",
     name: "Royal Amber Gala",
-    badge: "Wish Pro",
-    tag: "Outlined 2027 · Gala Wish Frame",
-    swatches: ["#3b2f73", "#f6c95d", "#f5f3fc"],
-    fileTag: "10_Royal_Amber_Wish",
+    frameShape: "Square",
+    tag: "Indigo Gala · Chamfer Square · Gold 2027",
+    swatches: ["#3e2f7a", "#f6c95d", "#f6f4fc"],
+    fileTag: "05_Royal_Amber_Gala",
+  },
+  {
+    id: "sapphire-spotlight",
+    name: "Sapphire Night",
+    frameShape: "Circle",
+    tag: "Luminous Blue · Neon Circle · 3D 2027",
+    swatches: ["#24487d", "#38bdf8", "#f5cb66"],
+    fileTag: "06_Sapphire_Night",
+  },
+  {
+    id: "emerald-heritage",
+    name: "Emerald Pavilion",
+    frameShape: "Square",
+    tag: "Cricket Green · Crest Square · Banner 2027",
+    swatches: ["#1c5948", "#e0b052", "#faf6eb"],
+    fileTag: "07_Emerald_Pavilion",
+  },
+  {
+    id: "crimson-trophy",
+    name: "Crimson Trophy",
+    frameShape: "Circle",
+    tag: "Regal Berry · Rose Circle · Varsity 2027",
+    swatches: ["#6b2643", "#e8b97c", "#faf3ea"],
+    fileTag: "08_Crimson_Trophy",
+  },
+  {
+    id: "champagne-ivory",
+    name: "Champagne Print",
+    frameShape: "Square",
+    tag: "Luxury Ivory · Gallery Square · Engraved 2027",
+    swatches: ["#f7f2e8", "#1d3561", "#c28c2c"],
+    fileTag: "09_Champagne_Print",
+  },
+  {
+    id: "aurora-prism",
+    name: "Aurora Prism",
+    frameShape: "Circle",
+    tag: "Vibrant Dusk · Prism Circle · Multi 2027",
+    swatches: ["#23446b", "#fb7185", "#38bdf8"],
+    fileTag: "10_Aurora_Prism",
   },
 ];
 
@@ -290,26 +292,6 @@ function roundedRectPath(
   ctx.closePath();
 }
 
-function topArchPath(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  bottomR = 14
-) {
-  const rTop = w / 2;
-  const rBot = Math.min(bottomR, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x, y + rTop);
-  ctx.arc(x + rTop, y + rTop, rTop, Math.PI, 0, false);
-  ctx.lineTo(x + w, y + h - rBot);
-  ctx.arcTo(x + w, y + h, x + w - rBot, y + h, rBot);
-  ctx.lineTo(x + rBot, y + h);
-  ctx.arcTo(x, y + h, x, y + h - rBot, rBot);
-  ctx.closePath();
-}
-
 function chamferRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -379,7 +361,13 @@ function drawVectorCake(
   ctx.restore();
 }
 
-function drawCroppedPhoto(
+/**
+ * Smart 1:1 Avatar-Preserving Photo Crop:
+ * - For square/circular player avatars (like FCL circular-ring images), maps 1:1 concentrically
+ *   so the built-in circular border & jersey are NEVER sliced!
+ * - For tall portrait photos, gently biases upward so faces stay centered.
+ */
+function drawAvatarPhoto(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | null,
   x: number,
@@ -397,87 +385,139 @@ function drawCroppedPhoto(
   const dw = img.width * scale;
   const dh = img.height * scale;
   const dx = x + (w - dw) / 2;
-  const dy = dh > h ? y - (dh - h) * 0.18 : y + (h - dh) / 2;
+  const isNearSquare = Math.abs(img.width - img.height) / Math.max(img.width, img.height) <= 0.14;
+  const dy = !isNearSquare && dh > h ? y - (dh - h) * 0.18 : y + (h - dh) / 2;
   ctx.drawImage(img, dx, dy, dw, dh);
 }
 
-function drawDynamicBadge(
+/**
+ * FOCAL-POINT S-WAVE CURVED MULTI-COLOR "HAPPY NEW YEAR" TYPOGRAPHY
+ * Draws bold, celebratory lettering flowing smoothly along a gentle S-wave crest/trough
+ * with vibrant per-character multi-color fills, crisp rim stroke, drop shadow,
+ * decorative S-wave swoosh underline, and flanking vector stars.
+ */
+function drawCurvedHappyNewYear(
   ctx: CanvasRenderingContext2D,
   opts: {
-    text: string;
-    rightX?: number;
-    leftX?: number;
-    centerX?: number;
+    x: number;
     y: number;
-    height: number;
-    fontSize: number;
-    fontWeight?: number | string;
+    maxW: number;
+    colors: string[];
+    strokeColor: string;
+    shadowColor: string;
+    swooshColor: string;
+    starColor: string;
+    fontSize?: number;
+    amplitude?: number;
     italic?: boolean;
-    bg: string | CanvasGradient;
-    border?: string;
-    borderWidth?: number;
-    textColor: string;
-    starColor?: string;
-    padX?: number;
-    radius?: number;
-    chamfer?: number;
     fontFamily?: string;
   }
-): { x: number; w: number } {
-  const {
-    text,
-    rightX,
-    leftX,
-    centerX,
-    y,
-    height,
-    fontSize,
-    fontWeight = 800,
-    italic = false,
-    bg,
-    border,
-    borderWidth = 1.4,
-    textColor,
-    starColor,
-    padX = 18,
-    radius = 999,
-    chamfer,
-    fontFamily = DISPLAY_FONT,
-  } = opts;
+) {
+  const text = "HAPPY NEW YEAR";
+  const chars = Array.from(text);
+  const baseSize = opts.fontSize ?? 36;
+  const amp = opts.amplitude ?? 9.5;
+  const fam = opts.fontFamily ?? DISPLAY_FONT;
+  const it = opts.italic ? "italic " : "";
 
-  ctx.font = `${italic ? "italic " : ""}${fontWeight} ${fontSize}px ${fontFamily}`;
-  const textW = ctx.measureText(text).width;
-  const starExtra = starColor ? 18 : 0;
-  const totalW = Math.ceil(textW + padX * 2 + starExtra);
+  // Measure and auto-scale if needed so it fits cleanly within maxW
+  let size = baseSize;
+  const measureTotal = (fs: number) => {
+    ctx.font = `${it}900 ${fs}px ${fam}`;
+    const track = fs * 0.065;
+    let total = 0;
+    const widths: number[] = [];
+    for (const ch of chars) {
+      const w = ch === " " ? fs * 0.34 : ctx.measureText(ch).width + track;
+      widths.push(w);
+      total += w;
+    }
+    return { total, widths };
+  };
 
-  let x = leftX ?? 0;
-  if (rightX !== undefined) x = rightX - totalW;
-  else if (centerX !== undefined) x = centerX - totalW / 2;
-
-  ctx.save();
-  ctx.fillStyle = bg;
-  if (chamfer) chamferRectPath(ctx, x, y, totalW, height, chamfer);
-  else roundedRectPath(ctx, x, y, totalW, height, radius);
-  ctx.fill();
-  if (border) {
-    ctx.strokeStyle = border;
-    ctx.lineWidth = borderWidth;
-    ctx.stroke();
+  let measured = measureTotal(size);
+  while (measured.total > opts.maxW - 18 && size > 22) {
+    size -= 1;
+    measured = measureTotal(size);
   }
 
-  const textY = y + height * 0.5 + fontSize * 0.35;
-  if (starColor) {
-    drawVectorStar(ctx, x + padX + 5, y + height / 2, 5.6, starColor);
-    ctx.textAlign = "left";
-    ctx.fillStyle = textColor;
-    ctx.fillText(text, x + padX + starExtra, textY);
-  } else {
-    ctx.textAlign = "center";
-    ctx.fillStyle = textColor;
-    ctx.fillText(text, x + totalW / 2, textY);
+  const totalW = measured.total;
+  const widths = measured.widths;
+
+  // S-wave function: smooth wave crest on left -> gentle dip -> upward lift on right
+  const waveY = (t: number) => -Math.sin((t - 0.5) * Math.PI * 1.55) * amp;
+  const waveSlope = (t: number) => {
+    const dt = 0.01;
+    const dy = waveY(Math.min(1, t + dt)) - waveY(Math.max(0, t - dt));
+    const dx = Math.max(1, totalW * (dt * 2));
+    return Math.max(-0.19, Math.min(0.19, Math.atan2(dy, dx)));
+  };
+
+  // 1. Flowing decorative S-wave swoosh underline beneath the curved letters
+  ctx.save();
+  ctx.strokeStyle = opts.swooshColor;
+  ctx.lineWidth = 2.6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  const steps = 36;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const px = opts.x + t * totalW;
+    const py = opts.y + 11 + waveY(t) * 0.85;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // Flanking crisp vector stars
+  drawVectorStar(ctx, opts.x - 10, opts.y - 6 + waveY(0), 5.2, opts.starColor);
+  drawVectorStar(ctx, opts.x + totalW + 12, opts.y - 8 + waveY(1), 6.2, opts.starColor);
+  ctx.restore();
+
+  // 2. Render each letter along the S-wave with vibrant multi-color palette
+  ctx.save();
+  ctx.font = `${it}900 ${size}px ${fam}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.lineJoin = "round";
+
+  let cursor = opts.x;
+  let colorIdx = 0;
+
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    const cw = widths[i];
+    const cx = cursor + cw / 2;
+    const t = (cx - opts.x) / Math.max(1, totalW);
+
+    if (ch !== " ") {
+      const cy = opts.y + waveY(t);
+      const angle = waveSlope(t);
+      const fillCol = opts.colors[colorIdx % opts.colors.length];
+      colorIdx++;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+
+      // Soft crisp offset shadow
+      ctx.fillStyle = opts.shadowColor;
+      ctx.fillText(ch, 2.2, 2.8);
+
+      // Outer rim stroke for high readability
+      ctx.strokeStyle = opts.strokeColor;
+      ctx.lineWidth = 3.4;
+      ctx.strokeText(ch, 0, 0);
+
+      // Vibrant multi-color fill
+      ctx.fillStyle = fillCol;
+      ctx.fillText(ch, 0, 0);
+
+      ctx.restore();
+    }
+    cursor += cw;
   }
   ctx.restore();
-  return { x, w: totalW };
 }
 
 function drawFittedText(
@@ -543,7 +583,6 @@ function drawSubtleDotTexture(
   ctx.restore();
 }
 
-/** Compact single-row stat pills for the 5 Wish Pro hero frames */
 function drawCompactWishStats(
   ctx: CanvasRenderingContext2D,
   stats: StatItem[],
@@ -557,11 +596,12 @@ function drawCompactWishStats(
     accentValColor: string;
     labelColor: string;
     radius?: number;
+    chamfer?: number;
   }
 ) {
   const shown = stats.slice(0, 6);
   const gap = 8;
-  const h = 44;
+  const h = 46;
   const boxW = (availW - gap * (shown.length - 1)) / shown.length;
   const rad = opts.radius ?? 9;
 
@@ -569,25 +609,26 @@ function drawCompactWishStats(
     const bx = startX + idx * (boxW + gap);
     ctx.save();
     ctx.fillStyle = opts.pillBg;
-    roundedRectPath(ctx, bx, y, boxW, h, rad);
+    if (opts.chamfer) chamferRectPath(ctx, bx, y, boxW, h, opts.chamfer);
+    else roundedRectPath(ctx, bx, y, boxW, h, rad);
     ctx.fill();
     ctx.strokeStyle = opts.pillBorder;
-    ctx.lineWidth = 1.1;
+    ctx.lineWidth = 1.15;
     ctx.stroke();
 
     ctx.textAlign = "center";
     ctx.fillStyle = st.accent ? opts.accentValColor : opts.valColor;
-    ctx.font = `900 ${shown.length <= 4 ? 19 : 16.5}px ${DISPLAY_FONT}`;
-    ctx.fillText(st.val, bx + boxW / 2, y + 23);
+    ctx.font = `900 ${shown.length <= 4 ? 20 : 17}px ${DISPLAY_FONT}`;
+    ctx.fillText(st.val, bx + boxW / 2, y + 24);
 
     ctx.fillStyle = opts.labelColor;
-    ctx.font = `800 8.5px ${DISPLAY_FONT}`;
-    ctx.fillText(st.label, bx + boxW / 2, y + 37);
+    ctx.font = `800 8.8px ${DISPLAY_FONT}`;
+    ctx.fillText(st.label, bx + boxW / 2, y + 38.5);
     ctx.restore();
   });
 }
 
-/* ==================== UPGRADED LARGE-DATE 12-MONTH GRID ENGINE ==================== */
+/* ==================== 2-PASS 12-MONTH GRID + CENTERED FCL WATERMARK ==================== */
 
 type CalendarGridStyle = {
   variant: "slate" | "ivory" | "emerald" | "steel" | "burgundy" | "clean-pill";
@@ -612,17 +653,20 @@ type CalendarGridStyle = {
   jan1Text: string;
   accentBar?: string;
   useSerifMonth?: boolean;
+  watermarkAlpha?: number;
 };
 
 /**
- * Upgraded v88 Grid Geometry:
- * - Wider cards (248.5px) & taller cards (296px) -> crisp 16px bold dates (+50% visual size!)
- * - 12.5px bold Day-of-Week headers, 16px bold Month titles
- * - Spacious 36px row step so even 6-row months (Jan, May, Oct 2027) breathe cleanly
+ * Pro Print 2-Pass Calendar Grid:
+ *   Pass 1: Draw all 12 Month Card Surfaces & Borders
+ *   Pass 1.5: Draw BIG Centered FCL Logo Watermark right across the exact center of Jan–Dec!
+ *   Pass 2: Draw Month Headers, Weekend Tints, DOW & Crisp Bold 16px Dates ON TOP of Watermark
+ * Result: Watermark sits harmoniously across the full center while every single date stays 100% sharp!
  */
 function draw12MonthGrid(
   ctx: CanvasRenderingContext2D,
   bday: { month: number; day: number } | null,
+  logoImg: HTMLImageElement | null,
   style: CalendarGridStyle,
   gridTop = 366
 ) {
@@ -633,15 +677,18 @@ function draw12MonthGrid(
   const rowGap = 10;
   const cellW = (gridW - colGap * (cols - 1)) / cols; // 248.5
   const cellH = 296;
+  const gridH = 3 * cellH + 2 * rowGap; // 908
 
+  const getCell = (m: number) => ({
+    cx: padX + (m % cols) * (cellW + colGap),
+    cy: gridTop + Math.floor(m / cols) * (cellH + rowGap),
+  });
+
+  // -------- PASS 1: Month Card Surfaces & Borders --------
   for (let m = 0; m < 12; m++) {
-    const col = m % cols;
-    const row = Math.floor(m / cols);
-    const cx = padX + col * (cellW + colGap);
-    const cy = gridTop + row * (cellH + rowGap);
+    const { cx, cy } = getCell(m);
     const isBdayMonth = !!bday && bday.month === m;
 
-    // 1. Month Card Surface
     ctx.save();
     ctx.fillStyle = style.cardBg;
     const radius = style.variant === "ivory" ? 10 : style.variant === "steel" ? 12 : 14;
@@ -655,8 +702,28 @@ function draw12MonthGrid(
     ctx.strokeStyle = isBdayMonth ? style.bdayCardBorder : style.cardBorder;
     ctx.stroke();
     ctx.restore();
+  }
 
-    // Optional left accent bar (Velvet Wine / Coral)
+  // -------- PASS 1.5: BIG CENTERED FCL LOGO WATERMARK (Exact Center of Jan–Dec Grid!) --------
+  if (logoImg && logoImg.width && logoImg.height) {
+    const wmSize = 530;
+    const wmCx = padX + gridW / 2; // 540
+    const wmCy = gridTop + gridH / 2; // 820
+    const ratio = logoImg.width / logoImg.height;
+    const wmW = ratio >= 1 ? wmSize : wmSize * ratio;
+    const wmH = ratio >= 1 ? wmSize / ratio : wmSize;
+
+    ctx.save();
+    ctx.globalAlpha = style.watermarkAlpha ?? 0.085;
+    ctx.drawImage(logoImg, wmCx - wmW / 2, wmCy - wmH / 2, wmW, wmH);
+    ctx.restore();
+  }
+
+  // -------- PASS 2: Month Headers, Weekend Tints, DOW & Large Bold 16px Dates ON TOP --------
+  for (let m = 0; m < 12; m++) {
+    const { cx, cy } = getCell(m);
+    const isBdayMonth = !!bday && bday.month === m;
+
     if (style.accentBar) {
       ctx.save();
       ctx.fillStyle = isBdayMonth ? style.bdayFill : style.accentBar;
@@ -665,7 +732,7 @@ function draw12MonthGrid(
       ctx.restore();
     }
 
-    // 2. Month Header Bar (Bigger 16px titles!)
+    // Month Header Bar
     if (style.variant === "ivory") {
       ctx.save();
       if (isBdayMonth) {
@@ -745,13 +812,13 @@ function draw12MonthGrid(
       ctx.restore();
     }
 
-    // 3. Weekend Column Subtle Background Tint (Fri & Sat)
     const innerPad = 7;
-    const dayColW = (cellW - innerPad * 2) / 7; // 33.5
+    const dayColW = (cellW - innerPad * 2) / 7;
     const dowY = cy + 57;
     const startY = cy + 89;
     const rowStep = 36;
 
+    // Weekend Column Tint
     if (style.weekendBg !== "transparent") {
       ctx.save();
       ctx.fillStyle = style.weekendBg;
@@ -762,7 +829,7 @@ function draw12MonthGrid(
       ctx.restore();
     }
 
-    // 4. Day-of-Week Row (Bigger 12.5px bold!)
+    // Day-of-Week Headers
     DAY_HEADERS.forEach((dh, di) => {
       const dx = cx + innerPad + di * dayColW + dayColW / 2;
       ctx.textAlign = "center";
@@ -778,7 +845,7 @@ function draw12MonthGrid(
     ctx.lineTo(cx + cellW - 10, dowY + 7);
     ctx.stroke();
 
-    // 5. Days of Month (2027) — Bigger, crisper 16px bold numerals!
+    // Days of Month (2027)
     const firstDow = new Date(2027, m, 1).getDay();
     const daysInMonth = new Date(2027, m + 1, 0).getDate();
 
@@ -909,76 +976,67 @@ function drawFooterStrip(
   ctx.restore();
 }
 
-/* ==================== 5 ARTISTIC "2027" WORDMARK RENDERERS ==================== */
+/* ==================== 10 UNIQUE ARTISTIC "2027" WORDMARKS ==================== */
 
-/** Design 1 (Golden Dawn): Metallic Gold Gradient + Crisp Deep Offset Shadow */
-function drawStylized2027Metallic(ctx: CanvasRenderingContext2D, x: number, y: number) {
+/** 01: Metallic Champagne Gold with Crisp Offset Shadow */
+function draw2027Metallic(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.save();
-  ctx.font = `900 84px ${DISPLAY_FONT}`;
+  ctx.font = `900 78px ${DISPLAY_FONT}`;
   ctx.textAlign = "left";
-  // Clean offset shadow
-  ctx.fillStyle = "rgba(10, 22, 46, 0.55)";
-  ctx.fillText("2027", x + 4, y + 5);
-  // Metallic champagne-gold gradient
-  const grad = ctx.createLinearGradient(x, y - 66, x + 220, y);
-  grad.addColorStop(0, "#fff2b2");
-  grad.addColorStop(0.45, "#f4c44e");
+  ctx.fillStyle = "rgba(10, 22, 46, 0.52)";
+  ctx.fillText("2027", x + 4, y + 4);
+  const grad = ctx.createLinearGradient(x, y - 62, x + 210, y);
+  grad.addColorStop(0, "#fff3b8");
+  grad.addColorStop(0.45, "#f5c54d");
   grad.addColorStop(0.75, "#e09f24");
-  grad.addColorStop(1, "#ffe799");
+  grad.addColorStop(1, "#ffe89e");
   ctx.fillStyle = grad;
   ctx.fillText("2027", x, y);
-  // Crisp highlight hairline stroke
-  ctx.strokeStyle = "rgba(255,255,255,0.45)";
+  ctx.strokeStyle = "rgba(255,255,255,0.48)";
   ctx.lineWidth = 1.2;
   ctx.strokeText("2027", x, y);
   ctx.restore();
 }
 
-/** Design 2 (Azure Celebration): Split Two-Tone Sky/Royal with Diagonal Ribbon Slash */
-function drawStylized2027Split(ctx: CanvasRenderingContext2D, x: number, y: number) {
+/** 02: Split Two-Tone Sky/Royal with Crisp White Ribbon Cut */
+function draw2027Split(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.save();
-  ctx.font = `italic 900 82px ${DISPLAY_FONT}`;
+  ctx.font = `italic 900 76px ${DISPLAY_FONT}`;
   ctx.textAlign = "left";
-  // Soft cyan echo
-  ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+  ctx.fillStyle = "rgba(56, 189, 248, 0.34)";
   ctx.fillText("2027", x + 4, y + 4);
-  // Top-half clip (Bright Sky)
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x - 10, y - 80, 270, 44);
+  ctx.rect(x - 10, y - 74, 250, 41);
   ctx.clip();
   ctx.fillStyle = "#0ea5e9";
   ctx.fillText("2027", x, y);
   ctx.restore();
-  // Bottom-half clip (Rich Royal Navy)
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x - 10, y - 36, 270, 50);
+  ctx.rect(x - 10, y - 33, 250, 46);
   ctx.clip();
   ctx.fillStyle = "#163a70";
   ctx.fillText("2027", x, y);
   ctx.restore();
-  // Crisp white ribbon cut line across middle
   ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(x - 4, y - 35);
-  ctx.lineTo(x + 215, y - 37);
+  ctx.moveTo(x - 4, y - 33);
+  ctx.lineTo(x + 204, y - 35);
   ctx.stroke();
   ctx.restore();
 }
 
-/** Design 3 (Coral Sunrise): Editorial Layered Serif with Gold Outline Shadow */
-function drawStylized2027Serif(ctx: CanvasRenderingContext2D, x: number, y: number) {
+/** 03: Editorial Layered Serif with Warm Gold Offset Outline */
+function draw2027Serif(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.save();
-  ctx.font = `900 84px ${SERIF_FONT}`;
+  ctx.font = `900 78px ${SERIF_FONT}`;
   ctx.textAlign = "left";
-  // Offset warm gold outline layer
   ctx.strokeStyle = "#e09f3e";
-  ctx.lineWidth = 2.6;
-  ctx.strokeText("2027", x + 5, y + 4);
-  // Rich coral-terracotta fill
-  const grad = ctx.createLinearGradient(x, y - 65, x, y + 5);
+  ctx.lineWidth = 2.5;
+  ctx.strokeText("2027", x + 4.5, y + 4);
+  const grad = ctx.createLinearGradient(x, y - 62, x, y + 4);
   grad.addColorStop(0, "#e25d52");
   grad.addColorStop(1, "#b83539");
   ctx.fillStyle = grad;
@@ -986,62 +1044,284 @@ function drawStylized2027Serif(ctx: CanvasRenderingContext2D, x: number, y: numb
   ctx.restore();
 }
 
-/** Design 4 (Mint Breeze): 4 Individual Geometric Stamped Color Tiles [2][0][2][7] */
-function drawStylized2027Blocks(ctx: CanvasRenderingContext2D, x: number, y: number) {
+/** 04: 4 Individual Stamped Color Tiles [2][0][2][7] */
+function draw2027Blocks(ctx: CanvasRenderingContext2D, x: number, y: number) {
   const digits = [
     { ch: "2", bg: "#0f766e", fg: "#ffffff" },
     { ch: "0", bg: "#f59e0b", fg: "#0f172a" },
     { ch: "2", bg: "#0284c7", fg: "#ffffff" },
     { ch: "7", bg: "#e11d48", fg: "#ffffff" },
   ];
-  const tileW = 50;
-  const tileH = 56;
-  const gap = 8;
+  const tileW = 48;
+  const tileH = 54;
+  const gap = 7;
   ctx.save();
   digits.forEach((d, idx) => {
     const tx = x + idx * (tileW + gap);
     const ty = y - tileH + (idx % 2 === 1 ? 4 : 0);
-    // Crisp drop plate
     ctx.fillStyle = "rgba(15, 118, 110, 0.16)";
     roundedRectPath(ctx, tx + 3, ty + 4, tileW, tileH, 11);
     ctx.fill();
-    // Main tile
     ctx.fillStyle = d.bg;
     roundedRectPath(ctx, tx, ty, tileW, tileH, 11);
     ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,0.55)";
     ctx.lineWidth = 1.4;
     ctx.stroke();
-
     ctx.textAlign = "center";
     ctx.fillStyle = d.fg;
-    ctx.font = `900 36px ${DISPLAY_FONT}`;
-    ctx.fillText(d.ch, tx + tileW / 2, ty + 41);
+    ctx.font = `900 35px ${DISPLAY_FONT}`;
+    ctx.fillText(d.ch, tx + tileW / 2, ty + 39);
   });
   ctx.restore();
 }
 
-/** Design 5 (Royal Amber Gala): Luxury Double-Outlined Champagne Gold Numerals */
-function drawStylized2027Gala(ctx: CanvasRenderingContext2D, x: number, y: number) {
+/** 05: Double-Outlined Luxury Champagne Gold Gala */
+function draw2027Gala(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.save();
-  ctx.font = `900 84px ${SERIF_FONT}`;
+  ctx.font = `900 78px ${SERIF_FONT}`;
   ctx.textAlign = "left";
-  // Soft luminous outer gold border
   ctx.strokeStyle = "#f7d16c";
   ctx.lineWidth = 5;
   ctx.lineJoin = "round";
   ctx.strokeText("2027", x, y);
-  // Rich indigo inner fill
-  ctx.fillStyle = "#352866";
+  ctx.fillStyle = "#3b2c73";
   ctx.fillText("2027", x, y);
-  // Inner crisp champagne highlight
   ctx.strokeStyle = "#fff1c2";
   ctx.lineWidth = 1.4;
   ctx.strokeText("2027", x, y);
   ctx.restore();
 }
 
-/* ==================== 10 INTERLEAVED MASTER LAYOUT RENDERERS ==================== */
+/** 06: 3D Extruded Electric Cyan-Gold Stack */
+function draw2027Extruded3D(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.font = `italic 900 78px ${DISPLAY_FONT}`;
+  ctx.textAlign = "left";
+  for (let d = 6; d >= 1; d--) {
+    ctx.fillStyle = d > 3 ? "#0c2b59" : "#0284c7";
+    ctx.fillText("2027", x + d * 1.1, y + d * 1.1);
+  }
+  const grad = ctx.createLinearGradient(x, y - 62, x + 210, y);
+  grad.addColorStop(0, "#7dd3fc");
+  grad.addColorStop(0.5, "#ffffff");
+  grad.addColorStop(1, "#fde047");
+  ctx.fillStyle = grad;
+  ctx.fillText("2027", x, y);
+  ctx.restore();
+}
+
+/** 07: Heritage Pavilion Gold Crest-Framed "2027" */
+function draw2027HeritageCrest(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  const bx = x;
+  const by = y - 58;
+  const bw = 208;
+  const bh = 64;
+  ctx.fillStyle = "rgba(12, 46, 36, 0.72)";
+  roundedRectPath(ctx, bx, by, bw, bh, 12);
+  ctx.fill();
+  ctx.strokeStyle = "#e8be66";
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255, 240, 196, 0.35)";
+  ctx.lineWidth = 1;
+  roundedRectPath(ctx, bx + 4, by + 4, bw - 8, bh - 8, 9);
+  ctx.stroke();
+
+  const grad = ctx.createLinearGradient(bx, by, bx + bw, by + bh);
+  grad.addColorStop(0, "#fff2c2");
+  grad.addColorStop(0.5, "#e8be66");
+  grad.addColorStop(1, "#fff2c2");
+  ctx.textAlign = "center";
+  ctx.fillStyle = grad;
+  ctx.font = `900 54px ${SERIF_FONT}`;
+  ctx.fillText("2027", bx + bw / 2, by + 50);
+  ctx.restore();
+}
+
+/** 08: Varsity Championship Italic Rose-Gold Double Stroke */
+function draw2027Varsity(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.font = `italic 900 78px ${DISPLAY_FONT}`;
+  ctx.textAlign = "left";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#2b0d19";
+  ctx.lineWidth = 7;
+  ctx.strokeText("2027", x + 2, y + 3);
+  ctx.strokeStyle = "#f2c68d";
+  ctx.lineWidth = 3.5;
+  ctx.strokeText("2027", x, y);
+  const grad = ctx.createLinearGradient(x, y - 62, x, y);
+  grad.addColorStop(0, "#fff5e6");
+  grad.addColorStop(0.55, "#f5cc96");
+  grad.addColorStop(1, "#d99252");
+  ctx.fillStyle = grad;
+  ctx.fillText("2027", x, y);
+  ctx.restore();
+}
+
+/** 09: Luxury Engraved Editorial Navy & Gold Monogram */
+function draw2027Engraved(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.font = `900 80px ${SERIF_FONT}`;
+  ctx.textAlign = "left";
+  ctx.fillStyle = "rgba(194, 140, 44, 0.28)";
+  ctx.fillText("2027", x + 4, y + 4);
+  ctx.fillStyle = "#1a315c";
+  ctx.fillText("2027", x, y);
+  ctx.strokeStyle = "#c99432";
+  ctx.lineWidth = 1.3;
+  ctx.strokeText("2027", x, y);
+  // Decorative gold underline rule with centered diamond
+  ctx.fillStyle = "#c99432";
+  ctx.fillRect(x, y + 7, 206, 2);
+  drawVectorStar(ctx, x + 103, y + 8, 5, "#c99432");
+  ctx.restore();
+}
+
+/** 10: Multi-Color Festive Aurora Prism Gradient */
+function draw2027Prism(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.font = `900 78px ${DISPLAY_FONT}`;
+  ctx.textAlign = "left";
+  ctx.lineJoin = "round";
+  ctx.fillStyle = "rgba(12, 22, 46, 0.55)";
+  ctx.fillText("2027", x + 4, y + 4);
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.lineWidth = 2.6;
+  ctx.strokeText("2027", x, y);
+  const grad = ctx.createLinearGradient(x, y - 55, x + 215, y);
+  grad.addColorStop(0, "#fde047");
+  grad.addColorStop(0.35, "#fb7185");
+  grad.addColorStop(0.7, "#38bdf8");
+  grad.addColorStop(1, "#34d399");
+  ctx.fillStyle = grad;
+  ctx.fillText("2027", x, y);
+  ctx.restore();
+}
+
+/* ==================== UNIFIED WISH CONTENT HELPER ==================== */
+
+function drawUnifiedWishColumn(
+  ctx: CanvasRenderingContext2D,
+  opts: {
+    x: number;
+    w: number;
+    logoImg: HTMLImageElement | null;
+    logoSide: "left" | "right";
+    displayName: string;
+    metaLine: string;
+    wish: { line1: string; line2: string; fromPrefix: string };
+    stats: StatItem[];
+    hnyColors: string[];
+    hnyStroke: string;
+    hnyShadow: string;
+    hnySwoosh: string;
+    hnyStar: string;
+    hnyItalic?: boolean;
+    hnySerif?: boolean;
+    draw2027: (ctx: CanvasRenderingContext2D, x: number, y: number) => void;
+    yearWidth?: number;
+    wishBarColor: string;
+    wishLine1Color: string;
+    wishLine2Color: string;
+    dividerColor: string;
+    fromColor: string;
+    nameColor: string;
+    nameSerif?: boolean;
+    nameUppercase?: boolean;
+    statStyle: {
+      pillBg: string;
+      pillBorder: string;
+      valColor: string;
+      accentValColor: string;
+      labelColor: string;
+      radius?: number;
+      chamfer?: number;
+    };
+  }
+) {
+  const { x, w, logoImg, logoSide, displayName, metaLine, wish, stats } = opts;
+
+  // Small FCL crest tucked gracefully in opposite upper corner of the text column
+  const logoSize = 36;
+  const hnyX = logoSide === "left" && logoImg ? x + 54 : x + 12;
+  const hnyMaxW = logoImg ? w - 68 : w - 24;
+
+  if (logoImg) {
+    const lx = logoSide === "left" ? x + 2 : x + w - logoSize - 2;
+    ctx.drawImage(logoImg, lx, 36, logoSize, logoSize);
+  }
+
+  // Row 1: Large Multi-Color S-Wave Curved "HAPPY NEW YEAR"
+  drawCurvedHappyNewYear(ctx, {
+    x: hnyX,
+    y: 74,
+    maxW: hnyMaxW,
+    colors: opts.hnyColors,
+    strokeColor: opts.hnyStroke,
+    shadowColor: opts.hnyShadow,
+    swooshColor: opts.hnySwoosh,
+    starColor: opts.hnyStar,
+    fontSize: 36,
+    amplitude: 9.5,
+    italic: opts.hnyItalic,
+    fontFamily: opts.hnySerif ? SERIF_FONT : DISPLAY_FONT,
+  });
+
+  // Row 2: Artistic Stylized "2027" + Wish Lines beside it
+  opts.draw2027(ctx, x, 174);
+
+  const yw = opts.yearWidth ?? 226;
+  const wx = x + yw + 14;
+  const wMax = Math.max(180, x + w - wx);
+
+  ctx.fillStyle = opts.wishBarColor;
+  ctx.fillRect(wx - 12, 114, 3, 62);
+
+  drawFittedText(ctx, wish.line1, wx, 138, {
+    size: 16,
+    minSize: 11,
+    weight: 700,
+    color: opts.wishLine1Color,
+    maxW: wMax,
+  });
+  drawFittedText(ctx, wish.line2, wx, 164, {
+    size: 16,
+    minSize: 11,
+    weight: 700,
+    color: opts.wishLine2Color,
+    maxW: wMax,
+  });
+
+  // Hairline divider
+  ctx.fillStyle = opts.dividerColor;
+  ctx.fillRect(x, 194, w, 1.3);
+
+  // Row 3: Sender Prefix + Role/Debut/Bday + Player Name
+  drawFittedText(ctx, `${wish.fromPrefix}  ·  ${metaLine}`, x, 215, {
+    size: 11.5,
+    minSize: 9.5,
+    weight: 800,
+    color: opts.fromColor,
+    maxW: w,
+  });
+
+  drawFittedText(ctx, opts.nameUppercase ? displayName.toUpperCase() : displayName, x, 256, {
+    size: 38,
+    minSize: 21,
+    weight: 900,
+    color: opts.nameColor,
+    maxW: w,
+    fontFamily: opts.nameSerif ? SERIF_FONT : DISPLAY_FONT,
+  });
+
+  // Row 4: Core Career Stats Row
+  drawCompactWishStats(ctx, stats, x, 276, w, opts.statStyle);
+}
+
+/* ==================== 10 MASTER LAYOUT RENDERERS ==================== */
 
 async function render2027CalendarPng(
   player: FclPlayer,
@@ -1079,305 +1359,80 @@ async function render2027CalendarPng(
   const metaLine = metaParts.join("   ·   ") || "OFFICIAL FCL PLAYER";
 
   /* ------------------------------------------------------------------------
-   * 01 [CLASSIC] ROYAL SLATE — Brightened, Eye-Soothing Luminous Twilight Navy
+   * 01. GOLDEN DAWN — Royal Navy Hero + Left 1:1 Square Mat Frame + Metallic 2027
    * ------------------------------------------------------------------------ */
-  if (layoutId === "slate-gold") {
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#23395d");
-    bg.addColorStop(0.5, "#2b446e");
-    bg.addColorStop(1, "#1e3252");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    if (stadiumImg) {
-      const r = Math.max(W / stadiumImg.width, H / stadiumImg.height);
-      ctx.save();
-      ctx.globalAlpha = 0.08;
-      ctx.drawImage(stadiumImg, (W - stadiumImg.width * r) / 2, (H - stadiumImg.height * r) / 2, stadiumImg.width * r, stadiumImg.height * r);
-      ctx.restore();
-    }
-    drawSubtleDotTexture(ctx, 20, 20, W - 40, H - 40, "rgba(244,209,122,0.06)", 26);
-
-    ctx.strokeStyle = "rgba(242, 203, 110, 0.48)";
-    ctx.lineWidth = 2;
-    roundedRectPath(ctx, 14, 14, W - 28, H - 28, 20);
-    ctx.stroke();
-
-    if (logoImg) ctx.drawImage(logoImg, 28, 30, 48, 48);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `900 22px ${DISPLAY_FONT}`;
-    ctx.fillText("FACEBOOK CRICKET LEAGUE", 86, 54);
-    ctx.fillStyle = "#bae0ff";
-    ctx.font = `700 11.5px ${DISPLAY_FONT}`;
-    ctx.fillText("OFFICIAL 2027 PERSONALIZED EDITION", 86, 72);
-
-    const pillGrad = ctx.createLinearGradient(740, 34, 1052, 34);
-    pillGrad.addColorStop(0, "#e3b652");
-    pillGrad.addColorStop(0.5, "#fae29c");
-    pillGrad.addColorStop(1, "#e3b652");
-    drawDynamicBadge(ctx, {
-      text: "HAPPY NEW YEAR 2027",
-      rightX: W - 28,
-      y: 34,
-      height: 38,
-      fontSize: 14.5,
-      fontWeight: 900,
-      bg: pillGrad,
-      textColor: "#1b2e4d",
-      starColor: "#1b2e4d",
-      padX: 18,
-      radius: 10,
-    });
-
-    // Hero Panel (brightened royal slate surface)
-    ctx.fillStyle = "rgba(49, 74, 115, 0.90)";
-    roundedRectPath(ctx, 28, 94, W - 56, 256, 18);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(242, 203, 110, 0.42)";
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Arch Portrait
-    const px = 50, py = 108, pw = 186, ph = 228;
-    ctx.save();
-    topArchPath(ctx, px - 4, py - 4, pw + 8, ph + 8, 16);
-    ctx.strokeStyle = "#f2cb6e";
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.save();
-    topArchPath(ctx, px, py, pw, ph, 14);
-    ctx.clip();
-    drawCroppedPhoto(ctx, playerImg, px, py, pw, ph, "#314a73");
-    ctx.restore();
-
-    const ix = 266;
-    const iw = W - 28 - ix - 20;
-
-    ctx.save();
-    ctx.textAlign = "right";
-    ctx.fillStyle = "rgba(242, 203, 110, 0.10)";
-    ctx.font = `900 96px ${DISPLAY_FONT}`;
-    ctx.fillText("2027", W - 46, 202);
-    ctx.restore();
-
-    drawFittedText(ctx, displayName, ix, 162, {
-      size: 40,
-      minSize: 22,
-      weight: 900,
-      color: "#ffffff",
-      maxW: iw,
-    });
-
-    drawFittedText(ctx, metaLine, ix, 194, {
-      size: 13.5,
-      minSize: 10,
-      weight: 800,
-      color: "#f7d98c",
-      maxW: iw,
-    });
-
-    ctx.fillStyle = "rgba(242, 203, 110, 0.55)";
-    ctx.fillRect(ix, 210, 90, 2.5);
-
-    const sGap = 10;
-    const sW = (iw - sGap * (stats.length - 1)) / stats.length;
-    const sY = 232;
-    const sH = 98;
-    stats.forEach((st, idx) => {
-      const sx = ix + idx * (sW + sGap);
-      ctx.fillStyle = "rgba(30, 50, 82, 0.72)";
-      roundedRectPath(ctx, sx, sY, sW, sH, 12);
-      ctx.fill();
-      ctx.strokeStyle = st.accent ? "rgba(242, 203, 110, 0.52)" : "rgba(166, 204, 245, 0.32)";
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      ctx.textAlign = "center";
-      ctx.fillStyle = st.accent ? "#fae29c" : "#a8d8ff";
-      ctx.font = `900 ${stats.length <= 4 ? 30 : 25}px ${DISPLAY_FONT}`;
-      ctx.fillText(st.val, sx + sW / 2, sY + 52);
-
-      ctx.fillStyle = "#d1e3f8";
-      ctx.font = `800 10.5px ${DISPLAY_FONT}`;
-      ctx.fillText(st.label, sx + sW / 2, sY + 78);
-    });
-
-    draw12MonthGrid(ctx, bday, {
-      variant: "slate",
-      cardBg: "#314b76",
-      cardBorder: "rgba(176, 208, 245, 0.30)",
-      bdayCardBorder: "#f2cb6e",
-      headerBg: "#3e5c8e",
-      bdayHeaderBg: "#c49430",
-      monthColor: "#ffffff",
-      bdayMonthColor: "#ffffff",
-      yearColor: "#bae0ff",
-      dowColor: "#c5dbf2",
-      weekendColor: "#ffb8a8",
-      weekendBg: "rgba(255, 184, 168, 0.11)",
-      dayColor: "#f7fbff",
-      dividerColor: "rgba(176, 208, 245, 0.24)",
-      bdayFill: "#f2cb6e",
-      bdayRing: "rgba(250, 226, 156, 0.65)",
-      bdayText: "#1b2e4d",
-      jan1Fill: "rgba(147, 213, 255, 0.32)",
-      jan1Text: "#ffffff",
-    });
-
-    drawFooterStrip(ctx, player, bday, {
-      bg: "#2d4670",
-      border: "rgba(242, 203, 110, 0.42)",
-      leftColor: "#fae29c",
-      rightColor: "#cde1f7",
-      iconColor: "#f2cb6e",
-    });
-  }
-
-  /* ------------------------------------------------------------------------
-   * 02 [NEW · WISH PRO] GOLDEN DAWN WISH — Unified Greeting Frame + Metallic Gold 2027
-   * ------------------------------------------------------------------------ */
-  else if (layoutId === "wish-golden-dawn") {
-    // Bright warm champagne-cream base
+  if (layoutId === "golden-dawn") {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#fdfaf3");
     bg.addColorStop(1, "#f5ecd9");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Unified Greeting Card Hero Frame (y: 22 .. 350)
-    const heroGrad = ctx.createLinearGradient(28, 22, W - 28, 350);
+    const heroGrad = ctx.createLinearGradient(28, 20, W - 28, 354);
     heroGrad.addColorStop(0, "#1f3c6d");
     heroGrad.addColorStop(0.55, "#2b508a");
     heroGrad.addColorStop(1, "#213f73");
     ctx.fillStyle = heroGrad;
-    roundedRectPath(ctx, 28, 22, W - 56, 328, 22);
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
     ctx.fill();
     ctx.strokeStyle = "#f0c250";
     ctx.lineWidth = 2.4;
     ctx.stroke();
 
-    // Subtle sunlit golden dawn arc glow behind 2027
-    const dawnGlow = ctx.createRadialGradient(480, 120, 10, 480, 120, 320);
+    const dawnGlow = ctx.createRadialGradient(480, 110, 10, 480, 110, 320);
     dawnGlow.addColorStop(0, "rgba(255, 223, 128, 0.22)");
     dawnGlow.addColorStop(1, "transparent");
     ctx.fillStyle = dawnGlow;
-    roundedRectPath(ctx, 28, 22, W - 56, 328, 22);
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
     ctx.fill();
 
-    // Subtle crisp corner stars inside Wish Frame
-    drawVectorStar(ctx, 1018, 56, 9, "#fae08c");
-    drawVectorStar(ctx, 992, 76, 5, "#93d5ff");
-    drawVectorStar(ctx, 984, 48, 4, "#ffffff");
-
-    // Left Large Rounded-Square Framed Portrait with Cream Mat
-    const px = 54, py = 46, pw = 216, ph = 280;
+    // Left 1:1 Square Framed Photo (228 x 228)
+    const size = 228, px = 56, py = 73;
     ctx.fillStyle = "#fdf8ee";
-    roundedRectPath(ctx, px - 6, py - 6, pw + 12, ph + 12, 18);
+    roundedRectPath(ctx, px - 7, py - 7, size + 14, size + 14, 20);
     ctx.fill();
     ctx.strokeStyle = "#f0c250";
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
     ctx.save();
-    roundedRectPath(ctx, px, py, pw, ph, 13);
+    roundedRectPath(ctx, px, py, size, size, 14);
     ctx.clip();
-    drawCroppedPhoto(ctx, playerImg, px, py, pw, ph, "#2b508a");
+    drawAvatarPhoto(ctx, playerImg, px, py, size, size, "#2b508a");
     ctx.restore();
 
-    // Small FCL Brand Tag on bottom-left of photo
-    if (logoImg) {
-      ctx.save();
-      ctx.fillStyle = "rgba(31, 60, 109, 0.88)";
-      roundedRectPath(ctx, px + 8, py + ph - 36, 74, 28, 8);
-      ctx.fill();
-      ctx.drawImage(logoImg, px + 13, py + ph - 32, 20, 20);
-      ctx.fillStyle = "#fae29c";
-      ctx.font = `900 12px ${DISPLAY_FONT}`;
-      ctx.textAlign = "left";
-      ctx.fillText("FCL", px + 38, py + ph - 17);
-      ctx.restore();
-    }
-
-    // Right Unified Wish Composition (x: 300 .. 1028)
-    const ix = 302;
-    const iw = W - 52 - ix;
-
-    // Ribbon pill: "HAPPY NEW YEAR"
-    drawDynamicBadge(ctx, {
-      text: "HAPPY NEW YEAR",
-      leftX: ix,
-      y: 44,
-      height: 34,
-      fontSize: 14,
-      fontWeight: 900,
-      bg: "rgba(244, 196, 78, 0.22)",
-      border: "#f4c44e",
-      borderWidth: 1.6,
-      textColor: "#fff5cc",
-      starColor: "#f4c44e",
-      padX: 16,
-      radius: 999,
+    drawUnifiedWishColumn(ctx, {
+      x: 316,
+      w: 710,
+      logoImg,
+      logoSide: "right",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#fde047", "#fb923c", "#38bdf8", "#34d399", "#fb7185", "#fef08a"],
+      hnyStroke: "#112547",
+      hnyShadow: "rgba(9, 20, 42, 0.6)",
+      hnySwoosh: "rgba(244, 196, 78, 0.65)",
+      hnyStar: "#fde047",
+      draw2027: draw2027Metallic,
+      wishBarColor: "#f4c44e",
+      wishLine1Color: "#ffffff",
+      wishLine2Color: "#dbeeff",
+      dividerColor: "rgba(244, 196, 78, 0.35)",
+      fromColor: "#fae29c",
+      nameColor: "#ffffff",
+      nameSerif: true,
+      statStyle: {
+        pillBg: "rgba(18, 36, 68, 0.56)",
+        pillBorder: "rgba(244, 196, 78, 0.45)",
+        valColor: "#ffffff",
+        accentValColor: "#ffe28a",
+        labelColor: "#c8dff7",
+      },
     });
 
-    // Designer Metallic Gold "2027" + Beside-It Wish Lines
-    drawStylized2027Metallic(ctx, ix, 162);
-
-    // Warm New Year Wish Block right beside "2027"
-    const wishX = ix + 228;
-    const wishMaxW = W - 52 - wishX;
-    ctx.fillStyle = "#f4c44e";
-    ctx.fillRect(wishX - 14, 98, 2.5, 66);
-
-    drawFittedText(ctx, wish.line1, wishX, 122, {
-      size: 16,
-      minSize: 11.5,
-      weight: 700,
-      color: "#ffffff",
-      maxW: wishMaxW,
-    });
-    drawFittedText(ctx, wish.line2, wishX, 148, {
-      size: 16,
-      minSize: 11.5,
-      weight: 700,
-      color: "#dbeeff",
-      maxW: wishMaxW,
-    });
-
-    // Sender Signature Row: "WARM WISHES FROM [PLAYER NAME]"
-    ctx.fillStyle = "rgba(244, 196, 78, 0.35)";
-    ctx.fillRect(ix, 184, iw, 1.2);
-
-    drawFittedText(ctx, `${wish.fromPrefix}  ·  ${metaLine}`, ix, 208, {
-      size: 11.5,
-      minSize: 9.5,
-      weight: 800,
-      color: "#fae29c",
-      maxW: iw,
-    });
-
-    drawFittedText(ctx, displayName, ix, 250, {
-      size: 38,
-      minSize: 22,
-      weight: 900,
-      color: "#ffffff",
-      maxW: iw,
-      fontFamily: SERIF_FONT,
-    });
-
-    // Compact Core Stats Row
-    drawCompactWishStats(ctx, stats, ix, 274, iw, {
-      pillBg: "rgba(18, 36, 68, 0.56)",
-      pillBorder: "rgba(244, 196, 78, 0.42)",
-      valColor: "#ffffff",
-      accentValColor: "#ffe28a",
-      labelColor: "#c8dff7",
-    });
-
-    // Bright Warm Cream Calendar Grid
-    draw12MonthGrid(ctx, bday, {
+    draw12MonthGrid(ctx, bday, logoImg, {
       variant: "clean-pill",
       cardBg: "#ffffff",
       cardBorder: "rgba(31, 60, 109, 0.16)",
@@ -1398,6 +1453,7 @@ async function render2027CalendarPng(
       bdayText: "#ffffff",
       jan1Fill: "#25467d",
       jan1Text: "#ffe28a",
+      watermarkAlpha: 0.085,
     });
 
     drawFooterStrip(ctx, player, bday, {
@@ -1410,216 +1466,53 @@ async function render2027CalendarPng(
   }
 
   /* ------------------------------------------------------------------------
-   * 03 [CLASSIC] IVORY MAGAZINE — Warm Print Paper + Tall Right Photo + Bigger Dates
+   * 02. AZURE SKY — Bright Sky-White Hero + Right 1:1 Circle Spotlight + Split 2027
    * ------------------------------------------------------------------------ */
-  else if (layoutId === "ivory-editorial") {
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#f9f5ee");
-    bg.addColorStop(1, "#efe8db");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.strokeStyle = "#1d335f";
-    ctx.lineWidth = 2.2;
-    ctx.strokeRect(16, 16, W - 32, H - 32);
-    ctx.strokeStyle = "rgba(186, 134, 48, 0.45)";
-    ctx.lineWidth = 1;
-    ctx.strokeRect(22, 22, W - 44, H - 44);
-
-    const photoX = 816, photoY = 40, photoW = 224, photoH = 300;
-    ctx.fillStyle = "#dfd0b4";
-    ctx.fillRect(photoX + 7, photoY + 7, photoW, photoH);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(photoX - 4, photoY - 4, photoW + 8, photoH + 8);
-    ctx.strokeStyle = "#1d335f";
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(photoX - 4, photoY - 4, photoW + 8, photoH + 8);
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(photoX, photoY, photoW, photoH);
-    ctx.clip();
-    drawCroppedPhoto(ctx, playerImg, photoX, photoY, photoW, photoH, "#e5dccb");
-    ctx.restore();
-
-    drawDynamicBadge(ctx, {
-      text: "2027 EDITION",
-      rightX: photoX + photoW - 8,
-      y: photoY + photoH - 34,
-      height: 26,
-      fontSize: 11,
-      fontWeight: 900,
-      bg: "#1d335f",
-      textColor: "#f9f5ee",
-      padX: 11,
-      radius: 4,
-    });
-
-    if (logoImg) ctx.drawImage(logoImg, 36, 40, 46, 46);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#1d335f";
-    ctx.font = `900 18px ${DISPLAY_FONT}`;
-    ctx.fillText("FACEBOOK CRICKET LEAGUE", 94, 61);
-    ctx.fillStyle = "#8c6526";
-    ctx.font = `800 11px ${DISPLAY_FONT}`;
-    ctx.fillText("ANNUAL COLLECTOR CALENDAR", 94, 79);
-
-    drawDynamicBadge(ctx, {
-      text: "HAPPY NEW YEAR 2027",
-      rightX: photoX - 24,
-      y: 44,
-      height: 34,
-      fontSize: 12.5,
-      fontWeight: 900,
-      bg: "#1d335f",
-      border: "#c28d34",
-      borderWidth: 1.5,
-      textColor: "#f9f5ee",
-      starColor: "#f0c869",
-      padX: 15,
-      radius: 6,
-    });
-
-    ctx.fillStyle = "#1d335f";
-    ctx.fillRect(36, 102, photoX - 60, 2);
-
-    ctx.save();
-    ctx.textAlign = "right";
-    ctx.fillStyle = "rgba(29, 51, 95, 0.08)";
-    ctx.font = `900 112px ${SERIF_FONT}`;
-    ctx.fillText("2027", photoX - 24, 210);
-    ctx.restore();
-
-    drawFittedText(ctx, displayName, 36, 170, {
-      size: 46,
-      minSize: 24,
-      weight: 900,
-      color: "#152547",
-      maxW: photoX - 66,
-      fontFamily: SERIF_FONT,
-    });
-
-    drawFittedText(ctx, metaLine, 36, 202, {
-      size: 13.5,
-      minSize: 10,
-      weight: 800,
-      color: "#b03434",
-      maxW: photoX - 66,
-    });
-
-    const stripY = 232;
-    const stripW = photoX - 60;
-    const stripH = 108;
-    ctx.fillStyle = "#ffffff";
-    roundedRectPath(ctx, 36, stripY, stripW, stripH, 10);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(29, 51, 95, 0.18)";
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    const colW = stripW / stats.length;
-    stats.forEach((st, idx) => {
-      const cx = 36 + idx * colW + colW / 2;
-      if (idx > 0) {
-        ctx.strokeStyle = "rgba(29, 51, 95, 0.14)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(36 + idx * colW, stripY + 18);
-        ctx.lineTo(36 + idx * colW, stripY + stripH - 18);
-        ctx.stroke();
-      }
-      ctx.textAlign = "center";
-      ctx.fillStyle = st.accent ? "#b07119" : "#1d335f";
-      ctx.font = `900 ${stats.length <= 4 ? 32 : 26}px ${SERIF_FONT}`;
-      ctx.fillText(st.val, cx, stripY + 58);
-
-      ctx.fillStyle = "#5b677d";
-      ctx.font = `800 10.5px ${DISPLAY_FONT}`;
-      ctx.fillText(st.label, cx, stripY + 84);
-    });
-
-    draw12MonthGrid(ctx, bday, {
-      variant: "ivory",
-      cardBg: "#ffffff",
-      cardBorder: "rgba(29, 51, 95, 0.17)",
-      bdayCardBorder: "#bf882a",
-      headerBg: "transparent",
-      bdayHeaderBg: "rgba(229, 181, 79, 0.22)",
-      monthColor: "#1d335f",
-      bdayMonthColor: "#8f5c0e",
-      yearColor: "#7e8ba3",
-      dowColor: "#54627a",
-      weekendColor: "#c23b3b",
-      weekendBg: "rgba(194, 59, 59, 0.06)",
-      dayColor: "#1b2840",
-      dividerColor: "rgba(29, 51, 95, 0.13)",
-      bdayFill: "#c23b3b",
-      bdayRing: "#d9a544",
-      bdayText: "#ffffff",
-      jan1Fill: "#1d335f",
-      jan1Text: "#ffffff",
-      useSerifMonth: true,
-    });
-
-    drawFooterStrip(ctx, player, bday, {
-      bg: "#ffffff",
-      border: "rgba(29, 51, 95, 0.20)",
-      leftColor: "#1d335f",
-      rightColor: "#54627a",
-      iconColor: "#c23b3b",
-    });
-  }
-
-  /* ------------------------------------------------------------------------
-   * 04 [NEW · WISH PRO] AZURE CELEBRATION — Bright Sky-Blue & White + Split 2027
-   * ------------------------------------------------------------------------ */
-  else if (layoutId === "wish-azure-celebration") {
+  else if (layoutId === "azure-celebration") {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#f2f8ff");
     bg.addColorStop(1, "#e6f1fc");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Unified Crisp White & Sky-Blue Wish Hero Frame (y: 22 .. 350)
-    const cardGrad = ctx.createLinearGradient(28, 22, W - 28, 350);
+    const cardGrad = ctx.createLinearGradient(28, 20, W - 28, 354);
     cardGrad.addColorStop(0, "#ffffff");
     cardGrad.addColorStop(0.65, "#f5faff");
     cardGrad.addColorStop(1, "#e1f0ff");
     ctx.fillStyle = cardGrad;
-    roundedRectPath(ctx, 28, 22, W - 56, 328, 22);
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
     ctx.fill();
     ctx.strokeStyle = "rgba(14, 116, 214, 0.35)";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Decorative diagonal bright sky-blue corner band on right behind photo
     ctx.save();
-    roundedRectPath(ctx, 28, 22, W - 56, 328, 22);
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
     ctx.clip();
-    const bandGrad = ctx.createLinearGradient(730, 22, W - 28, 350);
+    const bandGrad = ctx.createLinearGradient(740, 20, W - 28, 354);
     bandGrad.addColorStop(0, "#0284c7");
     bandGrad.addColorStop(1, "#1d4ed8");
     ctx.fillStyle = bandGrad;
     ctx.beginPath();
-    ctx.moveTo(760, 22);
-    ctx.lineTo(W - 28, 22);
-    ctx.lineTo(W - 28, 350);
-    ctx.lineTo(690, 350);
+    ctx.moveTo(790, 20);
+    ctx.lineTo(W - 28, 20);
+    ctx.lineTo(W - 28, 354);
+    ctx.lineTo(720, 354);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
 
-    // Right Circular Spotlight Portrait overlapping the sky band
-    const pCx = 888, pCy = 186, pR = 116;
+    // Right 1:1 Circle Spotlight Photo (r = 114 -> 228x228)
+    const pCx = 900, pCy = 187, pR = 114;
     ctx.save();
     ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.arc(pCx, pCy, pR + 8, 0, Math.PI * 2);
+    ctx.arc(pCx, pCy, pR + 7, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = "#f59e0b";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(pCx, pCy, pR + 13, 0, Math.PI * 2);
+    ctx.arc(pCx, pCy, pR + 12, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
 
@@ -1627,82 +1520,41 @@ async function render2027CalendarPng(
     ctx.beginPath();
     ctx.arc(pCx, pCy, pR, 0, Math.PI * 2);
     ctx.clip();
-    drawCroppedPhoto(ctx, playerImg, pCx - pR, pCy - pR, pR * 2, pR * 2, "#dbeafe");
+    drawAvatarPhoto(ctx, playerImg, pCx - pR, pCy - pR, pR * 2, pR * 2, "#dbeafe");
     ctx.restore();
 
-    // Left Unified Wish Typography Column (x: 56 .. 700)
-    const lx = 56;
-    const lw = 640;
-
-    // Top row: FCL mini logo + "HAPPY NEW YEAR" Azure Ribbon
-    if (logoImg) ctx.drawImage(logoImg, lx, 40, 38, 38);
-    drawDynamicBadge(ctx, {
-      text: "HAPPY NEW YEAR",
-      leftX: lx + 48,
-      y: 42,
-      height: 34,
-      fontSize: 13.5,
-      fontWeight: 900,
-      bg: "#0284c7",
-      textColor: "#ffffff",
-      starColor: "#fde047",
-      padX: 16,
-      radius: 999,
+    drawUnifiedWishColumn(ctx, {
+      x: 54,
+      w: 696,
+      logoImg,
+      logoSide: "left",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#0284c7", "#e11d48", "#d97706", "#059669", "#7c3aed", "#0369a1"],
+      hnyStroke: "#ffffff",
+      hnyShadow: "rgba(16, 42, 82, 0.22)",
+      hnySwoosh: "rgba(2, 132, 199, 0.50)",
+      hnyStar: "#f59e0b",
+      hnyItalic: true,
+      draw2027: draw2027Split,
+      wishBarColor: "#0ea5e9",
+      wishLine1Color: "#163a70",
+      wishLine2Color: "#365985",
+      dividerColor: "rgba(2, 132, 199, 0.22)",
+      fromColor: "#0284c7",
+      nameColor: "#102a52",
+      statStyle: {
+        pillBg: "#edf5ff",
+        pillBorder: "rgba(2, 132, 199, 0.28)",
+        valColor: "#102a52",
+        accentValColor: "#0284c7",
+        labelColor: "#4b6a91",
+      },
     });
 
-    // Split Two-Tone Designer "2027"
-    drawStylized2027Split(ctx, lx, 160);
-
-    // Warm Wish Quote right beside 2027
-    const wx = lx + 232;
-    const wMax = lw - 232;
-    ctx.fillStyle = "#0ea5e9";
-    ctx.fillRect(wx - 12, 96, 3, 66);
-
-    drawFittedText(ctx, wish.line1, wx, 120, {
-      size: 15.5,
-      minSize: 11,
-      weight: 700,
-      color: "#163a70",
-      maxW: wMax,
-    });
-    drawFittedText(ctx, wish.line2, wx, 146, {
-      size: 15.5,
-      minSize: 11,
-      weight: 700,
-      color: "#365985",
-      maxW: wMax,
-    });
-
-    // Sender Name + Role
-    ctx.fillStyle = "rgba(2, 132, 199, 0.22)";
-    ctx.fillRect(lx, 182, lw, 1.4);
-
-    drawFittedText(ctx, `${wish.fromPrefix}  ·  ${metaLine}`, lx, 206, {
-      size: 11.5,
-      minSize: 9.5,
-      weight: 800,
-      color: "#0284c7",
-      maxW: lw,
-    });
-
-    drawFittedText(ctx, displayName, lx, 250, {
-      size: 40,
-      minSize: 22,
-      weight: 900,
-      color: "#102a52",
-      maxW: lw,
-    });
-
-    drawCompactWishStats(ctx, stats, lx, 274, lw, {
-      pillBg: "#edf5ff",
-      pillBorder: "rgba(2, 132, 199, 0.28)",
-      valColor: "#102a52",
-      accentValColor: "#0284c7",
-      labelColor: "#4b6a91",
-    });
-
-    draw12MonthGrid(ctx, bday, {
+    draw12MonthGrid(ctx, bday, logoImg, {
       variant: "clean-pill",
       cardBg: "#ffffff",
       cardBorder: "rgba(2, 132, 199, 0.20)",
@@ -1723,6 +1575,7 @@ async function render2027CalendarPng(
       bdayText: "#0f172a",
       jan1Fill: "#0284c7",
       jan1Text: "#ffffff",
+      watermarkAlpha: 0.085,
     });
 
     drawFooterStrip(ctx, player, bday, {
@@ -1735,301 +1588,91 @@ async function render2027CalendarPng(
   }
 
   /* ------------------------------------------------------------------------
-   * 05 [CLASSIC] EMERALD PAVILION — Brighter Cricket Heritage Green & Warm Cream
+   * 03. CORAL SUNRISE — Warm Peach Studio + Left 1:1 Square Polaroid + Serif 2027
    * ------------------------------------------------------------------------ */
-  else if (layoutId === "emerald-pavilion") {
-    ctx.fillStyle = "#f9f5eb";
-    ctx.fillRect(0, 0, W, H);
-
-    const topGrad = ctx.createLinearGradient(0, 0, W, 346);
-    topGrad.addColorStop(0, "#194d3f");
-    topGrad.addColorStop(0.5, "#236654");
-    topGrad.addColorStop(1, "#184a3c");
-    ctx.fillStyle = topGrad;
-    ctx.fillRect(0, 0, W, 346);
-
-    drawSubtleDotTexture(ctx, 20, 20, W - 40, 315, "rgba(232,188,92,0.09)", 24);
-
-    ctx.fillStyle = "#dfb052";
-    ctx.fillRect(0, 344, W, 4);
-
-    ctx.strokeStyle = "rgba(223, 176, 82, 0.55)";
-    ctx.lineWidth = 2;
-    roundedRectPath(ctx, 14, 14, W - 28, H - 28, 20);
-    ctx.stroke();
-
-    if (logoImg) ctx.drawImage(logoImg, 32, 30, 46, 46);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `900 18px ${DISPLAY_FONT}`;
-    ctx.fillText("FACEBOOK CRICKET LEAGUE", 88, 51);
-    ctx.fillStyle = "#f0c973";
-    ctx.font = `800 11px ${DISPLAY_FONT}`;
-    ctx.fillText("HERITAGE PAVILION · 2027", 88, 69);
-
-    drawDynamicBadge(ctx, {
-      text: "HAPPY NEW YEAR 2027",
-      rightX: W - 32,
-      y: 34,
-      height: 36,
-      fontSize: 13.5,
-      fontWeight: 900,
-      bg: "rgba(223, 176, 82, 0.22)",
-      border: "#e8be66",
-      borderWidth: 1.5,
-      textColor: "#fff0c4",
-      starColor: "#f0c973",
-      padX: 16,
-      radius: 999,
-    });
-
-    const medCx = W / 2;
-    const medCy = 152;
-    const medR = 84;
-
-    ctx.save();
-    ctx.strokeStyle = "rgba(240, 201, 115, 0.52)";
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(medCx, medCy, medR + 10, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.fillStyle = "#e8be66";
-    ctx.beginPath();
-    ctx.arc(medCx, medCy, medR + 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(medCx, medCy, medR, 0, Math.PI * 2);
-    ctx.clip();
-    drawCroppedPhoto(ctx, playerImg, medCx - medR, medCy - medR, medR * 2, medR * 2, "#236654");
-    ctx.restore();
-
-    const splitIdx = Math.ceil(stats.length / 2);
-    const leftStats = stats.slice(0, splitIdx);
-    const rightStats = stats.slice(splitIdx);
-
-    const drawSideStats = (items: StatItem[], startX: number, availW: number) => {
-      if (!items.length) return;
-      const gap = 10;
-      const boxW = (availW - gap * (items.length - 1)) / items.length;
-      const boxY = 118;
-      const boxH = 84;
-      items.forEach((st, idx) => {
-        const bx = startX + idx * (boxW + gap);
-        ctx.fillStyle = "rgba(17, 56, 45, 0.55)";
-        roundedRectPath(ctx, bx, boxY, boxW, boxH, 10);
-        ctx.fill();
-        ctx.strokeStyle = st.accent ? "rgba(240, 201, 115, 0.65)" : "rgba(255, 255, 255, 0.25)";
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-
-        ctx.textAlign = "center";
-        ctx.fillStyle = st.accent ? "#fae098" : "#ffffff";
-        ctx.font = `900 ${items.length <= 2 ? 28 : 23}px ${SERIF_FONT}`;
-        ctx.fillText(st.val, bx + boxW / 2, boxY + 45);
-
-        ctx.fillStyle = "#cde5db";
-        ctx.font = `800 10px ${DISPLAY_FONT}`;
-        ctx.fillText(st.label, bx + boxW / 2, boxY + 69);
-      });
-    };
-
-    drawSideStats(leftStats, 32, 386);
-    drawSideStats(rightStats, W - 32 - 386, 386);
-
-    drawFittedText(ctx, displayName, W / 2, 286, {
-      size: 38,
-      minSize: 22,
-      weight: 900,
-      color: "#ffffff",
-      align: "center",
-      maxW: W - 100,
-      fontFamily: SERIF_FONT,
-    });
-
-    drawFittedText(ctx, metaLine, W / 2, 316, {
-      size: 13,
-      minSize: 10,
-      weight: 800,
-      color: "#f5d78c",
-      align: "center",
-      maxW: W - 120,
-    });
-
-    draw12MonthGrid(ctx, bday, {
-      variant: "emerald",
-      cardBg: "#ffffff",
-      cardBorder: "rgba(30, 92, 75, 0.20)",
-      bdayCardBorder: "#cf9930",
-      headerBg: "#1f5c4b",
-      bdayHeaderBg: "#bf8822",
-      monthColor: "#fff2cc",
-      bdayMonthColor: "#ffffff",
-      yearColor: "#bde0d2",
-      dowColor: "#46695d",
-      weekendColor: "#b52d43",
-      weekendBg: "rgba(181, 45, 67, 0.06)",
-      dayColor: "#14382d",
-      dayCellBg: "rgba(31, 92, 75, 0.045)",
-      dividerColor: "rgba(31, 92, 75, 0.14)",
-      bdayFill: "#cf9930",
-      bdayRing: "#1f5c4b",
-      bdayText: "#ffffff",
-      jan1Fill: "#1f5c4b",
-      jan1Text: "#fff2cc",
-    });
-
-    drawFooterStrip(ctx, player, bday, {
-      bg: "#1f5c4b",
-      border: "#dfb052",
-      leftColor: "#fff0c4",
-      rightColor: "#d3ebe0",
-      iconColor: "#e8be66",
-    });
-  }
-
-  /* ------------------------------------------------------------------------
-   * 06 [NEW · WISH PRO] CORAL SUNRISE — Warm Peach-Cream + Polaroid Photo + Serif 2027
-   * ------------------------------------------------------------------------ */
-  else if (layoutId === "wish-coral-sunrise") {
+  else if (layoutId === "coral-sunrise") {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#fff8f1");
     bg.addColorStop(1, "#faeadd");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Unified Sunlit Peach-Coral Studio Card (y: 22 .. 350)
-    const cardGrad = ctx.createLinearGradient(28, 22, W - 28, 350);
+    const cardGrad = ctx.createLinearGradient(28, 20, W - 28, 354);
     cardGrad.addColorStop(0, "#fff3e6");
     cardGrad.addColorStop(0.5, "#ffe4cf");
     cardGrad.addColorStop(1, "#ffd7be");
     ctx.fillStyle = cardGrad;
-    roundedRectPath(ctx, 28, 22, W - 56, 328, 22);
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
     ctx.fill();
     ctx.strokeStyle = "rgba(217, 83, 79, 0.35)";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Soft sunrise radial highlight
-    const sun = ctx.createRadialGradient(240, 80, 10, 240, 80, 260);
-    sun.addColorStop(0, "rgba(255, 255, 255, 0.65)");
-    sun.addColorStop(1, "transparent");
-    ctx.fillStyle = sun;
-    roundedRectPath(ctx, 28, 22, W - 56, 328, 22);
-    ctx.fill();
-
-    // Tactile Slightly-Tilted Polaroid Photo Frame on Left
+    // Left 1:1 Square Polaroid Card (204x204 exact square photo inside classic polaroid mat!)
     ctx.save();
-    ctx.translate(166, 188);
-    ctx.rotate(-0.045);
-    // Drop shadow
+    ctx.translate(168, 190);
+    ctx.rotate(-0.04);
     ctx.fillStyle = "rgba(138, 56, 42, 0.16)";
-    roundedRectPath(ctx, -108, -138, 222, 282, 10);
+    roundedRectPath(ctx, -110, -124, 226, 256, 10);
     ctx.fill();
-    // White polaroid paper
     ctx.fillStyle = "#ffffff";
-    roundedRectPath(ctx, -112, -142, 222, 282, 10);
+    roundedRectPath(ctx, -114, -128, 226, 256, 10);
     ctx.fill();
     ctx.strokeStyle = "rgba(217, 83, 79, 0.25)";
     ctx.lineWidth = 1.2;
     ctx.stroke();
-    // Photo window inside polaroid
     ctx.save();
-    roundedRectPath(ctx, -98, -128, 194, 222, 6);
+    roundedRectPath(ctx, -102, -116, 204, 204, 6);
     ctx.clip();
-    drawCroppedPhoto(ctx, playerImg, -98, -128, 194, 222, "#f8d5c2");
+    drawAvatarPhoto(ctx, playerImg, -102, -116, 204, 204, "#f8d5c2");
     ctx.restore();
-    // Handwritten-style Polaroid Caption
     ctx.textAlign = "center";
     ctx.fillStyle = "#9c3535";
     ctx.font = `italic 800 13.5px ${SERIF_FONT}`;
-    ctx.fillText("FCL  ·  2027", 0, 122);
-    // Decorative Gold Pin at top center of polaroid
+    ctx.fillText("FCL  ·  2027", 0, 112);
     ctx.fillStyle = "#e09f3e";
     ctx.beginPath();
-    ctx.arc(0, -136, 7.5, 0, Math.PI * 2);
+    ctx.arc(0, -122, 7.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#fff5d6";
     ctx.beginPath();
-    ctx.arc(-2, -138, 2.5, 0, Math.PI * 2);
+    ctx.arc(-2, -124, 2.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Right Unified Greeting Composition (x: 312 .. 1026)
-    const ix = 312;
-    const iw = W - 52 - ix;
-
-    if (logoImg) ctx.drawImage(logoImg, W - 92, 40, 40, 40);
-    drawDynamicBadge(ctx, {
-      text: "HAPPY NEW YEAR",
-      leftX: ix,
-      y: 44,
-      height: 34,
-      fontSize: 13.5,
-      fontWeight: 900,
-      bg: "#c93f40",
-      textColor: "#fff8f1",
-      starColor: "#ffd57a",
-      padX: 16,
-      radius: 999,
+    drawUnifiedWishColumn(ctx, {
+      x: 316,
+      w: 710,
+      logoImg,
+      logoSide: "right",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#c93f40", "#d97706", "#0284c7", "#059669", "#9333ea", "#ea580c"],
+      hnyStroke: "#ffffff",
+      hnyShadow: "rgba(110, 35, 30, 0.22)",
+      hnySwoosh: "rgba(201, 63, 64, 0.50)",
+      hnyStar: "#d97706",
+      hnySerif: true,
+      draw2027: draw2027Serif,
+      wishBarColor: "#d9534f",
+      wishLine1Color: "#522121",
+      wishLine2Color: "#7a3b34",
+      dividerColor: "rgba(201, 63, 64, 0.28)",
+      fromColor: "#b83539",
+      nameColor: "#3d181a",
+      nameSerif: true,
+      statStyle: {
+        pillBg: "rgba(255, 255, 255, 0.88)",
+        pillBorder: "rgba(201, 63, 64, 0.26)",
+        valColor: "#3d181a",
+        accentValColor: "#c93f40",
+        labelColor: "#824c46",
+      },
     });
 
-    // Editorial Layered Serif "2027"
-    drawStylized2027Serif(ctx, ix, 162);
-
-    // Warm Wish beside 2027
-    const wx = ix + 236;
-    const wMax = W - 52 - wx;
-    ctx.fillStyle = "#d9534f";
-    ctx.fillRect(wx - 12, 98, 2.8, 66);
-
-    drawFittedText(ctx, wish.line1, wx, 122, {
-      size: 15.5,
-      minSize: 11,
-      weight: 700,
-      color: "#522121",
-      maxW: wMax,
-    });
-    drawFittedText(ctx, wish.line2, wx, 148, {
-      size: 15.5,
-      minSize: 11,
-      weight: 700,
-      color: "#7a3b34",
-      maxW: wMax,
-    });
-
-    ctx.fillStyle = "rgba(201, 63, 64, 0.28)";
-    ctx.fillRect(ix, 184, iw, 1.3);
-
-    drawFittedText(ctx, `${wish.fromPrefix}  ·  ${metaLine}`, ix, 208, {
-      size: 11.5,
-      minSize: 9.5,
-      weight: 800,
-      color: "#b83539",
-      maxW: iw,
-    });
-
-    drawFittedText(ctx, displayName, ix, 250, {
-      size: 40,
-      minSize: 22,
-      weight: 900,
-      color: "#3d181a",
-      maxW: iw,
-      fontFamily: SERIF_FONT,
-    });
-
-    drawCompactWishStats(ctx, stats, ix, 274, iw, {
-      pillBg: "rgba(255, 255, 255, 0.85)",
-      pillBorder: "rgba(201, 63, 64, 0.26)",
-      valColor: "#3d181a",
-      accentValColor: "#c93f40",
-      labelColor: "#824c46",
-    });
-
-    draw12MonthGrid(ctx, bday, {
+    draw12MonthGrid(ctx, bday, logoImg, {
       variant: "burgundy",
       cardBg: "#ffffff",
       cardBorder: "rgba(201, 63, 64, 0.18)",
@@ -2050,6 +1693,7 @@ async function render2027CalendarPng(
       jan1Fill: "#e09f3e",
       jan1Text: "#3d181a",
       accentBar: "#e25d52",
+      watermarkAlpha: 0.08,
     });
 
     drawFooterStrip(ctx, player, bday, {
@@ -2062,288 +1706,100 @@ async function render2027CalendarPng(
   }
 
   /* ------------------------------------------------------------------------
-   * 07 [CLASSIC] ARENA BROADCAST — Brightened Royal-Steel Sports Pro
+   * 04. MINT BREEZE — Fresh Mint-Teal Hero + Right 1:1 Orbital Circle + Stamped 2027
    * ------------------------------------------------------------------------ */
-  else if (layoutId === "stadium-steel") {
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#f0f5fb");
-    bg.addColorStop(1, "#e2ecf7");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    const hdrGrad = ctx.createLinearGradient(0, 0, W, 320);
-    hdrGrad.addColorStop(0, "#1d4278");
-    hdrGrad.addColorStop(0.55, "#2b5ba0");
-    hdrGrad.addColorStop(1, "#204780");
-    ctx.fillStyle = hdrGrad;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(W, 0);
-    ctx.lineTo(W, 316);
-    ctx.lineTo(0, 342);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.save();
-    ctx.fillStyle = "rgba(255,255,255,0.045)";
-    for (let sx = 540; sx < W + 100; sx += 58) {
-      ctx.beginPath();
-      ctx.moveTo(sx, 0);
-      ctx.lineTo(sx + 24, 0);
-      ctx.lineTo(sx - 66, 342);
-      ctx.lineTo(sx - 90, 342);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    ctx.fillStyle = "#f0a51a";
-    ctx.beginPath();
-    ctx.moveTo(0, 340);
-    ctx.lineTo(W, 314);
-    ctx.lineTo(W, 320);
-    ctx.lineTo(0, 346);
-    ctx.closePath();
-    ctx.fill();
-
-    if (logoImg) ctx.drawImage(logoImg, 32, 26, 44, 44);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = `italic 900 20px ${DISPLAY_FONT}`;
-    ctx.fillText("FCL ARENA · OFFICIAL 2027", 86, 55);
-
-    drawDynamicBadge(ctx, {
-      text: "HAPPY NEW YEAR 2027",
-      rightX: W - 32,
-      y: 28,
-      height: 36,
-      fontSize: 13.5,
-      fontWeight: 900,
-      italic: true,
-      bg: "#f0a51a",
-      textColor: "#102342",
-      starColor: "#102342",
-      padX: 18,
-      chamfer: 9,
-    });
-
-    const px = 36, py = 88, pw = 204, ph = 248;
-    ctx.save();
-    chamferRectPath(ctx, px - 5, py - 5, pw + 10, ph + 10, 20);
-    ctx.fillStyle = "#f0a51a";
-    ctx.fill();
-    chamferRectPath(ctx, px - 2, py - 2, pw + 4, ph + 4, 18);
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    chamferRectPath(ctx, px, py, pw, ph, 16);
-    ctx.clip();
-    drawCroppedPhoto(ctx, playerImg, px, py, pw, ph, "#244e8c");
-    ctx.restore();
-
-    const ix = 268;
-    const iw = W - 32 - ix;
-
-    drawFittedText(ctx, displayName.toUpperCase(), ix, 150, {
-      size: 40,
-      minSize: 22,
-      weight: 900,
-      italic: true,
-      color: "#ffffff",
-      maxW: iw,
-    });
-
-    drawFittedText(ctx, metaLine, ix, 180, {
-      size: 13,
-      minSize: 10,
-      weight: 800,
-      color: "#ffe082",
-      maxW: iw,
-    });
-
-    const sGap = 10;
-    const sW = (iw - sGap * (stats.length - 1)) / stats.length;
-    const sY = 204;
-    const sH = 92;
-    stats.forEach((st, idx) => {
-      const sx = ix + idx * (sW + sGap);
-      ctx.fillStyle = st.accent ? "rgba(240, 165, 26, 0.22)" : "rgba(15, 36, 70, 0.48)";
-      chamferRectPath(ctx, sx, sY, sW, sH, 10);
-      ctx.fill();
-      ctx.strokeStyle = st.accent ? "#ffca5c" : "rgba(173, 212, 255, 0.42)";
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-
-      ctx.textAlign = "center";
-      ctx.fillStyle = st.accent ? "#ffdc7d" : "#ffffff";
-      ctx.font = `italic 900 ${stats.length <= 4 ? 30 : 24}px ${DISPLAY_FONT}`;
-      ctx.fillText(st.val, sx + sW / 2, sY + 50);
-
-      ctx.fillStyle = "#d4e6fa";
-      ctx.font = `800 10px ${DISPLAY_FONT}`;
-      ctx.fillText(st.label, sx + sW / 2, sY + 75);
-    });
-
-    draw12MonthGrid(ctx, bday, {
-      variant: "steel",
-      cardBg: "#ffffff",
-      cardBorder: "rgba(35, 78, 138, 0.18)",
-      bdayCardBorder: "#eba014",
-      headerBg: "#24508f",
-      bdayHeaderBg: "#db8c04",
-      monthColor: "#ffffff",
-      bdayMonthColor: "#ffffff",
-      yearColor: "#b8dcff",
-      dowColor: "#466287",
-      weekendColor: "#cc2b43",
-      weekendBg: "rgba(204, 43, 67, 0.06)",
-      dayColor: "#142c4f",
-      dayCellBg: "#f2f7fc",
-      dividerColor: "rgba(35, 78, 138, 0.12)",
-      bdayFill: "#f0a51a",
-      bdayRing: "#24508f",
-      bdayText: "#102342",
-      jan1Fill: "#24508f",
-      jan1Text: "#ffffff",
-    });
-
-    drawFooterStrip(ctx, player, bday, {
-      bg: "#214b88",
-      border: "#f0a51a",
-      leftColor: "#ffe082",
-      rightColor: "#d6e5f7",
-      iconColor: "#f0a51a",
-      chamfer: true,
-    });
-  }
-
-  /* ------------------------------------------------------------------------
-   * 08 [NEW · WISH PRO] MINT BREEZE WISH — Fresh Teal & White + Stamped Tile 2027
-   * ------------------------------------------------------------------------ */
-  else if (layoutId === "wish-mint-breeze") {
+  else if (layoutId === "mint-breeze") {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#f2fbf8");
     bg.addColorStop(1, "#e2f5ee");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Unified Crisp White & Mint-Teal Wish Frame (y: 22 .. 350)
     ctx.fillStyle = "#ffffff";
-    roundedRectPath(ctx, 28, 22, W - 56, 328, 22);
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
     ctx.fill();
     ctx.strokeStyle = "rgba(15, 118, 110, 0.30)";
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Soft mint botanical wash on top-left inside frame
     ctx.save();
-    roundedRectPath(ctx, 28, 22, W - 56, 328, 22);
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
     ctx.clip();
-    const mintWash = ctx.createRadialGradient(140, 180, 20, 140, 180, 260);
-    mintWash.addColorStop(0, "rgba(52, 211, 153, 0.22)");
+    const mintWash = ctx.createRadialGradient(900, 185, 20, 900, 185, 250);
+    mintWash.addColorStop(0, "rgba(52, 211, 153, 0.25)");
     mintWash.addColorStop(1, "transparent");
     ctx.fillStyle = mintWash;
-    ctx.fillRect(28, 22, 420, 328);
-    // Top colorful accent strip
-    const topBar = ctx.createLinearGradient(28, 22, W - 28, 22);
+    ctx.fillRect(620, 20, 440, 334);
+
+    const topBar = ctx.createLinearGradient(28, 20, W - 28, 20);
     topBar.addColorStop(0, "#0f766e");
     topBar.addColorStop(0.35, "#34d399");
     topBar.addColorStop(0.7, "#f59e0b");
     topBar.addColorStop(1, "#0284c7");
     ctx.fillStyle = topBar;
-    ctx.fillRect(28, 22, W - 56, 7);
+    ctx.fillRect(28, 20, W - 56, 7);
     ctx.restore();
 
-    // Left Arched-Window Portrait Frame
-    const px = 54, py = 50, pw = 210, ph = 276;
+    // Right 1:1 Orbital Circle Frame (r = 112 -> 224x224)
+    const pCx = 900, pCy = 190, pR = 112;
     ctx.save();
-    topArchPath(ctx, px - 5, py - 5, pw + 10, ph + 10, 18);
-    ctx.fillStyle = "#d1fae5";
-    ctx.fill();
-    ctx.strokeStyle = "#0f766e";
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = "rgba(15, 118, 110, 0.32)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR + 14, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.setLineDash([]);
+
+    const ringG = ctx.createLinearGradient(pCx - pR, pCy - pR, pCx + pR, pCy + pR);
+    ringG.addColorStop(0, "#0f766e");
+    ringG.addColorStop(0.5, "#34d399");
+    ringG.addColorStop(1, "#f59e0b");
+    ctx.fillStyle = ringG;
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR + 6, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
     ctx.save();
-    topArchPath(ctx, px, py, pw, ph, 14);
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR, 0, Math.PI * 2);
     ctx.clip();
-    drawCroppedPhoto(ctx, playerImg, px, py, pw, ph, "#ccfbf1");
+    drawAvatarPhoto(ctx, playerImg, pCx - pR, pCy - pR, pR * 2, pR * 2, "#ccfbf1");
     ctx.restore();
 
-    // Right Unified Wish Composition (x: 298 .. 1026)
-    const ix = 298;
-    const iw = W - 52 - ix;
-
-    if (logoImg) ctx.drawImage(logoImg, W - 92, 44, 40, 40);
-    drawDynamicBadge(ctx, {
-      text: "HAPPY NEW YEAR",
-      leftX: ix,
-      y: 46,
-      height: 34,
-      fontSize: 13.5,
-      fontWeight: 900,
-      bg: "#0f766e",
-      textColor: "#ffffff",
-      starColor: "#fde047",
-      padX: 16,
-      radius: 10,
+    drawUnifiedWishColumn(ctx, {
+      x: 54,
+      w: 696,
+      logoImg,
+      logoSide: "left",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#0f766e", "#f59e0b", "#0284c7", "#e11d48", "#10b981", "#7c3aed"],
+      hnyStroke: "#ffffff",
+      hnyShadow: "rgba(15, 61, 57, 0.18)",
+      hnySwoosh: "rgba(15, 118, 110, 0.48)",
+      hnyStar: "#f59e0b",
+      draw2027: draw2027Blocks,
+      yearWidth: 222,
+      wishBarColor: "#10b981",
+      wishLine1Color: "#0f3d39",
+      wishLine2Color: "#2c645e",
+      dividerColor: "rgba(15, 118, 110, 0.20)",
+      fromColor: "#0f766e",
+      nameColor: "#0b2e2b",
+      statStyle: {
+        pillBg: "#eefaf6",
+        pillBorder: "rgba(15, 118, 110, 0.28)",
+        valColor: "#0b2e2b",
+        accentValColor: "#0f766e",
+        labelColor: "#3e6e68",
+      },
     });
 
-    // Geometric Stamped 4-Block Tiles [2][0][2][7]
-    drawStylized2027Blocks(ctx, ix, 158);
-
-    // Wish message beside the 4 tiles
-    const wx = ix + 244;
-    const wMax = W - 52 - wx;
-    ctx.fillStyle = "#10b981";
-    ctx.fillRect(wx - 12, 102, 3, 58);
-
-    drawFittedText(ctx, wish.line1, wx, 124, {
-      size: 15.5,
-      minSize: 11,
-      weight: 700,
-      color: "#0f3d39",
-      maxW: wMax,
-    });
-    drawFittedText(ctx, wish.line2, wx, 148, {
-      size: 15.5,
-      minSize: 11,
-      weight: 700,
-      color: "#2c645e",
-      maxW: wMax,
-    });
-
-    ctx.fillStyle = "rgba(15, 118, 110, 0.20)";
-    ctx.fillRect(ix, 182, iw, 1.3);
-
-    drawFittedText(ctx, `${wish.fromPrefix}  ·  ${metaLine}`, ix, 206, {
-      size: 11.5,
-      minSize: 9.5,
-      weight: 800,
-      color: "#0f766e",
-      maxW: iw,
-    });
-
-    drawFittedText(ctx, displayName, ix, 248, {
-      size: 40,
-      minSize: 22,
-      weight: 900,
-      color: "#0b2e2b",
-      maxW: iw,
-    });
-
-    drawCompactWishStats(ctx, stats, ix, 272, iw, {
-      pillBg: "#eefaf6",
-      pillBorder: "rgba(15, 118, 110, 0.28)",
-      valColor: "#0b2e2b",
-      accentValColor: "#0f766e",
-      labelColor: "#3e6e68",
-    });
-
-    draw12MonthGrid(ctx, bday, {
+    draw12MonthGrid(ctx, bday, logoImg, {
       variant: "clean-pill",
       cardBg: "#ffffff",
       cardBorder: "rgba(15, 118, 110, 0.20)",
@@ -2364,6 +1820,7 @@ async function render2027CalendarPng(
       bdayText: "#0f172a",
       jan1Fill: "#0f766e",
       jan1Text: "#ffffff",
+      watermarkAlpha: 0.085,
     });
 
     drawFooterStrip(ctx, player, bday, {
@@ -2376,275 +1833,79 @@ async function render2027CalendarPng(
   }
 
   /* ------------------------------------------------------------------------
-   * 09 [CLASSIC] VELVET WINE — Brightened Regal Plum-Wine & Warm Sand
+   * 05. ROYAL AMBER GALA — Bright Indigo-Violet + Right 1:1 Chamfered Square + Gala 2027
    * ------------------------------------------------------------------------ */
-  else if (layoutId === "burgundy-luxe") {
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#faf4eb");
-    bg.addColorStop(1, "#f2e8da");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Lifted bright jewel-plum wine hero panel (not gloomy dark!)
-    const heroGrad = ctx.createLinearGradient(28, 22, W - 28, 350);
-    heroGrad.addColorStop(0, "#5c243c");
-    heroGrad.addColorStop(0.55, "#732e4c");
-    heroGrad.addColorStop(1, "#542036");
-    ctx.fillStyle = heroGrad;
-    roundedRectPath(ctx, 28, 22, W - 56, 328, 22);
-    ctx.fill();
-    ctx.strokeStyle = "#deb075";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    drawSubtleDotTexture(ctx, 40, 34, W - 80, 304, "rgba(242,208,158,0.07)", 24);
-
-    const px = 52, py = 46, pw = 212, ph = 280;
-    ctx.fillStyle = "#faf4eb";
-    roundedRectPath(ctx, px - 6, py - 6, pw + 12, ph + 12, 16);
-    ctx.fill();
-    ctx.strokeStyle = "#deb075";
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-
-    ctx.save();
-    roundedRectPath(ctx, px, py, pw, ph, 12);
-    ctx.clip();
-    drawCroppedPhoto(ctx, playerImg, px, py, pw, ph, "#6e2c49");
-    ctx.restore();
-
-    const ix = 296;
-    const iw = W - 52 - ix;
-
-    if (logoImg) ctx.drawImage(logoImg, ix, 44, 40, 40);
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#fff6eb";
-    ctx.font = `900 16px ${DISPLAY_FONT}`;
-    ctx.fillText("FACEBOOK CRICKET LEAGUE", ix + 50, 62);
-    ctx.fillStyle = "#f2c994";
-    ctx.font = `800 10.5px ${DISPLAY_FONT}`;
-    ctx.fillText("COLLECTOR'S EDITION · 2027", ix + 50, 78);
-
-    drawDynamicBadge(ctx, {
-      text: "HAPPY NEW YEAR 2027",
-      rightX: W - 52,
-      y: 46,
-      height: 34,
-      fontSize: 12.5,
-      fontWeight: 900,
-      bg: "rgba(222, 176, 117, 0.24)",
-      border: "#ebc28a",
-      borderWidth: 1.4,
-      textColor: "#ffebd0",
-      starColor: "#f2c994",
-      padX: 15,
-      radius: 999,
-    });
-
-    ctx.fillStyle = "rgba(222, 176, 117, 0.50)";
-    ctx.fillRect(ix, 100, iw, 1.2);
-
-    ctx.save();
-    ctx.textAlign = "right";
-    ctx.fillStyle = "rgba(242, 201, 148, 0.11)";
-    ctx.font = `900 106px ${SERIF_FONT}`;
-    ctx.fillText("2027", W - 58, 204);
-    ctx.restore();
-
-    drawFittedText(ctx, displayName, ix, 164, {
-      size: 42,
-      minSize: 22,
-      weight: 900,
-      color: "#ffffff",
-      maxW: iw,
-      fontFamily: SERIF_FONT,
-    });
-
-    drawFittedText(ctx, metaLine, ix, 196, {
-      size: 13.5,
-      minSize: 10,
-      weight: 800,
-      color: "#f5d09e",
-      maxW: iw,
-    });
-
-    const sGap = 10;
-    const sW = (iw - sGap * (stats.length - 1)) / stats.length;
-    const sY = 222;
-    const sH = 100;
-    stats.forEach((st, idx) => {
-      const sx = ix + idx * (sW + sGap);
-      ctx.fillStyle = "rgba(56, 20, 36, 0.48)";
-      roundedRectPath(ctx, sx, sY, sW, sH, 12);
-      ctx.fill();
-      ctx.strokeStyle = st.accent ? "rgba(245, 208, 158, 0.60)" : "rgba(255, 246, 235, 0.24)";
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      ctx.fillStyle = st.accent ? "#f5d09e" : "rgba(245, 208, 158, 0.50)";
-      roundedRectPath(ctx, sx + sW / 2 - 16, sY + 8, 32, 3, 2);
-      ctx.fill();
-
-      ctx.textAlign = "center";
-      ctx.fillStyle = st.accent ? "#ffdfb0" : "#ffffff";
-      ctx.font = `900 ${stats.length <= 4 ? 30 : 25}px ${SERIF_FONT}`;
-      ctx.fillText(st.val, sx + sW / 2, sY + 56);
-
-      ctx.fillStyle = "#e8d4dc";
-      ctx.font = `800 10px ${DISPLAY_FONT}`;
-      ctx.fillText(st.label, sx + sW / 2, sY + 82);
-    });
-
-    draw12MonthGrid(ctx, bday, {
-      variant: "burgundy",
-      cardBg: "#ffffff",
-      cardBorder: "rgba(99, 39, 65, 0.18)",
-      bdayCardBorder: "#c48b48",
-      headerBg: "transparent",
-      bdayHeaderBg: "rgba(222, 176, 117, 0.22)",
-      monthColor: "#5c243c",
-      bdayMonthColor: "#94571c",
-      yearColor: "#a68593",
-      dowColor: "#6e515e",
-      weekendColor: "#b32b4a",
-      weekendBg: "rgba(179, 43, 74, 0.06)",
-      dayColor: "#331a25",
-      dividerColor: "rgba(99, 39, 65, 0.13)",
-      bdayFill: "#a3284d",
-      bdayRing: "#deb075",
-      bdayText: "#ffffff",
-      jan1Fill: "#5c243c",
-      jan1Text: "#ffdfb0",
-      accentBar: "#732e4c",
-    });
-
-    drawFooterStrip(ctx, player, bday, {
-      bg: "#5c243c",
-      border: "#deb075",
-      leftColor: "#ffdfb0",
-      rightColor: "#ebd7df",
-      iconColor: "#f5d09e",
-    });
-  }
-
-  /* ------------------------------------------------------------------------
-   * 10 [NEW · WISH PRO] ROYAL AMBER GALA — Bright Indigo-Violet + Outlined 2027 + Right Chamfered Gala Photo
-   * ------------------------------------------------------------------------ */
-  else {
-    // Soft luminous pearl-lavender lower base
+  else if (layoutId === "royal-amber") {
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#f6f4fc");
     bg.addColorStop(1, "#ece7f8");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Rich Bright Royal Indigo-Violet Gala Frame (y: 22 .. 350)
-    const heroGrad = ctx.createLinearGradient(28, 22, W - 28, 350);
-    heroGrad.addColorStop(0, "#352866");
-    heroGrad.addColorStop(0.5, "#493787");
-    heroGrad.addColorStop(1, "#322661");
+    const heroGrad = ctx.createLinearGradient(28, 20, W - 28, 354);
+    heroGrad.addColorStop(0, "#382b6e");
+    heroGrad.addColorStop(0.5, "#4f3d91");
+    heroGrad.addColorStop(1, "#352869");
     ctx.fillStyle = heroGrad;
-    roundedRectPath(ctx, 28, 22, W - 56, 328, 22);
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
     ctx.fill();
     ctx.strokeStyle = "#f7cf68";
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    drawSubtleDotTexture(ctx, 40, 34, W - 80, 304, "rgba(247,207,104,0.08)", 24);
+    drawSubtleDotTexture(ctx, 40, 32, W - 80, 310, "rgba(247,207,104,0.08)", 24);
 
-    // Subtle festive stars on top-left corner
-    drawVectorStar(ctx, 64, 58, 7.5, "#f7cf68");
-    drawVectorStar(ctx, 84, 48, 4, "#ffffff");
-
-    // Large Right-Side Chamfered Gala Portrait Frame
-    const px = 812, py = 46, pw = 216, ph = 280;
+    // Right 1:1 Chamfered Square Photo Frame (226 x 226)
+    const size = 226, px = 796, py = 74;
     ctx.save();
-    chamferRectPath(ctx, px - 6, py - 6, pw + 12, ph + 12, 22);
+    chamferRectPath(ctx, px - 7, py - 7, size + 14, size + 14, 24);
     ctx.fillStyle = "#f7cf68";
     ctx.fill();
-    chamferRectPath(ctx, px - 3, py - 3, pw + 6, ph + 6, 20);
+    chamferRectPath(ctx, px - 3, py - 3, size + 6, size + 6, 21);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
     ctx.restore();
 
     ctx.save();
-    chamferRectPath(ctx, px, py, pw, ph, 18);
+    chamferRectPath(ctx, px, py, size, size, 18);
     ctx.clip();
-    drawCroppedPhoto(ctx, playerImg, px, py, pw, ph, "#493787");
+    drawAvatarPhoto(ctx, playerImg, px, py, size, size, "#4f3d91");
     ctx.restore();
 
-    // Left Unified Gala Greeting Column (x: 56 .. 780)
-    const lx = 56;
-    const lw = 720;
-
-    if (logoImg) ctx.drawImage(logoImg, lx + 34, 40, 38, 38);
-    drawDynamicBadge(ctx, {
-      text: "HAPPY NEW YEAR",
-      leftX: lx + 82,
-      y: 42,
-      height: 34,
-      fontSize: 13.5,
-      fontWeight: 900,
-      bg: "#f7cf68",
-      textColor: "#2b1f54",
-      starColor: "#2b1f54",
-      padX: 16,
-      radius: 999,
+    drawUnifiedWishColumn(ctx, {
+      x: 54,
+      w: 710,
+      logoImg,
+      logoSide: "left",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#fde047", "#f472b6", "#38bdf8", "#a7f3d0", "#fbbf24", "#c4b5fd"],
+      hnyStroke: "#1e1542",
+      hnyShadow: "rgba(18, 12, 42, 0.58)",
+      hnySwoosh: "rgba(247, 207, 104, 0.65)",
+      hnyStar: "#f7cf68",
+      hnySerif: true,
+      draw2027: draw2027Gala,
+      wishBarColor: "#f7cf68",
+      wishLine1Color: "#ffffff",
+      wishLine2Color: "#e6ddff",
+      dividerColor: "rgba(247, 207, 104, 0.40)",
+      fromColor: "#fae198",
+      nameColor: "#ffffff",
+      nameSerif: true,
+      statStyle: {
+        pillBg: "rgba(33, 23, 66, 0.54)",
+        pillBorder: "rgba(247, 207, 104, 0.45)",
+        valColor: "#ffffff",
+        accentValColor: "#ffe494",
+        labelColor: "#ddd2fa",
+        chamfer: 8,
+      },
     });
 
-    // Outlined Luxury Gold "2027"
-    drawStylized2027Gala(ctx, lx, 162);
-
-    // Warm Wish beside 2027
-    const wx = lx + 236;
-    const wMax = lw - 236;
-    ctx.fillStyle = "#f7cf68";
-    ctx.fillRect(wx - 14, 98, 2.8, 66);
-
-    drawFittedText(ctx, wish.line1, wx, 122, {
-      size: 16,
-      minSize: 11.5,
-      weight: 700,
-      color: "#ffffff",
-      maxW: wMax,
-    });
-    drawFittedText(ctx, wish.line2, wx, 148, {
-      size: 16,
-      minSize: 11.5,
-      weight: 700,
-      color: "#e6ddff",
-      maxW: wMax,
-    });
-
-    ctx.fillStyle = "rgba(247, 207, 104, 0.40)";
-    ctx.fillRect(lx, 184, lw, 1.3);
-
-    drawFittedText(ctx, `${wish.fromPrefix}  ·  ${metaLine}`, lx, 208, {
-      size: 11.5,
-      minSize: 9.5,
-      weight: 800,
-      color: "#fae198",
-      maxW: lw,
-    });
-
-    drawFittedText(ctx, displayName, lx, 250, {
-      size: 40,
-      minSize: 22,
-      weight: 900,
-      color: "#ffffff",
-      maxW: lw,
-      fontFamily: SERIF_FONT,
-    });
-
-    drawCompactWishStats(ctx, stats, lx, 274, lw, {
-      pillBg: "rgba(33, 23, 66, 0.56)",
-      pillBorder: "rgba(247, 207, 104, 0.45)",
-      valColor: "#ffffff",
-      accentValColor: "#ffe494",
-      labelColor: "#ddd2fa",
-    });
-
-    draw12MonthGrid(ctx, bday, {
+    draw12MonthGrid(ctx, bday, logoImg, {
       variant: "clean-pill",
       cardBg: "#ffffff",
       cardBorder: "rgba(73, 55, 135, 0.18)",
@@ -2665,6 +1926,7 @@ async function render2027CalendarPng(
       bdayText: "#1f1640",
       jan1Fill: "#493787",
       jan1Text: "#ffe494",
+      watermarkAlpha: 0.085,
     });
 
     drawFooterStrip(ctx, player, bday, {
@@ -2673,6 +1935,549 @@ async function render2027CalendarPng(
       leftColor: "#ffe7a3",
       rightColor: "#dfd6fa",
       iconColor: "#f7cf68",
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 06. SAPPHIRE NIGHT — Eye-Soothing Luminous Twilight Blue + Left 1:1 Glowing Circle + 3D 2027
+   * ------------------------------------------------------------------------ */
+  else if (layoutId === "sapphire-spotlight") {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#233c63");
+    bg.addColorStop(0.5, "#2b4978");
+    bg.addColorStop(1, "#1e3559");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    if (stadiumImg) {
+      const r = Math.max(W / stadiumImg.width, H / stadiumImg.height);
+      ctx.save();
+      ctx.globalAlpha = 0.08;
+      ctx.drawImage(stadiumImg, (W - stadiumImg.width * r) / 2, (H - stadiumImg.height * r) / 2, stadiumImg.width * r, stadiumImg.height * r);
+      ctx.restore();
+    }
+
+    ctx.fillStyle = "rgba(49, 79, 126, 0.88)";
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Left 1:1 Glowing Circle Photo Frame (r = 114 -> 228x228)
+    const pCx = 172, pCy = 187, pR = 114;
+    ctx.save();
+    const ringG = ctx.createLinearGradient(pCx - pR, pCy - pR, pCx + pR, pCy + pR);
+    ringG.addColorStop(0, "#38bdf8");
+    ringG.addColorStop(0.5, "#fde047");
+    ringG.addColorStop(1, "#34d399");
+    ctx.shadowColor = "rgba(56, 189, 248, 0.55)";
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = ringG;
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR + 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR, 0, Math.PI * 2);
+    ctx.clip();
+    drawAvatarPhoto(ctx, playerImg, pCx - pR, pCy - pR, pR * 2, pR * 2, "#2b4978");
+    ctx.restore();
+
+    drawUnifiedWishColumn(ctx, {
+      x: 316,
+      w: 710,
+      logoImg,
+      logoSide: "right",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#7dd3fc", "#fde047", "#34d399", "#fb7185", "#bae6fd", "#fbbf24"],
+      hnyStroke: "#112545",
+      hnyShadow: "rgba(9, 20, 42, 0.58)",
+      hnySwoosh: "rgba(125, 211, 252, 0.65)",
+      hnyStar: "#7dd3fc",
+      hnyItalic: true,
+      draw2027: draw2027Extruded3D,
+      wishBarColor: "#38bdf8",
+      wishLine1Color: "#ffffff",
+      wishLine2Color: "#cde8ff",
+      dividerColor: "rgba(125, 211, 252, 0.35)",
+      fromColor: "#fae29c",
+      nameColor: "#ffffff",
+      statStyle: {
+        pillBg: "rgba(25, 45, 78, 0.68)",
+        pillBorder: "rgba(125, 211, 252, 0.42)",
+        valColor: "#ffffff",
+        accentValColor: "#fae29c",
+        labelColor: "#c8dff7",
+      },
+    });
+
+    draw12MonthGrid(ctx, bday, logoImg, {
+      variant: "slate",
+      cardBg: "#314f7e",
+      cardBorder: "rgba(176, 212, 248, 0.32)",
+      bdayCardBorder: "#f5cb66",
+      headerBg: "#3e6299",
+      bdayHeaderBg: "#c79428",
+      monthColor: "#ffffff",
+      bdayMonthColor: "#ffffff",
+      yearColor: "#bae0ff",
+      dowColor: "#c7def5",
+      weekendColor: "#ffb8a8",
+      weekendBg: "rgba(255, 184, 168, 0.11)",
+      dayColor: "#f7fbff",
+      dividerColor: "rgba(176, 212, 248, 0.24)",
+      bdayFill: "#f5cb66",
+      bdayRing: "rgba(250, 226, 156, 0.65)",
+      bdayText: "#172d52",
+      jan1Fill: "rgba(125, 211, 252, 0.35)",
+      jan1Text: "#ffffff",
+      watermarkAlpha: 0.11,
+    });
+
+    drawFooterStrip(ctx, player, bday, {
+      bg: "#2d4b7a",
+      border: "rgba(125, 211, 252, 0.45)",
+      leftColor: "#fae29c",
+      rightColor: "#cde1f7",
+      iconColor: "#7dd3fc",
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 07. EMERALD PAVILION — Cricket Heritage Green + Left 1:1 Crest Square + Banner 2027
+   * ------------------------------------------------------------------------ */
+  else if (layoutId === "emerald-heritage") {
+    ctx.fillStyle = "#f9f5eb";
+    ctx.fillRect(0, 0, W, H);
+
+    const heroGrad = ctx.createLinearGradient(28, 20, W - 28, 354);
+    heroGrad.addColorStop(0, "#194f40");
+    heroGrad.addColorStop(0.55, "#236b57");
+    heroGrad.addColorStop(1, "#184c3e");
+    ctx.fillStyle = heroGrad;
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
+    ctx.fill();
+    ctx.strokeStyle = "#e0b052";
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    drawSubtleDotTexture(ctx, 40, 32, W - 80, 310, "rgba(232,190,102,0.09)", 24);
+
+    // Left 1:1 Heritage Double-Border Square Frame (226 x 226)
+    const size = 226, px = 56, py = 74;
+    ctx.save();
+    ctx.strokeStyle = "rgba(240, 201, 115, 0.55)";
+    ctx.lineWidth = 1.6;
+    roundedRectPath(ctx, px - 11, py - 11, size + 22, size + 22, 18);
+    ctx.stroke();
+    ctx.fillStyle = "#e8be66";
+    roundedRectPath(ctx, px - 5, py - 5, size + 10, size + 10, 14);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundedRectPath(ctx, px, py, size, size, 11);
+    ctx.clip();
+    drawAvatarPhoto(ctx, playerImg, px, py, size, size, "#236b57");
+    ctx.restore();
+
+    drawUnifiedWishColumn(ctx, {
+      x: 316,
+      w: 710,
+      logoImg,
+      logoSide: "right",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#fef08a", "#6ee7b7", "#fbbf24", "#fda4af", "#7dd3fc", "#fde68a"],
+      hnyStroke: "#0d3026",
+      hnyShadow: "rgba(9, 34, 26, 0.62)",
+      hnySwoosh: "rgba(232, 190, 102, 0.70)",
+      hnyStar: "#f0c973",
+      hnySerif: true,
+      draw2027: draw2027HeritageCrest,
+      yearWidth: 214,
+      wishBarColor: "#e8be66",
+      wishLine1Color: "#ffffff",
+      wishLine2Color: "#d3ede3",
+      dividerColor: "rgba(232, 190, 102, 0.42)",
+      fromColor: "#f5d78c",
+      nameColor: "#ffffff",
+      nameSerif: true,
+      statStyle: {
+        pillBg: "rgba(14, 48, 38, 0.56)",
+        pillBorder: "rgba(232, 190, 102, 0.48)",
+        valColor: "#ffffff",
+        accentValColor: "#fae098",
+        labelColor: "#cde5db",
+      },
+    });
+
+    draw12MonthGrid(ctx, bday, logoImg, {
+      variant: "emerald",
+      cardBg: "#ffffff",
+      cardBorder: "rgba(30, 92, 75, 0.20)",
+      bdayCardBorder: "#cf9930",
+      headerBg: "#1f5c4b",
+      bdayHeaderBg: "#bf8822",
+      monthColor: "#fff2cc",
+      bdayMonthColor: "#ffffff",
+      yearColor: "#bde0d2",
+      dowColor: "#46695d",
+      weekendColor: "#b52d43",
+      weekendBg: "rgba(181, 45, 67, 0.06)",
+      dayColor: "#14382d",
+      dayCellBg: "rgba(31, 92, 75, 0.045)",
+      dividerColor: "rgba(31, 92, 75, 0.14)",
+      bdayFill: "#cf9930",
+      bdayRing: "#1f5c4b",
+      bdayText: "#ffffff",
+      jan1Fill: "#1f5c4b",
+      jan1Text: "#fff2cc",
+      watermarkAlpha: 0.085,
+    });
+
+    drawFooterStrip(ctx, player, bday, {
+      bg: "#1f5c4b",
+      border: "#dfb052",
+      leftColor: "#fff0c4",
+      rightColor: "#d3ebe0",
+      iconColor: "#e8be66",
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 08. CRIMSON TROPHY — Regal Bright Berry-Wine + Right 1:1 Circle Crest + Varsity 2027
+   * ------------------------------------------------------------------------ */
+  else if (layoutId === "crimson-trophy") {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#faf4eb");
+    bg.addColorStop(1, "#f2e8da");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const heroGrad = ctx.createLinearGradient(28, 20, W - 28, 354);
+    heroGrad.addColorStop(0, "#63243f");
+    heroGrad.addColorStop(0.55, "#7d2f51");
+    heroGrad.addColorStop(1, "#5c213a");
+    ctx.fillStyle = heroGrad;
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
+    ctx.fill();
+    ctx.strokeStyle = "#e3b578";
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    drawSubtleDotTexture(ctx, 40, 32, W - 80, 310, "rgba(245,212,162,0.08)", 24);
+
+    // Right 1:1 Classic Rose-Gold Circle Crest (r = 114 -> 228x228)
+    const pCx = 900, pCy = 187, pR = 114;
+    ctx.save();
+    ctx.strokeStyle = "rgba(245, 208, 158, 0.55)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR + 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#e8bc80";
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR + 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR, 0, Math.PI * 2);
+    ctx.clip();
+    drawAvatarPhoto(ctx, playerImg, pCx - pR, pCy - pR, pR * 2, pR * 2, "#7d2f51");
+    ctx.restore();
+
+    drawUnifiedWishColumn(ctx, {
+      x: 54,
+      w: 702,
+      logoImg,
+      logoSide: "left",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#fde68a", "#fda4af", "#7dd3fc", "#fcd34d", "#a7f3d0", "#fed7aa"],
+      hnyStroke: "#360f20",
+      hnyShadow: "rgba(38, 10, 22, 0.62)",
+      hnySwoosh: "rgba(245, 208, 158, 0.65)",
+      hnyStar: "#f5d09e",
+      hnyItalic: true,
+      draw2027: draw2027Varsity,
+      wishBarColor: "#e8bc80",
+      wishLine1Color: "#ffffff",
+      wishLine2Color: "#f7dce6",
+      dividerColor: "rgba(232, 188, 128, 0.44)",
+      fromColor: "#f7d4a3",
+      nameColor: "#ffffff",
+      nameSerif: true,
+      statStyle: {
+        pillBg: "rgba(56, 18, 35, 0.50)",
+        pillBorder: "rgba(245, 208, 158, 0.52)",
+        valColor: "#ffffff",
+        accentValColor: "#ffdfb0",
+        labelColor: "#edd5df",
+      },
+    });
+
+    draw12MonthGrid(ctx, bday, logoImg, {
+      variant: "burgundy",
+      cardBg: "#ffffff",
+      cardBorder: "rgba(99, 39, 65, 0.18)",
+      bdayCardBorder: "#c48b48",
+      headerBg: "transparent",
+      bdayHeaderBg: "rgba(222, 176, 117, 0.22)",
+      monthColor: "#63243f",
+      bdayMonthColor: "#94571c",
+      yearColor: "#a68593",
+      dowColor: "#6e515e",
+      weekendColor: "#b32b4a",
+      weekendBg: "rgba(179, 43, 74, 0.06)",
+      dayColor: "#331a25",
+      dividerColor: "rgba(99, 39, 65, 0.13)",
+      bdayFill: "#a3284d",
+      bdayRing: "#deb075",
+      bdayText: "#ffffff",
+      jan1Fill: "#63243f",
+      jan1Text: "#ffdfb0",
+      accentBar: "#7d2f51",
+      watermarkAlpha: 0.08,
+    });
+
+    drawFooterStrip(ctx, player, bday, {
+      bg: "#63243f",
+      border: "#e3b578",
+      leftColor: "#ffdfb0",
+      rightColor: "#ebd7df",
+      iconColor: "#f5d09e",
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 09. CHAMPAGNE PRINT — Warm Editorial Alabaster + Right 1:1 Gallery Square + Engraved 2027
+   * ------------------------------------------------------------------------ */
+  else if (layoutId === "champagne-ivory") {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#faf6ee");
+    bg.addColorStop(1, "#f0e8d9");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = "#ffffff";
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 18);
+    ctx.fill();
+    ctx.strokeStyle = "#1d3561";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(194, 140, 44, 0.45)";
+    ctx.lineWidth = 1;
+    roundedRectPath(ctx, 34, 26, W - 68, 322, 14);
+    ctx.stroke();
+
+    // Right 1:1 Gallery Mat Square Frame (226 x 226) with offset bronze shadow plate
+    const size = 226, px = 796, py = 74;
+    ctx.fillStyle = "#dfd0b2";
+    roundedRectPath(ctx, px + 8, py + 8, size, size, 10);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    roundedRectPath(ctx, px - 5, py - 5, size + 10, size + 10, 12);
+    ctx.fill();
+    ctx.strokeStyle = "#1d3561";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.save();
+    roundedRectPath(ctx, px, py, size, size, 8);
+    ctx.clip();
+    drawAvatarPhoto(ctx, playerImg, px, py, size, size, "#e5dccb");
+    ctx.restore();
+
+    drawUnifiedWishColumn(ctx, {
+      x: 54,
+      w: 710,
+      logoImg,
+      logoSide: "left",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#1d3561", "#b83b3b", "#c28c2c", "#0f766e", "#7c3aed", "#1d3561"],
+      hnyStroke: "#ffffff",
+      hnyShadow: "rgba(29, 53, 97, 0.16)",
+      hnySwoosh: "rgba(194, 140, 44, 0.65)",
+      hnyStar: "#c28c2c",
+      hnySerif: true,
+      draw2027: draw2027Engraved,
+      wishBarColor: "#c28c2c",
+      wishLine1Color: "#1d3561",
+      wishLine2Color: "#4a5a75",
+      dividerColor: "rgba(29, 53, 97, 0.18)",
+      fromColor: "#a86b1a",
+      nameColor: "#152647",
+      nameSerif: true,
+      statStyle: {
+        pillBg: "#f8f4ec",
+        pillBorder: "rgba(29, 53, 97, 0.20)",
+        valColor: "#1d3561",
+        accentValColor: "#a86b1a",
+        labelColor: "#5b677d",
+        radius: 6,
+      },
+    });
+
+    draw12MonthGrid(ctx, bday, logoImg, {
+      variant: "ivory",
+      cardBg: "#ffffff",
+      cardBorder: "rgba(29, 53, 97, 0.17)",
+      bdayCardBorder: "#bf882a",
+      headerBg: "transparent",
+      bdayHeaderBg: "rgba(229, 181, 79, 0.22)",
+      monthColor: "#1d3561",
+      bdayMonthColor: "#8f5c0e",
+      yearColor: "#7e8ba3",
+      dowColor: "#54627a",
+      weekendColor: "#c23b3b",
+      weekendBg: "rgba(194, 59, 59, 0.06)",
+      dayColor: "#1b2840",
+      dividerColor: "rgba(29, 53, 97, 0.13)",
+      bdayFill: "#c23b3b",
+      bdayRing: "#d9a544",
+      bdayText: "#ffffff",
+      jan1Fill: "#1d3561",
+      jan1Text: "#ffffff",
+      useSerifMonth: true,
+      watermarkAlpha: 0.08,
+    });
+
+    drawFooterStrip(ctx, player, bday, {
+      bg: "#ffffff",
+      border: "rgba(29, 53, 97, 0.22)",
+      leftColor: "#1d3561",
+      rightColor: "#54627a",
+      iconColor: "#c23b3b",
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+   * 10. AURORA PRISM — Vibrant Dusk Gradient + Left 1:1 Prism Circle + Multi-Color 2027
+   * ------------------------------------------------------------------------ */
+  else {
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#f1f5fb");
+    bg.addColorStop(1, "#e5edf8");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const heroGrad = ctx.createLinearGradient(28, 20, W - 28, 354);
+    heroGrad.addColorStop(0, "#1d4270");
+    heroGrad.addColorStop(0.52, "#2f3d7e");
+    heroGrad.addColorStop(1, "#4d2f6e");
+    ctx.fillStyle = heroGrad;
+    roundedRectPath(ctx, 28, 20, W - 56, 334, 22);
+    ctx.fill();
+
+    const borderGrad = ctx.createLinearGradient(28, 20, W - 28, 354);
+    borderGrad.addColorStop(0, "#38bdf8");
+    borderGrad.addColorStop(0.5, "#fb7185");
+    borderGrad.addColorStop(1, "#fde047");
+    ctx.strokeStyle = borderGrad;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // Left 1:1 Multi-Color Prism Circle Photo Frame (r = 114 -> 228x228)
+    const pCx = 172, pCy = 187, pR = 114;
+    ctx.save();
+    const prismRing = ctx.createLinearGradient(pCx - pR, pCy - pR, pCx + pR, pCy + pR);
+    prismRing.addColorStop(0, "#fde047");
+    prismRing.addColorStop(0.35, "#fb7185");
+    prismRing.addColorStop(0.7, "#38bdf8");
+    prismRing.addColorStop(1, "#34d399");
+    ctx.fillStyle = prismRing;
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR + 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(pCx, pCy, pR, 0, Math.PI * 2);
+    ctx.clip();
+    drawAvatarPhoto(ctx, playerImg, pCx - pR, pCy - pR, pR * 2, pR * 2, "#2f3d7e");
+    ctx.restore();
+
+    drawUnifiedWishColumn(ctx, {
+      x: 316,
+      w: 710,
+      logoImg,
+      logoSide: "right",
+      displayName,
+      metaLine,
+      wish,
+      stats,
+      hnyColors: ["#fde047", "#fb7185", "#38bdf8", "#34d399", "#c084fc", "#fdba74"],
+      hnyStroke: "#141f3d",
+      hnyShadow: "rgba(10, 16, 36, 0.58)",
+      hnySwoosh: "rgba(251, 113, 133, 0.72)",
+      hnyStar: "#fde047",
+      hnyItalic: true,
+      draw2027: draw2027Prism,
+      wishBarColor: "#fb7185",
+      wishLine1Color: "#ffffff",
+      wishLine2Color: "#e2eaff",
+      dividerColor: "rgba(255, 255, 255, 0.25)",
+      fromColor: "#fde68a",
+      nameColor: "#ffffff",
+      nameUppercase: true,
+      statStyle: {
+        pillBg: "rgba(17, 29, 58, 0.56)",
+        pillBorder: "rgba(125, 211, 252, 0.42)",
+        valColor: "#ffffff",
+        accentValColor: "#fde047",
+        labelColor: "#d4e3fc",
+        chamfer: 8,
+      },
+    });
+
+    draw12MonthGrid(ctx, bday, logoImg, {
+      variant: "steel",
+      cardBg: "#ffffff",
+      cardBorder: "rgba(35, 68, 107, 0.18)",
+      bdayCardBorder: "#e11d48",
+      headerBg: "#25497d",
+      bdayHeaderBg: "#be123c",
+      monthColor: "#ffffff",
+      bdayMonthColor: "#ffffff",
+      yearColor: "#bae6fd",
+      dowColor: "#466287",
+      weekendColor: "#d6294b",
+      weekendBg: "rgba(214, 41, 75, 0.06)",
+      dayColor: "#142c4f",
+      dayCellBg: "#f2f7fc",
+      dividerColor: "rgba(35, 68, 107, 0.12)",
+      bdayFill: "#e11d48",
+      bdayRing: "#25497d",
+      bdayText: "#ffffff",
+      jan1Fill: "#25497d",
+      jan1Text: "#fde047",
+      watermarkAlpha: 0.085,
+    });
+
+    drawFooterStrip(ctx, player, bday, {
+      bg: "#23446b",
+      border: "#fb7185",
+      leftColor: "#fde68a",
+      rightColor: "#d6e5f7",
+      iconColor: "#fb7185",
+      chamfer: true,
     });
   }
 
@@ -2686,7 +2491,7 @@ export default function Calendar2027GiftPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<FclPlayer | null>(null);
-  const [layoutId, setLayoutId] = useState<CalendarLayoutId>("wish-golden-dawn");
+  const [layoutId, setLayoutId] = useState<CalendarLayoutId>("golden-dawn");
   const [wishLang, setWishLang] = useState<WishLang>("en");
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [rendering, setRendering] = useState(false);
@@ -2752,7 +2557,6 @@ export default function Calendar2027GiftPage() {
   }, [players, search]);
 
   const activeLayout = CALENDAR_LAYOUTS.find((l) => l.id === layoutId) || CALENDAR_LAYOUTS[0];
-  const isWishLayout = activeLayout.badge === "Wish Pro";
 
   const handleDownload = () => {
     if (!previewUrl || !selected) return;
@@ -2773,7 +2577,7 @@ export default function Calendar2027GiftPage() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-amber-300/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-amber-200">
-                FCL New Year 2027 · 10 Designer Editions
+                FCL New Year 2027 · 10 Signature Wish Editions
               </span>
               <h1
                 className="mt-2 text-2xl sm:text-3xl font-black tracking-wide text-white"
@@ -2782,7 +2586,7 @@ export default function Calendar2027GiftPage() {
                 PERSONALIZED 2027 WISH &amp; CALENDAR (4:5 HD)
               </h1>
               <p className="mt-1.5 text-sm text-slate-100/90 max-w-2xl">
-                আপনার নাম সিলেক্ট করে <strong className="text-amber-200">১০টি প্রিমিয়াম লেআউট</strong> (৫টি ক্লাসিক ক্যালেন্ডার + ৫টি হ্যাপি নিউ ইয়ার ২০২৭ উইশ কার্ড) থেকে পছন্দের ডিজাইন বেছে <strong className="text-cyan-200">4:5 Ultra HD PNG</strong> ডাউনলোড করে সবাইকে উইশ করুন!
+                আপনার নাম খুঁজে সিলেক্ট করুন এবং <strong className="text-amber-200">১০টি ভিন্ন ডিজাইনের হ্যাপি নিউ ইয়ার ২০২৭ উইশ ক্যালেন্ডার</strong> (গোল ও স্কয়ার ফটো ফ্রেম + মাঝে FCL ওয়াটারমার্কসহ) থেকে পছন্দেরটা বেছে <strong className="text-cyan-200">4:5 Ultra HD PNG</strong> ডাউনলোড করুন!
               </p>
             </div>
             <Link
@@ -2794,45 +2598,43 @@ export default function Calendar2027GiftPage() {
           </div>
         </div>
 
-        {/* Selected Player Calendar Preview + 10-Layout Interleaved Switcher */}
+        {/* Selected Player Calendar Preview + 10 Signature Layout Selector */}
         {selected && (
           <section className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#172540] p-4 sm:p-6 shadow-xl">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-700/70">
               <div>
                 <h2 className="text-lg font-black text-slate-900 dark:text-white">
-                  {selected.name} — {activeLayout.name} ({activeLayout.badge})
+                  {selected.name} — {activeLayout.name} ({activeLayout.frameShape} Frame)
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-300/80">
-                  4:5 Ultra HD Poster (2160×2700px PNG) · Large Readable Dates · Share as New Year Wish
+                  4:5 Ultra HD Poster (2160×2700px PNG) · Curved Happy New Year · Centered FCL Watermark
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {isWishLayout && (
-                  <div className="inline-flex rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800/80 p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setWishLang("en")}
-                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold transition cursor-pointer ${
-                        wishLang === "en"
-                          ? "bg-amber-400 text-slate-950 shadow-sm"
-                          : "text-slate-600 dark:text-slate-300"
-                      }`}
-                    >
-                      EN Wish
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setWishLang("bn")}
-                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold transition cursor-pointer ${
-                        wishLang === "bn"
-                          ? "bg-amber-400 text-slate-950 shadow-sm"
-                          : "text-slate-600 dark:text-slate-300"
-                      }`}
-                    >
-                      বাংলা শুভেচ্ছা
-                    </button>
-                  </div>
-                )}
+                <div className="inline-flex rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800/80 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setWishLang("en")}
+                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold transition cursor-pointer ${
+                      wishLang === "en"
+                        ? "bg-amber-400 text-slate-950 shadow-sm"
+                        : "text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    EN Wish
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWishLang("bn")}
+                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold transition cursor-pointer ${
+                      wishLang === "bn"
+                        ? "bg-amber-400 text-slate-950 shadow-sm"
+                        : "text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    বাংলা শুভেচ্ছা
+                  </button>
+                </div>
                 <button
                   type="button"
                   disabled={!previewUrl || rendering}
@@ -2851,20 +2653,20 @@ export default function Calendar2027GiftPage() {
               </div>
             </div>
 
-            {/* 10 Interleaved Layout Cards (Classic / Wish Pro alternating!) */}
+            {/* 10 Distinct Signature Layout Cards */}
             <div className="mt-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-300">
-                  Select Poster Frame (10 Styles · Classic &amp; Wish Pro)
+                  Select Poster Design (10 Unique Wish Frames · Square &amp; Circle)
                 </span>
                 <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  Odd: Classic Calendar · Even: Happy New Year 2027 Wish Card
+                  All 10 include S-Wave Happy New Year + Stylized 2027 + FCL Watermark
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {CALENDAR_LAYOUTS.map((lay, idx) => {
                   const active = lay.id === layoutId;
-                  const isWish = lay.badge === "Wish Pro";
+                  const isCircle = lay.frameShape === "Circle";
                   return (
                     <button
                       key={lay.id}
@@ -2879,12 +2681,12 @@ export default function Calendar2027GiftPage() {
                       <div className="flex w-full items-center justify-between gap-1">
                         <span
                           className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${
-                            isWish
-                              ? "bg-amber-400/20 text-amber-700 dark:text-amber-300"
-                              : "bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                            isCircle
+                              ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                              : "bg-amber-400/20 text-amber-700 dark:text-amber-300"
                           }`}
                         >
-                          {String(idx + 1).padStart(2, "0")} · {lay.badge}
+                          {String(idx + 1).padStart(2, "0")} · {lay.frameShape}
                         </span>
                         <span className="flex items-center gap-0.5">
                           {lay.swatches.map((hex, si) => (
@@ -2977,7 +2779,7 @@ export default function Calendar2027GiftPage() {
                           e.currentTarget.src = fallback;
                         }
                       }}
-                      className="h-11 w-11 shrink-0 rounded-full object-cover object-top border border-amber-400/50 bg-slate-800"
+                      className="h-11 w-11 shrink-0 rounded-full object-cover object-center border border-amber-400/50 bg-slate-800"
                     />
                     <div className="min-w-0">
                       <div className="truncate text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
