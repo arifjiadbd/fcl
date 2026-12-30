@@ -3196,6 +3196,174 @@ async function render2027CalendarPng(
   return { blob, url: URL.createObjectURL(blob) };
 }
 
+/* ==================== ULTRA-LIGHTWEIGHT GPU-ONLY NEW YEAR 2027 DECOR ==================== */
+
+function MiniFestiveBalloon({
+  size,
+  gradient,
+  glow,
+  stringH = 14,
+  className = "",
+  animStyle = {},
+}: {
+  size: number;
+  gradient: string;
+  glow: string;
+  stringH?: number;
+  className?: string;
+  animStyle?: React.CSSProperties;
+}) {
+  const h = Math.round(size * 1.24);
+  return (
+    <div className={`flex flex-col items-center ${className}`} style={animStyle}>
+      <div
+        style={{
+          width: size,
+          height: h,
+          borderRadius: "50% 50% 48% 48%",
+          backgroundImage: gradient,
+          boxShadow: glow,
+          position: "relative",
+        }}
+      >
+        <span
+          style={{
+            position: "absolute",
+            top: "18%",
+            left: "22%",
+            width: "24%",
+            height: "28%",
+            borderRadius: "50%",
+            backgroundColor: "rgba(255,255,255,0.48)",
+            transform: "rotate(-20deg)",
+          }}
+        />
+      </div>
+      <span
+        style={{
+          width: 4,
+          height: 3,
+          marginTop: -1,
+          backgroundColor: "rgba(255,255,255,0.55)",
+          borderRadius: "0 0 2px 2px",
+        }}
+      />
+      <span
+        style={{
+          width: 1,
+          height: stringH,
+          backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.5), transparent)",
+        }}
+      />
+    </div>
+  );
+}
+
+const CAL_SPARKLES = [
+  { top: "9%", left: "6%", color: "#fde047", size: 6, delay: "0s", dur: "3.2s" },
+  { top: "16%", right: "8%", color: "#38bdf8", size: 7, delay: "0.7s", dur: "3.6s" },
+  { top: "32%", right: "4%", color: "#fb7185", size: 5, delay: "1.2s", dur: "2.9s" },
+  { top: "48%", left: "3%", color: "#34d399", size: 5, delay: "1.8s", dur: "3.8s" },
+  { top: "64%", right: "5%", color: "#fbbf24", size: 6, delay: "0.4s", dur: "3.4s" },
+  { top: "79%", right: "7%", color: "#38bdf8", size: 5, delay: "2.1s", dur: "3.1s" },
+  { top: "86%", left: "5%", color: "#fb7185", size: 6, delay: "1.5s", dur: "3.5s" },
+];
+
+const CAL_BUNTING = [
+  { ch: "★", bg: "linear-gradient(180deg, #f59e0b, #fde047)", fg: "#09101f" },
+  { ch: "2", bg: "linear-gradient(180deg, #0284c7, #38bdf8)", fg: "#04121f" },
+  { ch: "0", bg: "linear-gradient(180deg, #e11d48, #fb7185)", fg: "#ffffff" },
+  { ch: "2", bg: "linear-gradient(180deg, #059669, #34d399)", fg: "#04121f" },
+  { ch: "7", bg: "linear-gradient(180deg, #d97706, #fef08a)", fg: "#09101f" },
+  { ch: "★", bg: "linear-gradient(180deg, #0284c7, #7dd3fc)", fg: "#04121f" },
+];
+
+function CalendarNewYearAmbient() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-[5] overflow-hidden select-none"
+    >
+      {/* Pure-CSS Micro Twinkling Sparkles (Zero JS RAF overhead!) */}
+      {CAL_SPARKLES.map((sp, i) => (
+        <span
+          key={i}
+          className="fcl-cal-sparkle absolute rounded-full"
+          style={{
+            top: sp.top,
+            left: sp.left,
+            right: sp.right,
+            width: sp.size,
+            height: sp.size,
+            backgroundColor: sp.color,
+            boxShadow: `0 0 10px ${sp.color}`,
+            animationDelay: sp.delay,
+            animationDuration: sp.dur,
+          }}
+        />
+      ))}
+
+      {/* Right-Side Top Small Floating Balloons (Visible subtly on desktop & compact edge on tablet/phone) */}
+      <div className="fixed right-1.5 sm:right-3 lg:right-5 top-[72px] sm:top-[84px] flex items-start gap-1 sm:gap-1.5 opacity-80 sm:opacity-90">
+        <MiniFestiveBalloon
+          size={16}
+          gradient="radial-gradient(circle at 32% 28%, #fef08a, #f59e0b 65%, #92400e)"
+          glow="0 4px 14px rgba(245,158,11,0.42)"
+          stringH={14}
+          className="sm:scale-125"
+          animStyle={{ animation: "fclCalFloat 4.6s ease-in-out infinite" }}
+        />
+        <MiniFestiveBalloon
+          size={14}
+          gradient="radial-gradient(circle at 32% 28%, #bae6fd, #06b6d4 65%, #155e75)"
+          glow="0 4px 14px rgba(6,182,212,0.42)"
+          stringH={12}
+          className="mt-2.5 sm:scale-125"
+          animStyle={{ animation: "fclCalFloat 5.3s ease-in-out 0.6s infinite" }}
+        />
+      </div>
+
+      {/* Right-Side Lower Small Floating Balloons (Cleanly balanced, never overlaps content) */}
+      <div className="hidden sm:flex fixed right-3 lg:right-5 bottom-[110px] items-start gap-1.5 opacity-85">
+        <MiniFestiveBalloon
+          size={16}
+          gradient="radial-gradient(circle at 32% 28%, #fda4af, #e11d48 65%, #881337)"
+          glow="0 4px 14px rgba(225,29,72,0.40)"
+          stringH={14}
+          animStyle={{ animation: "fclCalFloat 5.1s ease-in-out 0.4s infinite" }}
+        />
+        <MiniFestiveBalloon
+          size={18}
+          gradient="radial-gradient(circle at 32% 28%, #a7f3d0, #10b981 65%, #065f46)"
+          glow="0 4px 14px rgba(16,185,129,0.40)"
+          stringH={16}
+          className="mt-2"
+          animStyle={{ animation: "fclCalFloat 4.8s ease-in-out 1.1s infinite" }}
+        />
+      </div>
+
+      {/* Subtle Left-Top Accent Balloon on Wide Desktop Screens */}
+      <div className="hidden xl:flex fixed left-5 top-[92px] items-start gap-1.5 opacity-80">
+        <MiniFestiveBalloon
+          size={17}
+          gradient="radial-gradient(circle at 32% 28%, #bae6fd, #0284c7 65%, #0c4a6e)"
+          glow="0 4px 14px rgba(2,132,199,0.40)"
+          stringH={15}
+          animStyle={{ animation: "fclCalFloat 5.4s ease-in-out 0.2s infinite" }}
+        />
+        <MiniFestiveBalloon
+          size={14}
+          gradient="radial-gradient(circle at 32% 28%, #fef08a, #eab308 65%, #854d0e)"
+          glow="0 4px 14px rgba(234,179,8,0.40)"
+          stringH={12}
+          className="mt-3"
+          animStyle={{ animation: "fclCalFloat 4.7s ease-in-out 0.9s infinite" }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export default function Calendar2027GiftPage() {
   const [players, setPlayers] = useState<FclPlayer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -3209,6 +3377,7 @@ export default function Calendar2027GiftPage() {
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [rendering, setRendering] = useState(false);
   const prevUrlRef = useRef<string>("");
+  const studioRef = useRef<HTMLElement | null>(null);
 
   const activeWish = useMemo<ResolvedWish>(() => {
     const presets = WISH_PRESETS[wishLang];
@@ -3292,6 +3461,11 @@ export default function Calendar2027GiftPage() {
   }, [players, search]);
 
   const activeLayout = CALENDAR_LAYOUTS.find((l) => l.id === layoutId) || CALENDAR_LAYOUTS[0];
+  const featuredLayout = CALENDAR_LAYOUTS.find((l) => l.featured);
+  const regularLayouts = useMemo(
+    () => CALENDAR_LAYOUTS.filter((l) => !l.featured),
+    []
+  );
 
   const handleDownload = () => {
     if (!previewUrl || !selected) return;
@@ -3304,370 +3478,636 @@ export default function Calendar2027GiftPage() {
     a.remove();
   };
 
+  const handleRandomCombo = () => {
+    const pool = CALENDAR_LAYOUTS.filter((l) => l.id !== layoutId);
+    const nextLay = pool[Math.floor(Math.random() * pool.length)] || CALENDAR_LAYOUTS[0];
+    setLayoutId(nextLay.id);
+    setWishPresetIdx(Math.floor(Math.random() * WISH_PRESETS[wishLang].length));
+  };
+
   return (
-    <main className="min-h-screen pt-20 pb-24 px-3 sm:px-6">
-      <div className="mx-auto max-w-5xl">
-        {/* Hero Banner */}
-        <div className="relative overflow-hidden rounded-2xl border border-amber-400/35 bg-gradient-to-br from-[#1d3459] via-[#264270] to-[#342654] p-5 sm:p-7 text-white shadow-[0_20px_50px_rgba(0,0,0,0.35)]">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/45 bg-amber-300/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-amber-200">
-                FCL New Year 2027 · 11 Signature Editions · Including FCL Edition
-              </span>
-              <h1
-                className="mt-2 text-2xl sm:text-3xl font-black tracking-wide text-white"
-                style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
-              >
-                PERSONALIZED 2027 WISH &amp; CALENDAR (4:5 HD)
-              </h1>
-              <p className="mt-1.5 text-sm text-slate-100/90 max-w-2xl">
-                আপনার নাম খুঁজে সিলেক্ট করুন এবং <strong className="text-amber-200">১১টি ভিন্ন ডিজাইনের হ্যাপি নিউ ইয়ার ২০২৭ উইশ ক্যালেন্ডার (অফিশিয়াল FCL এডিশনসহ)</strong> (গোল ও স্কয়ার ফটো ফ্রেম + মাঝে FCL ওয়াটারমার্কসহ) থেকে পছন্দেরটা বেছে <strong className="text-cyan-200">4:5 Ultra HD PNG</strong> ডাউনলোড করুন!
-              </p>
-            </div>
-            <Link
-              href="/"
-              className="rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-extrabold uppercase tracking-wider text-white hover:bg-white/20 transition"
+    <main className="fcl-cal-page relative min-h-screen overflow-x-hidden pt-[68px] sm:pt-[76px] pb-24 px-2.5 sm:px-5">
+      {/* Scoped FCL Home-Matched Arena Backdrop + Optimized GPU-Only New Year Animations */}
+      <style>{`
+        .fcl-cal-stadium-bg {
+          background-image:
+            linear-gradient(180deg, rgba(7, 12, 23, 0.72) 0%, rgba(7, 12, 23, 0.56) 34%, #070c17 100%),
+            url('/fcl-header-stadium.webp');
+          background-size: cover;
+          background-position: center top;
+          background-repeat: no-repeat;
+        }
+        html.light .fcl-cal-stadium-bg {
+          background-image:
+            linear-gradient(180deg, rgba(238, 242, 247, 0.88) 0%, rgba(238, 242, 247, 0.82) 38%, #eef2f7 100%),
+            url('/fcl-header-stadium.webp');
+        }
+        .fcl-cal-grid-bg {
+          background-image:
+            linear-gradient(rgba(59, 130, 246, 0.08) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(59, 130, 246, 0.08) 1px, transparent 1px);
+          background-size: 38px 38px;
+        }
+        html.light .fcl-cal-grid-bg {
+          background-image:
+            linear-gradient(rgba(29, 91, 214, 0.065) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(29, 91, 214, 0.065) 1px, transparent 1px);
+        }
+        @keyframes fclCalFloat {
+          0%, 100% { transform: translate3d(0, 0, 0) rotate(-2.5deg); }
+          50% { transform: translate3d(0, -9px, 0) rotate(2.5deg); }
+        }
+        @keyframes fclCalSway {
+          0%, 100% { transform: rotate(-3.5deg); }
+          50% { transform: rotate(3.5deg); }
+        }
+        @keyframes fclCalTwinkle {
+          0%, 100% { opacity: 0.25; transform: scale(0.8); }
+          50% { opacity: 0.92; transform: scale(1.25); }
+        }
+        .fcl-cal-sparkle {
+          animation-name: fclCalTwinkle;
+          animation-timing-function: ease-in-out;
+          animation-iteration-count: infinite;
+          will-change: transform, opacity;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .fcl-cal-sparkle, .fcl-cal-bunting-flag {
+            animation: none !important;
+          }
+        }
+      `}</style>
+
+      {/* Authentic FCL Home Arena Stadium Backdrop + Tactical Grid (Matches HomeClient 100%) */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0">
+        <div className="fcl-cal-stadium-bg absolute inset-x-0 top-0 h-[560px]" />
+        <div className="fcl-cal-grid-bg absolute inset-0" />
+        {/* Soft Festive Color Wash Beams (Gold, Cyan, Rose — GPU-static, zero lag) */}
+        <div
+          className="absolute inset-0 opacity-75 dark:opacity-100"
+          style={{
+            backgroundImage:
+              "radial-gradient(ellipse 38% 32% at 12% 10%, rgba(251,191,36,0.14), transparent 70%), radial-gradient(ellipse 40% 34% at 88% 12%, rgba(56,189,248,0.15), transparent 70%), radial-gradient(ellipse 34% 28% at 50% 4%, rgba(244,63,94,0.10), transparent 72%)",
+          }}
+        />
+      </div>
+
+      {/* Optimized Lightweight New Year 2027 Balloons & Twinkle Layer */}
+      <CalendarNewYearAmbient />
+
+      <div className="relative z-10 mx-auto max-w-[1220px]">
+        {/* ==================== FCL ARENA CHAMFERED NEW YEAR 2027 HERO BANNER ==================== */}
+        <div
+          className="fcl-cut-panel-shell shadow-[0_18px_46px_rgba(0,0,0,0.28)] dark:shadow-[0_22px_54px_rgba(0,0,0,0.62)]"
+          style={{
+            backgroundImage:
+              "linear-gradient(135deg, #fbbf24 0%, #f43f5e 34%, #38bdf8 68%, #10b981 100%)",
+          }}
+        >
+          <div className="fcl-cut-panel-inner relative overflow-hidden bg-white/95 dark:bg-[#0b1326]/95 px-4 sm:px-6 pt-3 pb-4 sm:py-5 backdrop-blur-md">
+            {/* Festive 2027 Mini Bunting Garland tucked neatly at top center */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none flex items-start justify-center gap-1 -mt-3 mb-2"
             >
-              ← Home
-            </Link>
+              {CAL_BUNTING.map((fl, fi) => (
+                <span
+                  key={fi}
+                  className="fcl-cal-bunting-flag inline-flex items-center justify-center w-[20px] h-[22px] sm:w-[23px] sm:h-[25px] text-[9.5px] sm:text-[11px] font-black shadow"
+                  style={{
+                    backgroundImage: fl.bg,
+                    color: fl.fg,
+                    clipPath: "polygon(0 0, 100% 0, 50% 100%)",
+                    paddingBottom: 5,
+                    fontFamily: "var(--font-arena), sans-serif",
+                    transformOrigin: "top center",
+                    animation: `fclCalSway ${3.2 + fi * 0.35}s ease-in-out infinite`,
+                  }}
+                >
+                  {fl.ch}
+                </span>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-2">
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.14em] bg-amber-400/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 border border-amber-500/40"
+                    style={{ clipPath: "var(--arena-cut-sm)", fontFamily: "var(--font-arena), sans-serif" }}
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    FCL ARENA · NEW YEAR 2027 GIFT STUDIO
+                  </span>
+                </div>
+                <h1
+                  className="mt-1.5 text-xl sm:text-3xl font-black uppercase tracking-[0.03em] text-[#0c1322] dark:text-white leading-tight"
+                  style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
+                >
+                  HAPPY NEW YEAR{" "}
+                  <span
+                    className="bg-clip-text text-transparent"
+                    style={{
+                      backgroundImage: "linear-gradient(90deg, #f59e0b 0%, #f43f5e 48%, #06b6d4 100%)",
+                    }}
+                  >
+                    2027 CALENDAR
+                  </span>{" "}
+                  <span className="text-xs sm:text-base font-bold text-slate-500 dark:text-cyan-300">
+                    (4:5 HD)
+                  </span>
+                </h1>
+                <p className="mt-1 text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 max-w-2xl">
+                  নিচে আপনার নাম সিলেক্ট করে <strong className="text-amber-700 dark:text-amber-300">১১টি সিগনেচার থিম</strong> ও{" "}
+                  <strong className="text-cyan-700 dark:text-cyan-300">৫+ কাস্টম উইশ</strong> লাইভ দেখে এক ক্লিকে{" "}
+                  <strong className="text-rose-600 dark:text-rose-300">Ultra HD PNG</strong> ডাউনলোড করুন!
+                </p>
+              </div>
+
+              <Link
+                href="/"
+                className="fcl-cut-btn-shell shrink-0"
+                style={{
+                  backgroundImage: "linear-gradient(135deg, #3b82f6, #f59e0b)",
+                }}
+              >
+                <span
+                  className="fcl-cut-btn-inner gap-1.5 bg-white dark:bg-[#0e1930] px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-[#16274a]"
+                  style={{ fontFamily: "var(--font-arena), sans-serif" }}
+                >
+                  ← Home Arena
+                </span>
+              </Link>
+            </div>
           </div>
         </div>
 
-        {/* Selected Player Calendar Preview + 10 Signature Layout Selector */}
+        {/* ==================== LIVE SPLIT STUDIO (PREVIEW + SIDE-BY-SIDE WISH & 3-COL THEMES) ==================== */}
         {selected && (
-          <section className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#172540] p-4 sm:p-6 shadow-xl">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-700/70">
-              <div>
-                <h2 className="text-lg font-black text-slate-900 dark:text-white">
-                  {selected.name} — {activeLayout.name} ({activeLayout.frameShape} Frame)
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-300/80">
-                  4:5 Ultra HD Poster (2160×2700px PNG) · Curved Happy New Year · Centered FCL Watermark
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800/80 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setWishLang("en")}
-                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold transition cursor-pointer ${
-                      wishLang === "en"
-                        ? "bg-amber-400 text-slate-950 shadow-sm"
-                        : "text-slate-600 dark:text-slate-300"
-                    }`}
-                  >
-                    EN Wish
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWishLang("bn")}
-                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-extrabold transition cursor-pointer ${
-                      wishLang === "bn"
-                        ? "bg-amber-400 text-slate-950 shadow-sm"
-                        : "text-slate-600 dark:text-slate-300"
-                    }`}
-                  >
-                    বাংলা শুভেচ্ছা
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  disabled={!previewUrl || rendering}
-                  onClick={handleDownload}
-                  className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2 text-xs sm:text-sm font-black text-slate-950 shadow-[0_8px_20px_rgba(245,158,11,0.32)] hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
-                >
-                  ↓ Download 4:5 HD PNG
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelected(null)}
-                  className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
-                >
-                  Change Player
-                </button>
-              </div>
-            </div>
-
-            {/* ✨ 5-Wish Switcher (EN / বাংলা) + Custom Wish Option */}
-            <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-[#0e192e]/80 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span className="text-[11px] font-extrabold uppercase tracking-[0.11em] text-slate-600 dark:text-amber-300">
-                  {wishLang === "bn"
-                    ? "শুভেচ্ছা বার্তা বেছে নিন (৫টি স্টাইল + কাস্টম)"
-                    : "Choose New Year Wish Message (5 Styles + Custom)"}
-                </span>
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  {wishLang === "bn" ? "ক্লিক করে সাথে সাথে উইশ বদলান" : "Tap any preset or write your own"}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {WISH_PRESETS[wishLang].map((preset, pi) => {
-                  const active = wishPresetIdx === pi;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setWishPresetIdx(pi)}
-                      className={`rounded-lg border px-2.5 py-1.5 text-[11.5px] font-extrabold transition cursor-pointer ${
-                        active
-                          ? "border-amber-400 bg-amber-400/20 text-amber-800 dark:text-amber-200 shadow-sm"
-                          : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 hover:border-cyan-400/60"
-                      }`}
+          <section
+            ref={studioRef}
+            className="mt-4 sm:mt-5 fcl-cut-panel-shell shadow-[0_20px_50px_rgba(0,0,0,0.22)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.65)]"
+            style={{
+              backgroundImage:
+                "linear-gradient(135deg, rgba(56,189,248,0.65) 0%, rgba(251,191,36,0.60) 50%, rgba(244,63,94,0.55) 100%)",
+            }}
+          >
+            <div className="fcl-cut-panel-inner bg-white/95 dark:bg-[#0b1428]/96 p-3 sm:p-5 backdrop-blur-md">
+              {/* Studio Top Action Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-200 dark:border-slate-700/70">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <img
+                    src={resolvePlayerPhoto(selected.photoUrl || selected.photo)}
+                    alt={selected.name}
+                    onError={(e) => {
+                      const fallback = resolvePlayerPhoto(undefined);
+                      if (!e.currentTarget.src.includes("Placeholder")) {
+                        e.currentTarget.src = fallback;
+                      }
+                    }}
+                    className="h-9 w-9 sm:h-10 sm:w-10 rounded-full object-cover border-2 border-amber-400 shrink-0 bg-slate-800"
+                  />
+                  <div className="min-w-0">
+                    <h2
+                      className="truncate text-sm sm:text-lg font-black uppercase tracking-wide text-slate-900 dark:text-white leading-tight"
+                      style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
                     >
-                      {preset.label}
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  onClick={() => setWishPresetIdx(-1)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-[11.5px] font-extrabold transition cursor-pointer ${
-                    wishPresetIdx === -1
-                      ? "border-cyan-400 bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 shadow-sm"
-                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 hover:border-cyan-400/60"
-                  }`}
-                >
-                  {wishLang === "bn" ? "✎ নিজের কথা লিখুন" : "✎ Custom Wish"}
-                </button>
-              </div>
-
-              {wishPresetIdx === -1 ? (
-                <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    maxLength={54}
-                    value={customWishLine1}
-                    onChange={(e) => setCustomWishLine1(e.target.value)}
-                    placeholder={
-                      wishLang === "bn"
-                        ? "লাইন ১ (যেমন: নতুন বছর ২০২৭ বয়ে আনুক আনন্দ ও সাফল্য)"
-                        : "Line 1 (e.g. Wishing you joy, health & big wins)"
-                    }
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-cyan-400"
-                  />
-                  <input
-                    type="text"
-                    maxLength={54}
-                    value={customWishLine2}
-                    onChange={(e) => setCustomWishLine2(e.target.value)}
-                    placeholder={
-                      wishLang === "bn"
-                        ? "লাইন ২ (যেমন: ভালোবাসায় ভরে উঠুক প্রতিটি দিন!)"
-                        : "Line 2 (e.g. throughout the brand new year 2027!)"
-                    }
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-cyan-400"
-                  />
+                      {selected.name}{" "}
+                      <span className="text-amber-600 dark:text-amber-300">· {activeLayout.name}</span>
+                    </h2>
+                    <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                      2160×2700px 4:5 Ultra HD PNG · Live Instant Preview
+                    </p>
+                  </div>
                 </div>
-              ) : (
-                <p className="mt-2 text-[11.5px] font-semibold text-slate-600 dark:text-slate-300/90 leading-snug">
-                  “{activeWish.line1} {activeWish.line2}”
-                </p>
-              )}
-            </div>
 
-            {/* 11 Distinct Signature Layout Cards */}
-            <div className="mt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-300">
-                  Select Poster Design (11 Unique Editions · Including Official FCL Edition)
-                </span>
-                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  All 11 include Corner White FCL Crest + FCL Flag + S-Wave Happy New Year + Both Links
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={!previewUrl || rendering}
+                    onClick={handleDownload}
+                    className="fcl-cut-btn-shell cursor-pointer disabled:opacity-50"
+                    style={{
+                      backgroundImage: "linear-gradient(135deg, #fde047, #f59e0b)",
+                    }}
+                  >
+                    <span
+                      className="fcl-cut-btn-inner gap-1.5 bg-gradient-to-r from-amber-400 to-yellow-500 px-3.5 sm:px-4 py-2 text-xs sm:text-[13px] font-black uppercase tracking-wide text-slate-950 hover:brightness-105"
+                      style={{ fontFamily: "var(--font-arena), sans-serif" }}
+                    >
+                      ↓ Download HD PNG
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelected(null)}
+                    className="fcl-cut-btn-shell cursor-pointer"
+                    style={{
+                      backgroundImage: "linear-gradient(135deg, rgba(244,63,94,0.75), rgba(225,29,72,0.5))",
+                    }}
+                  >
+                    <span className="fcl-cut-btn-inner bg-rose-50 dark:bg-[#1c0c16] px-3 py-2 text-[11px] font-extrabold text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/70">
+                      Change Player
+                    </span>
+                  </button>
+                </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                {CALENDAR_LAYOUTS.map((lay, idx) => {
-                  const active = lay.id === layoutId;
-                  const isCircle = lay.frameShape === "Circle";
 
-                  // Flagship Centered Focal-Point Banner Card for #11 FCL Edition
-                  if (lay.featured) {
-                    return (
-                      <button
-                        key={lay.id}
-                        type="button"
-                        onClick={() => setLayoutId(lay.id)}
-                        className={`group relative overflow-hidden col-span-2 sm:col-span-5 flex flex-col items-center justify-center rounded-2xl border px-4 py-4 sm:py-5 text-center transition cursor-pointer ${
-                          active
-                            ? "border-cyan-400 bg-gradient-to-r from-[#071f52] via-[#0c3c8c] to-[#08245e] text-white ring-2 ring-cyan-400/75 shadow-[0_14px_34px_rgba(0,114,255,0.38)]"
-                            : "border-blue-500/55 dark:border-cyan-400/50 bg-gradient-to-r from-[#0a2356]/95 via-[#0f3b85]/95 to-[#0b2761]/95 text-white hover:border-amber-300/80 hover:shadow-[0_10px_28px_rgba(0,114,255,0.28)]"
+              {/* SPLIT LIVE STUDIO WORKSPACE:
+                  - PC (lg+): Left = Sticky Live 4:5 Preview | Right = Wish Customizer + 3-Col Themes
+                  - Mobile (< lg): Top = Live Preview (cleanly framed) | Immediately below = Wish Customizer -> 3-Col Themes
+                  Result: Zero scrolling needed to watch Wish or Theme changes happen LIVE! */}
+              <div className="mt-4 grid grid-cols-1 lg:grid-cols-[minmax(0,480px)_1fr] gap-4 lg:gap-5 items-start">
+                {/* LEFT COLUMN (PC Sticky) / TOP (Mobile): LIVE 4:5 POSTER PREVIEW */}
+                <div className="lg:sticky lg:top-[78px] flex flex-col items-center">
+                  <div className="relative w-full max-w-[460px] rounded-xl border border-slate-200 dark:border-cyan-500/30 bg-slate-100 dark:bg-[#070e1f] p-1.5 sm:p-2 shadow-[0_14px_38px_rgba(0,0,0,0.35)]">
+                    {/* Keep previous preview visible while re-rendering so there is ZERO flicker or scroll jump! */}
+                    {previewUrl ? (
+                      <img
+                        src={previewUrl}
+                        alt={`${selected.name} 2027 Calendar - ${activeLayout.name}`}
+                        className={`w-full max-h-[50vh] lg:max-h-[72vh] object-contain mx-auto rounded-lg transition-opacity duration-150 ${
+                          rendering ? "opacity-75" : "opacity-100"
                         }`}
-                      >
-                        {/* Top Jersey Accent Strip */}
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center aspect-[4/5] max-h-[48vh] lg:max-h-[64vh] text-xs font-bold text-cyan-600 dark:text-cyan-300">
+                        <div className="h-8 w-8 rounded-full border-4 border-amber-400 border-t-transparent animate-spin mb-2.5" />
+                        Rendering {activeLayout.name}...
+                      </div>
+                    )}
+
+                    {/* Sleek Non-Jumping Live Updating Badge */}
+                    {rendering && previewUrl && (
+                      <div className="pointer-events-none absolute top-3 right-3 inline-flex items-center gap-1.5 rounded-full border border-cyan-400/50 bg-[#071022]/90 px-2.5 py-1 text-[10.5px] font-extrabold text-cyan-200 shadow-lg backdrop-blur">
+                        <span className="h-2.5 w-2.5 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
+                        Updating...
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Quick Full-Width Download Button Right Under Preview on PC */}
+                  <button
+                    type="button"
+                    disabled={!previewUrl || rendering}
+                    onClick={handleDownload}
+                    className="mt-2.5 hidden lg:inline-flex w-full max-w-[460px] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-4 py-2.5 text-sm font-black uppercase tracking-wider text-slate-950 shadow-[0_10px_24px_rgba(245,158,11,0.34)] hover:brightness-105 disabled:opacity-50 transition cursor-pointer"
+                    style={{ fontFamily: "var(--font-arena), sans-serif" }}
+                  >
+                    <span>↓ Download 4:5 Ultra HD PNG</span>
+                    <span className="text-xs font-extrabold opacity-80">({activeLayout.name})</span>
+                  </button>
+                </div>
+
+                {/* RIGHT COLUMN (PC) / DIRECTLY BELOW PREVIEW (Mobile): WISH + 3-COL THEMES */}
+                <div className="min-w-0 space-y-3.5">
+                  {/* 1. LIVE WISH CUSTOMIZER — Right beside Preview on PC & right below Preview on Mobile! */}
+                  <div
+                    className="fcl-cut-panel-shell"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(135deg, rgba(251,191,36,0.55), rgba(56,189,248,0.45))",
+                    }}
+                  >
+                    <div className="fcl-cut-panel-inner bg-slate-50 dark:bg-[#0e1931] p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                         <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-                          style={{
-                            backgroundImage:
-                              "linear-gradient(90deg, #00e1ff 0%, #38bdf8 35%, #facc15 55%, #f43f5e 78%, #00e1ff 100%)",
-                          }}
-                        />
+                          className="text-[11px] font-black uppercase tracking-[0.11em] text-amber-700 dark:text-amber-300"
+                          style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
+                        >
+                          ✦ {wishLang === "bn" ? "উইশ কাস্টমাইজ করুন (লাইভ)" : "CUSTOMIZE WISH (LIVE)"}
+                        </span>
 
-                        {/* Centered Top Pill + Swatches */}
-                        <div className="relative z-10 flex items-center justify-center gap-2.5 flex-wrap">
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 px-3 py-0.5 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.14em] text-slate-950 shadow">
-                            ★ {String(idx + 1).padStart(2, "0")} · OFFICIAL FCL SIGNATURE EDITION ★
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 border border-white/15">
-                            {lay.swatches.map((hex, si) => (
-                              <span
-                                key={si}
-                                className="h-2.5 w-2.5 rounded-full border border-white/40"
-                                style={{ backgroundColor: hex }}
-                              />
-                            ))}
-                          </span>
-                        </div>
-
-                        {/* Centered Focal Emblem + BIG Title */}
-                        <div className="relative z-10 mt-2.5 flex items-center justify-center gap-3">
-                          <span className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-white/95 p-1 ring-2 ring-cyan-300 shadow-[0_0_18px_rgba(0,225,255,0.65)]">
-                            <img src="/fcl-logo.png" alt="FCL Logo" className="h-full w-full object-contain" />
-                          </span>
-                          <span
-                            className="text-xl sm:text-2xl font-black uppercase tracking-[0.06em] text-white drop-shadow"
-                            style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
+                        {/* Language Switcher right inside Wish Box */}
+                        <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#081022] p-0.5">
+                          <button
+                            type="button"
+                            onClick={() => setWishLang("en")}
+                            className={`rounded-md px-2.5 py-1 text-[10.5px] font-black transition cursor-pointer ${
+                              wishLang === "en"
+                                ? "bg-amber-400 text-slate-950 shadow-sm"
+                                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                            }`}
                           >
-                            FCL <span className="text-amber-300">EDITION</span>
-                          </span>
+                            EN Wish
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setWishLang("bn")}
+                            className={`rounded-md px-2.5 py-1 text-[10.5px] font-black transition cursor-pointer ${
+                              wishLang === "bn"
+                                ? "bg-amber-400 text-slate-950 shadow-sm"
+                                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                            }`}
+                          >
+                            বাংলা
+                          </button>
                         </div>
+                      </div>
 
-                        {/* Centered Crisp Subtitle */}
-                        <div className="relative z-10 mt-1.5 text-[11.5px] sm:text-[13px] font-bold text-cyan-100/95 tracking-wide">
-                          {lay.tag}
-                        </div>
-                      </button>
-                    );
-                  }
-
-                  return (
-                    <button
-                      key={lay.id}
-                      type="button"
-                      onClick={() => setLayoutId(lay.id)}
-                      className={`group flex flex-col items-start rounded-xl border p-2.5 text-left transition cursor-pointer ${
-                        active
-                          ? "border-amber-400 bg-amber-400/15 ring-1 ring-amber-400/50 shadow-md"
-                          : "border-slate-200 dark:border-slate-600/70 bg-slate-50 dark:bg-slate-800/50 hover:border-cyan-400/60"
-                      }`}
-                    >
-                      <div className="flex w-full items-center justify-between gap-1">
-                        <span
-                          className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${
-                            isCircle
-                              ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
-                              : "bg-amber-400/20 text-amber-700 dark:text-amber-300"
+                      {/* 3-Column Compact Wish Preset Grid (5 Presets + Custom = 6 clean pills in 2 compact rows!) */}
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {WISH_PRESETS[wishLang].map((preset, pi) => {
+                          const active = wishPresetIdx === pi;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => setWishPresetIdx(pi)}
+                              className={`truncate rounded-lg border px-2 py-1.5 text-[11px] font-extrabold transition cursor-pointer text-center ${
+                                active
+                                  ? "border-amber-400 bg-amber-400/20 text-amber-800 dark:text-amber-200 shadow-sm"
+                                  : "border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#132240] text-slate-700 dark:text-slate-200 hover:border-cyan-400/60"
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => setWishPresetIdx(-1)}
+                          className={`truncate rounded-lg border px-2 py-1.5 text-[11px] font-extrabold transition cursor-pointer text-center ${
+                            wishPresetIdx === -1
+                              ? "border-cyan-400 bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 shadow-sm"
+                              : "border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#132240] text-slate-700 dark:text-slate-200 hover:border-cyan-400/60"
                           }`}
                         >
-                          {String(idx + 1).padStart(2, "0")} · {lay.frameShape}
-                        </span>
-                        <span className="flex items-center gap-0.5">
-                          {lay.swatches.map((hex, si) => (
-                            <span
-                              key={si}
-                              className="h-2.5 w-2.5 rounded-full border border-black/20 dark:border-white/25"
-                              style={{ backgroundColor: hex }}
-                            />
-                          ))}
-                        </span>
+                          {wishLang === "bn" ? "✎ কাস্টম" : "✎ Custom"}
+                        </button>
                       </div>
-                      <div className="mt-1.5 text-xs font-black text-slate-900 dark:text-white leading-tight">
-                        {lay.name}
-                      </div>
-                      <div className="mt-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-300/80 leading-snug">
-                        {lay.tag}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
 
-            <div className="mt-5 flex justify-center">
-              {rendering ? (
-                <div className="flex flex-col items-center justify-center py-20 text-sm font-bold text-cyan-600 dark:text-cyan-300">
-                  <div className="h-9 w-9 rounded-full border-4 border-amber-400 border-t-transparent animate-spin mb-3" />
-                  Rendering {activeLayout.name} Edition...
+                      {wishPresetIdx === -1 ? (
+                        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                          <input
+                            type="text"
+                            maxLength={54}
+                            value={customWishLine1}
+                            onChange={(e) => setCustomWishLine1(e.target.value)}
+                            placeholder={
+                              wishLang === "bn"
+                                ? "লাইন ১ (যেমন: নতুন বছর ২০২৭ বয়ে আনুক আনন্দ)"
+                                : "Line 1 (e.g. Wishing you joy, health & wins)"
+                            }
+                            className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#081022] px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-cyan-400"
+                          />
+                          <input
+                            type="text"
+                            maxLength={54}
+                            value={customWishLine2}
+                            onChange={(e) => setCustomWishLine2(e.target.value)}
+                            placeholder={
+                              wishLang === "bn"
+                                ? "লাইন ২ (যেমন: ভালোবাসায় কাটুক প্রতিটি দিন!)"
+                                : "Line 2 (e.g. throughout the brand new year!)"
+                            }
+                            className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-[#081022] px-2.5 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-cyan-400"
+                          />
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300/90 leading-snug">
+                          “{activeWish.line1} {activeWish.line2}”
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 2. COMPACT 3-PER-ROW THEME PICKER (Zero Excessive Scrolling on Mobile & PC!) */}
+                  <div
+                    className="fcl-cut-panel-shell"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(135deg, rgba(59,130,246,0.45), rgba(244,63,94,0.35), rgba(251,191,36,0.45))",
+                    }}
+                  >
+                    <div className="fcl-cut-panel-inner bg-slate-50 dark:bg-[#0e1931] p-3">
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span
+                          className="text-[11px] font-black uppercase tracking-[0.11em] text-slate-700 dark:text-cyan-300"
+                          style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
+                        >
+                          ✦ SELECT THEME (11 EDITIONS · 3 PER ROW)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleRandomCombo}
+                          className="inline-flex items-center gap-1 rounded-md border border-cyan-500/40 bg-cyan-500/10 px-2 py-0.5 text-[10.5px] font-extrabold text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20 transition cursor-pointer"
+                        >
+                          🎲 Surprise
+                        </button>
+                      </div>
+
+                      {/* 3-Column Strict Compact Grid */}
+                      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                        {/* Flagship #11 FCL Edition Centered Spotlight Banner (Top of Grid, Compact Height!) */}
+                        {featuredLayout && (() => {
+                          const active = featuredLayout.id === layoutId;
+                          return (
+                            <button
+                              key={featuredLayout.id}
+                              type="button"
+                              onClick={() => setLayoutId(featuredLayout.id)}
+                              className={`group relative overflow-hidden col-span-3 flex flex-col items-center justify-center rounded-xl border px-3 py-2.5 text-center transition cursor-pointer ${
+                                active
+                                  ? "border-cyan-400 bg-gradient-to-r from-[#071f52] via-[#0c3c8c] to-[#08245e] text-white ring-2 ring-cyan-400/75 shadow-[0_10px_26px_rgba(0,114,255,0.38)]"
+                                  : "border-blue-500/55 dark:border-cyan-400/45 bg-gradient-to-r from-[#0a2356]/95 via-[#0f3b85]/95 to-[#0b2761]/95 text-white hover:border-amber-300/80"
+                              }`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px]"
+                                style={{
+                                  backgroundImage:
+                                    "linear-gradient(90deg, #00e1ff 0%, #38bdf8 35%, #facc15 55%, #f43f5e 78%, #00e1ff 100%)",
+                                }}
+                              />
+                              <div className="relative z-10 flex items-center justify-center gap-2 flex-wrap">
+                                <span className="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full bg-white/95 p-0.5 ring-2 ring-cyan-300 shadow-[0_0_12px_rgba(0,225,255,0.6)]">
+                                  <img src="/fcl-logo.png" alt="FCL Logo" className="h-full w-full object-contain" />
+                                </span>
+                                <span
+                                  className="text-sm sm:text-base font-black uppercase tracking-[0.06em] text-white"
+                                  style={{ fontFamily: "var(--font-arena), sans-serif" }}
+                                >
+                                  11 · FCL <span className="text-amber-300">EDITION</span>
+                                </span>
+                                <span className="rounded-full bg-gradient-to-r from-cyan-400 to-amber-300 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-950">
+                                  ★ OFFICIAL
+                                </span>
+                              </div>
+                              <div className="relative z-10 mt-0.5 text-[10px] sm:text-[11px] font-bold text-cyan-100/90 truncate max-w-full">
+                                Official FCL Jersey Blue · Neon Crest · Stadium 2027
+                              </div>
+                            </button>
+                          );
+                        })()}
+
+                        {/* 10 Regular Editions in Crisp 3-Per-Row Compact Cards */}
+                        {regularLayouts.map((lay, idx) => {
+                          const active = lay.id === layoutId;
+                          const isCircle = lay.frameShape === "Circle";
+                          return (
+                            <button
+                              key={lay.id}
+                              type="button"
+                              onClick={() => setLayoutId(lay.id)}
+                              className={`group flex flex-col items-start justify-between rounded-xl border p-2 text-left transition cursor-pointer ${
+                                active
+                                  ? "border-amber-400 bg-amber-400/18 dark:bg-amber-400/15 ring-1 ring-amber-400/60 shadow-md"
+                                  : "border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#132240]/90 hover:border-cyan-400/65"
+                              }`}
+                            >
+                              <div className="flex w-full items-center justify-between gap-1">
+                                <span
+                                  className={`rounded px-1 py-0.5 text-[8.5px] font-black uppercase leading-none ${
+                                    isCircle
+                                      ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                                      : "bg-amber-400/20 text-amber-800 dark:text-amber-300"
+                                  }`}
+                                >
+                                  {String(idx + 1).padStart(2, "0")} · {isCircle ? "●" : "■"}
+                                </span>
+                                <span className="flex items-center gap-0.5 shrink-0">
+                                  {lay.swatches.map((hex, si) => (
+                                    <span
+                                      key={si}
+                                      className="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full border border-black/20 dark:border-white/25"
+                                      style={{ backgroundColor: hex }}
+                                    />
+                                  ))}
+                                </span>
+                              </div>
+                              <div className="mt-1.5 w-full truncate text-[11px] sm:text-xs font-black text-slate-900 dark:text-white leading-tight">
+                                {lay.name}
+                              </div>
+                              <div className="mt-0.5 w-full truncate text-[9px] sm:text-[9.5px] font-semibold text-slate-500 dark:text-slate-400 leading-tight">
+                                {lay.frameShape} Frame
+                              </div>
+                            </button>
+                          );
+                        })}
+
+                        {/* Symmetrical 2-Col Fun Randomize Tile filling the last 2 cells cleanly (10 + 2 = 12 = 4 exact rows of 3!) */}
+                        <button
+                          type="button"
+                          onClick={handleRandomCombo}
+                          className="col-span-2 flex items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-500/55 dark:border-amber-400/45 bg-gradient-to-r from-cyan-500/10 via-blue-500/10 to-amber-500/10 px-3 py-2 text-center hover:border-amber-400 hover:brightness-110 transition cursor-pointer"
+                        >
+                          <span className="text-base">🎲</span>
+                          <div className="text-left min-w-0">
+                            <div
+                              className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-900 dark:text-amber-200 leading-tight"
+                              style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
+                            >
+                              Random Style + Wish
+                            </div>
+                            <div className="text-[9.5px] font-semibold text-slate-500 dark:text-slate-300/85 truncate">
+                              এক ক্লিকে নতুন থিম ও উইশ দেখুন
+                            </div>
+                          </div>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              ) : previewUrl ? (
-                <img
-                  src={previewUrl}
-                  alt={`${selected.name} 2027 Calendar - ${activeLayout.name}`}
-                  className="w-full max-w-[580px] rounded-xl border border-slate-200 dark:border-slate-600 shadow-2xl"
-                />
-              ) : null}
+              </div>
             </div>
           </section>
         )}
 
-        {/* Player Search & Selection Grid */}
-        <section className="mt-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121e36] p-4 sm:p-6 shadow-lg">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-              আপনার নাম খুঁজুন ({filtered.length} Players)
-            </h2>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="আপনার নাম বা নিকনেম লিখুন..."
-              className="w-full sm:w-80 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-4 py-2.5 text-sm font-semibold text-slate-900 dark:text-white outline-none focus:border-amber-400"
-            />
-          </div>
+        {/* ==================== FCL ARENA PLAYER SEARCH & DIRECTORY GRID ==================== */}
+        <section
+          className="mt-5 fcl-cut-panel-shell shadow-lg"
+          style={{
+            backgroundImage:
+              "linear-gradient(135deg, rgba(59,130,246,0.45), rgba(251,191,36,0.35), rgba(6,182,212,0.45))",
+          }}
+        >
+          <div className="fcl-cut-panel-inner bg-white/95 dark:bg-[#0b1428]/95 p-3.5 sm:p-5 backdrop-blur-md">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_#fbbf24]" />
+                <h2
+                  className="text-sm sm:text-base font-black uppercase tracking-wide text-slate-900 dark:text-white"
+                  style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
+                >
+                  আপনার নাম খুঁজুন{" "}
+                  <span className="text-amber-600 dark:text-amber-300">({filtered.length} Players)</span>
+                </h2>
+              </div>
 
-          {loading ? (
-            <div className="py-12 text-center text-sm font-semibold text-slate-500">
-              Loading FCL Players...
+              <div
+                className="fcl-cut-search-shell w-full sm:w-80"
+                style={{
+                  backgroundImage: "linear-gradient(135deg, rgba(59,130,246,0.55), rgba(251,191,36,0.55))",
+                }}
+              >
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="আপনার নাম বা নিকনেম লিখুন..."
+                  className="fcl-cut-search-inner bg-slate-50 dark:bg-[#081022] px-3.5 py-2 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 outline-none"
+                />
+              </div>
             </div>
-          ) : filtered.length === 0 ? (
-            <div className="py-12 text-center text-sm font-semibold text-slate-500">
-              কোনো প্লেয়ার পাওয়া যায়নি—আরেকবার নাম চেক করুন।
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              {filtered.map((p) => {
-                const isActive = selected?.id === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setSelected(p);
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }}
-                    className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition cursor-pointer ${
-                      isActive
-                        ? "border-amber-400 bg-amber-400/15 shadow-[0_0_18px_rgba(251,191,36,0.22)]"
-                        : "border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-900/50 hover:border-cyan-400/60 hover:bg-cyan-500/5"
-                    }`}
-                  >
-                    <img
-                      src={resolvePlayerPhoto(p.photoUrl || p.photo)}
-                      alt={p.name}
-                      loading="lazy"
-                      decoding="async"
-                      onError={(e) => {
-                        const fallback = resolvePlayerPhoto(undefined);
-                        if (!e.currentTarget.src.includes("Placeholder")) {
-                          e.currentTarget.src = fallback;
-                        }
+
+            {loading ? (
+              <div className="py-12 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
+                Loading FCL Players...
+              </div>
+            ) : filtered.length === 0 ? (
+              <div className="py-12 text-center text-sm font-semibold text-slate-500 dark:text-slate-400">
+                কোনো প্লেয়ার পাওয়া যায়নি—আরেকবার নাম চেক করুন।
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 sm:gap-3">
+                {filtered.map((p) => {
+                  const isActive = selected?.id === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setSelected(p);
+                        window.setTimeout(() => {
+                          studioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }, 40);
                       }}
-                      className="h-11 w-11 shrink-0 rounded-full object-cover object-center border border-amber-400/50 bg-slate-800"
-                    />
-                    <div className="min-w-0">
-                      <div className="truncate text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                        {p.name}
+                      className={`flex items-center gap-2.5 rounded-xl border p-2 sm:p-2.5 text-left transition cursor-pointer ${
+                        isActive
+                          ? "border-amber-400 bg-amber-400/15 shadow-[0_0_18px_rgba(251,191,36,0.22)]"
+                          : "border-slate-200 dark:border-slate-700/75 bg-slate-50/90 dark:bg-[#111d36]/85 hover:border-cyan-400/65 hover:bg-cyan-500/5"
+                      }`}
+                    >
+                      <img
+                        src={resolvePlayerPhoto(p.photoUrl || p.photo)}
+                        alt={p.name}
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => {
+                          const fallback = resolvePlayerPhoto(undefined);
+                          if (!e.currentTarget.src.includes("Placeholder")) {
+                            e.currentTarget.src = fallback;
+                          }
+                        }}
+                        className="h-10 w-10 sm:h-11 sm:w-11 shrink-0 rounded-full object-cover object-center border border-amber-400/55 bg-slate-800"
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                          {p.name}
+                        </div>
+                        <div className="truncate text-[10.5px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {p.matches}M · {p.runs}R · {p.wickets}W
+                        </div>
                       </div>
-                      <div className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                        {p.matches}M · {p.runs}R · {p.wickets}W
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </section>
       </div>
     </main>
