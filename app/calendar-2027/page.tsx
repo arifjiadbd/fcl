@@ -147,20 +147,89 @@ const CALENDAR_LAYOUTS: LayoutMeta[] = [
   },
 ];
 
-const WISH_COPY: Record<
-  WishLang,
-  { line1: string; line2: string; fromPrefix: string }
-> = {
-  en: {
-    line1: "Wishing you peace, joy & unforgettable winning",
-    line2: "moments throughout the brand new year!",
-    fromPrefix: "WARM WISHES FROM",
-  },
-  bn: {
-    line1: "নতুন বছর ২০২৭ বয়ে আনুক আনন্দ, সুস্থতা ও সাফল্য,",
-    line2: "প্রতিটি দিন কাটুক প্রিয়জনদের সাথে জয়ের আনন্দে!",
-    fromPrefix: "শুভেচ্ছান্তে ·",
-  },
+type WishPreset = {
+  id: string;
+  label: string;
+  line1: string;
+  line2: string;
+};
+
+type ResolvedWish = {
+  line1: string;
+  line2: string;
+  fromPrefix: string;
+};
+
+const WISH_FROM_PREFIX: Record<WishLang, string> = {
+  en: "WARM WISHES FROM",
+  bn: "শুভেচ্ছান্তে ·",
+};
+
+const WISH_PRESETS: Record<WishLang, WishPreset[]> = {
+  en: [
+    {
+      id: "en-1",
+      label: "1. Classic Joy",
+      line1: "Wishing you peace, joy & unforgettable winning",
+      line2: "moments throughout the brand new year!",
+    },
+    {
+      id: "en-2",
+      label: "2. FCL Spirit",
+      line1: "May 2027 bring big runs, proud victories &",
+      line2: "endless memories with our FCL family!",
+    },
+    {
+      id: "en-3",
+      label: "3. Milestones",
+      line1: "Here's to new milestones, good health &",
+      line2: "shining bright in every chapter of 2027!",
+    },
+    {
+      id: "en-4",
+      label: "4. Brotherhood",
+      line1: "Cheers to friendship, unity & another",
+      line2: "legendary season together in 2027!",
+    },
+    {
+      id: "en-5",
+      label: "5. Golden Year",
+      line1: "New year, new dreams & unstoppable energy —",
+      line2: "wishing you a truly golden 2027 ahead!",
+    },
+  ],
+  bn: [
+    {
+      id: "bn-1",
+      label: "১. চিরন্তন",
+      line1: "নতুন বছর ২০২৭ বয়ে আনুক আনন্দ, সুস্থতা ও সাফল্য,",
+      line2: "প্রতিটি দিন কাটুক প্রিয়জনদের সাথে জয়ের আনন্দে!",
+    },
+    {
+      id: "bn-2",
+      label: "২. ক্রিকেট ও FCL",
+      line1: "নতুন বছরে থাকুক বড় রান, স্মরণীয় জয় আর",
+      line2: "FCL পরিবারের সাথে অগণিত সুন্দর স্মৃতি!",
+    },
+    {
+      id: "bn-3",
+      label: "৩. স্বপ্ন ও সাফল্য",
+      line1: "নতুন স্বপ্ন, নতুন উদ্যম আর অবিরাম সাফল্যে",
+      line2: "আলোকিত হয়ে উঠুক আপনার ২০২৭ সাল!",
+    },
+    {
+      id: "bn-4",
+      label: "৪. ভ্রাতৃত্ব",
+      line1: "বন্ধুত্ব, ভালোবাসা আর অটুট ভ্রাতৃত্বের বন্ধনে",
+      line2: "অসাধারণ কাটুক নতুন বছরের প্রতিটি মুহূর্ত!",
+    },
+    {
+      id: "bn-5",
+      label: "৫. শান্তি ও সমৃদ্ধি",
+      line1: "পুরোনো গ্লানি ভুলে নতুন সূর্যোদয়ের মতো",
+      line2: "শান্তি ও সমৃদ্ধিতে ভরে উঠুক ২০২৭!",
+    },
+  ],
 };
 
 type StatItem = {
@@ -611,10 +680,13 @@ function drawCompactWishStats(
   }
 ) {
   const shown = stats.slice(0, 6);
-  const gap = 8;
-  const h = 46;
+  const gap = 9;
+  const h = 66;
   const boxW = (availW - gap * (shown.length - 1)) / shown.length;
-  const rad = opts.radius ?? 9;
+  const rad = opts.radius ?? 11;
+
+  const valBaseSize = shown.length <= 4 ? 29 : shown.length === 5 ? 27 : 25;
+  const labelBaseSize = shown.length <= 4 ? 12.2 : 11.2;
 
   shown.forEach((st, idx) => {
     const bx = startX + idx * (boxW + gap);
@@ -624,17 +696,28 @@ function drawCompactWishStats(
     else roundedRectPath(ctx, bx, y, boxW, h, rad);
     ctx.fill();
     ctx.strokeStyle = opts.pillBorder;
-    ctx.lineWidth = 1.15;
+    ctx.lineWidth = 1.35;
     ctx.stroke();
 
-    ctx.textAlign = "center";
-    ctx.fillStyle = st.accent ? opts.accentValColor : opts.valColor;
-    ctx.font = `900 ${shown.length <= 4 ? 20 : 17}px ${DISPLAY_FONT}`;
-    ctx.fillText(st.val, bx + boxW / 2, y + 24);
+    // Auto-fitted standard-readable Career Figure (never too small, never clips)
+    drawFittedText(ctx, st.val, bx + boxW / 2, y + 33, {
+      size: valBaseSize,
+      minSize: 18,
+      weight: 900,
+      color: st.accent ? opts.accentValColor : opts.valColor,
+      align: "center",
+      maxW: boxW - 12,
+    });
 
-    ctx.fillStyle = opts.labelColor;
-    ctx.font = `800 8.8px ${DISPLAY_FONT}`;
-    ctx.fillText(st.label, bx + boxW / 2, y + 38.5);
+    // Standard-readable Bold Stat Label
+    drawFittedText(ctx, st.label, bx + boxW / 2, y + 54, {
+      size: labelBaseSize,
+      minSize: 9.5,
+      weight: 800,
+      color: opts.labelColor,
+      align: "center",
+      maxW: boxW - 10,
+    });
     ctx.restore();
   });
 }
@@ -761,7 +844,7 @@ function draw12MonthGrid(
       }
       ctx.textAlign = "right";
       ctx.fillStyle = isBdayMonth ? style.bdayMonthColor : style.yearColor;
-      ctx.font = `800 12px ${DISPLAY_FONT}`;
+      ctx.font = `800 13px ${DISPLAY_FONT}`;
       ctx.fillText(String(m + 1).padStart(2, "0"), cx + cellW - 13, cy + 26.5);
 
       ctx.strokeStyle = isBdayMonth ? style.bdayCardBorder : style.dividerColor;
@@ -788,7 +871,7 @@ function draw12MonthGrid(
       }
       ctx.textAlign = "right";
       ctx.fillStyle = isBdayMonth ? style.bdayMonthColor : style.yearColor;
-      ctx.font = `800 11.5px ${DISPLAY_FONT}`;
+      ctx.font = `800 12.5px ${DISPLAY_FONT}`;
       ctx.fillText("2027", cx + cellW - 13, cy + 26);
 
       ctx.strokeStyle = style.dividerColor;
@@ -818,7 +901,7 @@ function draw12MonthGrid(
       }
       ctx.textAlign = "right";
       ctx.fillStyle = isBdayMonth ? style.bdayMonthColor : style.yearColor;
-      ctx.font = `800 11.5px ${DISPLAY_FONT}`;
+      ctx.font = `800 12.5px ${DISPLAY_FONT}`;
       ctx.fillText("2027", cx + cellW - 14, cy + 26.5);
       ctx.restore();
     }
@@ -977,9 +1060,9 @@ function drawFooterStrip(
     const pillH = 28;
     const pillY = footY + (footH - pillH) / 2;
 
-    ctx.font = `900 10.2px ${DISPLAY_FONT}`;
+    ctx.font = `900 10.8px ${DISPLAY_FONT}`;
     const titleW = Math.ceil(ctx.measureText(title).width) + 14;
-    ctx.font = `800 12px ${DISPLAY_FONT}`;
+    ctx.font = `800 12.8px ${DISPLAY_FONT}`;
     const urlW = Math.ceil(ctx.measureText(urlText).width);
 
     const totalW = titleW + urlW + 20;
@@ -1000,13 +1083,13 @@ function drawFooterStrip(
 
     ctx.textAlign = "center";
     ctx.fillStyle = titleFg;
-    ctx.font = `900 10.2px ${DISPLAY_FONT}`;
+    ctx.font = `900 10.8px ${DISPLAY_FONT}`;
     ctx.fillText(title, px + 3 + titleW / 2, pillY + 18);
 
     // Highlighted URL domain text
     ctx.textAlign = "left";
     ctx.fillStyle = urlFg;
-    ctx.font = `800 12px ${DISPLAY_FONT}`;
+    ctx.font = `800 12.8px ${DISPLAY_FONT}`;
     ctx.fillText(urlText, px + 3 + titleW + 8, pillY + 18.5);
     ctx.restore();
 
@@ -1044,7 +1127,7 @@ function drawFooterStrip(
   );
 
   // Invitation prefix right before the two URL pills
-  ctx.font = `900 10.5px ${DISPLAY_FONT}`;
+  ctx.font = `900 11px ${DISPLAY_FONT}`;
   const visitW = Math.ceil(ctx.measureText(visitLabel).width);
   const visitX = officialPillX - 9;
   ctx.textAlign = "right";
@@ -1077,9 +1160,9 @@ function drawFooterStrip(
       : `HAPPY NEW YEAR 2027 · FCL`;
 
   const leftAvailW = Math.max(120, sepX - (padX + 36) - 10);
-  drawFittedText(ctx, leftNote, padX + 36, footY + 27.5, {
-    size: 12.2,
-    minSize: 9.2,
+  drawFittedText(ctx, leftNote, padX + 36, footY + 28, {
+    size: 13,
+    minSize: 10,
     weight: 800,
     color: opts.leftColor,
     maxW: leftAvailW,
@@ -1360,6 +1443,172 @@ function draw2027FclEdition(ctx: CanvasRenderingContext2D, x: number, y: number)
 
 /* ==================== UNIFIED WISH CONTENT HELPER ==================== */
 
+type LogoBadgeStyle = {
+  /** Accent border color around the crisp white corner square box */
+  boxBorder: string;
+  /** Trailing "2027" pennant flag background color */
+  flagBg: string;
+  /** Trailing "2027" pennant flag text color */
+  flagText: string;
+  /** Subtle border on the trailing "2027" flag */
+  flagBorder: string;
+  /** Optional hero card outer corner radius (default 22, Champagne Print 18) */
+  heroCornerR?: number;
+};
+
+/**
+ * Corner-docked square path that hugs the hero card's exact outer corner border
+ * and curves gracefully inward on the inner corner.
+ */
+function cornerCrestBoxPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  outerR: number,
+  innerR: number,
+  side: "left" | "right"
+) {
+  ctx.beginPath();
+  if (side === "right") {
+    // Top-Left: sharp (flush with top hero border)
+    // Top-Right: outerR (matches hero card rounded corner!)
+    // Bottom-Right: sharp (flush with right hero border)
+    // Bottom-Left: innerR (sleek inward rounded cut)
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w - outerR, y);
+    ctx.arcTo(x + w, y, x + w, y + outerR, outerR);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x + innerR, y + h);
+    ctx.arcTo(x, y + h, x, y + h - innerR, innerR);
+    ctx.lineTo(x, y);
+  } else {
+    // Top-Left: outerR (matches hero card rounded corner!)
+    // Top-Right: sharp (flush with top hero border)
+    // Bottom-Right: innerR (sleek inward rounded cut)
+    // Bottom-Left: sharp (flush with left hero border)
+    ctx.moveTo(x + outerR, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h - innerR);
+    ctx.arcTo(x + w, y + h, x + w - innerR, y + h, innerR);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x, y + outerR);
+    ctx.arcTo(x, y, x + outerR, y, outerR);
+  }
+  ctx.closePath();
+}
+
+/**
+ * Draws the flush Corner-Docked White Square Crest Box with:
+ * 1. Small "2027" swallowtail pennant flag peeking out behind the inner edge along the top border
+ * 2. Crisp pure-white square box locked directly onto the hero card's top-left or top-right corner border
+ * 3. Architectural accent border + inner hairline frame + BIG 78x78px razor-sharp FCL Logo
+ */
+function drawCornerLogoCrest(
+  ctx: CanvasRenderingContext2D,
+  logoImg: HTMLImageElement,
+  side: "left" | "right",
+  style: LogoBadgeStyle
+) {
+  const heroLeft = 28;
+  const heroRight = 1052;
+  const heroTop = 20;
+  const outerR = style.heroCornerR ?? 22;
+  const boxW = 100;
+  const boxH = 94;
+  const innerR = 20;
+  const boxX = side === "right" ? heroRight - boxW : heroLeft;
+  const boxY = heroTop;
+
+  // 1. Small "2027" Swallowtail Pennant Flag extending from BEHIND the white box along the top edge
+  const flagW = 74;
+  const flagH = 26;
+  const flagY = heroTop + 8;
+
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.24)";
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+
+  ctx.beginPath();
+  if (side === "right") {
+    const fx = boxX - flagW + 8; // tucked 8px behind white box left edge
+    ctx.moveTo(fx, flagY);
+    ctx.lineTo(boxX + 8, flagY);
+    ctx.lineTo(boxX + 8, flagY + flagH);
+    ctx.lineTo(fx, flagY + flagH);
+    ctx.lineTo(fx + 10, flagY + flagH / 2); // crisp swallowtail V-notch
+  } else {
+    const fx = boxX + boxW - 8; // tucked 8px behind white box right edge
+    ctx.moveTo(fx, flagY);
+    ctx.lineTo(fx + flagW, flagY);
+    ctx.lineTo(fx + flagW - 10, flagY + flagH / 2); // crisp swallowtail V-notch
+    ctx.lineTo(fx + flagW, flagY + flagH);
+    ctx.lineTo(fx, flagY + flagH);
+  }
+  ctx.closePath();
+  ctx.fillStyle = style.flagBg;
+  ctx.fill();
+  ctx.strokeStyle = style.flagBorder;
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+
+  // Crisp bold "2027" centered cleanly inside the pennant flag
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.textAlign = "center";
+  ctx.fillStyle = style.flagText;
+  ctx.font = `900 13.5px ${DISPLAY_FONT}`;
+  const flagTextCx = side === "right" ? boxX - (flagW - 14) / 2 : boxX + boxW + (flagW - 14) / 2;
+  ctx.fillText("2027", flagTextCx, flagY + 18);
+  ctx.restore();
+
+  // 2. Crisp Pure-White Corner-Docked Square Box hugging the Hero Card's Corner Border
+  ctx.save();
+  ctx.shadowColor = "rgba(7, 18, 42, 0.28)";
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetX = side === "right" ? -3 : 3;
+  ctx.shadowOffsetY = 4;
+
+  const boxGrad = ctx.createLinearGradient(boxX, boxY, boxX, boxY + boxH);
+  boxGrad.addColorStop(0, "#ffffff");
+  boxGrad.addColorStop(1, "#f4f8ff");
+  ctx.fillStyle = boxGrad;
+  cornerCrestBoxPath(ctx, boxX, boxY, boxW, boxH, outerR, innerR, side);
+  ctx.fill();
+
+  // Crisp themed border framing the white corner box cleanly
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = style.boxBorder;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  // Subtle decorative inner white-framed inset corner trim
+  ctx.save();
+  ctx.globalAlpha = 0.26;
+  ctx.strokeStyle = style.boxBorder;
+  ctx.lineWidth = 1.1;
+  cornerCrestBoxPath(ctx, boxX + 4, boxY + 4, boxW - 8, boxH - 8, Math.max(8, outerR - 4), Math.max(8, innerR - 4), side);
+  ctx.stroke();
+  ctx.restore();
+
+  // 3. BIG, Razor-Sharp FCL Logo centered right on top of the White Square Box (78x78px!)
+  const logoDraw = 78;
+  const logoCx = boxX + boxW / 2;
+  const logoCy = boxY + boxH / 2;
+  ctx.save();
+  ctx.shadowColor = "rgba(10, 24, 54, 0.16)";
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetY = 1.5;
+  ctx.drawImage(logoImg, logoCx - logoDraw / 2, logoCy - logoDraw / 2, logoDraw, logoDraw);
+  ctx.restore();
+
+  ctx.restore();
+}
+
 function drawUnifiedWishColumn(
   ctx: CanvasRenderingContext2D,
   opts: {
@@ -1367,6 +1616,7 @@ function drawUnifiedWishColumn(
     w: number;
     logoImg: HTMLImageElement | null;
     logoSide: "left" | "right";
+    logoBadge: LogoBadgeStyle;
     displayName: string;
     metaLine: string;
     wish: { line1: string; line2: string; fromPrefix: string };
@@ -1399,98 +1649,59 @@ function drawUnifiedWishColumn(
     };
   }
 ) {
-  const { x, w, logoImg, logoSide, displayName, metaLine, wish, stats } = opts;
+  const { x, w, logoImg, logoSide, logoBadge, displayName, metaLine, wish, stats } = opts;
 
-  // Upgraded Focal-Point Neon-Lit FCL Logo Crest Badge (Bigger + Luminous Neon Aura!)
-  const badgeR = 30; // 60px diameter focal spotlight crest
-  const logoDraw = 50;
-  const hnyX = logoSide === "left" && logoImg ? x + 78 : x + 12;
-  const hnyMaxW = logoImg ? w - 94 : w - 24;
-
+  // Flush Corner-Docked White Square Crest Box + Trailing "2027" Flag
+  // Placed in Top-Right corner for Left-Photo cards & Top-Left corner for Right-Photo cards!
   if (logoImg) {
-    const lcx = logoSide === "left" ? x + badgeR + 2 : x + w - badgeR - 2;
-    const lcy = 60;
-    const neonCol = opts.hnyStar || "#38bdf8";
-    const glowCol = opts.wishBarColor || "#facc15";
-
-    ctx.save();
-    // 1. Wide atmospheric neon spotlight glow behind the FCL crest
-    const aura = ctx.createRadialGradient(lcx, lcy, 6, lcx, lcy, badgeR + 22);
-    aura.addColorStop(0, neonCol);
-    aura.addColorStop(0.42, glowCol);
-    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.globalAlpha = 0.52;
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(lcx, lcy, badgeR + 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
-    // 2. Crisp illuminated neon badge plate with soft glow shadow
-    ctx.save();
-    ctx.shadowColor = neonCol;
-    ctx.shadowBlur = 16;
-    ctx.fillStyle = "rgba(8, 22, 48, 0.42)";
-    ctx.beginPath();
-    ctx.arc(lcx, lcy, badgeR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = neonCol;
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    ctx.restore();
-
-    // 3. Inner bright highlight ring
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(lcx, lcy, badgeR - 3, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // 4. Crisp FCL Logo drawn prominently at center of the neon spotlight
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.38)";
-    ctx.shadowBlur = 8;
-    ctx.drawImage(logoImg, lcx - logoDraw / 2, lcy - logoDraw / 2, logoDraw, logoDraw);
-    ctx.restore();
-    ctx.restore();
+    drawCornerLogoCrest(ctx, logoImg, logoSide, logoBadge);
   }
 
   // Row 1: Large Multi-Color S-Wave Curved "HAPPY NEW YEAR"
+  // Dynamically clears the corner box + "2027" flag whether on Left or Right corner!
+  const hnyX = logoSide === "left" && logoImg ? 212 : x + 12;
+  const hnyMaxW =
+    logoImg
+      ? logoSide === "left"
+        ? (x + w - 14) - hnyX
+        : 868 - hnyX
+      : w - 24;
+
   drawCurvedHappyNewYear(ctx, {
     x: hnyX,
     y: 74,
-    maxW: hnyMaxW,
+    maxW: Math.max(360, hnyMaxW),
     colors: opts.hnyColors,
     strokeColor: opts.hnyStroke,
     shadowColor: opts.hnyShadow,
     swooshColor: opts.hnySwoosh,
     starColor: opts.hnyStar,
     fontSize: 36,
-    amplitude: 9.5,
+    amplitude: 9,
     italic: opts.hnyItalic,
     fontFamily: opts.hnySerif ? SERIF_FONT : DISPLAY_FONT,
   });
 
-  // Row 2: Artistic Stylized "2027" + Wish Lines beside it
-  opts.draw2027(ctx, x, 174);
+  // Row 2: Artistic Stylized "2027" + Readable 2-Line Wish (clean 8px gap below corner box!)
+  opts.draw2027(ctx, x, 176);
 
   const yw = opts.yearWidth ?? 226;
   const wx = x + yw + 14;
   const wMax = Math.max(180, x + w - wx);
 
   ctx.fillStyle = opts.wishBarColor;
-  ctx.fillRect(wx - 12, 114, 3, 62);
+  ctx.fillRect(wx - 12, 122, 3.2, 56);
 
-  drawFittedText(ctx, wish.line1, wx, 138, {
-    size: 16,
-    minSize: 11,
+  drawFittedText(ctx, wish.line1, wx, 143, {
+    size: 17.5,
+    minSize: 12,
     weight: 700,
     color: opts.wishLine1Color,
     maxW: wMax,
   });
-  drawFittedText(ctx, wish.line2, wx, 164, {
-    size: 16,
-    minSize: 11,
+  drawFittedText(ctx, wish.line2, wx, 168, {
+    size: 17.5,
+    minSize: 12,
     weight: 700,
     color: opts.wishLine2Color,
     maxW: wMax,
@@ -1498,28 +1709,28 @@ function drawUnifiedWishColumn(
 
   // Hairline divider
   ctx.fillStyle = opts.dividerColor;
-  ctx.fillRect(x, 194, w, 1.3);
+  ctx.fillRect(x, 191, w, 1.4);
 
-  // Row 3: Sender Prefix + Role/Debut/Bday + Player Name
-  drawFittedText(ctx, `${wish.fromPrefix}  ·  ${metaLine}`, x, 215, {
-    size: 11.5,
-    minSize: 9.5,
+  // Row 3: Standard-Readable Sender Meta Line + Bold Player Name
+  drawFittedText(ctx, `${wish.fromPrefix}  ·  ${metaLine}`, x, 213, {
+    size: 14.5,
+    minSize: 11.5,
     weight: 800,
     color: opts.fromColor,
     maxW: w,
   });
 
-  drawFittedText(ctx, opts.nameUppercase ? displayName.toUpperCase() : displayName, x, 256, {
-    size: 38,
-    minSize: 21,
+  drawFittedText(ctx, opts.nameUppercase ? displayName.toUpperCase() : displayName, x, 255, {
+    size: 42,
+    minSize: 24,
     weight: 900,
     color: opts.nameColor,
     maxW: w,
     fontFamily: opts.nameSerif ? SERIF_FONT : DISPLAY_FONT,
   });
 
-  // Row 4: Core Career Stats Row
-  drawCompactWishStats(ctx, stats, x, 276, w, opts.statStyle);
+  // Row 4: Spacious Standard-Readable Career Stats Row (y=270..336)
+  drawCompactWishStats(ctx, stats, x, 270, w, opts.statStyle);
 }
 
 /* ==================== 10 MASTER LAYOUT RENDERERS ==================== */
@@ -1527,7 +1738,8 @@ function drawUnifiedWishColumn(
 async function render2027CalendarPng(
   player: FclPlayer,
   layoutId: CalendarLayoutId,
-  wishLang: WishLang
+  wishLang: WishLang,
+  wish: ResolvedWish
 ): Promise<{ blob: Blob; url: string }> {
   const S = 2;
   const W = 1080;
@@ -1551,7 +1763,6 @@ async function render2027CalendarPng(
   const stats = buildCareerStats(player);
   const bday = parseBirthdayMonthDay(player.birthday);
   const displayName = (player.name || "FCL Player").trim();
-  const wish = WISH_COPY[wishLang];
 
   const metaParts: string[] = [];
   if (player.role) metaParts.push(player.role.toUpperCase());
@@ -1617,6 +1828,12 @@ async function render2027CalendarPng(
       hnySwoosh: "rgba(244, 196, 78, 0.65)",
       hnyStar: "#fde047",
       draw2027: draw2027Metallic,
+      logoBadge: {
+        boxBorder: "#f0c250",
+        flagBg: "#f4c44e",
+        flagText: "#162d57",
+        flagBorder: "#fff3b8",
+      },
       wishBarColor: "#f4c44e",
       wishLine1Color: "#ffffff",
       wishLine2Color: "#dbeeff",
@@ -1740,6 +1957,12 @@ async function render2027CalendarPng(
       hnyStar: "#f59e0b",
       hnyItalic: true,
       draw2027: draw2027Split,
+      logoBadge: {
+        boxBorder: "#0284c7",
+        flagBg: "#0284c7",
+        flagText: "#ffffff",
+        flagBorder: "#38bdf8",
+      },
       wishBarColor: "#0ea5e9",
       wishLine1Color: "#163a70",
       wishLine2Color: "#365985",
@@ -1857,6 +2080,12 @@ async function render2027CalendarPng(
       hnyStar: "#d97706",
       hnySerif: true,
       draw2027: draw2027Serif,
+      logoBadge: {
+        boxBorder: "#c93f40",
+        flagBg: "#c93f40",
+        flagText: "#fff8f1",
+        flagBorder: "#f6c967",
+      },
       wishBarColor: "#d9534f",
       wishLine1Color: "#522121",
       wishLine2Color: "#7a3b34",
@@ -1984,6 +2213,12 @@ async function render2027CalendarPng(
       hnySwoosh: "rgba(15, 118, 110, 0.48)",
       hnyStar: "#f59e0b",
       draw2027: draw2027Blocks,
+      logoBadge: {
+        boxBorder: "#0f766e",
+        flagBg: "#0f766e",
+        flagText: "#fef08a",
+        flagBorder: "#34d399",
+      },
       yearWidth: 222,
       wishBarColor: "#10b981",
       wishLine1Color: "#0f3d39",
@@ -2089,6 +2324,12 @@ async function render2027CalendarPng(
       hnyStar: "#f7cf68",
       hnySerif: true,
       draw2027: draw2027Gala,
+      logoBadge: {
+        boxBorder: "#f7cf68",
+        flagBg: "#f7cf68",
+        flagText: "#2c1e5c",
+        flagBorder: "#fff2c2",
+      },
       wishBarColor: "#f7cf68",
       wishLine1Color: "#ffffff",
       wishLine2Color: "#e6ddff",
@@ -2203,6 +2444,12 @@ async function render2027CalendarPng(
       hnyStar: "#7dd3fc",
       hnyItalic: true,
       draw2027: draw2027Extruded3D,
+      logoBadge: {
+        boxBorder: "#38bdf8",
+        flagBg: "#38bdf8",
+        flagText: "#0c2247",
+        flagBorder: "#bae6fd",
+      },
       wishBarColor: "#38bdf8",
       wishLine1Color: "#ffffff",
       wishLine2Color: "#cde8ff",
@@ -2304,6 +2551,12 @@ async function render2027CalendarPng(
       hnyStar: "#f0c973",
       hnySerif: true,
       draw2027: draw2027HeritageCrest,
+      logoBadge: {
+        boxBorder: "#e0b052",
+        flagBg: "#e0b052",
+        flagText: "#123b2f",
+        flagBorder: "#fff0c4",
+      },
       yearWidth: 214,
       wishBarColor: "#e8be66",
       wishLine1Color: "#ffffff",
@@ -2414,6 +2667,12 @@ async function render2027CalendarPng(
       hnyStar: "#f5d09e",
       hnyItalic: true,
       draw2027: draw2027Varsity,
+      logoBadge: {
+        boxBorder: "#e3b578",
+        flagBg: "#e3b578",
+        flagText: "#47142b",
+        flagBorder: "#fff1dc",
+      },
       wishBarColor: "#e8bc80",
       wishLine1Color: "#ffffff",
       wishLine2Color: "#f7dce6",
@@ -2518,6 +2777,13 @@ async function render2027CalendarPng(
       hnyStar: "#c28c2c",
       hnySerif: true,
       draw2027: draw2027Engraved,
+      logoBadge: {
+        boxBorder: "#1d3561",
+        flagBg: "#1d3561",
+        flagText: "#f7e0a8",
+        flagBorder: "#c99432",
+        heroCornerR: 18,
+      },
       wishBarColor: "#c28c2c",
       wishLine1Color: "#1d3561",
       wishLine2Color: "#4a5a75",
@@ -2632,6 +2898,12 @@ async function render2027CalendarPng(
       hnyStar: "#fde047",
       hnyItalic: true,
       draw2027: draw2027Prism,
+      logoBadge: {
+        boxBorder: "#fb7185",
+        flagBg: "#fb7185",
+        flagText: "#ffffff",
+        flagBorder: "#fde047",
+      },
       wishBarColor: "#fb7185",
       wishLine1Color: "#ffffff",
       wishLine2Color: "#e2eaff",
@@ -2824,21 +3096,21 @@ async function render2027CalendarPng(
 
     // Crisp "FCL OFFICIAL EDITION" Jersey Ribbon Tag right under the Circle Photo
     ctx.save();
-    const tagW = 194, tagH = 26, tagX = pCx - tagW / 2, tagY = pCy + pR + 10;
+    const tagW = 216, tagH = 29, tagX = pCx - tagW / 2, tagY = pCy + pR + 11;
     const tagGrad = ctx.createLinearGradient(tagX, tagY, tagX + tagW, tagY);
     tagGrad.addColorStop(0, "#00b4ff");
     tagGrad.addColorStop(0.5, "#0066ff");
     tagGrad.addColorStop(1, "#00b4ff");
     ctx.fillStyle = tagGrad;
-    chamferRectPath(ctx, tagX, tagY, tagW, tagH, 7);
+    chamferRectPath(ctx, tagX, tagY, tagW, tagH, 8);
     ctx.fill();
     ctx.strokeStyle = "#fde047";
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 11.2px ${DISPLAY_FONT}`;
-    ctx.fillText("FCL OFFICIAL EDITION", pCx, tagY + 17);
+    ctx.font = `900 12.5px ${DISPLAY_FONT}`;
+    ctx.fillText("FCL OFFICIAL EDITION", pCx, tagY + 19);
     ctx.restore();
 
     // Right Unified Wish Column (Official FCL Crest Palette!)
@@ -2858,6 +3130,12 @@ async function render2027CalendarPng(
       hnyStar: "#00e5ff",
       hnyItalic: true,
       draw2027: draw2027FclEdition,
+      logoBadge: {
+        boxBorder: "#00e1ff",
+        flagBg: "#facc15",
+        flagText: "#092154",
+        flagBorder: "#ffffff",
+      },
       wishBarColor: "#00e1ff",
       wishLine1Color: "#ffffff",
       wishLine2Color: "#cbe8ff",
@@ -2920,11 +3198,32 @@ export default function Calendar2027GiftPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<FclPlayer | null>(null);
-  const [layoutId, setLayoutId] = useState<CalendarLayoutId>("golden-dawn");
+  const [layoutId, setLayoutId] = useState<CalendarLayoutId>("fcl-edition");
   const [wishLang, setWishLang] = useState<WishLang>("en");
+  const [wishPresetIdx, setWishPresetIdx] = useState<number>(0); // 0..4 = 5 presets, -1 = Custom
+  const [customWishLine1, setCustomWishLine1] = useState<string>("");
+  const [customWishLine2, setCustomWishLine2] = useState<string>("");
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [rendering, setRendering] = useState(false);
   const prevUrlRef = useRef<string>("");
+
+  const activeWish = useMemo<ResolvedWish>(() => {
+    const presets = WISH_PRESETS[wishLang];
+    const fallback = presets[0];
+    if (wishPresetIdx === -1) {
+      return {
+        line1: customWishLine1.trim() || fallback.line1,
+        line2: customWishLine2.trim() || fallback.line2,
+        fromPrefix: WISH_FROM_PREFIX[wishLang],
+      };
+    }
+    const chosen = presets[wishPresetIdx] || fallback;
+    return {
+      line1: chosen.line1,
+      line2: chosen.line2,
+      fromPrefix: WISH_FROM_PREFIX[wishLang],
+    };
+  }, [wishLang, wishPresetIdx, customWishLine1, customWishLine2]);
 
   useEffect(() => {
     let alive = true;
@@ -2947,26 +3246,30 @@ export default function Calendar2027GiftPage() {
   useEffect(() => {
     if (!selected) return;
     let cancelled = false;
-    setRendering(true);
-    void (async () => {
-      try {
-        if (document.fonts) await document.fonts.ready;
-        const { url } = await render2027CalendarPng(selected, layoutId, wishLang);
-        if (cancelled) {
-          URL.revokeObjectURL(url);
-          return;
+    const delayMs = wishPresetIdx === -1 ? 220 : 0;
+    const timer = window.setTimeout(() => {
+      setRendering(true);
+      void (async () => {
+        try {
+          if (document.fonts) await document.fonts.ready;
+          const { url } = await render2027CalendarPng(selected, layoutId, wishLang, activeWish);
+          if (cancelled) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current);
+          prevUrlRef.current = url;
+          setPreviewUrl(url);
+        } finally {
+          if (!cancelled) setRendering(false);
         }
-        if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current);
-        prevUrlRef.current = url;
-        setPreviewUrl(url);
-      } finally {
-        if (!cancelled) setRendering(false);
-      }
-    })();
+      })();
+    }, delayMs);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [selected, layoutId, wishLang]);
+  }, [selected, layoutId, wishLang, activeWish, wishPresetIdx]);
 
   useEffect(() => {
     return () => {
@@ -3082,48 +3385,179 @@ export default function Calendar2027GiftPage() {
               </div>
             </div>
 
-            {/* 10 Distinct Signature Layout Cards */}
+            {/* ✨ 5-Wish Switcher (EN / বাংলা) + Custom Wish Option */}
+            <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/90 dark:bg-[#0e192e]/80 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-extrabold uppercase tracking-[0.11em] text-slate-600 dark:text-amber-300">
+                  {wishLang === "bn"
+                    ? "শুভেচ্ছা বার্তা বেছে নিন (৫টি স্টাইল + কাস্টম)"
+                    : "Choose New Year Wish Message (5 Styles + Custom)"}
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  {wishLang === "bn" ? "ক্লিক করে সাথে সাথে উইশ বদলান" : "Tap any preset or write your own"}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {WISH_PRESETS[wishLang].map((preset, pi) => {
+                  const active = wishPresetIdx === pi;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setWishPresetIdx(pi)}
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11.5px] font-extrabold transition cursor-pointer ${
+                        active
+                          ? "border-amber-400 bg-amber-400/20 text-amber-800 dark:text-amber-200 shadow-sm"
+                          : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 hover:border-cyan-400/60"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setWishPresetIdx(-1)}
+                  className={`rounded-lg border px-2.5 py-1.5 text-[11.5px] font-extrabold transition cursor-pointer ${
+                    wishPresetIdx === -1
+                      ? "border-cyan-400 bg-cyan-500/20 text-cyan-800 dark:text-cyan-200 shadow-sm"
+                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 hover:border-cyan-400/60"
+                  }`}
+                >
+                  {wishLang === "bn" ? "✎ নিজের কথা লিখুন" : "✎ Custom Wish"}
+                </button>
+              </div>
+
+              {wishPresetIdx === -1 ? (
+                <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    maxLength={54}
+                    value={customWishLine1}
+                    onChange={(e) => setCustomWishLine1(e.target.value)}
+                    placeholder={
+                      wishLang === "bn"
+                        ? "লাইন ১ (যেমন: নতুন বছর ২০২৭ বয়ে আনুক আনন্দ ও সাফল্য)"
+                        : "Line 1 (e.g. Wishing you joy, health & big wins)"
+                    }
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-cyan-400"
+                  />
+                  <input
+                    type="text"
+                    maxLength={54}
+                    value={customWishLine2}
+                    onChange={(e) => setCustomWishLine2(e.target.value)}
+                    placeholder={
+                      wishLang === "bn"
+                        ? "লাইন ২ (যেমন: ভালোবাসায় ভরে উঠুক প্রতিটি দিন!)"
+                        : "Line 2 (e.g. throughout the brand new year 2027!)"
+                    }
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-cyan-400"
+                  />
+                </div>
+              ) : (
+                <p className="mt-2 text-[11.5px] font-semibold text-slate-600 dark:text-slate-300/90 leading-snug">
+                  “{activeWish.line1} {activeWish.line2}”
+                </p>
+              )}
+            </div>
+
+            {/* 11 Distinct Signature Layout Cards */}
             <div className="mt-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                 <span className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-300">
                   Select Poster Design (11 Unique Editions · Including Official FCL Edition)
                 </span>
                 <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  All 11 include Neon FCL Crest + S-Wave Happy New Year + Both FCL Links
+                  All 11 include Corner White FCL Crest + 2027 Flag + S-Wave Happy New Year + Both Links
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {CALENDAR_LAYOUTS.map((lay, idx) => {
                   const active = lay.id === layoutId;
                   const isCircle = lay.frameShape === "Circle";
+
+                  // Flagship Centered Focal-Point Banner Card for #11 FCL Edition
+                  if (lay.featured) {
+                    return (
+                      <button
+                        key={lay.id}
+                        type="button"
+                        onClick={() => setLayoutId(lay.id)}
+                        className={`group relative overflow-hidden col-span-2 sm:col-span-5 flex flex-col items-center justify-center rounded-2xl border px-4 py-4 sm:py-5 text-center transition cursor-pointer ${
+                          active
+                            ? "border-cyan-400 bg-gradient-to-r from-[#071f52] via-[#0c3c8c] to-[#08245e] text-white ring-2 ring-cyan-400/75 shadow-[0_14px_34px_rgba(0,114,255,0.38)]"
+                            : "border-blue-500/55 dark:border-cyan-400/50 bg-gradient-to-r from-[#0a2356]/95 via-[#0f3b85]/95 to-[#0b2761]/95 text-white hover:border-amber-300/80 hover:shadow-[0_10px_28px_rgba(0,114,255,0.28)]"
+                        }`}
+                      >
+                        {/* Top Jersey Accent Strip */}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+                          style={{
+                            backgroundImage:
+                              "linear-gradient(90deg, #00e1ff 0%, #38bdf8 35%, #facc15 55%, #f43f5e 78%, #00e1ff 100%)",
+                          }}
+                        />
+
+                        {/* Centered Top Pill + Swatches */}
+                        <div className="relative z-10 flex items-center justify-center gap-2.5 flex-wrap">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-400 via-sky-400 to-amber-300 px-3 py-0.5 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.14em] text-slate-950 shadow">
+                            ★ {String(idx + 1).padStart(2, "0")} · OFFICIAL FCL SIGNATURE EDITION ★
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 border border-white/15">
+                            {lay.swatches.map((hex, si) => (
+                              <span
+                                key={si}
+                                className="h-2.5 w-2.5 rounded-full border border-white/40"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                        </div>
+
+                        {/* Centered Focal Emblem + BIG Title */}
+                        <div className="relative z-10 mt-2.5 flex items-center justify-center gap-3">
+                          <span className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-white/95 p-1 ring-2 ring-cyan-300 shadow-[0_0_18px_rgba(0,225,255,0.65)]">
+                            <img src="/fcl-logo.png" alt="FCL Logo" className="h-full w-full object-contain" />
+                          </span>
+                          <span
+                            className="text-xl sm:text-2xl font-black uppercase tracking-[0.06em] text-white drop-shadow"
+                            style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
+                          >
+                            FCL <span className="text-amber-300">EDITION</span>
+                          </span>
+                        </div>
+
+                        {/* Centered Crisp Subtitle */}
+                        <div className="relative z-10 mt-1.5 text-[11.5px] sm:text-[13px] font-bold text-cyan-100/95 tracking-wide">
+                          {lay.tag}
+                        </div>
+                      </button>
+                    );
+                  }
+
                   return (
                     <button
                       key={lay.id}
                       type="button"
                       onClick={() => setLayoutId(lay.id)}
                       className={`group flex flex-col items-start rounded-xl border p-2.5 text-left transition cursor-pointer ${
-                        lay.featured ? "col-span-2 sm:col-span-5" : ""
-                      } ${
                         active
-                          ? lay.featured
-                            ? "border-cyan-400 bg-gradient-to-r from-blue-600/25 via-cyan-500/20 to-amber-400/20 ring-1 ring-cyan-400/70 shadow-lg"
-                            : "border-amber-400 bg-amber-400/15 ring-1 ring-amber-400/50 shadow-md"
-                          : lay.featured
-                          ? "border-blue-500/50 dark:border-cyan-400/45 bg-gradient-to-r from-blue-50 via-sky-50 to-amber-50/70 dark:from-[#0b2454]/80 dark:via-[#0d3a82]/70 dark:to-[#18274d]/80 hover:border-cyan-400"
+                          ? "border-amber-400 bg-amber-400/15 ring-1 ring-amber-400/50 shadow-md"
                           : "border-slate-200 dark:border-slate-600/70 bg-slate-50 dark:bg-slate-800/50 hover:border-cyan-400/60"
                       }`}
                     >
                       <div className="flex w-full items-center justify-between gap-1">
                         <span
                           className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider ${
-                            lay.featured
-                              ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-sm"
-                              : isCircle
+                            isCircle
                               ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
                               : "bg-amber-400/20 text-amber-700 dark:text-amber-300"
                           }`}
                         >
-                          {String(idx + 1).padStart(2, "0")} · {lay.featured ? "OFFICIAL SIGNATURE" : lay.frameShape}
+                          {String(idx + 1).padStart(2, "0")} · {lay.frameShape}
                         </span>
                         <span className="flex items-center gap-0.5">
                           {lay.swatches.map((hex, si) => (

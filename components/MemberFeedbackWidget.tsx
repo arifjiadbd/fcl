@@ -202,35 +202,41 @@ export default function MemberFeedbackWidget() {
         }
       `}</style>
 
-      {/* STATE 1: DOCKED ULTRA-SLIM LEFT SIDEBAR TAB (after clicking ✕) */}
+      {/* STATE 1: DOCKED ULTRA-SLIM LEFT SIDEBAR TAB
+          - Mobile: left bottom (unchanged)
+          - PC (sm+): Middle-Left Sidebar (clears Chrome URL bar & Next.js icon at bottom-left, and clears top flags!) */}
       {mode === "docked" && (
-        <button
-          type="button"
-          onClick={openComposer}
-          title="আপনার মতামত বা নতুন আইডিয়া দিন"
-          aria-label="Open FCL feedback box"
-          className={`fixed left-0 ${mobileDockedBottom} sm:bottom-6 z-[56] group flex items-center gap-1.5 rounded-r-full border border-l-0 border-cyan-400/55 bg-gradient-to-r from-[#0a1b38]/95 via-[#0f254a]/95 to-[#163466]/95 pl-1.5 pr-2.5 py-1.5 text-white shadow-[0_8px_22px_rgba(0,0,0,0.48),0_0_14px_rgba(56,189,248,0.25)] backdrop-blur-md hover:pl-2.5 hover:border-amber-300/75 transition-all duration-200 cursor-pointer`}
-          style={{ animation: "fclFbSlideInLeft 0.3s ease-out both" }}
-        >
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#00b2ff] to-[#006aff] text-white shadow-sm shrink-0">
-            <MessengerIcon className="h-3.5 w-3.5" />
-          </span>
-          <span
-            className="text-[11px] font-extrabold text-cyan-100 group-hover:text-amber-200 whitespace-nowrap"
-            style={{ fontFamily: "var(--font-bengali), var(--font-arena), sans-serif" }}
+        <div className={`fixed left-0 ${mobileDockedBottom} sm:bottom-auto sm:top-[58%] sm:-translate-y-1/2 z-[56]`}>
+          <button
+            type="button"
+            onClick={openComposer}
+            title="আপনার মতামত বা নতুন আইডিয়া দিন"
+            aria-label="Open FCL feedback box"
+            className="group flex items-center gap-1.5 rounded-r-full border border-l-0 border-cyan-400/60 bg-gradient-to-r from-[#0a1b38]/95 via-[#0f254a]/95 to-[#163466]/95 pl-2 pr-3 py-1.5 sm:py-2 text-white shadow-[0_8px_22px_rgba(0,0,0,0.48),0_0_16px_rgba(56,189,248,0.28)] backdrop-blur-md hover:pl-3 hover:border-amber-300/80 transition-all duration-200 cursor-pointer"
+            style={{ animation: "fclFbSlideInLeft 0.3s ease-out both" }}
           >
-            মতামত
-          </span>
-        </button>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#00b2ff] to-[#006aff] text-white shadow-sm shrink-0">
+              <MessengerIcon className="h-3.5 w-3.5" />
+            </span>
+            <span
+              className="text-[11px] sm:text-[12px] font-extrabold text-cyan-100 group-hover:text-amber-200 whitespace-nowrap"
+              style={{ fontFamily: "var(--font-bengali), var(--font-arena), sans-serif" }}
+            >
+              মতামত
+            </span>
+          </button>
+        </div>
       )}
 
-      {/* STATE 2: SUPER-COMPACT BOTTOM-LEFT TRIGGER PILL ("আপনার মতামত") — NEVER COVERS MENUS! */}
+      {/* STATE 2: COMPACT TRIGGER PILL ("আপনার মতামত")
+          - Mobile: compact bottom-left floating pill (unchanged)
+          - PC (sm+): sleek Middle-Left Sidebar docked pill (zero clash with Chrome bottom-left or top flags!) */}
       {mode === "prompt" && (
-        <div
-          className={`fixed left-2.5 sm:left-4 ${mobilePromptBottom} sm:bottom-5 z-[56]`}
-          style={{ animation: "fclFbSlideInLeft 0.45s ease-out both" }}
-        >
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/55 bg-gradient-to-r from-[#081933]/95 via-[#0e2447]/95 to-[#132b54]/95 pl-1.5 pr-2 py-1 sm:pl-2 sm:pr-2.5 sm:py-1.5 text-white shadow-[0_10px_26px_rgba(0,0,0,0.52),0_0_16px_rgba(56,189,248,0.24)] backdrop-blur-md">
+        <div className={`fixed left-2.5 sm:left-0 ${mobilePromptBottom} sm:bottom-auto sm:top-[58%] sm:-translate-y-1/2 z-[56]`}>
+          <div
+            className="inline-flex items-center gap-1.5 rounded-full sm:rounded-l-none sm:rounded-r-full border sm:border-l-0 border-cyan-400/60 bg-gradient-to-r from-[#081933]/95 via-[#0e2447]/95 to-[#132b54]/95 pl-1.5 pr-2 py-1 sm:pl-2.5 sm:pr-2.5 sm:py-2 text-white shadow-[0_10px_26px_rgba(0,0,0,0.52),0_0_18px_rgba(56,189,248,0.26)] backdrop-blur-md"
+            style={{ animation: "fclFbSlideInLeft 0.45s ease-out both" }}
+          >
             <button
               type="button"
               onClick={openComposer}
@@ -263,7 +269,9 @@ export default function MemberFeedbackWidget() {
         </div>
       )}
 
-      {/* STATE 3: FULL SPACIOUS COMPOSER MODAL CARD (Opens when user taps "আপনার মতামত") */}
+      {/* STATE 3: FULL SPACIOUS COMPOSER MODAL CARD
+          - Mobile: bottom sheet above dock (unchanged)
+          - PC (sm+): vertically centered at Middle-Left (sm:top-1/2 sm:-translate-y-1/2) */}
       {mode === "compose" && (
         <>
           {/* Subtle click-outside backdrop on mobile so users can effortlessly dismiss */}
@@ -273,11 +281,11 @@ export default function MemberFeedbackWidget() {
             className="fixed inset-0 z-[61] bg-black/35 backdrop-blur-[1.5px] sm:hidden"
           />
 
-          <div
-            className="fixed left-3 right-3 sm:left-4 sm:right-auto bottom-[82px] sm:bottom-5 z-[62] w-auto sm:w-[366px] max-w-[calc(100vw-24px)]"
-            style={{ animation: "fclFbPopUp 0.25s ease-out both" }}
-          >
-            <div className="overflow-hidden rounded-2xl border border-cyan-400/55 bg-[#0b1930]/98 text-white shadow-[0_22px_54px_rgba(0,0,0,0.72),0_0_26px_rgba(56,189,248,0.26)] backdrop-blur-xl max-h-[76vh] flex flex-col">
+          <div className="fixed left-3 right-3 sm:left-4 sm:right-auto bottom-[82px] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 z-[62] w-auto sm:w-[366px] max-w-[calc(100vw-24px)]">
+            <div
+              className="overflow-hidden rounded-2xl border border-cyan-400/55 bg-[#0b1930]/98 text-white shadow-[0_22px_54px_rgba(0,0,0,0.72),0_0_26px_rgba(56,189,248,0.26)] backdrop-blur-xl max-h-[76vh] flex flex-col"
+              style={{ animation: "fclFbPopUp 0.25s ease-out both" }}
+            >
               {/* Top Gradient Accent */}
               <div
                 className="h-[3px] w-full shrink-0"
