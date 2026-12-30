@@ -161,8 +161,8 @@ type ResolvedWish = {
 };
 
 const WISH_FROM_PREFIX: Record<WishLang, string> = {
-  en: "WARM WISHES FROM",
-  bn: "শুভেচ্ছান্তে ·",
+  en: "WARM WISHES FROM,",
+  bn: "শুভেচ্ছান্তে,",
 };
 
 const WISH_PRESETS: Record<WishLang, WishPreset[]> = {
@@ -1154,7 +1154,7 @@ function drawFooterStrip(
     bday && player.birthday
       ? isBn
         ? `জন্মদিন: ${player.birthday} · শুভ নববর্ষ ২০২৭`
-        : `BDAY: ${player.birthday.toUpperCase()} · HAPPY 2027`
+        : `BIRTHDAY: ${player.birthday.toUpperCase()} · HAPPY 2027`
       : isBn
       ? `শুভ নববর্ষ ২০২৭ · FCL পরিবার`
       : `HAPPY NEW YEAR 2027 · FCL`;
@@ -1335,24 +1335,25 @@ function draw2027HeritageCrest(ctx: CanvasRenderingContext2D, x: number, y: numb
   ctx.restore();
 }
 
-/** 08: Varsity Championship Italic Rose-Gold Double Stroke */
+/** 08: Varsity Championship Italic Rose-Gold Double Stroke (extra top clearance under left FCL crest) */
 function draw2027Varsity(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  const vy = y + 3;
   ctx.save();
-  ctx.font = `italic 900 78px ${DISPLAY_FONT}`;
+  ctx.font = `italic 900 72px ${DISPLAY_FONT}`;
   ctx.textAlign = "left";
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#2b0d19";
-  ctx.lineWidth = 7;
-  ctx.strokeText("2027", x + 2, y + 3);
+  ctx.lineWidth = 6;
+  ctx.strokeText("2027", x + 2, vy + 2.5);
   ctx.strokeStyle = "#f2c68d";
-  ctx.lineWidth = 3.5;
-  ctx.strokeText("2027", x, y);
-  const grad = ctx.createLinearGradient(x, y - 62, x, y);
+  ctx.lineWidth = 3.2;
+  ctx.strokeText("2027", x, vy);
+  const grad = ctx.createLinearGradient(x, vy - 56, x, vy);
   grad.addColorStop(0, "#fff5e6");
   grad.addColorStop(0.55, "#f5cc96");
   grad.addColorStop(1, "#d99252");
   ctx.fillStyle = grad;
-  ctx.fillText("2027", x, y);
+  ctx.fillText("2027", x, vy);
   ctx.restore();
 }
 
@@ -1515,9 +1516,9 @@ function drawCornerLogoCrest(
   const heroRight = 1052;
   const heroTop = 20;
   const outerR = style.heroCornerR ?? 22;
-  const boxW = 100;
-  const boxH = 94;
-  const innerR = 20;
+  const boxW = 96;
+  const boxH = 86;
+  const innerR = 18;
   const boxX = side === "right" ? heroRight - boxW : heroLeft;
   const boxY = heroTop;
 
@@ -1598,8 +1599,8 @@ function drawCornerLogoCrest(
   ctx.stroke();
   ctx.restore();
 
-  // 3. BIG, Razor-Sharp FCL Logo centered right on top of the White Square Box (78x78px!)
-  const logoDraw = 78;
+  // 3. BIG, Razor-Sharp FCL Logo centered right on top of the White Square Box (74x74px!)
+  const logoDraw = 74;
   const logoCx = boxX + boxW / 2;
   const logoCy = boxY + boxH / 2;
   ctx.save();
@@ -1621,7 +1622,9 @@ function drawUnifiedWishColumn(
     logoSide: "left" | "right";
     logoBadge: LogoBadgeStyle;
     displayName: string;
-    metaLine: string;
+    roleLabel: string;
+    debutText?: string;
+    birthdayText?: string;
     wish: { line1: string; line2: string; fromPrefix: string };
     stats: StatItem[];
     hnyColors: string[];
@@ -1652,7 +1655,7 @@ function drawUnifiedWishColumn(
     };
   }
 ) {
-  const { x, w, logoImg, logoSide, logoBadge, displayName, metaLine, wish, stats } = opts;
+  const { x, w, logoImg, logoSide, logoBadge, displayName, roleLabel, debutText, birthdayText, wish, stats } = opts;
 
   // Flush Corner-Docked White Square Crest Box + Trailing "2027" Flag
   // Placed in Top-Right corner for Left-Photo cards & Top-Left corner for Right-Photo cards!
@@ -1662,12 +1665,12 @@ function drawUnifiedWishColumn(
 
   // Row 1: Large Multi-Color S-Wave Curved "HAPPY NEW YEAR"
   // Dynamically clears the corner box + "2027" flag whether on Left or Right corner!
-  const hnyX = logoSide === "left" && logoImg ? 212 : x + 12;
+  const hnyX = logoSide === "left" && logoImg ? 208 : x + 12;
   const hnyMaxW =
     logoImg
       ? logoSide === "left"
         ? (x + w - 14) - hnyX
-        : 868 - hnyX
+        : 872 - hnyX
       : w - 24;
 
   drawCurvedHappyNewYear(ctx, {
@@ -1685,24 +1688,24 @@ function drawUnifiedWishColumn(
     fontFamily: opts.hnySerif ? SERIF_FONT : DISPLAY_FONT,
   });
 
-  // Row 2: Artistic Stylized "2027" + Readable 2-Line Wish (clean 8px gap below corner box!)
-  opts.draw2027(ctx, x, 176);
+  // Row 2: Artistic Stylized "2027" + Readable 2-Line Wish (generous clearance below corner box!)
+  opts.draw2027(ctx, x, 178);
 
   const yw = opts.yearWidth ?? 226;
   const wx = x + yw + 14;
   const wMax = Math.max(180, x + w - wx);
 
   ctx.fillStyle = opts.wishBarColor;
-  ctx.fillRect(wx - 12, 122, 3.2, 56);
+  ctx.fillRect(wx - 12, 123, 3.2, 56);
 
-  drawFittedText(ctx, wish.line1, wx, 143, {
+  drawFittedText(ctx, wish.line1, wx, 144, {
     size: 17.5,
     minSize: 12,
     weight: 700,
     color: opts.wishLine1Color,
     maxW: wMax,
   });
-  drawFittedText(ctx, wish.line2, wx, 168, {
+  drawFittedText(ctx, wish.line2, wx, 169, {
     size: 17.5,
     minSize: 12,
     weight: 700,
@@ -1712,28 +1715,102 @@ function drawUnifiedWishColumn(
 
   // Hairline divider
   ctx.fillStyle = opts.dividerColor;
-  ctx.fillRect(x, 191, w, 1.4);
+  ctx.fillRect(x, 189, w, 1.4);
 
-  // Row 3: Standard-Readable Sender Meta Line + Bold Player Name
-  drawFittedText(ctx, `${wish.fromPrefix}  ·  ${metaLine}`, x, 213, {
-    size: 14.5,
-    minSize: 11.5,
+  // Row 3: Left = Sender Prefix + Player Name + "ROLE, FCL" | Right = Separate Framed DEBUT & BIRTHDAY Boxes
+  const infoCards: { kind: "debut" | "birthday"; label: string; value: string }[] = [];
+  if (debutText) infoCards.push({ kind: "debut", label: "DEBUT", value: debutText });
+  if (birthdayText) infoCards.push({ kind: "birthday", label: "BIRTHDAY", value: birthdayText });
+
+  const infoCardW = 128;
+  const infoCardH = 62;
+  const infoGap = 8;
+  const infoY = 199;
+  const totalInfoW =
+    infoCards.length > 0
+      ? infoCards.length * infoCardW + (infoCards.length - 1) * infoGap
+      : 0;
+  const leftIdentityMaxW = totalInfoW > 0 ? w - totalInfoW - 16 : w;
+
+  // 3A. Left Identity Stack: Prefix -> Bold Name -> Role, FCL
+  drawFittedText(ctx, wish.fromPrefix, x, 207, {
+    size: 13.5,
+    minSize: 11,
     weight: 800,
     color: opts.fromColor,
-    maxW: w,
+    maxW: leftIdentityMaxW,
   });
 
-  drawFittedText(ctx, opts.nameUppercase ? displayName.toUpperCase() : displayName, x, 255, {
-    size: 42,
-    minSize: 24,
+  drawFittedText(ctx, opts.nameUppercase ? displayName.toUpperCase() : displayName, x, 242, {
+    size: 38,
+    minSize: 21,
     weight: 900,
     color: opts.nameColor,
-    maxW: w,
+    maxW: leftIdentityMaxW,
     fontFamily: opts.nameSerif ? SERIF_FONT : DISPLAY_FONT,
   });
 
-  // Row 4: Spacious Standard-Readable Career Stats Row (y=270..336)
-  drawCompactWishStats(ctx, stats, x, 270, w, opts.statStyle);
+  drawFittedText(ctx, roleLabel, x, 264, {
+    size: 13.5,
+    minSize: 10.5,
+    weight: 800,
+    color: opts.fromColor,
+    maxW: leftIdentityMaxW,
+  });
+
+  // 3B. Right Framed Boxes: DEBUT & BIRTHDAY (Separate Individual Frames)
+  if (infoCards.length > 0) {
+    const startInfoX = x + w - totalInfoW;
+    const rad = opts.statStyle.radius ?? 10;
+
+    infoCards.forEach((card, ci) => {
+      const bx = startInfoX + ci * (infoCardW + infoGap);
+      ctx.save();
+      ctx.fillStyle = opts.statStyle.pillBg;
+      if (opts.statStyle.chamfer) {
+        chamferRectPath(ctx, bx, infoY, infoCardW, infoCardH, opts.statStyle.chamfer);
+      } else {
+        roundedRectPath(ctx, bx, infoY, infoCardW, infoCardH, rad);
+      }
+      ctx.fill();
+      ctx.strokeStyle = opts.statStyle.pillBorder;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Subtle top accent highlight bar inside each framed badge
+      ctx.fillStyle = card.kind === "birthday" ? opts.statStyle.accentValColor : opts.wishBarColor;
+      roundedRectPath(ctx, bx + infoCardW / 2 - 22, infoY + 4, 44, 2.8, 1.5);
+      ctx.fill();
+
+      // Label row with crisp micro vector icon (star for DEBUT, cake for BIRTHDAY)
+      ctx.font = `800 10.2px ${DISPLAY_FONT}`;
+      const lblW = ctx.measureText(card.label).width;
+      const iconW = 12;
+      const lblGroupX = bx + (infoCardW - (lblW + iconW + 4)) / 2;
+      if (card.kind === "birthday") {
+        drawVectorCake(ctx, lblGroupX + 5, infoY + 20, 7.5, opts.statStyle.accentValColor);
+      } else {
+        drawVectorStar(ctx, lblGroupX + 5, infoY + 19.5, 4.4, opts.wishBarColor);
+      }
+      ctx.textAlign = "left";
+      ctx.fillStyle = opts.statStyle.labelColor;
+      ctx.fillText(card.label, lblGroupX + iconW + 3, infoY + 23.5);
+
+      // Prominent Value ("MAR 2014" / "12-JUL")
+      drawFittedText(ctx, card.value, bx + infoCardW / 2, infoY + 49, {
+        size: 16,
+        minSize: 12,
+        weight: 900,
+        color: card.kind === "birthday" ? opts.statStyle.accentValColor : opts.statStyle.valColor,
+        align: "center",
+        maxW: infoCardW - 14,
+      });
+      ctx.restore();
+    });
+  }
+
+  // Row 4: Spacious Standard-Readable Career Stats Row (y=274..340)
+  drawCompactWishStats(ctx, stats, x, 274, w, opts.statStyle);
 }
 
 /* ==================== 10 MASTER LAYOUT RENDERERS ==================== */
@@ -1767,11 +1844,16 @@ async function render2027CalendarPng(
   const bday = parseBirthdayMonthDay(player.birthday);
   const displayName = (player.name || "FCL Player").trim();
 
-  const metaParts: string[] = [];
-  if (player.role) metaParts.push(player.role.toUpperCase());
-  if (player.debutYear) metaParts.push(`DEBUT ${player.debutYear.toUpperCase()}`);
-  if (player.birthday && player.birthday !== "—") metaParts.push(`BDAY ${player.birthday.toUpperCase()}`);
-  const metaLine = metaParts.join("   ·   ") || "OFFICIAL FCL PLAYER";
+  const rawRole = (player.role || "").trim();
+  const roleLabel = rawRole
+    ? /fcl$/i.test(rawRole)
+      ? rawRole.toUpperCase()
+      : `${rawRole.toUpperCase()}, FCL`
+    : "OFFICIAL PLAYER, FCL";
+  const rawDebut = (player.debutYear || "").trim();
+  const debutText = rawDebut && rawDebut !== "—" ? rawDebut.toUpperCase() : undefined;
+  const rawBday = (player.birthday || "").trim();
+  const birthdayText = rawBday && rawBday !== "—" ? rawBday.toUpperCase() : undefined;
 
   /* ------------------------------------------------------------------------
    * 01. GOLDEN DAWN — Royal Navy Hero + Left 1:1 Square Mat Frame + Metallic 2027
@@ -1822,7 +1904,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "right",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#fde047", "#fb923c", "#38bdf8", "#34d399", "#fb7185", "#fef08a"],
@@ -1950,7 +2034,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "left",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#0284c7", "#e11d48", "#d97706", "#059669", "#7c3aed", "#0369a1"],
@@ -2073,7 +2159,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "right",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#c93f40", "#d97706", "#0284c7", "#059669", "#9333ea", "#ea580c"],
@@ -2207,7 +2295,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "left",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#0f766e", "#f59e0b", "#0284c7", "#e11d48", "#10b981", "#7c3aed"],
@@ -2317,7 +2407,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "left",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#fde047", "#f472b6", "#38bdf8", "#a7f3d0", "#fbbf24", "#c4b5fd"],
@@ -2437,7 +2529,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "right",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#7dd3fc", "#fde047", "#34d399", "#fb7185", "#bae6fd", "#fbbf24"],
@@ -2544,7 +2638,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "right",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#fef08a", "#6ee7b7", "#fbbf24", "#fda4af", "#7dd3fc", "#fde68a"],
@@ -2660,7 +2756,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "left",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#fde68a", "#fda4af", "#7dd3fc", "#fcd34d", "#a7f3d0", "#fed7aa"],
@@ -2770,7 +2868,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "left",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#1d3561", "#b83b3b", "#c28c2c", "#0f766e", "#7c3aed", "#1d3561"],
@@ -2891,7 +2991,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "right",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#fde047", "#fb7185", "#38bdf8", "#34d399", "#c084fc", "#fdba74"],
@@ -3123,7 +3225,9 @@ async function render2027CalendarPng(
       logoImg,
       logoSide: "right",
       displayName,
-      metaLine,
+      roleLabel,
+      debutText,
+      birthdayText,
       wish,
       stats,
       hnyColors: ["#00e5ff", "#ffffff", "#facc15", "#fb7185", "#7dd3fc", "#fde047"],
