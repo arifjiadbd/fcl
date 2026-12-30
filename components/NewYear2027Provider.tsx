@@ -556,12 +556,12 @@ function HomeThemeOverlay({
       )}
 
       {/* LEFT SIDE FLAG + NEON FOCAL ORNAMENT
-          - Mobile (< md): Positioned LOWER at bottom-[152px] so it NEVER covers Hero badge/title/art!
+          - Mobile (< md): Positioned LOWER at bottom-[192px] so it NEVER covers Hero badge/title/art!
           - PC (md+): Positioned prominently at top-24/top-28, BIGGER (66-86px) with Neon Glow Halo! */}
       {theme.leftFlag.lines.length > 0 && (
         <div
           aria-hidden="true"
-          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed left-1 md:left-3 lg:left-4 bottom-[152px] md:bottom-auto md:top-24 lg:top-28 z-[36] opacity-85 md:opacity-100"
+          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed left-1 md:left-3 lg:left-4 bottom-[192px] md:bottom-auto md:top-24 lg:top-28 z-[36] opacity-85 md:opacity-100"
           style={{ animation: "fclEvSlideInLeft 0.7s ease-out both" }}
         >
           <div
@@ -657,12 +657,12 @@ function HomeThemeOverlay({
       )}
 
       {/* RIGHT SIDE FLAG + NEON FOCAL ORNAMENT
-          - Mobile (< md): Positioned LOWER at bottom-[152px] so it NEVER covers Hero badge/title/art!
+          - Mobile (< md): Positioned LOWER at bottom-[192px] so it NEVER covers Hero badge/title/art!
           - PC (md+): Positioned prominently at top-24/top-28, BIGGER (68-88px) with Neon Glow Halo! */}
       {theme.rightFlag.lines.length > 0 && (
         <div
           aria-hidden="true"
-          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed right-1 md:right-3 lg:right-4 bottom-[152px] md:bottom-auto md:top-24 lg:top-28 z-[36] opacity-85 md:opacity-100"
+          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed right-1 md:right-3 lg:right-4 bottom-[192px] md:bottom-auto md:top-24 lg:top-28 z-[36] opacity-85 md:opacity-100"
           style={{ animation: "fclEvSlideInRight 0.7s ease-out both" }}
         >
           <div
