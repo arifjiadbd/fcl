@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import NewspaperForm from './NewspaperForm';
+import { SITE_THEME_LIST, SITE_THEMES, resolveEffectiveThemeId } from '@/lib/siteThemes';
 
 export default function SuperAdminHub() {
 
@@ -53,43 +54,63 @@ export default function SuperAdminHub() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
-  // 🎆 New Year 2027 Global Vibe Control State
-  const [ny2027Enabled, setNy2027Enabled] = useState(true);
-  const [ny2027Saving, setNy2027Saving] = useState(false);
-  const [ny2027Status, setNy2027Status] = useState('');
-  const [ny2027Storage, setNy2027Storage] = useState('');
+  // 🎨 Central Event Theme Engine State (All Days & Festivals in One Place)
+  const [siteThemeId, setSiteThemeId] = useState('new_year_2027');
+  const [autoSchedule, setAutoSchedule] = useState(true);
+  const [calendarGiftEnabled, setCalendarGiftEnabled] = useState(true);
+  const [themeSaving, setThemeSaving] = useState(false);
+  const [themeStatus, setThemeStatus] = useState('');
+  const [themeStorage, setThemeStorage] = useState('');
 
   useEffect(() => {
     if (!isAuthenticated) return;
     fetch('/api/site-config', { cache: 'no-store' })
       .then(r => r.json())
       .then(d => {
-        if (typeof d?.newYear2027 === 'boolean') setNy2027Enabled(d.newYear2027);
-        if (d?.storage) setNy2027Storage(d.storage);
+        if (typeof d?.activeTheme === 'string' && SITE_THEMES[d.activeTheme]) {
+          setSiteThemeId(d.activeTheme);
+        } else if (typeof d?.newYear2027 === 'boolean') {
+          setSiteThemeId(d.newYear2027 ? 'new_year_2027' : 'none');
+        }
+        if (typeof d?.autoSchedule === 'boolean') setAutoSchedule(d.autoSchedule);
+        if (typeof d?.calendarGiftEnabled === 'boolean') setCalendarGiftEnabled(d.calendarGiftEnabled);
+        if (d?.storage) setThemeStorage(d.storage);
       })
       .catch(() => {});
   }, [isAuthenticated]);
 
-  const handleSaveNewYear2027 = async () => {
-    setNy2027Saving(true);
-    setNy2027Status('');
+  const handleSaveSiteTheme = async () => {
+    setThemeSaving(true);
+    setThemeStatus('');
     try {
+      const payload = {
+        activeTheme: siteThemeId,
+        autoSchedule,
+        calendarGiftEnabled,
+        newYear2027: siteThemeId === 'new_year_2027',
+      };
       const res = await fetch('/api/site-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newYear2027: ny2027Enabled }),
+        body: JSON.stringify(payload),
       });
       const data = await res.json();
       if (!res.ok || data?.status !== 'success') {
         throw new Error(data?.message || 'Save failed');
       }
-      if (data?.storage) setNy2027Storage(data.storage);
-      window.dispatchEvent(new CustomEvent('fcl-site-config-changed', { detail: { newYear2027: ny2027Enabled } }));
-      setNy2027Status(ny2027Enabled ? '✅ Saved! New Year 2027 Vibe এখন পুরো সাইটে ON আছে।' : '✅ Saved! New Year 2027 Vibe OFF — সাইট এখন নরমাল মোডে আছে।');
+      if (data?.storage) setThemeStorage(data.storage);
+      window.dispatchEvent(new CustomEvent('fcl-site-config-changed', { detail: payload }));
+      const effId = resolveEffectiveThemeId({ activeTheme: siteThemeId, autoSchedule });
+      const effTheme = SITE_THEMES[effId] || SITE_THEMES.none;
+      setThemeStatus(
+        effId === 'none'
+          ? '✅ Saved! সব ইভেন্ট থিম OFF — সাইট এখন ক্লিন নরমাল মোডে আছে।'
+          : `✅ Saved! এখন পুরো সাইটে চালু আছে: ${effTheme.emoji} ${effTheme.labelBn}`
+      );
     } catch (err) {
-      setNy2027Status('❌ ' + (err instanceof Error ? err.message : 'Save failed'));
+      setThemeStatus('❌ ' + (err instanceof Error ? err.message : 'Save failed'));
     } finally {
-      setNy2027Saving(false);
+      setThemeSaving(false);
     }
   };
 
@@ -708,64 +729,127 @@ export default function SuperAdminHub() {
   return (
     <div style={{ width: '100%', maxWidth: '700px', margin: '96px auto 110px', padding: '24px 20px', background: '#ffffff', color: '#333333', borderRadius: '12px', boxShadow: '0 4px 20px rgba(0,0,0,0.1)', border: '1px solid #e0e0e0', boxSizing: 'border-box' }}>
 
-      {/* 🎆 Global New Year 2027 Vibe Switch (ON / OFF) */}
-      <div style={{ marginBottom: '20px', padding: '14px 16px', borderRadius: '10px', border: ny2027Enabled ? '2px solid #f59e0b' : '2px solid #94a3b8', boxShadow: ny2027Enabled ? '0 4px 14px rgba(245,158,11,0.18)' : 'none', background: ny2027Enabled ? 'linear-gradient(135deg, #fffbeb, #eff6ff)' : '#f8fafc' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: '14px', color: '#0f172a' }}>
-              🎆 NEW YEAR 2027 SITE VIBE — GLOBAL ON / OFF CONTROL
+      {/* 🎨 Central Event Theme Engine — All Festivals & National Days in One Place */}
+      {(() => {
+        const pickedTheme = SITE_THEMES[siteThemeId] || SITE_THEMES.none;
+        const liveEffectiveId = resolveEffectiveThemeId({ activeTheme: siteThemeId, autoSchedule });
+        const liveEffectiveTheme = SITE_THEMES[liveEffectiveId] || SITE_THEMES.none;
+        return (
+          <div style={{ marginBottom: '22px', padding: '16px', borderRadius: '12px', border: liveEffectiveId !== 'none' ? '2px solid #f59e0b' : '2px solid #94a3b8', boxShadow: liveEffectiveId !== 'none' ? '0 6px 18px rgba(245,158,11,0.16)' : 'none', background: liveEffectiveId !== 'none' ? 'linear-gradient(135deg, #fffbeb 0%, #f0f9ff 100%)' : '#f8fafc' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+              <div>
+                <div style={{ fontWeight: 900, fontSize: '14.5px', color: '#0f172a', letterSpacing: '0.02em' }}>
+                  🎨 EVENT THEME ENGINE — GLOBAL SITE CONTROL
+                </div>
+                <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
+                  যেকোনো দিবস বা উৎসব সিলেক্ট করে Save করলেই পুরো সাইট (Home + Navbar + Footer) সাথে সাথে বদলে যাবে।
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '4px 10px', borderRadius: '999px', background: '#ffffff', border: '1px solid #cbd5e1', fontSize: '11px', fontWeight: 800, color: '#0f172a' }}>
+                {pickedTheme.swatches.map((hex, si) => (
+                  <span key={si} style={{ width: '10px', height: '10px', borderRadius: '50%', background: hex, border: '1px solid rgba(0,0,0,0.2)', display: 'inline-block' }} />
+                ))}
+                <span style={{ marginLeft: '4px' }}>{pickedTheme.scheduleHint}</span>
+              </div>
             </div>
-            <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
-              এখান থেকে এক ক্লিকে পুরো সাইটের ২০২৭ নিউ ইয়ার ভাইব ON বা OFF করে Save করুন।
+
+            {/* Theme Selector Dropdown + Save Button */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
+              <select
+                value={siteThemeId}
+                onChange={(e) => setSiteThemeId(e.target.value)}
+                style={{ flex: '1 1 260px', padding: '9px 12px', borderRadius: '8px', border: '1.5px solid #cbd5e1', background: '#ffffff', color: '#0f172a', fontSize: '13.5px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                {SITE_THEME_LIST.map((th) => (
+                  <option key={th.id} value={th.id}>
+                    {th.emoji} {th.labelBn}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                disabled={themeSaving}
+                onClick={handleSaveSiteTheme}
+                style={{
+                  padding: '9px 18px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  fontWeight: 800,
+                  fontSize: '13px',
+                  cursor: themeSaving ? 'wait' : 'pointer',
+                  background: '#1d4ed8',
+                  color: '#ffffff',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {themeSaving ? 'Saving...' : '💾 Save Theme'}
+              </button>
             </div>
+
+            {/* Selected Theme Description */}
+            <div style={{ fontSize: '12px', color: '#334155', background: 'rgba(255,255,255,0.75)', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 10px', marginBottom: '10px' }}>
+              <strong>{pickedTheme.emoji} {pickedTheme.name}:</strong> {pickedTheme.descriptionBn}
+            </div>
+
+            {/* Independent Controls: Auto-Date BST Schedule + 2027 Calendar Gift Toggle */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setAutoSchedule(v => !v)}
+                  title="Normal (Off) থাকলে ২১শে ফেব্রুয়ারি, ২৬শে মার্চ, পহেলা বৈশাখ, ১৬ই ডিসেম্বর ও ১-৭ জানুয়ারি বাংলাদেশ সময় অনুযায়ী অটো চালু হবে"
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '999px',
+                    border: autoSchedule ? '1.5px solid #16a34a' : '1.5px solid #cbd5e1',
+                    background: autoSchedule ? '#dcfce7' : '#f1f5f9',
+                    color: autoSchedule ? '#166534' : '#475569',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  🗓️ Auto-Date (BST): {autoSchedule ? 'ON' : 'OFF'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCalendarGiftEnabled(v => !v)}
+                  title="ন্যাভবার, ফুটার ও হোম ব্যানারে 2027 Calendar Gift বাটন আলাদাভাবে ON/OFF করুন"
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '999px',
+                    border: calendarGiftEnabled ? '1.5px solid #d97706' : '1.5px solid #cbd5e1',
+                    background: calendarGiftEnabled ? '#fef3c7' : '#f1f5f9',
+                    color: calendarGiftEnabled ? '#92400e' : '#475569',
+                    fontSize: '11.5px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                  }}
+                >
+                  🎁 2027 Calendar Gift: {calendarGiftEnabled ? 'ON' : 'OFF'}
+                </button>
+              </div>
+
+              <span style={{ fontSize: '11px', fontWeight: 800, color: '#0369a1' }}>
+                Live Now: {liveEffectiveTheme.emoji} {liveEffectiveTheme.name}
+              </span>
+            </div>
+
+            {themeStatus && (
+              <div style={{ marginTop: '9px', fontSize: '12px', fontWeight: 700, color: themeStatus.startsWith('✅') ? '#15803d' : '#dc2626' }}>
+                {themeStatus}
+              </div>
+            )}
+            {themeStorage === 'local' && (
+              <div style={{ marginTop: '6px', fontSize: '11px', color: '#64748b' }}>
+                ℹ️ Tip: Vercel-এ পার্মানেন্ট গ্লোবাল সেভের জন্য Vercel Env-এ <code>SITE_CONFIG_SCRIPT_URL</code> যুক্ত করুন।
+              </div>
+            )}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <button
-              type="button"
-              onClick={() => setNy2027Enabled(v => !v)}
-              style={{
-                padding: '7px 14px',
-                borderRadius: '999px',
-                border: 'none',
-                fontWeight: 800,
-                fontSize: '12px',
-                cursor: 'pointer',
-                background: ny2027Enabled ? '#16a34a' : '#64748b',
-                color: '#ffffff',
-              }}
-            >
-              {ny2027Enabled ? '● ON (2027 Vibe)' : '○ OFF (Normal)'}
-            </button>
-            <button
-              type="button"
-              disabled={ny2027Saving}
-              onClick={handleSaveNewYear2027}
-              style={{
-                padding: '7px 16px',
-                borderRadius: '8px',
-                border: 'none',
-                fontWeight: 800,
-                fontSize: '12.5px',
-                cursor: ny2027Saving ? 'wait' : 'pointer',
-                background: '#1d4ed8',
-                color: '#ffffff',
-              }}
-            >
-              {ny2027Saving ? 'Saving...' : '💾 Save'}
-            </button>
-          </div>
-        </div>
-        {ny2027Status && (
-          <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: 700, color: ny2027Status.startsWith('✅') ? '#15803d' : '#dc2626' }}>
-            {ny2027Status}
-          </div>
-        )}
-        {ny2027Storage === 'local' && (
-          <div style={{ marginTop: '6px', fontSize: '11px', color: '#64748b' }}>
-            ℹ️ Tip: Vercel-এ পার্মানেন্ট গ্লোবাল সেভের জন্য .env / Vercel Env-এ <code>SITE_CONFIG_SCRIPT_URL</code> যুক্ত করুন।
-          </div>
-        )}
-      </div>
+        );
+      })()}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px', flexWrap: 'wrap', gap: '15px', borderBottom: '1px solid #eee', paddingBottom: '15px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

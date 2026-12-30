@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useNewYear2027 } from "./NewYear2027Provider";
+import { useSiteTheme } from "./NewYear2027Provider";
 
 function useIsDark() {
   const [isDark, setIsDark] = useState(true);
@@ -144,7 +144,8 @@ export default function Footer() {
   const pathname = usePathname();
   const isBangla = pathname === "/bn" || pathname.startsWith("/bn/");
   const isDark = useIsDark();
-  const { enabled: ny2027 } = useNewYear2027();
+  const { theme: evTheme, themeId, isActive: hasEventTheme, calendarGiftEnabled } = useSiteTheme();
+  const show2027Year = themeId === "new_year_2027" || new Date().getFullYear() >= 2027;
   const home = isBangla ? "/bn" : "/";
 
   const tabCut =
@@ -170,20 +171,28 @@ export default function Footer() {
           }}
         />
 
-        {ny2027 && (
-          <div className="relative mx-auto mb-4 flex max-w-7xl flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/35 bg-gradient-to-r from-amber-500/12 via-cyan-500/10 to-rose-500/12 px-4 py-2 text-xs">
+        {hasEventTheme && (
+          <div
+            className={`relative mx-auto mb-4 flex max-w-7xl flex-wrap items-center justify-between gap-2 rounded-xl border ${evTheme.footerStripBorder} bg-gradient-to-r ${evTheme.footerStripBg} px-4 py-2 text-xs`}
+          >
             <span
-              className={`font-extrabold tracking-[0.08em] uppercase ${isDark ? "text-amber-300" : "text-amber-800"}`}
+              className={`font-extrabold tracking-[0.07em] uppercase ${
+                isDark ? evTheme.footerAccentDark : evTheme.footerAccentLight
+              }`}
               style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
             >
-              🎆 {isBangla ? "শুভ নববর্ষ ২০২৭ · ফেসবুক ক্রিকেট লিগ" : "HAPPY NEW YEAR 2027 · SAME PASSION, NEW ERA"}
+              {isBangla ? evTheme.footerTextBn : evTheme.footerTextEn}
             </span>
-            <Link
-              href="/calendar-2027"
-              className={`font-extrabold underline-offset-4 hover:underline ${isDark ? "text-cyan-300" : "text-blue-700"}`}
-            >
-              🎁 {isBangla ? "আপনার ২০২৭ ক্যালেন্ডার গিফট নিন →" : "Claim Your 2027 Calendar Gift →"}
-            </Link>
+            {calendarGiftEnabled && (
+              <Link
+                href="/calendar-2027"
+                className={`font-extrabold underline-offset-4 hover:underline ${
+                  isDark ? "text-cyan-300" : "text-blue-700"
+                }`}
+              >
+                🎁 {isBangla ? "আপনার ২০২৭ ক্যালেন্ডার গিফট নিন →" : "Claim Your 2027 Calendar Gift →"}
+              </Link>
+            )}
           </div>
         )}
 
@@ -202,8 +211,8 @@ export default function Footer() {
             </Link>
             <p className="mt-1 text-[11px] leading-relaxed sm:text-xs">
               {isBangla
-                ? `© ${ny2027 ? "২০২৭" : "২০২৬"} | আরিফ জিয়াদ | সর্বস্বত্ব সংরক্ষিত।`
-                : `© ${ny2027 ? "2027" : "2026"} | আরিফ জিয়াদ | All rights reserved.`}
+                ? `© ${show2027Year ? "২০২৭" : "২০২৬"} | আরিফ জিয়াদ | সর্বস্বত্ব সংরক্ষিত।`
+                : `© ${show2027Year ? "2027" : "2026"} | আরিফ জিয়াদ | All rights reserved.`}
             </p>
           </div>
 
