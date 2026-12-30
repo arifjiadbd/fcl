@@ -53,6 +53,46 @@ export default function SuperAdminHub() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
+  // 🎆 New Year 2027 Global Vibe Control State
+  const [ny2027Enabled, setNy2027Enabled] = useState(true);
+  const [ny2027Saving, setNy2027Saving] = useState(false);
+  const [ny2027Status, setNy2027Status] = useState('');
+  const [ny2027Storage, setNy2027Storage] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    fetch('/api/site-config', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => {
+        if (typeof d?.newYear2027 === 'boolean') setNy2027Enabled(d.newYear2027);
+        if (d?.storage) setNy2027Storage(d.storage);
+      })
+      .catch(() => {});
+  }, [isAuthenticated]);
+
+  const handleSaveNewYear2027 = async () => {
+    setNy2027Saving(true);
+    setNy2027Status('');
+    try {
+      const res = await fetch('/api/site-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newYear2027: ny2027Enabled }),
+      });
+      const data = await res.json();
+      if (!res.ok || data?.status !== 'success') {
+        throw new Error(data?.message || 'Save failed');
+      }
+      if (data?.storage) setNy2027Storage(data.storage);
+      window.dispatchEvent(new CustomEvent('fcl-site-config-changed', { detail: { newYear2027: ny2027Enabled } }));
+      setNy2027Status(ny2027Enabled ? '✅ Saved! New Year 2027 Vibe এখন পুরো সাইটে ON আছে।' : '✅ Saved! New Year 2027 Vibe OFF — সাইট এখন নরমাল মোডে আছে।');
+    } catch (err) {
+      setNy2027Status('❌ ' + (err instanceof Error ? err.message : 'Save failed'));
+    } finally {
+      setNy2027Saving(false);
+    }
+  };
+
   // 🌟 ডেট সুন্দরভাবে ফরম্যাট করার হেল্পার ফাংশন
   const formatDateDisplay = (dateString) => {
     if (!dateString) return '';
@@ -519,12 +559,12 @@ export default function SuperAdminHub() {
   if (!isAuthenticated) {
     if (!mounted) {
       return (
-        <div style={{ width: '100%', maxWidth: '420px', margin: '60px auto', minHeight: '560px' }} />
+        <div style={{ width: '100%', maxWidth: '420px', margin: '96px auto 80px', minHeight: '560px' }} />
       );
     }
 
     return (
-      <div style={{ width: '100%', maxWidth: '420px', margin: '60px auto', padding: '35px 25px', background: '#ffffff', borderRadius: '20px', boxShadow: '0 10px 40px rgba(37,99,235,0.12)', border: '1px solid #dbeafe', textAlign: 'center', boxSizing: 'border-box' }}>
+      <div style={{ width: '100%', maxWidth: '420px', margin: '96px auto 80px', padding: '35px 25px', background: '#ffffff', borderRadius: '20px', boxShadow: '0 10px 40px rgba(37,99,235,0.12)', border: '1px solid #dbeafe', textAlign: 'center', boxSizing: 'border-box' }}>
 
         <h2 style={{ marginBottom: '6px', color: '#1d4ed8', fontSize: '22px', fontWeight: 800, letterSpacing: '0.5px' }}>🔐 Super Admin Access</h2>
         <p style={{ marginBottom: '25px', fontSize: '13px', color: '#64748b' }}>নিরাপত্তা যাচাইয়ের জন্য ৬-ডিজিটের পিন দিন</p>
@@ -666,7 +706,66 @@ export default function SuperAdminHub() {
   }
 
   return (
-    <div style={{ width: '100%', maxWidth: '700px', margin: '30px auto', padding: '30px', background: '#ffffff', color: '#333333', borderRadius: '12px', boxShadow: '0 4px 20px rgba(0,0,0,0.1)', border: '1px solid #e0e0e0', boxSizing: 'border-box' }}>
+    <div style={{ width: '100%', maxWidth: '700px', margin: '96px auto 110px', padding: '24px 20px', background: '#ffffff', color: '#333333', borderRadius: '12px', boxShadow: '0 4px 20px rgba(0,0,0,0.1)', border: '1px solid #e0e0e0', boxSizing: 'border-box' }}>
+
+      {/* 🎆 Global New Year 2027 Vibe Switch (ON / OFF) */}
+      <div style={{ marginBottom: '20px', padding: '14px 16px', borderRadius: '10px', border: ny2027Enabled ? '2px solid #f59e0b' : '2px solid #94a3b8', boxShadow: ny2027Enabled ? '0 4px 14px rgba(245,158,11,0.18)' : 'none', background: ny2027Enabled ? 'linear-gradient(135deg, #fffbeb, #eff6ff)' : '#f8fafc' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+          <div>
+            <div style={{ fontWeight: 800, fontSize: '14px', color: '#0f172a' }}>
+              🎆 NEW YEAR 2027 SITE VIBE — GLOBAL ON / OFF CONTROL
+            </div>
+            <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
+              এখান থেকে এক ক্লিকে পুরো সাইটের ২০২৭ নিউ ইয়ার ভাইব ON বা OFF করে Save করুন।
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <button
+              type="button"
+              onClick={() => setNy2027Enabled(v => !v)}
+              style={{
+                padding: '7px 14px',
+                borderRadius: '999px',
+                border: 'none',
+                fontWeight: 800,
+                fontSize: '12px',
+                cursor: 'pointer',
+                background: ny2027Enabled ? '#16a34a' : '#64748b',
+                color: '#ffffff',
+              }}
+            >
+              {ny2027Enabled ? '● ON (2027 Vibe)' : '○ OFF (Normal)'}
+            </button>
+            <button
+              type="button"
+              disabled={ny2027Saving}
+              onClick={handleSaveNewYear2027}
+              style={{
+                padding: '7px 16px',
+                borderRadius: '8px',
+                border: 'none',
+                fontWeight: 800,
+                fontSize: '12.5px',
+                cursor: ny2027Saving ? 'wait' : 'pointer',
+                background: '#1d4ed8',
+                color: '#ffffff',
+              }}
+            >
+              {ny2027Saving ? 'Saving...' : '💾 Save'}
+            </button>
+          </div>
+        </div>
+        {ny2027Status && (
+          <div style={{ marginTop: '8px', fontSize: '12px', fontWeight: 700, color: ny2027Status.startsWith('✅') ? '#15803d' : '#dc2626' }}>
+            {ny2027Status}
+          </div>
+        )}
+        {ny2027Storage === 'local' && (
+          <div style={{ marginTop: '6px', fontSize: '11px', color: '#64748b' }}>
+            ℹ️ Tip: Vercel-এ পার্মানেন্ট গ্লোবাল সেভের জন্য .env / Vercel Env-এ <code>SITE_CONFIG_SCRIPT_URL</code> যুক্ত করুন।
+          </div>
+        )}
+      </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px', flexWrap: 'wrap', gap: '15px', borderBottom: '1px solid #eee', paddingBottom: '15px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

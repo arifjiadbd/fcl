@@ -7,6 +7,7 @@ import { useTheme } from "next-themes";
 import GlobalSearch from "./GlobalSearch";
 import PerformanceSettings from "./PerformanceSettings";
 import ExitConfirmModal from "./ExitConfirmModal";
+import { useNewYear2027 } from "./NewYear2027Provider";
 
 function ArenaNavIcon({ name, className = "h-3.5 w-3.5" }: { name: string; className?: string }) {
   const p = {
@@ -122,6 +123,7 @@ export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [exitModalOpen, setExitModalOpen] = useState(false);
+  const { enabled: ny2027 } = useNewYear2027();
   const [mounted, setMounted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -264,18 +266,83 @@ export default function Navbar() {
       ref={dropdownRef}
       className={`fcl-global-navbar fixed top-0 left-0 right-0 z-[9999] w-full overflow-visible border-b backdrop-blur-md transition-colors duration-200 ${t.header}`}
     >
-      {/* Top Arena Accent Trim */}
+      {/* Scoped animations for Festive 2027 Navbar & Mobile Drawer */}
+      {ny2027 && (
+        <style>{`
+          @keyframes fclNavBalloonBob {
+            0%, 100% { transform: translateY(0px) rotate(-3deg); }
+            50% { transform: translateY(-7px) rotate(3deg); }
+          }
+          @keyframes fclNavFlagSway {
+            0%, 100% { transform: rotate(-4deg); }
+            50% { transform: rotate(4deg); }
+          }
+        `}</style>
+      )}
+
+      {/* Navbar Background Imprint: Subtle "2027 HAPPY NEW YEAR" Watermark (non-blocking, keeps dropdowns overflow-visible) */}
+      {ny2027 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden z-0"
+        >
+          {/* Soft Festive Radial Glows */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background: isDark
+                ? "radial-gradient(ellipse 35% 120% at 15% 50%, rgba(251,191,36,0.14), transparent 70%), radial-gradient(ellipse 35% 120% at 85% 50%, rgba(56,189,248,0.14), transparent 70%), radial-gradient(ellipse 30% 100% at 50% 50%, rgba(244,63,94,0.08), transparent 75%)"
+                : "radial-gradient(ellipse 35% 120% at 15% 50%, rgba(245,158,11,0.14), transparent 70%), radial-gradient(ellipse 35% 120% at 85% 50%, rgba(14,165,233,0.12), transparent 70%)",
+            }}
+          />
+          {/* Watermark Text Stamp */}
+          <div
+            className="absolute inset-0 flex items-center justify-center select-none whitespace-nowrap"
+            style={{
+              fontFamily: "var(--font-arena), sans-serif",
+            }}
+          >
+            <span
+              className="font-black uppercase tracking-[0.26em] text-[22px] sm:text-[30px] lg:text-[38px]"
+              style={{
+                backgroundImage: isDark
+                  ? "linear-gradient(90deg, rgba(253,224,71,0.18) 0%, rgba(56,189,248,0.16) 50%, rgba(251,113,133,0.18) 100%)"
+                  : "linear-gradient(90deg, rgba(180,83,9,0.13) 0%, rgba(3,105,161,0.12) 50%, rgba(190,18,60,0.12) 100%)",
+                WebkitBackgroundClip: "text",
+                backgroundClip: "text",
+                color: "transparent",
+                transform: "rotate(-1.5deg)",
+              }}
+            >
+              ✦ 2027 · HAPPY NEW YEAR · 2027 ✦
+            </span>
+          </div>
+          {/* Tiny Fairy-Light Dots along Bottom Edge */}
+          <div
+            className="absolute bottom-0 inset-x-0 h-[2px] opacity-65"
+            style={{
+              backgroundImage: isDark
+                ? "repeating-linear-gradient(90deg, #fde047 0 6px, transparent 6px 20px, #38bdf8 20px 26px, transparent 26px 40px, #fb7185 40px 46px, transparent 46px 60px)"
+                : "repeating-linear-gradient(90deg, #d97706 0 6px, transparent 6px 20px, #0284c7 20px 26px, transparent 26px 40px, #e11d48 40px 46px, transparent 46px 60px)",
+            }}
+          />
+        </div>
+      )}
+
+      {/* Top Arena Accent Trim (Festive 2027 Golden Shimmer when ON) */}
       <div
         aria-hidden="true"
-        className="h-[2px] w-full"
+        className={ny2027 ? "relative z-10 h-[3px] w-full" : "relative z-10 h-[2px] w-full"}
         style={{
-          background: isDark
+          background: ny2027
+            ? "linear-gradient(90deg, #fbbf24 0%, #f43f5e 28%, #38bdf8 55%, #fbbf24 80%, #10b981 100%)"
+            : isDark
             ? "linear-gradient(90deg, #f59e0b 0%, #3b82f6 45%, #06b6d4 78%, #10b981 100%)"
             : "linear-gradient(90deg, #1d5bd6 0%, #d97706 55%, #059669 100%)",
         }}
       />
 
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 sm:px-5 lg:gap-3 lg:px-6">
+      <div className="relative z-10 mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2 sm:px-5 lg:gap-3 lg:px-6">
         {/* Fluid-Scaling Chamfered Brand Lockup (never truncates on PC!) */}
         <Link href="/" className="group flex min-w-0 shrink items-center gap-2 sm:gap-2.5 lg:shrink-0">
           <div
@@ -312,7 +379,7 @@ export default function Navbar() {
                 fontSize: "clamp(7.5px, 1.85vw, 8.5px)",
               }}
             >
-              Official Digital Arena
+              {ny2027 ? "✨ Happy New Year 2027 · Arena" : "Official Digital Arena"}
             </span>
           </div>
         </Link>
@@ -418,6 +485,34 @@ export default function Navbar() {
           })}
 
           {/* Chamfered Admin Control */}
+          {ny2027 && (
+            <Link
+              href="/calendar-2027"
+              title="Claim Your Personalized 2027 FCL Calendar Gift (4:5 HD PNG)"
+              className="fcl-cut-btn-shell ml-0.5 shrink-0 whitespace-nowrap"
+              style={{
+                background:
+                  pathname === "/calendar-2027"
+                    ? "linear-gradient(135deg, #fde047, #f59e0b)"
+                    : "linear-gradient(135deg, rgba(251,191,36,0.85), rgba(56,189,248,0.75))",
+              }}
+            >
+              <span
+                className={`fcl-cut-btn-inner gap-1 whitespace-nowrap px-2.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.04em] ${
+                  pathname === "/calendar-2027"
+                    ? "bg-amber-400 text-[#09101f]"
+                    : isDark
+                    ? "bg-[#171226] text-amber-300 hover:bg-amber-500/20"
+                    : "bg-amber-50 text-amber-800 hover:bg-amber-100"
+                }`}
+                style={{ fontFamily: "var(--font-arena), sans-serif" }}
+              >
+                <span>🎁</span>
+                <span>2027 Gift</span>
+              </span>
+            </Link>
+          )}
+
           <Link
             href="/superadmin"
             className="fcl-cut-btn-shell ml-1 shrink-0 whitespace-nowrap"
@@ -525,7 +620,118 @@ export default function Navbar() {
 
       {/* Mobile Arena Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className={`border-t px-3.5 py-4 lg:hidden max-h-[80vh] overflow-y-auto space-y-4 ${t.header}`}>
+        <div
+          className={`relative z-10 border-t px-3.5 py-4 lg:hidden max-h-[80vh] overflow-y-auto space-y-4 ${t.header}`}
+          style={
+            ny2027
+              ? {
+                  backgroundImage: isDark
+                    ? "radial-gradient(circle at 90% 8%, rgba(251,191,36,0.14), transparent 36%), radial-gradient(circle at 8% 18%, rgba(56,189,248,0.14), transparent 38%), radial-gradient(circle at 50% 85%, rgba(244,63,94,0.08), transparent 45%)"
+                    : "radial-gradient(circle at 90% 8%, rgba(245,158,11,0.13), transparent 36%), radial-gradient(circle at 8% 18%, rgba(14,165,233,0.11), transparent 38%)",
+                }
+              : undefined
+          }
+        >
+          {/* Festive New Year 2027 Mobile Drawer Hero Card (Balloons + Bunting Flags + Calendar Gift) */}
+          {ny2027 && (
+            <div
+              className={`relative overflow-hidden rounded-2xl border px-3.5 pt-1 pb-3.5 ${
+                isDark
+                  ? "border-amber-400/45 bg-gradient-to-br from-[#0e1b38]/95 via-[#17122b]/95 to-[#082032]/95 text-white shadow-[0_10px_26px_rgba(0,0,0,0.45)]"
+                  : "border-amber-400/60 bg-gradient-to-br from-amber-50 via-white to-sky-50 text-slate-900 shadow-md"
+              }`}
+            >
+              {/* Faint 2027 Watermark inside Card */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
+                style={{ fontFamily: "var(--font-arena), sans-serif" }}
+              >
+                <span
+                  className={`text-[54px] font-black tracking-[0.18em] ${
+                    isDark ? "text-amber-300/[0.08]" : "text-amber-600/[0.10]"
+                  }`}
+                >
+                  2027
+                </span>
+              </div>
+
+              {/* Fluttering Mini Bunting Flags */}
+              <div aria-hidden="true" className="relative z-10 flex items-start justify-center gap-1 mb-2">
+                {[
+                  { ch: "2", bg: "linear-gradient(180deg,#f59e0b,#fde047)", fg: "#09101f" },
+                  { ch: "0", bg: "linear-gradient(180deg,#e11d48,#fb7185)", fg: "#ffffff" },
+                  { ch: "2", bg: "linear-gradient(180deg,#0284c7,#38bdf8)", fg: "#04121f" },
+                  { ch: "7", bg: "linear-gradient(180deg,#059669,#34d399)", fg: "#04121f" },
+                  { ch: "★", bg: "linear-gradient(180deg,#f59e0b,#fef08a)", fg: "#09101f" },
+                ].map((fl, fi) => (
+                  <span
+                    key={fi}
+                    className="inline-flex items-center justify-center w-[22px] h-[24px] text-[10.5px] font-black shadow"
+                    style={{
+                      background: fl.bg,
+                      color: fl.fg,
+                      clipPath: "polygon(0 0, 100% 0, 50% 100%)",
+                      paddingBottom: 5,
+                      fontFamily: "var(--font-arena), sans-serif",
+                      transformOrigin: "top center",
+                      animation: `fclNavFlagSway ${3 + fi * 0.35}s ease-in-out infinite`,
+                    }}
+                  >
+                    {fl.ch}
+                  </span>
+                ))}
+              </div>
+
+              {/* Left Floating Balloon Pair */}
+              <div aria-hidden="true" className="pointer-events-none absolute left-2.5 top-5 flex gap-1" style={{ animation: "fclNavBalloonBob 4s ease-in-out infinite" }}>
+                <div className="flex flex-col items-center">
+                  <span className="h-[22px] w-[18px] rounded-[50%_50%_48%_48%] shadow" style={{ background: "radial-gradient(circle at 32% 28%, #fef08a, #f59e0b 65%, #92400e)" }} />
+                  <span className="h-3 w-[1px] bg-white/40" />
+                </div>
+                <div className="flex flex-col items-center mt-2">
+                  <span className="h-[18px] w-[14px] rounded-[50%_50%_48%_48%] shadow" style={{ background: "radial-gradient(circle at 32% 28%, #bae6fd, #06b6d4 65%, #155e75)" }} />
+                  <span className="h-2.5 w-[1px] bg-white/35" />
+                </div>
+              </div>
+
+              {/* Right Floating Balloon Pair */}
+              <div aria-hidden="true" className="pointer-events-none absolute right-2.5 top-5 flex gap-1" style={{ animation: "fclNavBalloonBob 4.5s ease-in-out 0.4s infinite" }}>
+                <div className="flex flex-col items-center mt-2">
+                  <span className="h-[18px] w-[14px] rounded-[50%_50%_48%_48%] shadow" style={{ background: "radial-gradient(circle at 32% 28%, #fda4af, #e11d48 65%, #881337)" }} />
+                  <span className="h-2.5 w-[1px] bg-white/35" />
+                </div>
+                <div className="flex flex-col items-center">
+                  <span className="h-[22px] w-[18px] rounded-[50%_50%_48%_48%] shadow" style={{ background: "radial-gradient(circle at 32% 28%, #a7f3d0, #10b981 65%, #065f46)" }} />
+                  <span className="h-3 w-[1px] bg-white/40" />
+                </div>
+              </div>
+
+              {/* Center Greeting + Calendar CTA */}
+              <div className="relative z-10 text-center">
+                <div
+                  className={`text-[12.5px] font-black uppercase tracking-[0.14em] ${
+                    isDark ? "text-amber-300" : "text-amber-700"
+                  }`}
+                  style={{ fontFamily: "var(--font-arena), sans-serif" }}
+                >
+                  🎆 Happy New Year 2027 🎆
+                </div>
+                <p className={`mt-0.5 text-[11px] font-semibold ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+                  নতুন বছর, নতুন স্বপ্ন — চলুন ২০২৭ উদযাপন করি!
+                </p>
+                <Link
+                  href="/calendar-2027"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="mt-2.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-3.5 py-1.5 text-[11.5px] font-black text-slate-950 shadow-[0_6px_16px_rgba(245,158,11,0.35)] hover:brightness-110 transition"
+                >
+                  <span>🎁</span>
+                  <span>2027 Calendar Gift (4:5 PNG)</span>
+                  <span>→</span>
+                </Link>
+              </div>
+            </div>
+          )}
           <Link
             href="/"
             className="fcl-cut-btn-shell w-full"

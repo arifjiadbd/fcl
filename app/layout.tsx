@@ -10,6 +10,7 @@ import AdaptivePerformanceProvider from "@/components/AdaptivePerformanceProvide
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AppBrowserGuard from "@/components/AppBrowserGuard";
+import NewYear2027Provider from "@/components/NewYear2027Provider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
 const chakraPetch = Chakra_Petch({
@@ -96,6 +97,7 @@ export default function RootLayout({
       >
         <ThemeProvider>
           <AdaptivePerformanceProvider>
+            <NewYear2027Provider>
             {/* Smart Open in Chrome / FCL App Popup */}
             <AppBrowserGuard />
 
@@ -107,6 +109,7 @@ export default function RootLayout({
 
             {/* Central Footer */}
             <Footer />
+            </NewYear2027Provider>
           </AdaptivePerformanceProvider>
         </ThemeProvider>
       </body>
