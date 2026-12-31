@@ -1,4 +1,5 @@
 "use client";
+import { stripDiacritics } from '@/lib/nameNormalize';
 
 import {
   useCallback,

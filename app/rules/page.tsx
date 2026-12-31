@@ -22,6 +22,8 @@ type L = { bn: string; en: string };
 type SystemEra = "digital" | "analog";
 type EntryView = "gate" | "fresher" | "full";
 const ENTRY_SESSION_KEY = "fcl_rules_entry_view_v1";
+const FRESHER_DONE_KEY = "fcl_rules_fresher_done_v1";
+type EntrySource = "gate" | "fresher" | "veteran";
 
 type DigitalTabId =
   | "d-overview"
@@ -3628,24 +3630,32 @@ export default function RulesPage() {
 
   const [lang, setLang] = useState<Lang>("bn");
   const [entryView, setEntryView] = useState<EntryView>("gate");
+  const [entrySource, setEntrySource] = useState<EntrySource>("gate");
+  const [fresherCompleted, setFresherCompleted] = useState(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
   const [era, setEra] = useState<SystemEra>("digital");
   const [digitalTab, setDigitalTab] = useState<DigitalTabId>("d-overview");
   const [analogTab, setAnalogTab] = useState<AnalogTabId>("basic");
 
   useEffect(() => {
     try {
+      const done = sessionStorage.getItem(FRESHER_DONE_KEY) === "1";
+      if (done) setFresherCompleted(true);
       const params = new URLSearchParams(window.location.search);
       const qMode = (params.get("mode") || "").toLowerCase();
       if (qMode === "fresher" || qMode === "new" || qMode === "guide") {
+        setEntrySource("fresher");
         setEntryView("fresher");
         return;
       }
       if (qMode === "full" || qMode === "rules" || qMode === "veteran") {
+        setEntrySource("veteran");
         setEntryView("full");
         return;
       }
       const saved = sessionStorage.getItem(ENTRY_SESSION_KEY);
       if (saved === "full") {
+        setEntrySource(done ? "fresher" : "veteran");
         setEntryView("full");
       }
     } catch {
@@ -3653,15 +3663,30 @@ export default function RulesPage() {
     }
   }, []);
 
-  const enterFullRulebook = useCallback(() => {
+  const enterFullRulebookFromVeteran = useCallback(() => {
     try {
       sessionStorage.setItem(ENTRY_SESSION_KEY, "full");
     } catch {}
+    setEntrySource("veteran");
+    setPracticeOpen(false);
+    setEntryView("full");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const completeFresherToRulebook = useCallback(() => {
+    try {
+      sessionStorage.setItem(ENTRY_SESSION_KEY, "full");
+      sessionStorage.setItem(FRESHER_DONE_KEY, "1");
+    } catch {}
+    setFresherCompleted(true);
+    setEntrySource("fresher");
+    setPracticeOpen(false);
     setEntryView("full");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
   const startFresherGuide = useCallback(() => {
+    setEntrySource("fresher");
     setEntryView("fresher");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
@@ -3670,6 +3695,7 @@ export default function RulesPage() {
     try {
       sessionStorage.removeItem(ENTRY_SESSION_KEY);
     } catch {}
+    setEntrySource("gate");
     setEntryView("gate");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
@@ -3817,22 +3843,23 @@ export default function RulesPage() {
           lang={lang}
           onLangChange={setLang}
           onChooseFresher={startFresherGuide}
-          onChooseVeteran={enterFullRulebook}
+          onChooseVeteran={enterFullRulebookFromVeteran}
         />
       ) : entryView === "fresher" ? (
         <FresherOnboardingWizard
           lang={lang}
           onLangChange={setLang}
-          onCompleteToRules={enterFullRulebook}
+          onCompleteToRules={completeFresherToRulebook}
           onBackToGate={reopenGate}
         />
       ) : (
         <>
       {/* ===================================================
-          STAGE 1: FRESHER-FIRST ARENA HERO + CORE RULE + LIVE 1-OVER DEMO
-          (Zero wall of text — learn & play your first over in 30 seconds!)
+          STAGE 1: AUTO-ADAPTIVE TOP HEADER + CONTEXTUAL PRACTICE BAR
+          - After completing 6-step Fresher Wizard: hidden by default + "আরও খেলতে চাই?" toggle
+          - Direct Veteran entry: compact Pro Quick-Ref & Optional Practice toggle
           =================================================== */}
-      <section id="fcl-fresher-demo" className="fcl-spotlight-section">
+      <section id="fcl-fresher-demo" className="fcl-spotlight-section is-compact-adapt">
         <div className="fcl-container">
           {/* Top Brand + Controls Bar */}
           <div className="fcl-hero-top">
@@ -3842,7 +3869,13 @@ export default function RulesPage() {
               </div>
               <div className="fcl-brand-copy">
                 <strong>FCL ARENA · OFFICIAL RULES</strong>
-                <span>EST. 27 FEB 2013 · LEARN &amp; PLAY IN 30 SECONDS</span>
+                <span>
+                  {entrySource === "fresher" && fresherCompleted
+                    ? "ROOKIE GRADUATED · FULL RULEBOOK MODE"
+                    : entrySource === "veteran"
+                    ? "MEMBER QUICK-REF · DIGITAL & ANALOG"
+                    : "EST. 27 FEB 2013 · DUAL-ERA RULEBOOK"}
+                </span>
               </div>
             </div>
 
@@ -3882,171 +3915,65 @@ export default function RulesPage() {
             </div>
           </div>
 
-          {/* Fresher-First Chamfered Hero Header */}
-          <div className="fcl-fresher-head">
-            <div className="fcl-hero-eyebrow">
-              <span className="fcl-live-dot" />
-              {bn
-                ? "FCL-এ নতুন? কোনো জটিলতা নেই — নিচে দেখেই শিখে ফেলুন!"
-                : "NEW TO FCL? NO LONG READING — LEARN & PLAY INSTANTLY!"}
-            </div>
-
-            <h1>
-              {bn ? (
-                <>
-                  মাত্র ৩০ সেকেন্ডে শিখুন{" "}
-                  <span>FCL ডিজিট ক্রিকেট</span>
-                </>
-              ) : (
-                <>
-                  Learn <span>FCL Digit Cricket</span> in 30 Seconds
-                </>
-              )}
-            </h1>
-
-            <p className="fcl-hero-description">
-              {bn
-                ? "কোনো টাকা লাগে না, কোনো ঝামেলা নেই। শুধু নিচের ২ লাইনের মূল নিয়মটা দেখুন আর পাশেই ১ ওভার প্র্যাকটিস খেলে মজাটা বুঝে নিন!"
-                : "100% free, zero complexity. Read the 2-line core rule below and play a live 1-over demo right here to feel the thrill!"}
-            </p>
-
-            {/* Ultra-Short 4-Chip Glanceable Summary */}
-            <div className="fcl-glance-chips">
-              <span>📱 www.playfcl.online</span>
-              <span>🤖 {bn ? "অটো আম্পায়ার ও লাইভ কমেন্ট্রি" : "Auto Umpire & Live Commentary"}</span>
-              <span>🕤 {bn ? "রাত ৯:৩০ অফিসিয়াল ম্যাচ" : "9:30 PM Official Matches"}</span>
-              <span>🎁 {bn ? "১০০% ফ্রি · সবার জন্য" : "100% Free to Play"}</span>
-            </div>
-          </div>
-
-          {/* HIGHLIGHTED CHAMFERED FRESHER PLAYGROUND:
-              Left = Crystal-Clear Core Basic Rule | Right = Live Interactive 1-Over Simulator */}
-          <div className="fcl-fresher-grid">
-            {/* LEFT PANEL: CORE BASIC RULE CARD */}
-            <div className="fcl-cut-frame is-cyan">
-              <div className="fcl-cut-inner fcl-core-spotlight">
-                <div className="fcl-core-rule-head">
-                  <span className="fcl-step-tag">
-                    ⚡ {bn ? "মূল মন্ত্র · ডিজিট ক্রিকেট" : "CORE RULE · DIGIT CRICKET"}
-                  </span>
-                  <span className="fcl-digit-chips">
-                    {DIGITAL_DIGITS.map((d) => (
-                      <b key={d}>{d}</b>
-                    ))}
-                    <s title={bn ? "৫ নেই" : "No 5"}>5</s>
-                  </span>
-                </div>
-
-                <div className="fcl-core-stack">
-                  <div className="fcl-outcome-card is-win">
-                    <div className="fcl-outcome-title">
-                      <span>🟢</span>
-                      <strong>{bn ? "ডিজিট না মিললে = রান" : "Different Digit = RUNS"}</strong>
-                    </div>
-                    <p>
-                      {bn
-                        ? "প্রতি বলে ব্যাটসম্যান ও বোলার 0, 1, 2, 3, 4, 6 থেকে একটি করে ডিজিট বাছে। দুজনের ডিজিট আলাদা হলে ব্যাটসম্যানের ডিজিটই রান!"
-                        : "On every ball, batter & bowler each pick from 0, 1, 2, 3, 4, 6. Different digits = batter scores their digit as runs!"}
-                    </p>
-                  </div>
-
-                  <div className="fcl-outcome-card is-out">
-                    <div className="fcl-outcome-title">
-                      <span>🔴</span>
-                      <strong>{bn ? "ডিজিট মিলে গেলে = আউট" : "Same Digit = OUT"}</strong>
-                    </div>
-                    <p>
-                      {bn
-                        ? "একই বলে ব্যাটসম্যান ও বোলারের ডিজিট হুবহু মিলে গেলেই সরাসরি উইকেট—কোনো রান যোগ হবে না।"
-                        : "If both pick the exact same digit on the same ball, the batter is OUT immediately with zero runs."}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Micro 3-Step Flow Strip */}
-                <div className="fcl-micro-flow">
-                  <div>
-                    <small>01</small>
-                    <strong>{bn ? "কয়েন টস" : "Coin Toss"}</strong>
-                  </div>
-                  <i>→</i>
-                  <div>
-                    <small>02</small>
-                    <strong>{bn ? "ডিজিট পিক" : "Pick Digits"}</strong>
-                  </div>
-                  <i>→</i>
-                  <div>
-                    <small>03</small>
-                    <strong>{bn ? "লাইভ স্কোর" : "Live Result"}</strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* RIGHT PANEL: INTERACTIVE 1-OVER PRACTICE SIMULATOR */}
-            <DigitalMiniSimulator lang={lang} />
-          </div>
-
-          {/* ===================================================
-              STAGE 2: PLAY INVITATION (/play -> www.playfcl.online)
-              + PROGRESSIVE DISCOVERY OFFER ("আরও জানতে চান? নিচে পড়ুন")
-              =================================================== */}
-          <div className="fcl-cut-frame is-gold fcl-invite-wrap">
-            <div className="fcl-cut-inner fcl-invite-bar">
-              <div className="fcl-invite-left">
-                <span className="fcl-invite-kicker">
-                  🏏 {bn ? "এবার আসল মাঠে নামার পালা!" : "READY FOR THE REAL ARENA?"}
-                </span>
-                <h2>
-                  {bn
-                    ? "প্র্যাকটিস ভালো লেগেছে? এখনই খেলুন www.playfcl.online-এ!"
-                    : "Enjoyed the demo? Play live on www.playfcl.online!"}
-                </h2>
+          {/* Adaptive Strip: Fresher Graduate vs Direct Veteran */}
+          {entrySource === "fresher" && fresherCompleted ? (
+            <div className="fcl-adapt-strip is-grad">
+              <div className="fcl-adapt-copy">
+                <span className="fcl-adapt-badge is-gold">🏆 ROOKIE PASS DONE</span>
                 <p>
                   {bn
-                    ? "আমাদের Play FCL পেজ থেকে সরাসরি অফিসিয়াল FCL Online অ্যাপে (www.playfcl.online) ঢুকে Autobot প্র্যাকটিস বা বন্ধুদের সাথে লাইভ ম্যাচ শুরু করুন।"
-                    : "Head to our Play FCL hub to launch www.playfcl.online for Autobot practice, 1v1 duels, team series, and live tournaments."}
+                    ? "৬ ধাপের গাইড শেষ! নিচে পূর্ণাঙ্গ রুলস পেজ পড়ুন—আরও প্র্যাকটিস করতে চাইলে পাশে ক্লিক করুন।"
+                    : "6-step guide complete! Read the full rulebook below — or toggle extra practice anytime."}
                 </p>
               </div>
-
-              <div className="fcl-invite-actions">
-                <Link href="/play" className="fcl-arena-gold-btn">
-                  <span>🏏 {bn ? "Play FCL-এ যান (www.playfcl.online)" : "Go to Play FCL (www.playfcl.online)"}</span>
-                  <b>→</b>
+              <div className="fcl-adapt-actions">
+                <button
+                  type="button"
+                  onClick={() => setPracticeOpen((v) => !v)}
+                  className="fcl-adapt-btn is-practice"
+                >
+                  {practiceOpen
+                    ? bn ? "✕ প্র্যাকটিস লুকান" : "✕ Hide Practice"
+                    : bn ? "🎮 আরো খেলতে চাই (প্র্যাকটিস)" : "🎮 Want More Practice?"}
+                </button>
+                <Link href="/play" className="fcl-adapt-btn is-play">
+                  🏏 {bn ? "Play FCL →" : "Play FCL →"}
                 </Link>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="fcl-adapt-strip is-vet">
+              <div className="fcl-adapt-copy">
+                <span className="fcl-adapt-badge is-cyan">⚡ QUICK REF</span>
+                <p>
+                  {bn
+                    ? "ডিজিট ক্রিকেট (০–৬, ৫ নেই · না মিললে রান, মিললে OUT) · অফিসিয়াল ম্যাচ রাত ৯:৩০ · ১০০% ফ্রি।"
+                    : "Digit Cricket (0–6, no 5 · different = runs, match = OUT) · Official matches 9:30 PM · 100% Free."}
+                </p>
+              </div>
+              <div className="fcl-adapt-actions">
+                <button
+                  type="button"
+                  onClick={() => setPracticeOpen((v) => !v)}
+                  className="fcl-adapt-btn is-practice"
+                >
+                  {practiceOpen
+                    ? bn ? "✕ ডেমো লুকান" : "✕ Hide Demo"
+                    : bn ? "🎯 কুইক প্র্যাকটিস" : "🎯 Quick Practice"}
+                </button>
+                <Link href="/play" className="fcl-adapt-btn is-play">
+                  🏏 {bn ? "Play FCL →" : "Play FCL →"}
+                </Link>
+              </div>
+            </div>
+          )}
 
-          {/* Progressive Discovery Bridge -> Invites curious players to read full Digital & Analog rules below */}
-          <div className="fcl-discover-offer">
-            <div className="fcl-discover-copy">
-              <span className="fcl-discover-pill">
-                📖 {bn ? "আরও জানতে চান?" : "WANT TO LEARN MORE?"}
-              </span>
-              <p>
-                {bn
-                  ? "খেলার সব মোড, ফরম্যাট, অকশন রুলস, র‍্যাঙ্কিং এবং ২০১৩–২০২৬ সালের ঐতিহ্যবাহী অ্যানালগ নিয়ম জানতে নিচে বিস্তারিত রুলবুক পড়ুন।"
-                  : "Explore all game modes, match formats, auction rules, rankings, and FCL's 2013–2026 analog heritage in the full guide below."}
-              </p>
+          {/* Optional Collapsible 1-Over Practice Demo (Hidden by default after Fresher completion!) */}
+          {practiceOpen && (
+            <div className="fcl-practice-drawer">
+              <DigitalMiniSimulator lang={lang} />
             </div>
-            <div className="fcl-discover-btns">
-              <button
-                type="button"
-                onClick={() => exploreDeepRules("digital")}
-                className="fcl-discover-btn is-digital"
-              >
-                ⚡ {bn ? "ডিজিটাল নিয়ম (৭ সেক্টর) ↓" : "Digital Rules (7 Sections) ↓"}
-              </button>
-              <button
-                type="button"
-                onClick={() => exploreDeepRules("analog")}
-                className="fcl-discover-btn is-analog"
-              >
-                🏛️ {bn ? "অ্যানালগ ঐতিহ্য (২০১৩–২৬) ↓" : "Analog Heritage (2013–26) ↓"}
-              </button>
-            </div>
-          </div>
+          )}
         </div>
       </section>
 
@@ -4713,13 +4640,7 @@ const RULEBOOK_STYLES = `
 
 /* ==================== FRESHER SIDE-BY-SIDE PLAYGROUND ==================== */
 
-.fcl-fresher-grid {
-  margin-top: 18px;
-  display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
-  gap: 16px;
-  align-items: stretch;
-}
+
 
 .fcl-core-spotlight {
   padding: 18px;
@@ -5958,9 +5879,7 @@ const RULEBOOK_STYLES = `
 /* ==================== RESPONSIVE ==================== */
 
 @media (max-width: 1020px) {
-  .fcl-fresher-grid {
-    grid-template-columns: 1fr;
-  }
+
 }
 
 @media (max-width: 960px) {
@@ -6009,6 +5928,114 @@ const RULEBOOK_STYLES = `
   .fcl-bottom-card { padding: 18px 15px; }
 }
 
+
+.fcl-spotlight-section.is-compact-adapt {
+  padding: 16px 0 6px;
+}
+
+.fcl-adapt-strip {
+  margin-top: 12px;
+  padding: 11px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--fcl-border);
+  background: var(--fcl-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fcl-dark .fcl-adapt-strip {
+  background: rgba(12, 21, 41, 0.88);
+  backdrop-filter: blur(8px);
+}
+
+.fcl-adapt-strip.is-grad {
+  border-color: rgba(251, 191, 36, 0.48);
+}
+
+.fcl-adapt-strip.is-vet {
+  border-color: rgba(56, 189, 248, 0.36);
+}
+
+.fcl-adapt-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 240px;
+  flex-wrap: wrap;
+}
+
+.fcl-adapt-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-arena), sans-serif;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.fcl-adapt-badge.is-gold {
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: var(--fcl-amber);
+}
+
+.fcl-adapt-badge.is-cyan {
+  background: var(--fcl-blue-soft);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: var(--fcl-cyan);
+}
+
+.fcl-adapt-copy p {
+  margin: 0;
+  font-size: 12.6px;
+  font-weight: 650;
+  color: var(--fcl-text);
+  line-height: 1.5;
+}
+
+.fcl-adapt-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fcl-adapt-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 850;
+  text-decoration: none;
+  border: 1px solid var(--fcl-border);
+  transition: transform .15s ease, filter .15s ease;
+}
+
+.fcl-adapt-btn:hover { transform: translateY(-1px); filter: brightness(1.06); }
+
+.fcl-adapt-btn.is-practice {
+  background: rgba(168, 85, 247, 0.16);
+  border-color: rgba(168, 85, 247, 0.5);
+  color: var(--fcl-heading);
+}
+
+.fcl-adapt-btn.is-play {
+  background: linear-gradient(105deg, #fde047, #f59e0b);
+  border-color: transparent;
+  color: #091224;
+}
+
+.fcl-practice-drawer {
+  margin-top: 12px;
+  animation: fclPageEnter .24s ease both;
+}
 
 /* ==================== ENTRY GATE & 6-MISSION FRESHER WIZARD (v111) ==================== */
 
