@@ -418,7 +418,7 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
     ex: String(ball.extras ?? 1),
     r: String(ball.runs),
   };
-  const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? '');
+  const fill = (s?: string) => (typeof s === 'string' ? s : '').replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? '');
 
   // Check previous & next legal balls in the same innings for real-time sledging & comeback arcs
   const innBalls = balls.filter(x => x.inningsIndex === ball.inningsIndex && !x.penaltyEvent);
@@ -430,7 +430,7 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
   const nextIsBig = samePairNext && !nextBall.wicket && (nextBall.runs === 6 || (nextBall.runs === 4 && ordinal % 2 === 0));
   const prevWasDot = samePairPrev && !prevBall.wicket && prevBall.runs === 0 && !prevBall.extras;
 
-  let detail = fill(pool[ordinal % pool.length]);
+  let detail = fill(pool?.length ? pool[ordinal % pool.length] : '');
   const lead = bn ? `${bowler}-এর বলে ${batter}` : `${bowler} to ${batter}`;
   const headline = tag === 'runs' ? `${ball.runs} ${HEAD[lang][tag]}` : HEAD[lang][tag];
   let big: string = BIG[lang][tag];

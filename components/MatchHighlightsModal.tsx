@@ -642,7 +642,7 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
   const isTestSc = isTestMatch(d.match);
   const innCount = d.match.innings.length;
   const [scTeam0, scTeam1] = matchTeams(d.match);
-  const isFullView = d.view === 'full' || isTestSc || innCount !== 2;
+  const isFullView = d.view === 'full' || innCount !== 2;
   const dark = d.theme === 'dark';
   const P = dark ? {
     bg0: '#030d22', bg1: '#06214a', veil0: 'rgba(2,10,30,.58)', veil1: 'rgba(3,16,44,.78)', glowA: 'rgba(32,120,255,.34)', glowB: 'rgba(0,200,170,.20)',
@@ -765,7 +765,9 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
   })();
 
   const spBaseH = !hasSP ? 0 : (spWrapLines.length <= 1 ? (isFullView ? 30 : 27) : (24 + spWrapLines.length * 17.5));
-  const base = isFullView
+  const base = isTestSc
+    ? { hdr: 46, kick: 22, teams: 40, meta: 38, pp: 20, toss: 25, innHdr: 33, th: 19, fow1: 52, fow2: 74, fow0: 24, target: 23, result: 40, bottom: 132, sp: Math.min(spBaseH, 54), foot: 16, gap: 3.6, bodyPad: 4.0, maidenStrip: 15 }
+    : isFullView
     ? { hdr: 54, kick: 26, teams: 46, meta: 44, pp: 24, toss: 29, innHdr: 38, th: 22, fow1: 64, fow2: 100, fow0: 28, target: 28, result: 48, bottom: 156, sp: spBaseH, foot: 20, gap: 6.5, bodyPad: 6, maidenStrip: 18 }
     : { hdr: 48, kick: 23, teams: 42, meta: 40, pp: 22, toss: 26, innHdr: 35, th: 20, fow1: 62, fow2: 92, fow0: 26, target: 25, result: 43, bottom: 140, sp: spBaseH, foot: 18, gap: 5.2, bodyPad: 5.0, maidenStrip: 17 };
 
@@ -795,7 +797,15 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
   let rowH = 26;
   let squadLayout = measureSquadsLayout(1);
 
-  if (isFullView) {
+  if (isTestSc) {
+    f = 0.96;
+    const { fixed, gaps, sqPlan } = fixedFor(f);
+    squadLayout = sqPlan;
+    const targetRowH = rows > 36 ? 21.5 : rows > 24 ? 24.5 : 28;
+    const rawH = fixed + gaps + rows * targetRowH;
+    H = Math.max(1180, Math.min(3400, Math.ceil((rawH + 12) / 20) * 20));
+    rowH = Math.max(17.5, Math.min(32, (H - fixed - gaps) / rows));
+  } else if (isFullView) {
     f = 1;
     const { fixed, gaps, sqPlan } = fixedFor(1);
     squadLayout = sqPlan;
@@ -1730,14 +1740,12 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [commentaryOpen,setCommentaryOpen]=useState(true);
   const layoutId=useId();
   const [stageOptions,setStageOptions]=useState(false);
-  const [railPopout, setRailPopout] = useState<'none' | 'playback' | 'audio' | 'settings'>('none');
-  const [recPopoutOpen, setRecPopoutOpen] = useState(false);
   const [stageMode, setStageMode] = useState<'normal'|'focus'|'full'>('normal');
   const [stageOrigin, setStageOrigin] = useState<'mobile'|'desktop'>('desktop');
   const stageNative = useRef(false);
   const stageElement = useRef<HTMLElement | null>(null);
   const restoreStage = useCallback(async () => {
-    setStageControlsVisible(false); setStageOptions(false); setRailPopout('none'); setRecPopoutOpen(false);
+    setStageControlsVisible(false); setStageOptions(false);
     setStageMode('normal'); setFullScreen(false);
     stageNative.current = false;
     const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
@@ -1776,16 +1784,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     return () => { if (stageHudTimer.current) { window.clearTimeout(stageHudTimer.current); stageHudTimer.current = null; } };
   }, [stageMode, fullScreen, stageOptions, dockPanelLayout.pinned, pingStageHud]);
 
-  const recPickingTabRef = useRef(false);
   useEffect(() => {
-    const changed = () => {
-      if (recPickingTabRef.current) {
-        // Tab capture picker may exit OS fullscreen; stay in edge-to-edge full-viewport stageMode='full'!
-        stageNative.current = false;
-        return;
-      }
-      if (stageNative.current && document.fullscreenElement !== stageElement.current) void restoreStage();
-    };
+    const changed = () => { if (stageNative.current && document.fullscreenElement !== stageElement.current) void restoreStage(); };
     document.addEventListener('fullscreenchange', changed);
     return () => { document.removeEventListener('fullscreenchange', changed); if (stageElement.current) { try { screen.orientation?.unlock?.(); } catch {} if (document.fullscreenElement === stageElement.current) void document.exitFullscreen().catch(()=>{}); } };
   }, [restoreStage]);
@@ -2033,18 +2033,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     } catch { /* unsupported */ }
   }, []);
 
-  const act = useRef({
-    toggle: () => {},
-    next: () => {},
-    prev: () => {},
-    nOver: () => {},
-    pOver: () => {},
-    full: () => {},
-    mute: () => {},
-    recToggle: () => {},
-    recStop: () => {},
-  });
-  const recShortcutRef = useRef({ toggle: () => {}, stop: () => {} });
+  const act = useRef({ toggle: () => {}, next: () => {}, prev: () => {}, nOver: () => {}, pOver: () => {}, full: () => {}, mute: () => {} });
   useEffect(() => {
     act.current = {
       toggle: togglePlay,
@@ -2054,8 +2043,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       pOver: () => { const e = [...overEnds].reverse().find(v => v < position); go(e ?? 0); },
       full: () => { void toggleFullScreen(); },
       mute: () => setMuted(m => !m),
-      recToggle: () => recShortcutRef.current.toggle(),
-      recStop: () => recShortcutRef.current.stop(),
     };
   });
 
@@ -2087,10 +2074,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       if (e.key === ' ') { if (tag === 'BUTTON') return; e.preventDefault(); act.current.toggle(); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); if (e.shiftKey) act.current.nOver(); else act.current.next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); if (e.shiftKey) act.current.pOver(); else act.current.prev(); }
-      else if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { if(stageMode!=='normal') void restoreStage(); else act.current.full(); }
-      else if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) act.current.mute();
-      else if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); act.current.recToggle(); }
-      else if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey) { act.current.recStop(); }
+      else if (e.key === 'f' || e.key === 'F') { if(stageMode!=='normal') void restoreStage(); else act.current.full(); }
+      else if (e.key === 'm' || e.key === 'M') act.current.mute();
     };
     window.addEventListener('keydown', key);
     const fs = () => setFullScreen(!!document.fullscreenElement);
@@ -2830,34 +2815,22 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [recCountdownEnabled, setRecCountdownEnabled] = useState(false);
   const [recAutoPlay, setRecAutoPlay] = useState(false);
   const [recAutoSave, setRecAutoSave] = useState(false);
-  const [recCleanMode, setRecCleanMode] = useState(true);
-  const [recCleanHide, setRecCleanHide] = useState(false);
-  const [recHudTempWake, setRecHudTempWake] = useState(false);
 
   const stageRecording = stageRecStatus === 'recording';
   const stageRecPaused = stageRecStatus === 'paused';
   const stageRecActive = stageRecStatus === 'recording' || stageRecStatus === 'paused' || stageRecStatus === 'countdown';
-  const stageInFullscreenOrTheater = stageMode !== 'normal' || fullScreen;
-  const cleanHideStage = stageInFullscreenOrTheater && recCleanMode && (recCleanHide || stageRecording) && !recHudTempWake;
 
   const stageRecRef = useRef<MediaRecorder | null>(null);
   const stageStreamRef = useRef<MediaStream | null>(null);
   const stageTimerRef = useRef<number | null>(null);
   const stageCountdownRef = useRef<number | null>(null);
   const stageSavedToastTimerRef = useRef<number | null>(null);
-  const recDelayTimerRef = useRef<number | null>(null);
-  const recWakeTimerRef = useRef<number | null>(null);
   const stageRecSecRef = useRef(0);
   const stageRecUrlRef = useRef<string | null>(null);
   const stageRecSegmentsRef = useRef<StageRecSegment[]>([]);
   const recAutoSaveRef = useRef(false);
-  const recCleanModeRef = useRef(true);
-  const stageExpandedRef = useRef(false);
   const recCustomNameRef = useRef('');
   const liveRecMetaRef = useRef({ over: '0.0', innings: 1, preToss: true });
-
-  recCleanModeRef.current = recCleanMode;
-  stageExpandedRef.current = stageInFullscreenOrTheater;
 
   liveRecMetaRef.current = {
     over: preToss ? 'Intro' : live.oversText,
@@ -2879,7 +2852,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         recCountdownEnabled: boolean;
         recAutoPlay: boolean;
         recAutoSave: boolean;
-        recCleanMode: boolean;
       }>;
       if (p.recFormat === 'auto' || p.recFormat === 'mp4' || p.recFormat === 'webm') setRecFormat(p.recFormat);
       if (p.recQuality === 3000000 || p.recQuality === 5000000 || p.recQuality === 8000000) setRecQuality(p.recQuality);
@@ -2888,7 +2860,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       if (typeof p.recCountdownEnabled === 'boolean') setRecCountdownEnabled(p.recCountdownEnabled);
       if (typeof p.recAutoPlay === 'boolean') setRecAutoPlay(p.recAutoPlay);
       if (typeof p.recAutoSave === 'boolean') setRecAutoSave(p.recAutoSave);
-      if (typeof p.recCleanMode === 'boolean') setRecCleanMode(p.recCleanMode);
     } catch {
       /* ignore storage errors */
     }
@@ -2906,13 +2877,12 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           recCountdownEnabled,
           recAutoPlay,
           recAutoSave,
-          recCleanMode,
         })
       );
     } catch {
       /* ignore storage errors */
     }
-  }, [recFormat, recQuality, recFps, recIncludeAudio, recCountdownEnabled, recAutoPlay, recAutoSave, recCleanMode]);
+  }, [recFormat, recQuality, recFps, recIncludeAudio, recCountdownEnabled, recAutoPlay, recAutoSave]);
 
   const formatRecTime = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 
@@ -2931,7 +2901,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       const raw = (recCustomNameRef.current || '').trim() || defaultRecBaseName;
       const cleaned = raw
         .replace(/\.(mp4|webm)$/i, '')
-        .replace(/[<>:"/\|?* -]+/g, '_')
+        .replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_')
         .replace(/\s+/g, '-')
         .replace(/^[-_.]+|[-_.]+$/g, '')
         .slice(0, 72);
@@ -2949,57 +2919,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       window.clearInterval(stageCountdownRef.current);
       stageCountdownRef.current = null;
     }
-    if (recDelayTimerRef.current !== null) {
-      window.clearTimeout(recDelayTimerRef.current);
-      recDelayTimerRef.current = null;
-    }
-    if (recWakeTimerRef.current !== null) {
-      window.clearTimeout(recWakeTimerRef.current);
-      recWakeTimerRef.current = null;
-    }
-  }, []);
-
-  const hideControlsForCleanCapture = useCallback(() => {
-    if (stageHudTimer.current !== null) {
-      window.clearTimeout(stageHudTimer.current);
-      stageHudTimer.current = null;
-    }
-    if (recWakeTimerRef.current !== null) {
-      window.clearTimeout(recWakeTimerRef.current);
-      recWakeTimerRef.current = null;
-    }
-    setRecHudTempWake(false);
-    setStageControlsVisible(false);
-    setStageOptions(false);
-    setRailPopout('none');
-    setRecPopoutOpen(false);
-    setDockPanelLayout(prev => ({ ...prev, collapsed: true, pinned: false }));
-    setRecCleanHide(true);
-  }, []);
-
-  const revealFullscreenRecControls = useCallback((expandPanel = true) => {
-    setRecCleanHide(false);
-    setRecHudTempWake(false);
-    if (!stageExpandedRef.current) return;
-    setStageRecPanelOpen(true);
-    setStageControlsVisible(true);
-    if (expandPanel) {
-      setRecPopoutOpen(true);
-      setRailPopout('none');
-    }
-  }, []);
-
-  const wakeCleanRecHudBriefly = useCallback(() => {
-    if (!recCleanModeRef.current) return;
-    setRecHudTempWake(true);
-    setStageControlsVisible(true);
-    if (recWakeTimerRef.current !== null) window.clearTimeout(recWakeTimerRef.current);
-    recWakeTimerRef.current = window.setTimeout(() => {
-      setRecHudTempWake(false);
-      setStageControlsVisible(false);
-      setDockPanelLayout(prev => (prev.collapsed ? prev : { ...prev, collapsed: true }));
-      recWakeTimerRef.current = null;
-    }, 4000);
   }, []);
 
   const clearStageRecClip = useCallback(() => {
@@ -3083,9 +3002,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       setStageRecError('');
       setStageRecPreviewOpen(false);
       setStageRecSavedToast(false);
-      setRecCleanHide(false);
-      setRecHudTempWake(false);
-      recPickingTabRef.current = false;
     }
   }, [open, clearRecTimers]);
 
@@ -3097,7 +3013,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       return;
     }
     try {
-      // Freeze MediaRecorder FIRST before revealing any UI, so 0 frames of buttons enter the video!
       rec.pause();
       if (stageTimerRef.current !== null) {
         window.clearInterval(stageTimerRef.current);
@@ -3112,11 +3027,10 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       stageRecSegmentsRef.current = updated;
       setStageRecSegments(updated);
       setStageRecStatus('paused');
-      revealFullscreenRecControls(true);
     } catch (err) {
       setStageRecError(err instanceof Error ? err.message : 'Could not pause recording.');
     }
-  }, [revealFullscreenRecControls]);
+  }, []);
 
   const resumeLiveStageRecord = useCallback(() => {
     const rec = stageRecRef.current;
@@ -3125,46 +3039,29 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       setStageRecError('Your browser does not support resuming live recordings.');
       return;
     }
-    const doResume = () => {
-      const activeRec = stageRecRef.current;
-      if (!activeRec || activeRec.state !== 'paused') return;
-      try {
-        activeRec.resume();
-        const meta = liveRecMetaRef.current;
-        const nextSeg: StageRecSegment = {
-          id: stageRecSegmentsRef.current.length + 1,
-          innings: meta.innings,
-          startOver: meta.over,
-          startSec: stageRecSecRef.current,
-        };
-        const updated = [...stageRecSegmentsRef.current, nextSeg];
-        stageRecSegmentsRef.current = updated;
-        setStageRecSegments(updated);
-        setStageRecStatus('recording');
-        if (stageTimerRef.current !== null) window.clearInterval(stageTimerRef.current);
-        stageTimerRef.current = window.setInterval(() => {
-          stageRecSecRef.current += 1;
-          setStageRecSec(stageRecSecRef.current);
-        }, 1000);
-        triggerReplayAutoPlay();
-      } catch (err) {
-        setRecCleanHide(false);
-        setStageRecError(err instanceof Error ? err.message : 'Could not resume recording.');
-      }
-    };
-
-    if (recCleanModeRef.current && stageExpandedRef.current) {
-      // Hide all fullscreen HUD buttons FIRST, wait for clean composite frame, THEN resume capture!
-      hideControlsForCleanCapture();
-      if (recDelayTimerRef.current !== null) window.clearTimeout(recDelayTimerRef.current);
-      recDelayTimerRef.current = window.setTimeout(() => {
-        recDelayTimerRef.current = null;
-        doResume();
-      }, 220);
-    } else {
-      doResume();
+    try {
+      rec.resume();
+      const meta = liveRecMetaRef.current;
+      const nextSeg: StageRecSegment = {
+        id: stageRecSegmentsRef.current.length + 1,
+        innings: meta.innings,
+        startOver: meta.over,
+        startSec: stageRecSecRef.current,
+      };
+      const updated = [...stageRecSegmentsRef.current, nextSeg];
+      stageRecSegmentsRef.current = updated;
+      setStageRecSegments(updated);
+      setStageRecStatus('recording');
+      if (stageTimerRef.current !== null) window.clearInterval(stageTimerRef.current);
+      stageTimerRef.current = window.setInterval(() => {
+        stageRecSecRef.current += 1;
+        setStageRecSec(stageRecSecRef.current);
+      }, 1000);
+      triggerReplayAutoPlay();
+    } catch (err) {
+      setStageRecError(err instanceof Error ? err.message : 'Could not resume recording.');
     }
-  }, [triggerReplayAutoPlay, hideControlsForCleanCapture]);
+  }, [triggerReplayAutoPlay]);
 
   const saveLiveStageRecord = useCallback(() => {
     if (!stageRecResult) return;
@@ -3206,22 +3103,14 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       return;
     }
     try {
-      recPickingTabRef.current = true;
-      let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getDisplayMedia({
-          video: {
-            displaySurface: 'browser',
-            frameRate: { ideal: recFps, max: recFps },
-          },
-          audio: recIncludeAudio,
-          preferCurrentTab: true,
-        } as DisplayMediaStreamOptions);
-      } finally {
-        window.setTimeout(() => {
-          recPickingTabRef.current = false;
-        }, 450);
-      }
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: {
+          displaySurface: 'browser',
+          frameRate: { ideal: recFps, max: recFps },
+        },
+        audio: recIncludeAudio,
+        preferCurrentTab: true,
+      } as DisplayMediaStreamOptions);
 
       stageStreamRef.current = stream;
 
@@ -3269,8 +3158,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         setStageRecSegments(finalizedSegments);
 
         if (!chunks.length) {
-          setRecCleanHide(false);
-          setRecHudTempWake(false);
           setStageRecStatus('idle');
           return;
         }
@@ -3288,13 +3175,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         };
         setStageRecResult(resultObj);
         setStageRecStatus('ready');
-        setRecCleanHide(false);
-        setRecHudTempWake(false);
-        setStageRecPanelOpen(true);
-        if (stageExpandedRef.current) {
-          // Zoom out smoothly to dashboard so the full bottom REC STUDIO (Save / Preview / Customize) is ready
-          void restoreStage();
-        }
 
         if (recAutoSaveRef.current) {
           const a = document.createElement('a');
@@ -3320,40 +3200,25 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
       const beginMediaRecording = () => {
         if (!stageStreamRef.current || !stageRecRef.current) return;
-        const launchRecorder = () => {
-          if (!stageStreamRef.current || !stageRecRef.current) return;
-          const meta = liveRecMetaRef.current;
-          stageRecSecRef.current = 0;
-          setStageRecSec(0);
-          const initialSeg: StageRecSegment = {
-            id: 1,
-            innings: meta.innings,
-            startOver: meta.over,
-            startSec: 0,
-          };
-          stageRecSegmentsRef.current = [initialSeg];
-          setStageRecSegments([initialSeg]);
-          setStageRecStatus('recording');
-          stageRecRef.current.start(250);
-          if (stageTimerRef.current !== null) window.clearInterval(stageTimerRef.current);
-          stageTimerRef.current = window.setInterval(() => {
-            stageRecSecRef.current += 1;
-            setStageRecSec(stageRecSecRef.current);
-          }, 1000);
-          triggerReplayAutoPlay();
+        const meta = liveRecMetaRef.current;
+        stageRecSecRef.current = 0;
+        setStageRecSec(0);
+        const initialSeg: StageRecSegment = {
+          id: 1,
+          innings: meta.innings,
+          startOver: meta.over,
+          startSec: 0,
         };
-
-        if (recCleanModeRef.current && stageExpandedRef.current) {
-          // Hide ALL fullscreen buttons & overlays FIRST so frame 0 is 100% pure TV broadcast!
-          hideControlsForCleanCapture();
-          if (recDelayTimerRef.current !== null) window.clearTimeout(recDelayTimerRef.current);
-          recDelayTimerRef.current = window.setTimeout(() => {
-            recDelayTimerRef.current = null;
-            launchRecorder();
-          }, 220);
-        } else {
-          launchRecorder();
-        }
+        stageRecSegmentsRef.current = [initialSeg];
+        setStageRecSegments([initialSeg]);
+        setStageRecStatus('recording');
+        stageRecRef.current.start(250);
+        if (stageTimerRef.current !== null) window.clearInterval(stageTimerRef.current);
+        stageTimerRef.current = window.setInterval(() => {
+          stageRecSecRef.current += 1;
+          setStageRecSec(stageRecSecRef.current);
+        }, 1000);
+        triggerReplayAutoPlay();
       };
 
       if (recCountdownEnabled) {
@@ -3382,17 +3247,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         setStageRecError(msg || 'Could not start Live Stage recording.');
       }
     }
-  };
-
-  recShortcutRef.current = {
-    toggle: () => {
-      if (stageRecStatus === 'recording') pauseLiveStageRecord();
-      else if (stageRecStatus === 'paused') resumeLiveStageRecord();
-      else if (stageRecStatus === 'idle' || stageRecStatus === 'ready') void startLiveStageRecord();
-    },
-    stop: () => {
-      if (stageRecActive) stopLiveStageRecord();
-    },
   };
 
   const renderRecStudio = (inStage: boolean) => {
@@ -3548,15 +3402,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           </div>
         </div>
 
-        {recCleanMode && (inStage || stageRecActive || stageRecStatus === 'idle') && (
-          <div className={styles.recShortcutStrip}>
-            <span>✨ Clean Fullscreen ON</span>
-            <span><b>R</b> Pause / Resume (0 UI in video)</span>
-            <span><b>S</b> Stop &amp; Save</span>
-            <span>Double-click screen: Wake HUD</span>
-          </div>
-        )}
-
         {stageRecSegments.length > 0 && (
           <div className={styles.recSegmentsBar}>
             <span className={styles.recSegmentsLabel}>CLIPS ({stageRecSegments.length}):</span>
@@ -3667,14 +3512,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             <div className={styles.recCustomToggles}>
               <button
                 type="button"
-                aria-pressed={recCleanMode}
-                onClick={() => setRecCleanMode(v => !v)}
-                title="Hide all buttons & controls automatically in Fullscreen while recording so only the clean TV screen is captured"
-              >
-                ✨ Clean Fullscreen {recCleanMode ? 'ON' : 'OFF'}
-              </button>
-              <button
-                type="button"
                 aria-pressed={recIncludeAudio}
                 disabled={stageRecActive}
                 onClick={() => setRecIncludeAudio(v => !v)}
@@ -3710,7 +3547,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             </div>
 
             <p className={styles.recCustomTip}>
-              ⓘ Clean Fullscreen tip: With <b>✨ Clean Fullscreen ON</b>, all buttons hide automatically the instant recording starts or resumes. Press <b>R</b> to <b>Pause / Resume</b> invisibly (zero buttons in video!), press <b>S</b> to <b>Stop</b> &amp; open Save, or <b>double-click the screen</b> / touch the top edge to show controls.
+              ⓘ Pause/Resume tip: Press <b>⏸ Pause</b> anytime to skip unwanted overs, watch ahead freely, then press{' '}
+              <b>▶ Resume</b> to stitch the next highlights seamlessly into the same video. Press <b>⏹ Stop</b> when finished, then{' '}
+              <b>💾 Save</b>.
             </p>
           </div>
         )}
@@ -3745,6 +3584,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <button type="button" data-tone={stageRecording ? 'end' : stageRecPaused ? 'innings' : stageRecStatus === 'ready' ? 'layout' : 'nav'} aria-pressed={stageRecPanelOpen} onClick={() => setStageRecPanelOpen(v => !v)} title="Show / hide Dedicated Recording Studio sector">{stageRecording ? `🔴 REC ${formatRecTime(stageRecSec)}` : stageRecPaused ? `⏸ PAUSED ${formatRecTime(stageRecSec)}` : stageRecStatus === 'ready' ? '💾 Clip Ready' : '🎬 Rec Studio'}</button>
         {ended&&<button type="button" data-tone="nav" onClick={()=>{if(inStage)void restoreStage();setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}{ended&&<button type="button" data-tone="nav" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}<button type="button" data-tone="layout" onClick={()=>setScoreLayout(l=>l==='layout2'?'layout1':'layout2')} title="Switch scoreboard layout (Layout 1 / Layout 2)">▦ {scoreLayout==='layout2'?'Layout 2':'Layout 1'}</button><button type="button" data-tone="optimize" aria-pressed={performanceProfile==='lite'} onClick={toggleOptimize} title="Optimize graphics: force Lite / return to Auto">⚡ {performanceLevel.toUpperCase()}</button><button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':inStage?'Settings':'More'}</button>
       </div>
+      {inStage && stageRecPanelOpen && renderRecStudio(true)}
       {expanded&&<div className={styles.dockOptions}>
         <div className={styles.dockGroup}><small>NAVIGATION</small><div><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button type="button" disabled={preToss} onClick={prevKey} title="Previous highlight">⭐ ◀</button><button type="button" disabled={preToss} onClick={nextKey} title="Next highlight">⭐ ▶</button></div></div>
         <div className={styles.dockGroup}><small>PLAYBACK</small><div><button type="button" aria-pressed={hypeEnabled} onClick={()=>setHypeEnabled(v=>!v)}>⚡ HVM {hypeEnabled?"ON":"OFF"}</button><label>Speed <select aria-label="Replay speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{SPEEDS.map(v=><option key={v} value={v}>{v===DEFAULT_SPEED?v.toFixed(2):v}×</option>)}</select></label><button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full</button><button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button></div></div>
@@ -3788,10 +3628,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     <div
       onClick={e => {
         if ((stageMode !== 'normal' || fullScreen) && !presentationSequenceActive) {
-          if (cleanHideStage) return; // Single click never flashes HUD during Clean Fullscreen Recording
           const t = e.target as HTMLElement;
-          if (!t.closest('button') && !t.closest('input') && !t.closest('select') && !t.closest(`.${styles.floatPanel}`) && !t.closest(`.${styles.stageLeftDockWrap}`)) {
-            if (railPopout !== 'none' || recPopoutOpen) { setRailPopout('none'); setRecPopoutOpen(false); return; }
+          if (!t.closest('button') && !t.closest('input') && !t.closest('select') && !t.closest(`.${styles.floatPanel}`)) {
             if (stageControlsVisible && !stageOptions && !dockPanelLayout.pinned) {
               if (stageHudTimer.current) { window.clearTimeout(stageHudTimer.current); stageHudTimer.current = null; }
               setStageControlsVisible(false);
@@ -3801,294 +3639,105 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           }
         }
       }}
-      onDoubleClick={e => {
-        if ((stageMode !== 'normal' || fullScreen) && !presentationSequenceActive && recCleanMode && (recCleanHide || stageRecording)) {
-          const t = e.target as HTMLElement;
-          if (!t.closest('button') && !t.closest('input') && !t.closest('select') && !t.closest(`.${styles.floatPanel}`)) {
-            if (recHudTempWake) {
-              hideControlsForCleanCapture();
-            } else {
-              wakeCleanRecHudBriefly();
-            }
-          }
-        }
-      }}
-      data-rec-clean={cleanHideStage ? 'true' : 'false'}
       data-performance={performanceLevel} data-presentation={presentationSequenceActive} data-score-layout={scoreLayout} style={scoreLayout === 'layout2' ? ({ '--l2-bg0': batShape.bg0, '--l2-bg1': batShape.bg1, '--l2-dark': batShape.dark, '--l2-accent': batShape.accent, '--l2-border': batShape.border, '--l2-bowl0': bowlShape.bg0, '--l2-bowl1': bowlShape.bg1 } as React.CSSProperties) : undefined} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
-            {cleanHideStage && (
-              <div
-                className={styles.recLeftHotzone}
-                onMouseEnter={wakeCleanRecHudBriefly}
-                onClick={wakeCleanRecHudBriefly}
-                aria-hidden="true"
-              />
-            )}
             {!presentationSequenceActive && stageMode === 'normal' && !fullScreen && (
               <div className={styles.stageWindowActions}>
                 <button type="button" onClick={e=>{setStageOrigin(e.currentTarget.closest(`.${styles.mobileStage}`)?'mobile':'desktop');setStageMode('focus');}} title="Theater mode — screen only" aria-label="Theater mode">▣</button>
                 <button type="button" onClick={e=>{const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} title="Fullscreen screen only" aria-label="Fullscreen screen only">⛶</button>
               </div>
             )}
-            {!presentationSequenceActive && (stageMode !== 'normal' || fullScreen) && (
-              <div
-                className={styles.stageLeftDockWrap}
-                data-wake={stageControlsVisible || railPopout !== 'none' || recPopoutOpen || stageRecPaused ? 'true' : 'false'}
-                onPointerDown={e => { e.stopPropagation(); pingStageHud(true); }}
-                onClick={e => e.stopPropagation()}
+            {!(presentationSequenceActive) && (stageMode!=='normal'||fullScreen) && (
+              <FloatingStagePanel
+                title="CONTROLS"
+                className={styles.stageDockPanel}
+                layout={dockPanelLayout}
+                update={setDockPanelLayout}
+                showPin={true}
+                dockLayout={dockLayout}
+                activeWake={stageControlsVisible || !dockPanelLayout.collapsed || !!dockPanelLayout.pinned}
+                onInteract={() => { if (!stageOptions && !dockPanelLayout.pinned) pingStageHud(true); }}
+                headerActions={
+                  <>
+                    <button type="button" onClick={() => { pingStageHud(true); togglePlay(); }} disabled={!balls.length} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'}>{playing ? 'Ⅱ' : '▶'}</button>
+                    {stageRecActive && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            pingStageHud(true);
+                            if (stageRecording) pauseLiveStageRecord();
+                            else if (stageRecPaused) resumeLiveStageRecord();
+                          }}
+                          title={stageRecording ? 'Pause recording (skip overs freely)' : 'Resume recording'}
+                          aria-label={stageRecording ? 'Pause recording' : 'Resume recording'}
+                          style={{ color: stageRecording ? '#fb7185' : '#fde047', fontWeight: 900 }}
+                        >
+                          {stageRecording ? `⏸ ${formatRecTime(stageRecSec)}` : `▶ ${formatRecTime(stageRecSec)}`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            pingStageHud(true);
+                            stopLiveStageRecord();
+                            setDockPanelLayout(prev => ({ ...prev, collapsed: false }));
+                            setStageRecPanelOpen(true);
+                          }}
+                          title="Stop recording and open Save controls"
+                          aria-label="Stop recording"
+                          style={{ color: '#fda4af', fontWeight: 900 }}
+                        >
+                          ⏹
+                        </button>
+                      </>
+                    )}
+                    <button type="button" onClick={() => { pingStageHud(true); setMuted(m => !m); }} aria-label="Toggle sound" title="Toggle sound">{muted ? '🔇' : '🔊'}</button>
+                    <button
+                      type="button"
+                      className={styles.pillSettingsBtn}
+                      aria-pressed={!dockPanelLayout.collapsed}
+                      onClick={() => {
+                        pingStageHud(true);
+                        if (dockPanelLayout.collapsed) {
+                          setDockPanelLayout(prev => ({ ...prev, collapsed: false }));
+                          setStageOptions(true);
+                        } else {
+                          setStageOptions(v => !v);
+                        }
+                      }}
+                      title="Open / toggle controls & settings"
+                      aria-label="Controls and settings"
+                    >
+                      ⚙
+                    </button>
+                    <button type="button" onClick={() => void restoreStage()} title="Exit fullscreen / restore dashboard" aria-label="Exit fullscreen"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2v4H2M10 14v-4h4M14 2l-4 4M2 14l4-4"/></svg></button>
+                  </>
+                }
+                extraOptions={
+                  <>
+                    <span className={styles.dockLayoutSep}>STYLE</span>
+                    {([
+                      ['bar', 'Bar'],
+                      ['square', 'Square'],
+                      ['portrait', 'Portrait'],
+                      ['pill', 'Pill'],
+                    ] as const).map(([key, lbl]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={dockLayout === key}
+                        onClick={() => {
+                          setDockLayout(key);
+                          setDockPanelLayout(prev => ({ ...prev, w: undefined, h: undefined }));
+                        }}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </>
+                }
               >
-                {/* 1. Minimal Left Vertical Rail (Main Match Controls) */}
-                <div className={styles.stageLeftRail} role="toolbar" aria-label="Fullscreen match controls">
-                  <button
-                    type="button"
-                    className={`${styles.railBtn} ${styles.railBtnPlay}`}
-                    onClick={() => { pingStageHud(true); togglePlay(); }}
-                    disabled={!balls.length}
-                    title={playing ? 'Pause match (Space)' : 'Play match (Space)'}
-                    aria-label={playing ? 'Pause' : 'Play'}
-                  >
-                    {playing ? '⏸' : '▶'}
-                  </button>
-
-                  <button
-                    type="button"
-                    className={styles.railBtn}
-                    aria-pressed={railPopout === 'playback'}
-                    onClick={() => {
-                      pingStageHud(true);
-                      setRecPopoutOpen(false);
-                      setRailPopout(v => (v === 'playback' ? 'none' : 'playback'));
-                    }}
-                    title="Timeline, Over & Ball navigation"
-                    aria-label="Playback controls"
-                  >
-                    🎛
-                  </button>
-
-                  <button
-                    type="button"
-                    className={styles.railBtn}
-                    aria-pressed={railPopout === 'audio'}
-                    onClick={() => {
-                      pingStageHud(true);
-                      setRecPopoutOpen(false);
-                      setRailPopout(v => (v === 'audio' ? 'none' : 'audio'));
-                    }}
-                    title="Audio, Volume & Commentary Voice"
-                    aria-label="Audio controls"
-                  >
-                    {muted || volume === 0 ? '🔇' : '🔊'}
-                  </button>
-
-                  <button
-                    type="button"
-                    className={styles.railBtn}
-                    aria-pressed={railPopout === 'settings'}
-                    onClick={() => {
-                      pingStageHud(true);
-                      setRecPopoutOpen(false);
-                      setRailPopout(v => (v === 'settings' ? 'none' : 'settings'));
-                    }}
-                    title="Speed, Layout, Theme & Display Settings"
-                    aria-label="Display settings"
-                  >
-                    ⚙
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`${styles.railBtn} ${styles.railBtnExit}`}
-                    onClick={() => void restoreStage()}
-                    title="Exit fullscreen / Zoom out to dashboard"
-                    aria-label="Exit fullscreen"
-                  >
-                    ⤢
-                  </button>
-                </div>
-
-                {/* Right-side Minimal Pop-out for Main Controls */}
-                {railPopout !== 'none' && (
-                  <div className={styles.stageRailPopout} role="dialog" aria-label="Quick controls">
-                    <div className={styles.railPopHead}>
-                      <span>
-                        {railPopout === 'playback'
-                          ? `🎛 PLAYBACK · OV ${live.oversText}`
-                          : railPopout === 'audio'
-                            ? '🔊 AUDIO & VOICE'
-                            : '⚙ DISPLAY & SPEED'}
-                      </span>
-                      <button type="button" onClick={() => setRailPopout('none')} aria-label="Close panel">✕</button>
-                    </div>
-
-                    {railPopout === 'playback' && (
-                      <div className={styles.railPopBody}>
-                        {!preToss && (
-                          <div className={styles.railTimeline}>
-                            <div className={styles.railTimelineMeta}>
-                              <b>OVER {live.oversText}</b>
-                              <span>BALL {position}/{balls.length} · ⭐ {keyIdx.length}</span>
-                            </div>
-                            <input
-                              type="range"
-                              min={0}
-                              max={balls.length}
-                              value={position}
-                              onChange={e => go(Number(e.target.value), false)}
-                              aria-label="Replay timeline"
-                            />
-                          </div>
-                        )}
-                        <div className={styles.railBtnGrid}>
-                          <button type="button" onClick={prevOver} disabled={preToss}>⏮ Over</button>
-                          <button type="button" onClick={() => go(position - 1)} disabled={preToss}>◀ Ball</button>
-                          <button type="button" onClick={() => go(position + 1)} disabled={preToss}>Ball ▶</button>
-                          <button type="button" onClick={nextOver} disabled={preToss}>Over ⏭</button>
-                        </div>
-                        <div className={styles.railBtnRow}>
-                          <button type="button" onClick={prevKey} disabled={preToss} title="Previous highlight">⭐ ◀</button>
-                          <button type="button" onClick={nextKey} disabled={preToss} title="Next highlight">⭐ ▶</button>
-                          <button type="button" onClick={endInnings} disabled={!balls.length || ended}>⏩ Inn</button>
-                          <button type="button" onClick={restartMatch} disabled={!balls.length}>↺</button>
-                          <button type="button" data-danger="true" onClick={endMatch}>■ End</button>
-                        </div>
-                      </div>
-                    )}
-
-                    {railPopout === 'audio' && (
-                      <div className={styles.railPopBody}>
-                        <div className={styles.railBtnRow}>
-                          <button type="button" aria-pressed={!muted && volume > 0} onClick={() => { ensureAudio(); setMuted(m => !m); }}>
-                            {muted || volume === 0 ? '🔇 Muted' : '🔊 Sound ON'}
-                          </button>
-                          <button type="button" aria-pressed={voice} onClick={() => setVoice(v => !v)}>
-                            🎙 Voice {voice ? 'ON' : 'OFF'}
-                          </button>
-                        </div>
-                        <label className={styles.railSliderRow}>
-                          <span>Vol {volume}%</span>
-                          <input
-                            type="range"
-                            min={0}
-                            max={100}
-                            value={volume}
-                            onChange={e => { ensureAudio(); setVolume(Number(e.target.value)); setMuted(false); }}
-                            aria-label="Volume"
-                          />
-                        </label>
-                      </div>
-                    )}
-
-                    {railPopout === 'settings' && (
-                      <div className={styles.railPopBody}>
-                        <div className={styles.railBtnRow}>
-                          <label className={styles.railSelectWrap}>
-                            <span>Speed</span>
-                            <select aria-label="Replay speed" value={speed} onChange={e => setSpeed(Number(e.target.value))}>
-                              {SPEEDS.map(v => <option key={v} value={v}>{v === DEFAULT_SPEED ? v.toFixed(2) : v}×</option>)}
-                            </select>
-                          </label>
-                          <button type="button" aria-pressed={mode === 'full'} onClick={() => setMode('full')}>Full</button>
-                          <button type="button" aria-pressed={mode === 'highlights'} onClick={() => setMode('highlights')}>⭐ High</button>
-                        </div>
-                        <div className={styles.railBtnRow}>
-                          <button type="button" aria-pressed={scoreLayout === 'layout1'} onClick={() => setScoreLayout('layout1')}>Layout 1</button>
-                          <button type="button" aria-pressed={scoreLayout === 'layout2'} onClick={() => setScoreLayout('layout2')}>Layout 2</button>
-                          <button type="button" aria-pressed={hypeEnabled} onClick={() => setHypeEnabled(v => !v)}>⚡ HVM</button>
-                        </div>
-                        <div className={styles.railBtnRow}>
-                          <button type="button" onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')}>{theme === 'light' ? '☾ Dark' : '☀ Light'}</button>
-                          <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
-                          <button type="button" aria-pressed={lang === 'bn'} onClick={() => setLang('bn')}>বাংলা</button>
-                          <button type="button" aria-pressed={performanceProfile === 'lite'} onClick={toggleOptimize}>⚡ {performanceLevel.toUpperCase()}</button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* 2. Completely Separate Left-Side Minimal Recording Trigger + 4-Option Right Pop-Out */}
-                <div className={styles.stageLeftRecWrap}>
-                  <button
-                    type="button"
-                    className={`${styles.railBtn} ${styles.railRecTrigger} ${
-                      stageRecording
-                        ? styles.railRecLive
-                        : stageRecPaused
-                          ? styles.railRecPaused
-                          : stageRecStatus === 'ready'
-                            ? styles.railRecReady
-                            : ''
-                    }`}
-                    aria-pressed={recPopoutOpen}
-                    onClick={() => {
-                      pingStageHud(true);
-                      setRailPopout('none');
-                      setRecPopoutOpen(v => !v);
-                    }}
-                    title="Recording Controls (Record / Pause / Stop / Save)"
-                    aria-label="Recording Controls"
-                  >
-                    <span>{stageRecording ? '🔴' : stageRecPaused ? '⏸' : stageRecStatus === 'ready' ? '💾' : '🔴'}</span>
-                    {stageRecActive && <small>{formatRecTime(stageRecSec)}</small>}
-                  </button>
-
-                  {recPopoutOpen && (
-                    <div className={styles.stageRecPopout} role="dialog" aria-label="Fullscreen Recording Controls">
-                      <div className={styles.railPopHead}>
-                        <span>
-                          {stageRecording
-                            ? `🔴 REC · ${formatRecTime(stageRecSec)}`
-                            : stageRecPaused
-                              ? `⏸ PAUSED · ${formatRecTime(stageRecSec)}`
-                              : stageRecStatus === 'countdown'
-                                ? `⏱ STARTING ${stageRecCountdown}s`
-                                : stageRecStatus === 'ready'
-                                  ? '✓ CLIP READY'
-                                  : '🎬 RECORD STAGE'}
-                        </span>
-                        <button type="button" onClick={() => setRecPopoutOpen(false)} aria-label="Close recording menu">✕</button>
-                      </div>
-                      <div className={styles.railRecFourGrid}>
-                        <button
-                          type="button"
-                          className={`${styles.railRecOpt} ${stageRecPaused ? styles.railRecOptResume : styles.railRecOptStart}`}
-                          onClick={() => void startLiveStageRecord()}
-                          disabled={stageRecording || stageRecStatus === 'countdown'}
-                        >
-                          {stageRecPaused ? '▶ Resume' : '🔴 Record'}
-                        </button>
-                        <button
-                          type="button"
-                          className={`${styles.railRecOpt} ${styles.railRecOptPause}`}
-                          onClick={pauseLiveStageRecord}
-                          disabled={!stageRecording}
-                        >
-                          ⏸ Pause
-                        </button>
-                        <button
-                          type="button"
-                          className={`${styles.railRecOpt} ${styles.railRecOptStop}`}
-                          onClick={stopLiveStageRecord}
-                          disabled={!stageRecActive}
-                          title="Stop recording & zoom out to full REC STUDIO"
-                        >
-                          ⏹ Stop
-                        </button>
-                        <button
-                          type="button"
-                          className={`${styles.railRecOpt} ${styles.railRecOptSave}`}
-                          onClick={saveLiveStageRecord}
-                          disabled={stageRecStatus !== 'ready' || !stageRecResult}
-                        >
-                          {stageRecSavedToast ? '✓ Saved' : '💾 Save'}
-                        </button>
-                      </div>
-                      <div className={styles.railRecFoot}>
-                        <span><b>R</b> Pause/Resume · <b>S</b> Stop &amp; Zoom Out</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
+                {replayControls(true)}
+              </FloatingStagePanel>
             )}
             <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />
             <div className={styles.stadiumShade} />
@@ -4108,44 +3757,47 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   aria-label="FCL Sports HD Replay"
                   style={{ position: 'absolute', top: 12, right: 20, zIndex: 25, display: 'block', pointerEvents: 'none' }}
                 >
-                  <svg width="168" height="57" viewBox="0 0 380 128" className={styles.channelBugSvg} role="img" aria-hidden="true">
-                    <defs>
-                      <radialGradient id="fclBugSphereGrad" cx="35%" cy="26%" r="70%" fx="33%" fy="24%">
-                        <stop offset="0%" stopColor="#ff8a7d" />
-                        <stop offset="30%" stopColor="#ee1d1d" />
-                        <stop offset="74%" stopColor="#b80707" />
-                        <stop offset="100%" stopColor="#6b0000" />
-                      </radialGradient>
-                      <radialGradient id="fclBugGlossGrad" cx="34%" cy="22%" r="45%">
-                        <stop offset="0%" stopColor="#ffffff" stopOpacity="0.46" />
-                        <stop offset="55%" stopColor="#ffffff" stopOpacity="0.08" />
-                        <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-                      </radialGradient>
-                      <linearGradient id="fclBugDividerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="#ef4444" stopOpacity="0" />
-                        <stop offset="14%" stopColor="#ef4444" stopOpacity="1" />
-                        <stop offset="38%" stopColor="#ffffff" stopOpacity="1" />
-                        <stop offset="86%" stopColor="#ffffff" stopOpacity="1" />
-                        <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
+                  {/* 3D Red Glossy Sphere — spans FCL + the 'S' of SPORTS */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: '5.5%',
+                      top: '6%',
+                      width: '32%',
+                      height: '82%',
+                      borderRadius: '50%',
+                      background: 'radial-gradient(circle at 34% 26%, #ff7b6e 0%, #ee1d1d 34%, #b80707 76%, #6e0000 100%)',
+                      boxShadow: 'inset 4px 5px 10px rgba(255,255,255,0.45), 0 4px 12px rgba(0,0,0,0.65)',
+                    }}
+                  />
+                  {/* Red-to-White Glowing Divider Line */}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: '22%',
+                      top: '62.5%',
+                      width: '62%',
+                      height: '2.4px',
+                      borderRadius: '99px',
+                      background: 'linear-gradient(90deg, rgba(239,68,68,0) 0%, #ef4444 18%, #ffffff 42%, #ffffff 86%, rgba(255,255,255,0) 100%)',
+                      boxShadow: '0 0 6px rgba(255,255,255,0.45)',
+                    }}
+                  />
+                  <svg width="160" height="57" viewBox="0 0 360 128" className={styles.channelBugSvg} role="img" aria-hidden="true" style={{ position: 'relative', zIndex: 1 }}>
                     <g>
-                      {/* Perfect 3D Red Glossy Circle: cx=62, cy=60, r=52 -> exact bounds x=[10..114] */}
-                      <circle cx="62" cy="60" r="52" fill="url(#fclBugSphereGrad)" />
-                      <circle cx="62" cy="60" r="52" fill="url(#fclBugGlossGrad)" />
-                      {/* Red-to-White Glowing Divider Line right under SPORTS */}
-                      <rect x="114" y="81" width="242" height="3.4" rx="1.7" fill="url(#fclBugDividerGrad)" />
-                      {/* FCL — fills the entire red circle cleanly edge-to-edge */}
-                      <text x="61" y="75" textAnchor="middle" textLength="96" lengthAdjust="spacingAndGlyphs" fill="#ffffff" fontSize="47" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">FCL</text>
-                      {/* SPORTS — starts flush right outside the red circle edge (x=115.5) with zero overlap & zero gap */}
-                      <text x="115.5" y="75" textLength="182" lengthAdjust="spacingAndGlyphs" fill="#ffffff" fontSize="37" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">SPORTS</text>
+                      {/* FCL — inside the red sphere */}
+                      <text x="20" y="73" fill="#ffffff" fontSize="42" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="-1.4">FCL</text>
+                      {/* SPORTS — 'S' emerges from the right edge of the red sphere */}
+                      <text x="108" y="73" textLength="166" lengthAdjust="spacingAndGlyphs" fill="#ffffff" fontSize="34" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="1">SPORTS</text>
                       {/* Compact Premium HD Badge */}
-                      <rect x="304" y="49" width="42" height="26" rx="5.5" fill="rgba(0,0,0,0.42)" stroke="#ffffff" strokeWidth="2.2" />
-                      <text x="325" y="67.5" textAnchor="middle" fill="#ffffff" fontSize="16" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">HD</text>
-                      {/* Compact Red-Background REPLAY Pill (widened so italic Y never clips) */}
-                      <rect x="172" y="90" width="128" height="26" rx="6" fill="#dc2626" stroke="rgba(255,255,255,0.38)" strokeWidth="1.2" />
-                      <circle className={styles.channelBugWaves} cx="187" cy="103" r="4.6" fill="#ffffff" />
-                      <text x="198" y="109.5" fill="#ffffff" fontSize="18.5" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="1">REPLAY</text>
+                      <rect x="282" y="50" width="38" height="23" rx="5.5" fill="rgba(0,0,0,0.38)" stroke="#ffffff" strokeWidth="2.1" />
+                      <text x="301" y="66.5" textAnchor="middle" fill="#ffffff" fontSize="15.5" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">HD</text>
+                      {/* Compact Red-Background REPLAY Pill with Pulsing White/Red Dot */}
+                      <rect x="164" y="88" width="114" height="26" rx="6" fill="#dc2626" stroke="rgba(255,255,255,0.35)" strokeWidth="1.2" />
+                      <circle className={styles.channelBugWaves} cx="179" cy="101" r="4.6" fill="#ffffff" />
+                      <text x="190" y="107.5" fill="#ffffff" fontSize="18.5" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="1.2">REPLAY</text>
                     </g>
                   </svg>
                 </span>
@@ -4998,7 +4650,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <p className={`${styles.disclaimer} ${styles.mobileDisclaimer}`}>ⓘ Virtual reconstruction, not real footage. Delivery order, bowling allocation and shot descriptions may differ from recorded figures. Crowd sound is synthesised.</p>
       </div>
 
-      <HighlightsMusicPlayer open={open} hideUi={cleanHideStage} />
+      <HighlightsMusicPlayer open={open} />
       <footer className={styles.controls}>
         {stageRecPanelOpen && renderRecStudio(false)}
         {replayControls(false)}
@@ -5007,7 +4659,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <div className="fcl-final-inner">
           <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● {testMode && !match.result ? `DAY ${match.currentDay || 1} STUMPS` : "FINAL"}</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void startVideoRender()} disabled={videoRendering}>{videoRendering ? `🎬 Rendering ${videoProgress}%` : "🎬 Highlight Video (Mp4)"}</button><button type="button" onClick={()=>{setSummaryClosed(true);setStageRecPanelOpen(true);if(stageRecActive){stopLiveStageRecord();}else{void startLiveStageRecord();}}}>{stageRecording ? `⏹ Stop REC ${formatRecTime(stageRecSec)}` : stageRecPaused ? `⏹ Stop PAUSED ${formatRecTime(stageRecSec)}` : "🎬 Open Rec Studio"}</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button className="fcl-preview-close" type="button" aria-label="Close scorecard preview and return to match summary" onClick={() => {setManualSummary(false);setSummaryClosed(true);}}>✕ Close</button></div></div>
           <div className="fcl-view-switcher" role="group" aria-label="Scorecard PNG layout view">
-            <span className="fcl-view-label">SCORECARD VIEW:</span>
+            <span className="fcl-view-label">
+              {testMode ? 'TEST AUTO-RATIO:' : 'SCORECARD VIEW:'}
+            </span>
             {([
               ['hybrid', 'View 1 · Hybrid', 'Default: Scorecard names with nickname dismissals (4:5 PNG)'],
               ['full', 'View 2 · Full Name', 'Full names with 2-line nickname dismissals (auto-height PNG)'],
@@ -5289,7 +4943,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 @media(max-width:650px){.fcl-final-sheet .fcl-final-head{position:sticky;top:0;padding-top:42px}.fcl-final-sheet .fcl-final-actions .fcl-preview-close{position:absolute;top:5px;right:8px;min-height:30px;padding:5px 12px;font-size:11px}.fcl-final-sheet .fcl-final-brand>span{white-space:normal;overflow-wrap:anywhere}}
 
 `}</style>
-      <p className={`${styles.disclaimer} ${styles.desktopDisclaimer}`}>ⓘ Virtual reconstruction using the match summary: delivery order, bowling allocation and shot descriptions are generated and may differ from recorded figures. Crowd sound is synthesised, background is illustrative photography, no real player footage. Shortcuts: Space play/pause · ←/→ ball · Shift+←/→ over · F fullscreen · M mute · R rec/pause/resume · S stop rec.</p>
+      <p className={`${styles.disclaimer} ${styles.desktopDisclaimer}`}>ⓘ Virtual reconstruction using the match summary: delivery order, bowling allocation and shot descriptions are generated and may differ from recorded figures. Crowd sound is synthesised, background is illustrative photography, no real player footage. Shortcuts: Space play/pause · ←/→ ball · Shift+←/→ over · F fullscreen · M mute.</p>
     </section>
   </div>;
 }
