@@ -2910,6 +2910,260 @@ export function SearchMemoryListHost({ isDark: fallbackDark = true }: { isDark?:
   );
 }
 
+
+/* =========================================================
+   FCL OFFICIAL PLAYER IDENTITY CARD — HD PNG EXPORTER (2x)
+   ========================================================= */
+async function downloadPlayerIdentityCardPng(player: any, resolvedPhotoUrl: string) {
+  const W = 840;
+  const H = 1100;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas context unavailable");
+
+  const loadImg = (url: string): Promise<HTMLImageElement | null> =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+
+  const [avatarImg, logoImg] = await Promise.all([
+    loadImg(resolvedPhotoUrl),
+    loadImg("/fcl-logo.png"),
+  ]);
+
+  const drawCutRect = (x: number, y: number, w: number, h: number, c: number) => {
+    ctx.beginPath();
+    ctx.moveTo(x + c, y);
+    ctx.lineTo(x + w - c, y);
+    ctx.lineTo(x + w, y + c);
+    ctx.lineTo(x + w, y + h - c);
+    ctx.lineTo(x + w - c, y + h);
+    ctx.lineTo(x + c, y + h);
+    ctx.lineTo(x, y + h - c);
+    ctx.lineTo(x, y + c);
+    ctx.closePath();
+  };
+
+  // Background gradient (cyber-stadium dark)
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#050b18");
+  bg.addColorStop(0.5, "#0b1833");
+  bg.addColorStop(1, "#040915");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Radial stadium spotlights
+  const g1 = ctx.createRadialGradient(W * 0.5, 190, 20, W * 0.5, 190, 380);
+  g1.addColorStop(0, "rgba(56, 189, 248, 0.28)");
+  g1.addColorStop(1, "rgba(56, 189, 248, 0)");
+  ctx.fillStyle = g1;
+  ctx.fillRect(0, 0, W, H);
+
+  const g2 = ctx.createRadialGradient(W * 0.85, H * 0.88, 10, W * 0.85, H * 0.88, 340);
+  g2.addColorStop(0, "rgba(251, 191, 36, 0.20)");
+  g2.addColorStop(1, "rgba(251, 191, 36, 0)");
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, 0, W, H);
+
+  // Tactical cyber grid
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.07)";
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx <= W; gx += 42) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, H);
+    ctx.stroke();
+  }
+  for (let gy = 0; gy <= H; gy += 42) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(W, gy);
+    ctx.stroke();
+  }
+
+  // Outer chamfered neon border
+  const borderGrad = ctx.createLinearGradient(0, 0, W, H);
+  borderGrad.addColorStop(0, "#38bdf8");
+  borderGrad.addColorStop(0.5, "#fbbf24");
+  borderGrad.addColorStop(1, "#38bdf8");
+  drawCutRect(22, 22, W - 44, H - 44, 30);
+  ctx.strokeStyle = borderGrad;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Top Header Strip
+  drawCutRect(44, 44, W - 88, 76, 16);
+  ctx.fillStyle = "rgba(15, 29, 58, 0.92)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  if (logoImg) {
+    ctx.drawImage(logoImg, 66, 56, 52, 52);
+  }
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "900 22px 'Chakra Petch', 'Segoe UI', sans-serif";
+  ctx.textAlign = "left";
+  ctx.fillText("FCL OFFICIAL PLAYER ID", 132, 82);
+  ctx.fillStyle = "#38bdf8";
+  ctx.font = "700 14px 'Chakra Petch', 'Segoe UI', sans-serif";
+  ctx.fillText("FACEBOOK CRICKET LEAGUE · EST. 2013", 132, 105);
+
+  const playerCode = `FCL-${String(player.id ?? 1).padStart(3, "0")}`;
+  drawCutRect(W - 196, 60, 132, 44, 10);
+  ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(251, 191, 36, 0.7)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = "#fde047";
+  ctx.font = "900 20px 'JetBrains Mono', monospace";
+  ctx.textAlign = "center";
+  ctx.fillText(playerCode, W - 130, 89);
+
+  // Avatar frame
+  const avSize = 232;
+  const avX = (W - avSize) / 2;
+  const avY = 158;
+  ctx.save();
+  drawCutRect(avX - 6, avY - 6, avSize + 12, avSize + 12, 28);
+  ctx.fillStyle = borderGrad;
+  ctx.fill();
+  drawCutRect(avX, avY, avSize, avSize, 24);
+  ctx.clip();
+  ctx.fillStyle = "#0a162e";
+  ctx.fillRect(avX, avY, avSize, avSize);
+  if (avatarImg) {
+    const scale = Math.max(avSize / avatarImg.width, avSize / avatarImg.height);
+    const dw = avatarImg.width * scale;
+    const dh = avatarImg.height * scale;
+    ctx.drawImage(avatarImg, avX + (avSize - dw) / 2, avY + (avSize - dh) / 2, dw, dh);
+  }
+  ctx.restore();
+
+  // Name & Handle
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 44px 'Hind Siliguri', 'Segoe UI', sans-serif";
+  ctx.fillText(String(player.name || "FCL Player"), W / 2, 452, W - 110);
+
+  const handle = player.nickName
+    ? `@${player.nickName}`
+    : `@${String(player.name || "player").toLowerCase().replace(/\s+/g, "")}`;
+  ctx.fillStyle = "#38bdf8";
+  ctx.font = "800 24px 'Chakra Petch', 'Segoe UI', sans-serif";
+  ctx.fillText(handle, W / 2, 490);
+
+  // Role Pill
+  const roleText = String(player.role || "VIP All-Rounder").toUpperCase();
+  ctx.font = "900 20px 'Chakra Petch', 'Segoe UI', sans-serif";
+  const roleW = Math.min(W - 140, Math.max(240, ctx.measureText(roleText).width + 64));
+  drawCutRect((W - roleW) / 2, 514, roleW, 46, 12);
+  ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+  ctx.fill();
+  ctx.strokeStyle = "#fbbf24";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = "#fde047";
+  ctx.fillText(roleText, W / 2, 544);
+
+  // 4 Core Tactical Stat Tiles (2x2)
+  const statTiles = [
+    { label: "MATCHES", val: String(player.matches ?? 0), accent: "#38bdf8" },
+    { label: "TOTAL RUNS", val: String(player.runs ?? 0), accent: "#fbbf24" },
+    { label: "TOTAL WICKETS", val: String(player.wickets ?? 0), accent: "#34d399" },
+    {
+      label: "BAT / BOWL AVG",
+      val: `${player.runAvg ?? "0.00"} / ${player.wkAvg ?? "0.00"}`,
+      accent: "#a78bfa",
+    },
+  ];
+  const tileW = 356;
+  const tileH = 112;
+  const startX = 56;
+  const startY = 594;
+  statTiles.forEach((st, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const tx = startX + col * (tileW + 16);
+    const ty = startY + row * (tileH + 16);
+    drawCutRect(tx, ty, tileW, tileH, 16);
+    ctx.fillStyle = "rgba(15, 29, 58, 0.88)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Top accent bar
+    ctx.fillStyle = st.accent;
+    ctx.fillRect(tx + 18, ty, 76, 4);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "800 15px 'Chakra Petch', 'Segoe UI', sans-serif";
+    ctx.fillText(st.label, tx + 24, ty + 38);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 36px 'Chakra Petch', 'Segoe UI', sans-serif";
+    ctx.fillText(st.val, tx + 24, ty + 88, tileW - 44);
+  });
+
+  // Honors & Identity Meta Strip
+  const honorsY = 856;
+  drawCutRect(56, honorsY, W - 112, 92, 16);
+  ctx.fillStyle = "rgba(8, 20, 44, 0.92)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.30)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const honors = [
+    { k: "CHAMPION", v: `${player.champion ?? 0}x` },
+    { k: "MOM AWARDS", v: `${player.mom ?? 0}` },
+    { k: "TOURNAMENTS", v: `${player.totalTournament ?? 0}` },
+    { k: "DEBUT", v: player.debutYear && player.debutYear !== "—" ? String(player.debutYear) : "FCL" },
+  ];
+  const hColW = (W - 112) / 4;
+  honors.forEach((h, i) => {
+    const cx = 56 + hColW * i + hColW / 2;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#7dd3fc";
+    ctx.font = "800 13px 'Chakra Petch', 'Segoe UI', sans-serif";
+    ctx.fillText(h.k, cx, honorsY + 34);
+    ctx.fillStyle = "#fde047";
+    ctx.font = "900 24px 'Chakra Petch', 'Segoe UI', sans-serif";
+    ctx.fillText(h.v, cx, honorsY + 70, hColW - 16);
+  });
+
+  // Footer Official Verification Bar
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "800 16px 'Chakra Petch', 'Segoe UI', sans-serif";
+  ctx.fillText("VERIFIED FCL DIGITAL ARCHIVE MEMBER  ·  FCLBD.VERCEL.APP", W / 2, H - 62);
+
+  // Trigger download
+  const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("PNG export failed");
+  const blobUrl = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  const safeName = (player.nickName || player.name || "player")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "-");
+  link.download = `fcl-id-card-${safeName}.png`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(blobUrl);
+}
+
 export default function GlobalSearch({
   isDark,
   autoFocus = false,
@@ -3491,90 +3745,245 @@ export default function GlobalSearch({
             onClick={() => setPopupPlayer(null)}
           >
             <div
-              style={{ position: "relative", margin: "auto", maxHeight: "90dvh", overflowY: "auto" }}
-              className={`relative w-full max-w-sm rounded-[28px] border p-6 text-center ${t.popupBg}`}
+              style={{
+                position: "relative",
+                margin: "auto",
+                maxHeight: "92dvh",
+                overflowY: "auto",
+                clipPath:
+                  "polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px)",
+                background:
+                  "linear-gradient(135deg, rgba(56,189,248,0.85), rgba(251,191,36,0.72) 50%, rgba(56,189,248,0.85))",
+                padding: "1.5px",
+                boxShadow: "0 28px 80px rgba(0,0,0,0.80), 0 0 36px rgba(56,189,248,0.22)",
+              }}
+              className="w-full max-w-[390px]"
               onClick={(e) => e.stopPropagation()}
             >
-            <button
-              type="button"
-              onClick={() => setPopupPlayer(null)}
-              className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-white hover:bg-slate-700 transition"
-            >
-              ✕
-            </button>
-
-            <div className="mx-auto mb-3.5 relative h-28 w-28 overflow-hidden rounded-2xl border-2 border-sky-400 shadow-lg">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photoPath(popupPlayer.photo || popupPlayer.photoUrl)}
-                alt={popupPlayer.name}
-                className="h-full w-full object-cover"
-                onError={(e) => {
-                  e.currentTarget.onerror = null;
-                  e.currentTarget.src = PLACEHOLDER;
+              <div
+                style={{
+                  clipPath:
+                    "polygon(15px 0, calc(100% - 15px) 0, 100% 15px, 100% calc(100% - 15px), calc(100% - 15px) 100%, 15px 100%, 0 calc(100% - 15px), 0 15px)",
+                  background:
+                    "radial-gradient(ellipse 80% 45% at 50% 0%, rgba(56,189,248,0.18), transparent 65%), linear-gradient(165deg, #071124 0%, #0b1832 52%, #050b18 100%)",
                 }}
-              />
-            </div>
-
-            <h3 className="text-xl font-black">{popupPlayer.name}</h3>
-            <p className="mt-0.5 text-xs font-bold text-sky-400">
-              {popupPlayer.nickName ? `@${popupPlayer.nickName}` : `@${popupPlayer.name.toLowerCase().replace(/\s+/g, "")}`}
-            </p>
-
-            <div className="mt-3 inline-flex rounded-full border border-sky-500/30 bg-sky-500/10 px-3.5 py-1 text-xs font-extrabold text-sky-400">
-              {popupPlayer.role || "VIP All-Rounder"}
-            </div>
-
-            <div className="mt-5 grid grid-cols-2 gap-3 text-left">
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                <span className="block text-[10px] font-semibold text-slate-400">ম্যাচ</span>
-                <span className="mt-0.5 block text-lg font-black">{popupPlayer.matches ?? 0}</span>
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                <span className="block text-[10px] font-semibold text-slate-400">রান / উইকেট</span>
-                <span className="mt-0.5 block text-lg font-black">{popupPlayer.runs ?? 0} / {popupPlayer.wickets ?? 0}</span>
-              </div>
-            </div>
-
-            <div className="mt-5 flex flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    const imgUrl = photoPath(popupPlayer.photo || popupPlayer.photoUrl);
-                    const res = await fetch(imgUrl);
-                    const blob = await res.blob();
-                    const blobUrl = window.URL.createObjectURL(blob);
-                    const link = document.createElement("a");
-                    link.href = blobUrl;
-                    const safeName = (popupPlayer.nickName || popupPlayer.name || "player").toLowerCase().replace(/[^a-z0-9]/g, "-");
-                    link.download = `fcl-player-${safeName}.png`;
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-                    window.URL.revokeObjectURL(blobUrl);
-                  } catch (err) {
-                    alert("ছবি ডাউনলোড করতে সমস্যা হয়েছে।");
-                  }
-                }}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-800 py-3 text-xs font-extrabold text-white shadow-lg hover:bg-slate-700 transition"
+                className="relative overflow-hidden p-5 text-center text-white"
               >
-                <span>📥</span> প্লেয়ার ছবি ডাউনলোড করুন
-              </button>
+                {/* Cyber Tactical Grid Overlay */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    pointerEvents: "none",
+                    backgroundImage:
+                      "linear-gradient(rgba(56,189,248,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.06) 1px, transparent 1px)",
+                    backgroundSize: "26px 26px",
+                    maskImage: "radial-gradient(circle at 50% 30%, #000 30%, transparent 85%)",
+                  }}
+                />
 
-              <button
-                type="button"
-                onClick={() => {
-                  const playerObj = popupPlayer;
-                  setPopupPlayer(null);
-                  setFullModalPlayer(playerObj);
-                }}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0095f6] py-3 text-xs font-black text-white shadow-lg hover:opacity-90 transition"
-              >
-                <span>পূর্ণ প্রোফাইল দেখুন ↗</span>
-              </button>
+                {/* Top Identity Bar: Small Download ID Icon (left) + FCL ID Badge (center) + Close (right) */}
+                <div className="relative z-10 flex items-center justify-between gap-2 pb-3 border-b border-sky-400/20">
+                  <button
+                    type="button"
+                    title="পূর্ণ FCL প্লেয়ার আইডি কার্ড ডাউনলোড করুন (PNG)"
+                    aria-label="Download FCL Player Identity Card"
+                    onClick={async () => {
+                      try {
+                        await downloadPlayerIdentityCardPng(
+                          popupPlayer,
+                          photoPath(popupPlayer.photo || popupPlayer.photoUrl)
+                        );
+                      } catch {
+                        alert("প্লেয়ার আইডি কার্ড ডাউনলোড করতে সমস্যা হয়েছে।");
+                      }
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 px-2.5 text-[11px] font-black text-amber-300 hover:bg-amber-400/25 transition"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                      <polyline points="7 10 12 15 17 10" />
+                      <line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    <span>ID</span>
+                  </button>
+
+                  <div className="flex items-center gap-1.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/fcl-logo.png" alt="FCL" className="h-5 w-5 object-contain" />
+                    <span className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-300">
+                      FCL PLAYER ID · #{String(popupPlayer.id ?? 1).padStart(3, "0")}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setPopupPlayer(null)}
+                    aria-label="Close"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-xs font-bold text-white hover:bg-rose-500/80 hover:border-rose-400 transition"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Avatar with Chamfered Cyber-Gold Frame */}
+                <div className="relative z-10 mx-auto mt-4 mb-3 w-fit">
+                  <div
+                    style={{
+                      padding: "2.5px",
+                      clipPath:
+                        "polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px)",
+                      background: "linear-gradient(135deg, #38bdf8, #fbbf24, #38bdf8)",
+                    }}
+                    className="shadow-[0_0_26px_rgba(56,189,248,0.35)]"
+                  >
+                    <div
+                      style={{
+                        clipPath:
+                          "polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px)",
+                      }}
+                      className="h-28 w-28 overflow-hidden bg-[#0a162e]"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={photoPath(popupPlayer.photo || popupPlayer.photoUrl)}
+                        alt={popupPlayer.name}
+                        className="h-full w-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = PLACEHOLDER;
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-emerald-400/50 bg-[#061829] px-2.5 py-0.5 text-[9.5px] font-black uppercase tracking-wider text-emerald-300 shadow">
+                    ✓ FCL VERIFIED
+                  </span>
+                </div>
+
+                {/* Player Name, Handle & Role */}
+                <div className="relative z-10 mt-3.5">
+                  <h3 className="text-xl font-black tracking-tight text-white">{popupPlayer.name}</h3>
+                  <p className="mt-0.5 text-xs font-extrabold text-sky-400">
+                    {popupPlayer.nickName
+                      ? `@${popupPlayer.nickName}`
+                      : `@${popupPlayer.name.toLowerCase().replace(/\s+/g, "")}`}
+                  </p>
+
+                  <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-md border border-amber-400/45 bg-amber-400/12 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-300">
+                    <span>⚡</span>
+                    <span>{popupPlayer.role || "VIP All-Rounder"}</span>
+                  </div>
+                </div>
+
+                {/* 4 Tactical Stat Tiles */}
+                <div className="relative z-10 mt-4 grid grid-cols-2 gap-2.5 text-left">
+                  <div className="rounded-xl border border-sky-400/20 bg-slate-900/75 p-2.5 border-l-2 border-l-sky-400">
+                    <span className="block text-[9.5px] font-bold uppercase tracking-wider text-slate-400">ম্যাচ</span>
+                    <span className="mt-0.5 block text-lg font-black text-white">{popupPlayer.matches ?? 0}</span>
+                  </div>
+                  <div className="rounded-xl border border-amber-400/20 bg-slate-900/75 p-2.5 border-l-2 border-l-amber-400">
+                    <span className="block text-[9.5px] font-bold uppercase tracking-wider text-slate-400">রান / উইকেট</span>
+                    <span className="mt-0.5 block text-lg font-black text-white">
+                      {popupPlayer.runs ?? 0} <span className="text-amber-300">/</span> {popupPlayer.wickets ?? 0}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-emerald-400/20 bg-slate-900/75 p-2.5 border-l-2 border-l-emerald-400">
+                    <span className="block text-[9.5px] font-bold uppercase tracking-wider text-slate-400">ব্যাট / বল গড়</span>
+                    <span className="mt-0.5 block text-sm font-black text-emerald-300">
+                      {popupPlayer.runAvg ?? "0.00"} / {popupPlayer.wkAvg ?? "0.00"}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-purple-400/20 bg-slate-900/75 p-2.5 border-l-2 border-l-purple-400">
+                    <span className="block text-[9.5px] font-bold uppercase tracking-wider text-slate-400">চ্যাম্পিয়ন / MOM</span>
+                    <span className="mt-0.5 block text-sm font-black text-purple-200">
+                      🏆 {popupPlayer.champion ?? 0} · ⭐ {popupPlayer.mom ?? 0}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Extra Micro Identity Strip (Tournaments & Debut) */}
+                <div className="relative z-10 mt-2.5 flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10.5px] font-bold text-slate-300">
+                  <span>🏟️ টুর্নামেন্ট: <b className="text-white">{popupPlayer.totalTournament ?? 0}</b></span>
+                  <span>
+                    🗓️ অভিষেক:{" "}
+                    <b className="text-amber-300">
+                      {popupPlayer.debutYear && popupPlayer.debutYear !== "—" ? popupPlayer.debutYear : "FCL"}
+                    </b>
+                  </span>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="relative z-10 mt-4 flex flex-col gap-2">
+                  <div className="grid grid-cols-[1fr_auto] gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await downloadPlayerIdentityCardPng(
+                            popupPlayer,
+                            photoPath(popupPlayer.photo || popupPlayer.photoUrl)
+                          );
+                        } catch {
+                          alert("প্লেয়ার আইডি কার্ড ডাউনলোড করতে সমস্যা হয়েছে।");
+                        }
+                      }}
+                      className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-400/50 bg-gradient-to-r from-amber-400 to-orange-400 py-2.5 px-3 text-xs font-black text-slate-950 shadow-[0_8px_20px_rgba(251,191,36,0.28)] hover:brightness-105 transition"
+                    >
+                      <span>🪪</span>
+                      <span>FCL আইডি কার্ড ডাউনলোড</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      title="শুধু প্লেয়ারের ছবি ডাউনলোড করুন"
+                      aria-label="Download player photo only"
+                      onClick={async () => {
+                        try {
+                          const imgUrl = photoPath(popupPlayer.photo || popupPlayer.photoUrl);
+                          const res = await fetch(imgUrl);
+                          const blob = await res.blob();
+                          const blobUrl = window.URL.createObjectURL(blob);
+                          const link = document.createElement("a");
+                          link.href = blobUrl;
+                          const safeName = (popupPlayer.nickName || popupPlayer.name || "player")
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]/g, "-");
+                          link.download = `fcl-player-${safeName}.png`;
+                          document.body.appendChild(link);
+                          link.click();
+                          document.body.removeChild(link);
+                          window.URL.revokeObjectURL(blobUrl);
+                        } catch {
+                          alert("ছবি ডাউনলোড করতে সমস্যা হয়েছে।");
+                        }
+                      }}
+                      className="flex items-center justify-center rounded-xl border border-white/15 bg-slate-800/90 px-3.5 text-xs font-extrabold text-sky-300 hover:bg-slate-700 transition"
+                    >
+                      📥 ছবি
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const playerObj = popupPlayer;
+                      setPopupPlayer(null);
+                      setFullModalPlayer(playerObj);
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-sky-400/40 bg-gradient-to-r from-sky-500 to-blue-600 py-2.5 text-xs font-black text-white shadow-[0_8px_22px_rgba(14,165,233,0.32)] hover:brightness-110 transition"
+                  >
+                    <span>পূর্ণ প্রোফাইল দেখুন ↗</span>
+                  </button>
+                </div>
+
+                {/* Official Card Footer */}
+                <p className="relative z-10 mt-3 text-[9.5px] font-bold uppercase tracking-[0.14em] text-slate-400">
+                  FCL DIGITAL ARCHIVE · OFFICIAL MEMBER CARD
+                </p>
+              </div>
             </div>
-          </div>
         </div>,
         document.body
       )}
