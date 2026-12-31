@@ -769,7 +769,7 @@ export default function BirthdayPage() {
         @media(prefers-reduced-motion:reduce){ .bd-root .bd-gtext,.bd-root .bd-gtext3,.bd-root .bd-balloon{animation:none;} }
       `}</style>
 
-      <audio ref={audioRef} src="https://actions.google.com/sounds/v1/ambiences/birthday_party.ogg" loop />
+      <audio ref={audioRef} src="/audio/birthday.mp3" loop />
       <BirthdayCelebrationCanvas active={todayStars.length > 0} />
 
       <header className="bd-header sticky top-[52px] z-30 border-b backdrop-blur-xl">
