@@ -1,6 +1,7 @@
 "use client";
 
 import { useFclGraphicsLevel } from "@/components/AdaptivePerformanceProvider";
+import Preloader from "@/components/Preloader";
 
 import {
   useCallback,
@@ -302,130 +303,6 @@ function ArenaIcon({
     default:
       return null;
   }
-}
-
-/* ================================================================
-   PRELOADER — CHAMFERED FCL ARENA CREST
-================================================================ */
-function Preloader({
-  onFinish,
-  isDark,
-}: {
-  onFinish: () => void;
-  isDark: boolean;
-}) {
-  const [fadeOut, setFadeOut] = useState(false);
-  const [pct, setPct] = useState(0);
-  const [logoError, setLogoError] = useState(false);
-
-  const finishRef = useRef(onFinish);
-  const doneRef = useRef(false);
-  const skipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    finishRef.current = onFinish;
-  });
-
-  const finish = useCallback(() => {
-    if (doneRef.current) return;
-    doneRef.current = true;
-    finishRef.current();
-  }, []);
-
-  useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const small = window.matchMedia("(max-width: 760px)").matches;
-    const DURATION = reduced ? 650 : small ? 1350 : 2400;
-    const start = performance.now();
-    let raf = 0;
-    let lastPct = -1;
-
-    const tick = (now: number) => {
-      const p = Math.min((now - start) / DURATION, 1);
-      const value = Math.round(p * 100);
-      if (value !== lastPct) {
-        lastPct = value;
-        setPct(value);
-      }
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-
-    raf = requestAnimationFrame(tick);
-
-    const t1 = setTimeout(() => setFadeOut(true), DURATION - 350);
-    const t2 = setTimeout(finish, DURATION);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(t1);
-      clearTimeout(t2);
-      if (skipTimer.current) clearTimeout(skipTimer.current);
-    };
-  }, [finish]);
-
-  const skip = () => {
-    if (fadeOut) return;
-    setFadeOut(true);
-    skipTimer.current = setTimeout(finish, 260);
-  };
-
-  return (
-    <div
-      role="status"
-      aria-label="Loading FCL"
-      onClick={skip}
-      className={`pl-root ${isDark ? "pl-dark" : "pl-light"} ${fadeOut ? "is-out" : ""}`}
-    >
-      <div className="pl-grid" aria-hidden="true" />
-
-      <div className="pl-center">
-        <div className="pl-logo-wrap">
-          <div className="pl-ring" />
-          <div className="pl-orbit">
-            <i />
-          </div>
-          <div className="pl-disc-shell">
-            <div className="pl-disc">
-              {logoError ? (
-                <strong className="pl-fallback">FCL</strong>
-              ) : (
-                <img
-                  src="/fcl-logo.png"
-                  alt="FCL Logo"
-                  className="pl-logo"
-                  width={58}
-                  height={58}
-                  draggable={false}
-                  onError={() => setLogoError(true)}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-
-        <h2 className="pl-title" aria-label="FCL CRICKET">
-          {"FCL CRICKET".split("").map((ch, i) => (
-            <span
-              key={i}
-              className={`pl-letter ${i >= 4 ? "is-amber" : ""}`}
-              style={{ "--i": i } as CSSVars}
-              aria-hidden="true"
-            >
-              {ch === " " ? "\u00A0" : ch}
-            </span>
-          ))}
-        </h2>
-
-        <p className="pl-sub">INITIALIZING ARENA</p>
-
-        <div className="pl-bar">
-          <div style={{ width: `${pct}%` }} />
-        </div>
-        <span className="pl-pct">{pct}%</span>
-        <span className="pl-skip">Tap anywhere to skip</span>
-      </div>
-    </div>
-  );
 }
 
 /* ================================================================
@@ -1673,8 +1550,13 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
       >
         <section className="fcl-hero relative overflow-hidden border-b">
           <div className="absolute inset-0 fcl-grid-bg" />
-          <div className="fcl-stadium-flood fcl-stadium-flood-l" aria-hidden="true" />
-          <div className="fcl-stadium-flood fcl-stadium-flood-r" aria-hidden="true" />
+          <div className="fcl-stadium-bg-3d" aria-hidden="true" />
+          <div className="fcl-stadium-vignette" aria-hidden="true" />
+          <div className="fcl-stadium-spot fcl-spot-r1" aria-hidden="true" />
+          <div className="fcl-stadium-spot fcl-spot-r2" aria-hidden="true" />
+          <div className="fcl-stadium-spot fcl-spot-l1" aria-hidden="true" />
+          <div className="fcl-stadium-spot fcl-spot-l2" aria-hidden="true" />
+          <div className="fcl-stadium-spot fcl-spot-m1" aria-hidden="true" />
 
           <div className="relative mx-auto flex max-w-[1440px] items-center px-6 lg:min-h-[575px]">
             <div className="grid w-full items-center gap-10 pt-20 pb-8 lg:grid-cols-[0.92fr_1.08fr] lg:gap-12">
@@ -1815,6 +1697,10 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
 /* ================================================================
    PAGE ROOT
 ================================================================ */
+// Shows the New Year 2027 Preloader + Greeting on EVERY fresh visit or browser reload,
+// while keeping in-app SPA navigation (e.g. Matches -> Home) smooth within the same load.
+let hasEnteredArenaThisLoad = false;
+
 export default function Home() {
   const isDark = useIsDark();
   const userReducedMotion = useReducedMotion();
@@ -1822,21 +1708,13 @@ export default function Home() {
   const reducedMotion = userReducedMotion || level === "lite" || level === "balanced";
   const isMobile = useIsMobile();
 
-  const [phase, setPhase] = useState<"check" | "loading" | "done">("check");
+  const [phase, setPhase] = useState<"loading" | "done">(() =>
+    hasEnteredArenaThisLoad ? "done" : "loading"
+  );
   const ready = phase === "done";
 
-  useEffect(() => {
-    let seen = false;
-    try {
-      seen = !!sessionStorage.getItem("fcl_visited");
-    } catch {}
-    setPhase(seen ? "done" : "loading");
-  }, []);
-
   const handlePreloadFinish = useCallback(() => {
-    try {
-      sessionStorage.setItem("fcl_visited", "true");
-    } catch {}
+    hasEnteredArenaThisLoad = true;
     setPhase("done");
   }, []);
 
@@ -1844,9 +1722,6 @@ export default function Home() {
     <>
       <style dangerouslySetInnerHTML={{ __html: PRELOADER_STYLES }} />
 
-      {phase === "check" && (
-        <div className={`pl-root ${isDark ? "pl-dark" : "pl-light"}`} aria-hidden="true" />
-      )}
       {phase === "loading" && <Preloader onFinish={handlePreloadFinish} isDark={isDark} />}
 
       {isMobile === null ? null : isMobile ? (
@@ -1859,167 +1734,10 @@ export default function Home() {
 }
 
 /* ================================================================
-   STYLES — CHAMFERED FCL ARENA PRELOADER
+   SHARED KEYFRAMES (used by Mobile Orbit Menu)
 ================================================================ */
 const PRELOADER_STYLES = `
-.pl-root {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: radial-gradient(ellipse at 50% 60%, #101f3d 0%, #070c17 75%);
-  color: #f8fafc;
-  cursor: pointer;
-  opacity: 1;
-  transition: opacity .35s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.pl-root.pl-light {
-  background: radial-gradient(ellipse at 50% 60%, #e1eaf7 0%, #eef2f7 75%);
-  color: #0b1325;
-}
-.pl-root.is-out { opacity: 0; pointer-events: none; }
-.pl-root *, .pl-root *::before, .pl-root *::after { box-sizing: border-box; }
-
-.pl-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, rgba(148, 163, 184, .06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, .06) 1px, transparent 1px);
-  background-size: 40px 40px;
-  -webkit-mask-image: radial-gradient(circle at center, #000 18%, transparent 68%);
-  mask-image: radial-gradient(circle at center, #000 18%, transparent 68%);
-}
-
-.pl-center {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 0 16px;
-  text-align: center;
-}
-.pl-logo-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 112px;
-  height: 112px;
-}
-.pl-ring {
-  position: absolute;
-  inset: -8px;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent 20%, #f59e0b 55%, #3b82f6 85%, transparent);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2.5px));
-  animation: fu-spin 1.8s linear infinite;
-}
-.pl-orbit {
-  position: absolute;
-  inset: -20px;
-  animation: fu-spin 2.6s linear infinite;
-}
-.pl-orbit i {
-  position: absolute;
-  top: -3px;
-  left: 50%;
-  width: 7px;
-  height: 7px;
-  background: #f59e0b;
-  transform: translateX(-50%) rotate(45deg);
-}
-.pl-disc-shell {
-  width: 92px;
-  height: 92px;
-  padding: 2px;
-  clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
-  background: linear-gradient(135deg, #f59e0b, #3b82f6);
-}
-.pl-disc {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%);
-  background: #0a1224;
-}
-.pl-light .pl-disc { background: #ffffff; }
-.pl-logo { width: 58px; height: 58px; object-fit: contain; }
-.pl-fallback { font-family: var(--font-arena), sans-serif; font-size: 24px; color: #f59e0b; }
-.pl-title {
-  display: flex;
-  margin: 28px 0 0;
-  font-family: var(--font-arena), sans-serif;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: .2em;
-  color: #f8fafc;
-}
-.pl-light .pl-title { color: #0b1325; }
-.pl-letter {
-  display: inline-block;
-  opacity: 0;
-  animation: pl-letter .42s ease-out both;
-  animation-delay: calc(var(--i, 0) * 55ms + 140ms);
-}
-.pl-letter.is-amber { color: #fbbf24; }
-.pl-light .pl-letter.is-amber { color: #1d5bd6; }
-.pl-sub {
-  margin: 5px 0 0;
-  font-family: var(--font-arena), sans-serif;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: .18em;
-  color: #8ea4c8;
-}
-.pl-light .pl-sub { color: #526075; }
-.pl-bar {
-  width: 210px;
-  height: 6px;
-  margin-top: 20px;
-  overflow: hidden;
-  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
-  background: #172544;
-}
-.pl-light .pl-bar { background: #cbd5e1; }
-.pl-bar > div {
-  height: 100%;
-  background: linear-gradient(90deg, #f59e0b, #fbbf24, #3b82f6);
-}
-.pl-pct {
-  margin-top: 8px;
-  font-family: var(--font-mono), monospace;
-  font-size: 11.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #cbd5e1;
-}
-.pl-light .pl-pct { color: #334155; }
-.pl-skip {
-  margin-top: 14px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: #64748b;
-}
-
 @keyframes fu-spin { to { transform: rotate(360deg); } }
-@keyframes pl-letter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .pl-root *, .pl-root *::before, .pl-root *::after { animation: none !important; transition: none !important; }
-  .pl-letter { opacity: 1 !important; }
-}
 `;
 
 /* ================================================================
@@ -2721,44 +2439,108 @@ const DESKTOP_STYLES = `
 /* Hero Stadium Backdrop */
 .fcl-hero {
   border-color: var(--line);
-  background:
-    linear-gradient(90deg, rgba(2, 6, 23, .72), rgba(5, 18, 43, .36) 50%, rgba(2, 6, 23, .36)),
-    linear-gradient(180deg, rgba(2, 6, 23, .08), rgba(2, 6, 23, .06) 66%, #070c17 100%),
-    url('/fcl-header-stadium.webp') center 28% / cover no-repeat;
-  animation: fcl-stadium-pan 28s ease-in-out infinite alternate;
+  background: #070c17;
+  perspective: 1200px;
 }
 .fcl-root.fcl-light .fcl-hero {
-  background:
-    linear-gradient(90deg, rgba(238, 242, 247, .93), rgba(238, 242, 247, .74) 55%, rgba(238, 242, 247, .64)),
-    linear-gradient(180deg, transparent 54%, #eef2f7 100%),
-    url('/fcl-header-stadium.webp') center 28% / cover no-repeat;
+  background: #eef2f7;
 }
-@keyframes fcl-stadium-pan {
-  0% { background-position: center 22%; }
-  100% { background-position: center 44%; }
-}
-.fcl-stadium-flood {
+/* Subtle 3D-depth stadium backdrop (stays framed on towers, never drops too low) */
+.fcl-stadium-bg-3d {
   position: absolute;
-  top: -64px;
-  width: 340px;
-  height: 340px;
+  inset: -4%;
+  pointer-events: none;
+  background: url('/fcl-header-stadium.webp') center 24% / cover no-repeat;
+  transform-origin: center center;
+  animation: fcl-stadium-3d-drift 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.fcl-root.fcl-light .fcl-stadium-bg-3d {
+  opacity: 0.34;
+}
+@keyframes fcl-stadium-3d-drift {
+  0% {
+    transform: translate3d(calc(var(--px, 0) * -14px), calc(var(--py, 0) * -8px), 0) scale(1.04) rotateX(0.8deg) rotateY(-0.9deg);
+  }
+  50% {
+    transform: translate3d(calc(var(--px, 0) * -14px + 7px), calc(var(--py, 0) * -8px - 5px), 16px) scale(1.075) rotateX(-0.6deg) rotateY(0.7deg);
+  }
+  100% {
+    transform: translate3d(calc(var(--px, 0) * -14px - 7px), calc(var(--py, 0) * -8px + 4px), 8px) scale(1.055) rotateX(0.5deg) rotateY(0.9deg);
+  }
+}
+/* Darker center stadium depth + clean bottom fade */
+.fcl-stadium-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 58% at 50% 48%, rgba(4, 9, 20, 0.78) 0%, rgba(5, 13, 29, 0.56) 52%, rgba(4, 10, 22, 0.24) 100%),
+    linear-gradient(90deg, rgba(4, 9, 20, 0.68) 0%, rgba(5, 14, 32, 0.52) 48%, rgba(4, 9, 20, 0.32) 100%),
+    linear-gradient(180deg, rgba(4, 9, 20, 0.14) 0%, rgba(4, 9, 20, 0.12) 64%, #070c17 100%);
+}
+.fcl-root.fcl-light .fcl-stadium-vignette {
+  background:
+    radial-gradient(ellipse 50% 58% at 50% 48%, rgba(238, 242, 247, 0.90) 0%, rgba(238, 242, 247, 0.78) 60%, rgba(238, 242, 247, 0.62) 100%),
+    linear-gradient(180deg, transparent 52%, #eef2f7 100%);
+}
+/* Staggered subtle stadium light spots (focus & dim across right, rim, and left) */
+.fcl-stadium-spot {
+  position: absolute;
   border-radius: 9999px;
   pointer-events: none;
-  filter: blur(24px);
-  animation: fcl-flood-soft 6s ease-in-out infinite;
+  filter: blur(26px);
+  mix-blend-mode: screen;
+  will-change: opacity, transform;
 }
-.fcl-stadium-flood-l {
-  left: -96px;
-  background: radial-gradient(circle, rgba(200, 228, 255, 0.28), rgba(56, 130, 255, 0.12) 45%, transparent 72%);
+.fcl-root.fcl-light .fcl-stadium-spot {
+  display: none;
 }
-.fcl-stadium-flood-r {
-  right: -96px;
-  animation-delay: -3s;
-  background: radial-gradient(circle, rgba(254, 240, 138, 0.24), rgba(56, 130, 255, 0.12) 45%, transparent 72%);
+.fcl-spot-r1 {
+  right: 3%;
+  top: 4%;
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(circle, rgba(254, 243, 199, 0.46), rgba(245, 158, 11, 0.18) 45%, transparent 72%);
+  animation: fcl-spot-glow 6.4s ease-in-out infinite;
 }
-@keyframes fcl-flood-soft {
-  0%, 100% { opacity: 0.55; transform: scale(1); }
-  50% { opacity: 0.9; transform: scale(1.06); }
+.fcl-spot-r2 {
+  right: 11%;
+  bottom: 18%;
+  width: 220px;
+  height: 220px;
+  background: radial-gradient(circle, rgba(186, 230, 253, 0.38), rgba(56, 189, 248, 0.15) 46%, transparent 72%);
+  animation: fcl-spot-glow 7.8s ease-in-out -2.9s infinite;
+}
+.fcl-spot-l1 {
+  left: 2%;
+  top: 5%;
+  width: 250px;
+  height: 250px;
+  background: radial-gradient(circle, rgba(219, 234, 254, 0.40), rgba(59, 130, 246, 0.16) 46%, transparent 72%);
+  animation: fcl-spot-glow 7.2s ease-in-out -4.6s infinite;
+}
+.fcl-spot-l2 {
+  left: 8%;
+  bottom: 22%;
+  width: 190px;
+  height: 190px;
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.26), rgba(245, 158, 11, 0.10) 48%, transparent 72%);
+  animation: fcl-spot-glow 8.6s ease-in-out -1.4s infinite;
+}
+.fcl-spot-m1 {
+  right: 26%;
+  top: 22%;
+  width: 170px;
+  height: 170px;
+  background: radial-gradient(circle, rgba(224, 242, 254, 0.28), rgba(56, 189, 248, 0.10) 48%, transparent 72%);
+  animation: fcl-spot-glow 9.2s ease-in-out -5.8s infinite;
+}
+@keyframes fcl-spot-glow {
+  0%, 100% { opacity: 0.08; transform: scale(0.92); }
+  35% { opacity: 0.78; transform: scale(1.08); }
+  62% { opacity: 0.22; transform: scale(0.97); }
+  82% { opacity: 0.58; transform: scale(1.04); }
 }
 
 .fcl-grid-bg {

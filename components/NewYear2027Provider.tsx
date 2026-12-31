@@ -795,11 +795,11 @@ function HomeThemeOverlay({
         </div>
       )}
 
-      {/* Floating Top Hero-Right Greeting / Custom Message / Tournament Pill
-          - Mobile: compact card in the empty space right of the hero badge/title
-          - Desktop (>760px): top-right, offset left of the right flag/balloons */}
+      {/* Floating Greeting / Custom Message / Tournament Pill
+          - Mobile (<761px): unchanged compact card in top hero-right space
+          - Desktop (>760px): lower-middle right, cleanly below right flag/balloons and slightly above bottom edge */}
       <div
-        className="fixed right-2 top-[74px] z-[55] w-[min(116px,30vw)] min-[761px]:right-[122px] min-[761px]:top-[86px] min-[761px]:w-auto"
+        className="fixed right-2 top-[74px] z-[55] w-[min(116px,30vw)] min-[761px]:top-auto min-[761px]:right-4 lg:right-5 min-[761px]:bottom-[clamp(76px,15vh,148px)] min-[761px]:w-auto"
         style={{ animation: "fclEvSlideInRight 0.6s ease-out both" }}
       >
         <div
