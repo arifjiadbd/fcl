@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useSiteTheme } from "./NewYear2027Provider";
 
@@ -111,6 +111,63 @@ export default function MemberFeedbackWidget() {
   const [ideaText, setIdeaText] = useState("");
   const [statusNote, setStatusNote] = useState("");
 
+  // Vertical drag (Arif: feedback button movable up/down). Tap still opens
+  // the composer; only movement past a small threshold counts as a drag,
+  // and the click after a drag is suppressed so it does not open by mistake.
+  const [dragY, setDragY] = useState(0);
+  const dragRef = useRef<{
+    startClientY: number;
+    startOffset: number;
+    minOffset: number;
+    maxOffset: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const onDragPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const baseTop = rect.top - dragY;
+    dragRef.current = {
+      startClientY: e.clientY,
+      startOffset: dragY,
+      // Stay below the header and above the bottom navigation.
+      minOffset: 64 - baseTop,
+      maxOffset: window.innerHeight - 96 - (baseTop + rect.height),
+      moved: false,
+    };
+  };
+  const onDragPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dy = e.clientY - drag.startClientY;
+    if (!drag.moved && Math.abs(dy) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const next = drag.startOffset + dy;
+    setDragY(Math.min(drag.maxOffset, Math.max(drag.minOffset, next)));
+  };
+  const onDragPointerEnd = () => {
+    if (dragRef.current?.moved) suppressClickRef.current = true;
+    dragRef.current = null;
+  };
+  const onDragClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  const dragProps = {
+    onPointerDown: onDragPointerDown,
+    onPointerMove: onDragPointerMove,
+    onPointerUp: onDragPointerEnd,
+    onPointerCancel: onDragPointerEnd,
+    onClickCapture: onDragClickCapture,
+    style: { transform: `translateY(${dragY}px)` },
+  };
+
   useEffect(() => {
     try {
       const wasDocked = sessionStorage.getItem(SESSION_KEY) === "1";
@@ -206,7 +263,11 @@ export default function MemberFeedbackWidget() {
           - Mobile: left bottom (unchanged)
           - PC (sm+): Middle-Left Sidebar (clears Chrome URL bar & Next.js icon at bottom-left, and clears top flags!) */}
       {mode === "docked" && (
-        <div className={`fixed left-0 ${mobileDockedBottom} sm:bottom-auto sm:top-[58%] sm:-translate-y-1/2 z-[56]`}>
+        <div
+          {...dragProps}
+          title="উপরে-নিচে টেনে সরানো যাবে"
+          className={`fixed left-0 ${mobileDockedBottom} sm:bottom-auto sm:top-[58%] sm:-translate-y-1/2 z-[56] touch-none select-none cursor-grab active:cursor-grabbing`}
+        >
           <button
             type="button"
             onClick={openComposer}
@@ -232,7 +293,11 @@ export default function MemberFeedbackWidget() {
           - Mobile: compact bottom-left floating pill (unchanged)
           - PC (sm+): sleek Middle-Left Sidebar docked pill (zero clash with Chrome bottom-left or top flags!) */}
       {mode === "prompt" && (
-        <div className={`fixed left-2.5 sm:left-0 ${mobilePromptBottom} sm:bottom-auto sm:top-[58%] sm:-translate-y-1/2 z-[56]`}>
+        <div
+          {...dragProps}
+          title="উপরে-নিচে টেনে সরানো যাবে"
+          className={`fixed left-2.5 sm:left-0 ${mobilePromptBottom} sm:bottom-auto sm:top-[58%] sm:-translate-y-1/2 z-[56] touch-none select-none cursor-grab active:cursor-grabbing`}
+        >
           <div
             className="inline-flex items-center gap-1.5 rounded-full sm:rounded-l-none sm:rounded-r-full border sm:border-l-0 border-cyan-400/60 bg-gradient-to-r from-[#081933]/95 via-[#0e2447]/95 to-[#132b54]/95 pl-1.5 pr-2 py-1 sm:pl-2.5 sm:pr-2.5 sm:py-2 text-white shadow-[0_10px_26px_rgba(0,0,0,0.52),0_0_18px_rgba(56,189,248,0.26)] backdrop-blur-md"
             style={{ animation: "fclFbSlideInLeft 0.45s ease-out both" }}

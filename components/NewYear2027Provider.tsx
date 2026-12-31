@@ -414,10 +414,10 @@ function TournamentMedallion({ src, glow }: { src: string; glow: string }) {
 }
 
 const RISING_BALLOONS = [
-  { left: "1.5%", size: 15, delay: "0s", dur: "11.5s", color: "radial-gradient(circle at 30% 28%, #fef08a, #f59e0b 68%, #92400e)" },
-  { left: "92%", size: 16, delay: "2.2s", dur: "12.8s", color: "radial-gradient(circle at 30% 28%, #bae6fd, #06b6d4 68%, #155e75)" },
-  { left: "6%", size: 12, delay: "5.4s", dur: "14.2s", color: "radial-gradient(circle at 30% 28%, #fda4af, #e11d48 68%, #881337)" },
-  { left: "88%", size: 13, delay: "7.2s", dur: "13.4s", color: "radial-gradient(circle at 30% 28%, #a7f3d0, #10b981 68%, #065f46)" },
+  { left: "1.5%", size: 19, delay: "0s", dur: "11.5s", color: "radial-gradient(circle at 30% 28%, #fef08a, #f59e0b 68%, #92400e)" },
+  { left: "91%", size: 20, delay: "2.2s", dur: "12.8s", color: "radial-gradient(circle at 30% 28%, #bae6fd, #06b6d4 68%, #155e75)" },
+  { left: "6%", size: 15, delay: "5.4s", dur: "14.2s", color: "radial-gradient(circle at 30% 28%, #fda4af, #e11d48 68%, #881337)" },
+  { left: "87%", size: 16, delay: "7.2s", dur: "13.4s", color: "radial-gradient(circle at 30% 28%, #a7f3d0, #10b981 68%, #065f46)" },
 ];
 
 function HomeThemeOverlay({
@@ -508,7 +508,7 @@ function HomeThemeOverlay({
                 gradient={b.color}
                 shadow="0 0 12px rgba(251,191,36,0.45)"
                 stringH={16}
-                className="md:scale-125"
+                className="md:scale-150"
               />
             </div>
           ))}
@@ -556,12 +556,12 @@ function HomeThemeOverlay({
       )}
 
       {/* LEFT SIDE FLAG + NEON FOCAL ORNAMENT
-          - Mobile (< md): Positioned LOWER at bottom-[192px] so it NEVER covers Hero badge/title/art!
-          - PC (md+): Positioned prominently at top-24/top-28, BIGGER (66-86px) with Neon Glow Halo! */}
+          - Mobile (< md): lowered to bottom-[188px] so flags sit below the ORBIT label in the empty side space, ~25% bigger (44-50px)
+          - PC (md+): top-[104px]/[112px], BIGGER (82-104px) with Neon Glow Halo! */}
       {theme.leftFlag.lines.length > 0 && (
         <div
           aria-hidden="true"
-          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed left-1 md:left-3 lg:left-4 bottom-[192px] md:bottom-auto md:top-24 lg:top-28 z-[36] opacity-85 md:opacity-100"
+          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed left-0.5 md:left-3 lg:left-4 bottom-[188px] md:bottom-auto md:top-[104px] lg:top-[112px] z-[36] opacity-85 md:opacity-100"
           style={{ animation: "fclEvSlideInLeft 0.7s ease-out both" }}
         >
           <div
@@ -576,7 +576,7 @@ function HomeThemeOverlay({
             }
           >
             <div
-              className="w-[34px] sm:w-[40px] md:w-[66px] lg:w-[80px] xl:w-[86px] py-1.5 md:py-3.5 px-0.5 md:px-1.5 flex flex-col items-center gap-0.5 md:gap-1 font-black text-center leading-tight"
+              className="w-[44px] sm:w-[50px] md:w-[82px] lg:w-[98px] xl:w-[104px] py-1.5 md:py-3.5 px-0.5 md:px-1.5 flex flex-col items-center gap-0.5 md:gap-1 font-black text-center leading-tight"
               style={{
                 paddingBottom: 15,
                 backgroundImage: theme.leftFlag.bg,
@@ -587,13 +587,13 @@ function HomeThemeOverlay({
                 fontFamily: "var(--font-arena), var(--font-bengali), sans-serif",
               }}
             >
-              <span className="text-[9.5px] md:text-[18px] lg:text-[21px] leading-none">
+              <span className="text-[12px] md:text-[22px] lg:text-[26px] leading-none">
                 {theme.leftFlag.icon}
               </span>
               {theme.leftFlag.lines.map((ln, idx) => (
                 <span
                   key={idx}
-                  className="text-[7.5px] md:text-[11.5px] lg:text-[13px] tracking-[0.04em] leading-tight break-words max-w-full"
+                  className="text-[9.5px] md:text-[14px] lg:text-[16px] tracking-[0.04em] leading-tight break-words max-w-full"
                 >
                   {ln}
                 </span>
@@ -607,20 +607,20 @@ function HomeThemeOverlay({
               style={{ animation: "fclEvFloat 4.8s ease-in-out infinite" }}
             >
               <GlossyBalloon
-                width={15}
-                height={19}
+                width={19}
+                height={24}
                 gradient="radial-gradient(circle at 32% 28%, #fef08a, #f59e0b 65%, #92400e)"
                 shadow={`0 0 18px ${theme.neonGlowLeft}, 0 6px 14px rgba(245,158,11,0.45)`}
                 stringH={12}
-                className="md:scale-[1.65] md:origin-top"
+                className="md:scale-[2.05] md:origin-top"
               />
               <GlossyBalloon
-                width={13}
-                height={17}
+                width={17}
+                height={22}
                 gradient="radial-gradient(circle at 32% 28%, #bae6fd, #06b6d4 65%, #155e75)"
                 shadow={`0 0 18px ${theme.neonGlowRight}, 0 6px 14px rgba(6,182,212,0.45)`}
                 stringH={10}
-                className="mt-2 md:mt-4 md:scale-[1.55] md:origin-top"
+                className="mt-2 md:mt-4 md:scale-[1.95] md:origin-top"
               />
             </div>
           )}
@@ -657,12 +657,12 @@ function HomeThemeOverlay({
       )}
 
       {/* RIGHT SIDE FLAG + NEON FOCAL ORNAMENT
-          - Mobile (< md): Positioned LOWER at bottom-[192px] so it NEVER covers Hero badge/title/art!
-          - PC (md+): Positioned prominently at top-24/top-28, BIGGER (68-88px) with Neon Glow Halo! */}
+          - Mobile (< md): lowered to bottom-[188px] so flags sit below the ORBIT label in the empty side space, ~25% bigger (46-52px)
+          - PC (md+): top-[104px]/[112px], BIGGER (84-106px) with Neon Glow Halo! */}
       {theme.rightFlag.lines.length > 0 && (
         <div
           aria-hidden="true"
-          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed right-1 md:right-3 lg:right-4 bottom-[192px] md:bottom-auto md:top-24 lg:top-28 z-[36] opacity-85 md:opacity-100"
+          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed right-0.5 md:right-3 lg:right-4 bottom-[188px] md:bottom-auto md:top-[104px] lg:top-[112px] z-[36] opacity-85 md:opacity-100"
           style={{ animation: "fclEvSlideInRight 0.7s ease-out both" }}
         >
           <div
@@ -677,7 +677,7 @@ function HomeThemeOverlay({
             }
           >
             <div
-              className="w-[36px] sm:w-[42px] md:w-[68px] lg:w-[82px] xl:w-[88px] py-1.5 md:py-3.5 px-0.5 md:px-1.5 flex flex-col items-center gap-0.5 md:gap-1 font-black text-center leading-tight"
+              className="w-[46px] sm:w-[52px] md:w-[84px] lg:w-[100px] xl:w-[106px] py-1.5 md:py-3.5 px-0.5 md:px-1.5 flex flex-col items-center gap-0.5 md:gap-1 font-black text-center leading-tight"
               style={{
                 paddingBottom: 15,
                 backgroundImage: theme.rightFlag.bg,
@@ -688,13 +688,13 @@ function HomeThemeOverlay({
                 fontFamily: "var(--font-arena), var(--font-bengali), sans-serif",
               }}
             >
-              <span className="text-[9.5px] md:text-[18px] lg:text-[21px] leading-none">
+              <span className="text-[12px] md:text-[22px] lg:text-[26px] leading-none">
                 {theme.rightFlag.icon}
               </span>
               {theme.rightFlag.lines.map((ln, idx) => (
                 <span
                   key={idx}
-                  className="text-[7px] md:text-[11px] lg:text-[12.5px] tracking-[0.04em] leading-tight break-words max-w-full"
+                  className="text-[9px] md:text-[13.5px] lg:text-[15.5px] tracking-[0.04em] leading-tight break-words max-w-full"
                 >
                   {ln}
                 </span>
@@ -708,20 +708,20 @@ function HomeThemeOverlay({
               style={{ animation: "fclEvFloat 5.2s ease-in-out infinite" }}
             >
               <GlossyBalloon
-                width={13}
-                height={17}
+                width={17}
+                height={22}
                 gradient="radial-gradient(circle at 32% 28%, #fda4af, #e11d48 65%, #881337)"
                 shadow="0 0 18px rgba(244,63,94,0.72), 0 6px 14px rgba(225,29,72,0.45)"
                 stringH={10}
-                className="mt-1.5 md:mt-3.5 md:scale-[1.55] md:origin-top"
+                className="mt-1.5 md:mt-3.5 md:scale-[1.95] md:origin-top"
               />
               <GlossyBalloon
-                width={15}
-                height={19}
+                width={19}
+                height={24}
                 gradient="radial-gradient(circle at 32% 28%, #fef08a, #eab308 65%, #854d0e)"
                 shadow={`0 0 18px ${theme.neonGlowLeft}, 0 6px 14px rgba(234,179,8,0.45)`}
                 stringH={12}
-                className="md:scale-[1.65] md:origin-top"
+                className="md:scale-[2.05] md:origin-top"
               />
             </div>
           )}
@@ -748,20 +748,22 @@ function HomeThemeOverlay({
         </div>
       )}
 
-      {/* Floating Bottom-Right Greeting / Custom Message / Tournament Pill */}
+      {/* Floating Top Hero-Right Greeting / Custom Message / Tournament Pill
+          - Mobile: compact card in the empty space right of the hero badge/title
+          - Desktop (>760px): top-right, offset left of the right flag/balloons */}
       <div
-        className="fixed left-3 right-3 sm:left-auto sm:right-4 bottom-[82px] sm:bottom-5 z-[55] flex justify-center sm:justify-end"
+        className="fixed right-2 top-[74px] z-[55] w-[min(116px,30vw)] min-[761px]:right-[122px] min-[761px]:top-[86px] min-[761px]:w-auto"
         style={{ animation: "fclEvSlideInRight 0.6s ease-out both" }}
       >
         <div
-          className={`flex items-center gap-2.5 rounded-2xl border ${theme.homePillBorder} bg-gradient-to-r ${theme.homePillBg} px-3.5 py-2 sm:py-2.5 text-white backdrop-blur-md max-w-[440px]`}
+          className={`relative flex items-center gap-1.5 min-[761px]:gap-2.5 rounded-2xl border ${theme.homePillBorder} bg-gradient-to-r ${theme.homePillBg} px-1.5 py-1.5 pr-4 min-[761px]:px-3.5 min-[761px]:py-2.5 min-[761px]:pr-8 text-white backdrop-blur-md max-w-[440px]`}
           style={{
             boxShadow: `0 14px 34px rgba(0,0,0,0.62), 0 0 22px ${theme.neonGlowLeft}`,
           }}
         >
           {/* Tournament Mini Photo Stack OR Default Theme Icon */}
           {showcaseImgs.length > 0 ? (
-            <div className="flex items-center -space-x-2 shrink-0">
+            <div className="hidden min-[761px]:flex items-center -space-x-2 shrink-0">
               {showcaseImgs.slice(0, 3).map((imgUrl, idx) => (
                 <img
                   key={idx}
@@ -775,20 +777,20 @@ function HomeThemeOverlay({
               ))}
             </div>
           ) : (
-            <span className="text-lg sm:text-xl shrink-0">{theme.homePillIcon}</span>
+            <span className="hidden min-[761px]:block text-xl shrink-0">{theme.homePillIcon}</span>
           )}
 
           <div className="min-w-0">
             <div
-              className={`text-[10.5px] sm:text-[11.5px] font-black uppercase tracking-[0.08em] leading-tight truncate ${theme.homePillTitleColor}`}
+              className={`text-[8.5px] min-[761px]:text-[11.5px] font-black uppercase whitespace-nowrap tracking-[0.06em] min-[761px]:tracking-[0.08em] leading-tight min-[761px]:truncate ${theme.homePillTitleColor}`}
               style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
             >
-              {theme.homePillTitle}
+              {theme.id === "new_year_2027" && !hasCustomMessage ? "🎆 Happy 2027!" : theme.homePillTitle}
             </div>
 
             {/* If custom message OR Tournament tagline is set, ALWAYS show it clearly! */}
             {(hasCustomMessage || theme.id === "fcl_special" || !calendarGiftEnabled) && (
-              <div className="mt-0.5 text-[11px] sm:text-[12px] font-semibold text-slate-100/95 leading-snug line-clamp-2">
+              <div className="mt-0.5 text-[10px] min-[761px]:text-[12px] font-semibold text-slate-100/95 leading-snug line-clamp-2">
                 {theme.homePillSubtitle}
               </div>
             )}
@@ -797,9 +799,9 @@ function HomeThemeOverlay({
             {calendarGiftEnabled && (
               <Link
                 href="/calendar-2027"
-                className="mt-0.5 inline-flex items-center gap-1 text-[11px] sm:text-[11.5px] font-bold text-cyan-300 hover:text-amber-200 transition whitespace-nowrap"
+                className="mt-0.5 inline-flex items-center gap-1 py-1 text-[8.5px] whitespace-nowrap min-[761px]:text-[11.5px] font-bold leading-tight text-cyan-300 hover:text-amber-200 transition min-[761px]:whitespace-nowrap"
               >
-                <span>🎁 Claim Your 2027 Calendar Gift</span>
+                <span>🎁 Take Your Gift</span>
                 <span>→</span>
               </Link>
             )}
@@ -810,7 +812,7 @@ function HomeThemeOverlay({
             onClick={onHide}
             title="Hide event overlay on this screen"
             aria-label="Hide event overlay"
-            className="ml-1 shrink-0 rounded-lg border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 hover:bg-white/15 hover:text-white transition cursor-pointer"
+            className="absolute right-1 top-1 shrink-0 rounded-lg border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-bold text-slate-300 hover:bg-white/15 hover:text-white transition cursor-pointer"
           >
             ✕
           </button>
