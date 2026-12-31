@@ -3968,9 +3968,15 @@ export default function GlobalSearch({
                   <button
                     type="button"
                     onClick={() => {
-                      const playerObj = popupPlayer;
+                      const targetName = String(popupPlayer?.name || popupPlayer?.nickName || "").trim();
                       setPopupPlayer(null);
-                      setFullModalPlayer(playerObj);
+                      setFullModalPlayer(null);
+                      setOpen(false);
+                      if (targetName) {
+                        router.push(withStamp(`/players?player=${encodeURIComponent(targetName)}`));
+                      } else {
+                        router.push("/players");
+                      }
                     }}
                     className="flex w-full items-center justify-center gap-2 rounded-xl border border-sky-400/40 bg-gradient-to-r from-sky-500 to-blue-600 py-2.5 text-xs font-black text-white shadow-[0_8px_22px_rgba(14,165,233,0.32)] hover:brightness-110 transition"
                   >
@@ -3988,25 +3994,14 @@ export default function GlobalSearch({
         document.body
       )}
 
-      {mounted &&
-        fullModalPlayer &&
-        createPortal(
-          <div
-            style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 2147483647,
-            }}
-          >
-            <PlayerCardModal
-              selectedPlayer={fullModalPlayer}
-              onClose={() => setFullModalPlayer(null)}
-              tournamentsData={cachedTournamentsData}
-              allPlayers={cachedAllPlayers}
-            />
-          </div>,
-          document.body
-        )}
+      {mounted && fullModalPlayer && (
+        <PlayerCardModal
+          selectedPlayer={fullModalPlayer}
+          onClose={() => setFullModalPlayer(null)}
+          tournamentsData={cachedTournamentsData}
+          allPlayers={cachedAllPlayers}
+        />
+      )}
 
       {mounted &&
         detailEntry &&
