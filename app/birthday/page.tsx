@@ -562,6 +562,8 @@ export default function BirthdayPage() {
   const [showMissing, setShowMissing] = useState(false);
   const [toast, setToast] = useState("");
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const musicBtnRef = useRef<HTMLButtonElement | null>(null);
+  const userMutedMusicRef = useRef(false);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const detailRef = useRef<HTMLDivElement | null>(null);
   const calendarRef = useRef<HTMLElement | null>(null);
@@ -645,10 +647,85 @@ export default function BirthdayPage() {
     return entries.filter((e) => e.month === activeMonthTab).sort((a, b) => a.day - b.day);
   }, [entries, search, activeMonthTab]);
 
+  const hasTodayBirthday = todayStars.length > 0;
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !hasTodayBirthday || userMutedMusicRef.current) return;
+
+    let cancelled = false;
+    let listenersAttached = false;
+
+    const removeUnlockListeners = () => {
+      if (!listenersAttached) return;
+      listenersAttached = false;
+      window.removeEventListener("pointerdown", unlockOnFirstGesture, true);
+      window.removeEventListener("touchstart", unlockOnFirstGesture, true);
+      window.removeEventListener("keydown", unlockOnFirstGesture, true);
+    };
+
+    const tryPlay = () => {
+      if (cancelled || userMutedMusicRef.current) return;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise
+          .then(() => {
+            if (cancelled || userMutedMusicRef.current) {
+              audio.pause();
+              return;
+            }
+            setIsPlayingMusic(true);
+            removeUnlockListeners();
+          })
+          .catch(() => {
+            // Browser blocked direct autoplay; arm one-time unlock on first user interaction
+            if (!cancelled && !userMutedMusicRef.current && !listenersAttached) {
+              listenersAttached = true;
+              window.addEventListener("pointerdown", unlockOnFirstGesture, { capture: true, passive: true });
+              window.addEventListener("touchstart", unlockOnFirstGesture, { capture: true, passive: true });
+              window.addEventListener("keydown", unlockOnFirstGesture, { capture: true, passive: true });
+            }
+          });
+      }
+    };
+
+    const unlockOnFirstGesture = (e: Event) => {
+      // Let the music button's own onClick handle taps directly on it
+      if (musicBtnRef.current && e.target instanceof Node && musicBtnRef.current.contains(e.target)) {
+        removeUnlockListeners();
+        return;
+      }
+      tryPlay();
+    };
+
+    tryPlay();
+
+    return () => {
+      cancelled = true;
+      removeUnlockListeners();
+    };
+  }, [hasTodayBirthday]);
+
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause();
+    };
+  }, []);
+
   const toggleMusic = () => {
-    if (!audioRef.current) return;
-    if (isPlayingMusic) { audioRef.current.pause(); setIsPlayingMusic(false); }
-    else { audioRef.current.play().catch(() => {}); setIsPlayingMusic(true); }
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!audio.paused || isPlayingMusic) {
+      userMutedMusicRef.current = true;
+      audio.pause();
+      setIsPlayingMusic(false);
+    } else {
+      userMutedMusicRef.current = false;
+      audio
+        .play()
+        .then(() => setIsPlayingMusic(true))
+        .catch(() => setIsPlayingMusic(false));
+    }
   };
 
   const scrollToCalendar = () => {
@@ -769,14 +846,14 @@ export default function BirthdayPage() {
         @media(prefers-reduced-motion:reduce){ .bd-root .bd-gtext,.bd-root .bd-gtext3,.bd-root .bd-balloon{animation:none;} }
       `}</style>
 
-      <audio ref={audioRef} src="/audio/birthday.mp3" loop />
+      <audio ref={audioRef} src="/audio/birthday.mp3" loop preload="auto" onPlay={() => setIsPlayingMusic(true)} onPause={() => setIsPlayingMusic(false)} />
       <BirthdayCelebrationCanvas active={todayStars.length > 0} />
 
       <header className="bd-header sticky top-[52px] z-30 border-b backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-3 py-2.5 sm:px-6">
           <Link href="/" className="bd-btn inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition">← হোম</Link>
           <div className="flex items-center gap-2 text-sm font-black"><span>🎂</span><span className="bd-gtext">FCL বার্থডে হাব</span></div>
-          <button onClick={toggleMusic} aria-label="মিউজিক চালু/বন্ধ" className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${isPlayingMusic ? "border-emerald-500/60 bg-emerald-400/15 bd-em" : "bd-btn"}`}>{isPlayingMusic ? "🎵" : "🔇"}<span className="hidden sm:inline">{isPlayingMusic ? "মিউজিক বাজছে" : "মিউজিক"}</span></button>
+          <button ref={musicBtnRef} onClick={toggleMusic} aria-label="মিউজিক চালু/বন্ধ" className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${isPlayingMusic ? "border-emerald-500/60 bg-emerald-400/15 bd-em" : "bd-btn"}`}>{isPlayingMusic ? "🎵" : "🔇"}<span className="hidden sm:inline">{isPlayingMusic ? "মিউজিক বাজছে" : "মিউজিক"}</span></button>
         </div>
       </header>
 
