@@ -2873,3 +2873,1107 @@
   color: #121c10 !important;
   border-color: #ffffff !important;
 }
+/* =====================================================================
+   V108: DEDICATED LIVE RECORDING STUDIO SECTOR (REC STUDIO)
+   Separate transport sector: Record / Pause / Resume / Stop / Save + Customize
+   ===================================================================== */
+.recStudio {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: linear-gradient(125deg, rgba(6, 19, 39, 0.96), rgba(14, 34, 62, 0.95) 55%, rgba(8, 22, 44, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 28px -12px rgba(0, 0, 0, 0.72);
+  color: #f0f9ff;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+}
+
+.recStudioLive {
+  border-color: rgba(244, 63, 94, 0.85);
+  background: linear-gradient(125deg, rgba(48, 8, 22, 0.96), rgba(20, 16, 40, 0.95) 55%, rgba(40, 8, 20, 0.96));
+  box-shadow: inset 0 1px 0 rgba(255, 160, 180, 0.18), 0 0 24px -6px rgba(244, 63, 94, 0.55);
+}
+
+.recStudioPaused {
+  border-color: rgba(245, 158, 11, 0.85);
+  background: linear-gradient(125deg, rgba(46, 26, 6, 0.96), rgba(18, 28, 48, 0.95) 55%, rgba(42, 24, 8, 0.96));
+  box-shadow: inset 0 1px 0 rgba(254, 215, 130, 0.18), 0 0 22px -6px rgba(245, 158, 11, 0.45);
+}
+
+.recStudioReady {
+  border-color: rgba(16, 185, 129, 0.82);
+  background: linear-gradient(125deg, rgba(4, 38, 32, 0.96), rgba(10, 32, 54, 0.95) 55%, rgba(6, 36, 34, 0.96));
+  box-shadow: inset 0 1px 0 rgba(134, 239, 172, 0.18), 0 0 22px -6px rgba(16, 185, 129, 0.45);
+}
+
+.recStudioStage {
+  margin: 4px 0 2px;
+  padding: 7px 9px;
+  border-radius: 10px;
+}
+
+.recStudioTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.recStudioBrand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.recStudioTitle {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.11em;
+  color: #7ee8ff;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.recStatusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+}
+
+.recStatusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  background: #64748b;
+  flex-shrink: 0;
+}
+
+.recBadgeIdle .recStatusDot { background: #38bdf8; }
+
+.recBadgeLive {
+  border-color: rgba(251, 113, 133, 0.75);
+  background: rgba(136, 19, 55, 0.65);
+  color: #ffe4e6;
+}
+.recBadgeLive .recStatusDot {
+  background: #ff2e54;
+  box-shadow: 0 0 10px #ff2e54;
+  animation: recDotBlink 1s ease-in-out infinite;
+}
+
+.recBadgePaused {
+  border-color: rgba(251, 191, 36, 0.78);
+  background: rgba(120, 53, 15, 0.65);
+  color: #fef3c7;
+}
+.recBadgePaused .recStatusDot {
+  background: #fbbf24;
+  box-shadow: 0 0 8px #fbbf24;
+}
+
+.recBadgeCount {
+  border-color: rgba(125, 211, 252, 0.8);
+  background: rgba(12, 74, 110, 0.75);
+  color: #e0f2fe;
+}
+.recBadgeCount .recStatusDot {
+  background: #38bdf8;
+  animation: recDotBlink 0.6s ease-in-out infinite;
+}
+
+.recBadgeReady {
+  border-color: rgba(52, 211, 153, 0.8);
+  background: rgba(6, 78, 59, 0.72);
+  color: #d1fae5;
+}
+.recBadgeReady .recStatusDot {
+  background: #34d399;
+  box-shadow: 0 0 8px #34d399;
+}
+
+.recPauseHint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px dashed rgba(251, 191, 36, 0.45);
+  border-radius: 8px;
+  padding: 3px 8px;
+}
+
+.recStudioActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.recBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 33px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 38, 66, 0.88);
+  color: #f1f5f9;
+  transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.2s ease, opacity 0.18s ease;
+}
+.recBtn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+}
+.recBtn:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+.recBtn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.recBtnRecord {
+  background: linear-gradient(135deg, #f43f5e, #be123c);
+  border-color: #fda4af;
+  color: #ffffff;
+  box-shadow: 0 6px 18px -6px rgba(244, 63, 94, 0.75);
+}
+
+.recBtnResume {
+  background: linear-gradient(135deg, #22c55e, #0d9488);
+  border-color: #86efac;
+  color: #022c22;
+  box-shadow: 0 6px 18px -6px rgba(34, 197, 94, 0.75);
+}
+
+.recBtnPause {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  border-color: #fef08a;
+  color: #291800;
+}
+
+.recBtnStop {
+  background: linear-gradient(135deg, #475569, #1e293b);
+  border-color: #94a3b8;
+  color: #f8fafc;
+}
+.recStudioLive .recBtnStop,
+.recStudioPaused .recBtnStop {
+  background: linear-gradient(135deg, #ef4444, #991b1b);
+  border-color: #fca5a5;
+  color: #ffffff;
+}
+
+.recBtnSave {
+  background: linear-gradient(135deg, #164e63, #0f2d47);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.recBtnSaveActive {
+  background: linear-gradient(135deg, #34d399, #06b6d4);
+  border-color: #a7f3d0;
+  color: #03222b;
+  box-shadow: 0 8px 22px -6px rgba(16, 185, 129, 0.8);
+}
+
+.recBtnUtility {
+  background: linear-gradient(135deg, #1d4ed8, #1e3a8a);
+  border-color: #93c5fd;
+  color: #eff6ff;
+}
+.recBtnUtility[aria-pressed='true'] {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #021d2e;
+}
+
+.recBtnCustomize {
+  background: linear-gradient(135deg, #5b21b6, #3b0764);
+  border-color: #c4b5fd;
+  color: #f5f3ff;
+}
+.recBtnCustomize[aria-pressed='true'] {
+  background: linear-gradient(135deg, #a855f7, #6d28d9);
+  border-color: #e9d5ff;
+  color: #ffffff;
+}
+
+.recBtnGhost {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+  padding: 6px 9px;
+}
+
+.recSegmentsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.recSegmentsLabel {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #7dd3fc;
+}
+
+.recSegmentChip {
+  font-size: 10.5px;
+  font-weight: 750;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(14, 48, 82, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  color: #e0f2fe;
+  font-variant-numeric: tabular-nums;
+}
+
+.recSegmentChipLive {
+  background: rgba(159, 18, 57, 0.7);
+  border-color: rgba(251, 113, 133, 0.75);
+  color: #ffe4e6;
+}
+
+.recErrorBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: rgba(136, 19, 55, 0.55);
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  color: #fecdd3;
+  font-size: 11.5px;
+  font-weight: 750;
+}
+.recErrorBar button {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffe4e6;
+  border-radius: 6px;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+
+.recPreviewDrawer {
+  display: grid;
+  grid-template-columns: minmax(220px, 340px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(3, 14, 29, 0.85);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.recPreviewVideo {
+  width: 100%;
+  max-height: 190px;
+  border-radius: 9px;
+  background: #000;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.recPreviewMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.recPreviewMeta strong {
+  font-size: 12.5px;
+  color: #e2f6ff;
+  overflow-wrap: anywhere;
+}
+.recPreviewMeta span {
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 700;
+}
+.recPreviewBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.recCustomizePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(3, 15, 31, 0.78);
+  border: 1px solid rgba(168, 85, 247, 0.38);
+}
+
+.recCustomGrid {
+  display: grid;
+  grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(110px, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.recField,
+.recFieldWide {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.recField > span,
+.recFieldWide > span {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #93c5fd;
+}
+
+.recNameInputWrap {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  background: rgba(15, 23, 42, 0.9);
+  overflow: hidden;
+}
+.recNameInputWrap input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #f8fafc;
+  padding: 6px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.recNameInputWrap em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 900;
+  color: #38bdf8;
+  padding: 0 8px;
+  background: rgba(56, 189, 248, 0.12);
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  border-left: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.recField select {
+  width: 100%;
+  min-height: 31px;
+  border-radius: 8px;
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  padding: 5px 8px;
+  font-size: 11.5px;
+  font-weight: 750;
+}
+
+.recCustomToggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.recCustomToggles button {
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 33, 56, 0.82);
+  color: #cbd5e1;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.recCustomToggles button[aria-pressed='true'] {
+  background: linear-gradient(135deg, #22d3ee, #0284c7);
+  border-color: #a5f3fc;
+  color: #021c2c;
+}
+.recCustomToggles button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.recCustomTip {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #94a3b8;
+}
+.recCustomTip b {
+  color: #e2e8f0;
+}
+
+/* Light theme harmony */
+.modal.light .recStudio {
+  background: linear-gradient(135deg, #ffffff, #f1f5f9);
+  border-color: #94a3b8;
+  color: #0f172a;
+  box-shadow: 0 10px 24px -14px rgba(15, 23, 42, 0.35);
+}
+.modal.light .recStudioLive {
+  background: linear-gradient(135deg, #fff1f2, #ffe4e6);
+  border-color: #f43f5e;
+}
+.modal.light .recStudioPaused {
+  background: linear-gradient(135deg, #fffbeb, #fef3c7);
+  border-color: #f59e0b;
+}
+.modal.light .recStudioReady {
+  background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  border-color: #10b981;
+}
+.modal.light .recStudioTitle {
+  color: #0369a1;
+}
+.modal.light .recPauseHint {
+  color: #92400e;
+  background: rgba(245, 158, 11, 0.16);
+}
+.modal.light .recCustomizePanel,
+.modal.light .recPreviewDrawer {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+.modal.light .recNameInputWrap,
+.modal.light .recField select {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+.modal.light .recNameInputWrap input {
+  color: #0f172a;
+}
+.modal.light .recField > span,
+.modal.light .recFieldWide > span,
+.modal.light .recSegmentsLabel {
+  color: #0369a1;
+}
+.modal.light .recSegmentChip {
+  background: #e0f2fe;
+  color: #0c4a6e;
+  border-color: #7dd3fc;
+}
+.modal.light .recCustomTip,
+.modal.light .recPreviewMeta span {
+  color: #475569;
+}
+.modal.light .recPreviewMeta strong,
+.modal.light .recCustomTip b {
+  color: #0f172a;
+}
+.modal.light .recBtnGhost {
+  background: #e2e8f0;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+@keyframes recDotBlink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+@media (max-width: 820px) {
+  .recCustomGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .recFieldWide {
+    grid-column: 1 / -1;
+  }
+  .recPreviewDrawer {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .recStudio {
+    padding: 6px 8px;
+    gap: 6px;
+    margin-bottom: 5px;
+    border-radius: 11px;
+  }
+  .recBtn {
+    min-height: 29px;
+    padding: 4px 8px;
+    font-size: 10.5px;
+  }
+  .recStudioTitle,
+  .recStatusBadge {
+    font-size: 10px;
+  }
+  .recPauseHint {
+    font-size: 10px;
+  }
+}
+/* =====================================================================
+   V110: CLEAN FULLSCREEN RECORDING MODE & STAGE PILL REC CONTROLS
+   - Completely hides ALL buttons/HUD/cursor during Clean Fullscreen Recording
+   - Restores crisp Rec / Pause / Resume / Stop / Save buttons in Fullscreen pill
+   ===================================================================== */
+.stadium[data-rec-clean='true'] {
+  cursor: none !important;
+}
+
+.stadium[data-rec-clean='true'] .stageDockPanel,
+.stadium[data-rec-clean='true'] .stageWindowActions {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+.recTopHotzone {
+  position: absolute;
+  top: 0;
+  left: 25%;
+  width: 50%;
+  height: 14px;
+  z-index: 65;
+  background: transparent;
+  cursor: default;
+}
+
+/* Override the 24x24 icon-only width for labeled Rec buttons inside Fullscreen CONTROLS pill */
+.stageDockPanel .floatHeader button.recHeaderBtn {
+  width: auto !important;
+  min-width: 26px !important;
+  height: 24px !important;
+  padding: 0 8px !important;
+  font-size: 10.5px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.02em !important;
+  border-radius: 999px !important;
+  white-space: nowrap !important;
+  gap: 3px !important;
+}
+
+.stageDockPanel .floatHeader button.recHeaderBtnRec {
+  background: linear-gradient(135deg, #f43f5e, #be123c) !important;
+  border-color: #fda4af !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.55) !important;
+}
+
+.stageDockPanel .floatHeader button.recHeaderBtnStudio {
+  padding: 0 6px !important;
+  background: linear-gradient(135deg, #334155, #0f172a) !important;
+  border-color: rgba(125, 211, 252, 0.65) !important;
+  color: #e0f2fe !important;
+}
+
+.stageDockPanel .floatHeader button.recHeaderBtnLive {
+  background: linear-gradient(135deg, #e11d48, #9f1239) !important;
+  border-color: #fecdd3 !important;
+  color: #ffffff !important;
+}
+
+.stageDockPanel .floatHeader button.recHeaderBtnPaused {
+  background: linear-gradient(135deg, #22c55e, #0d9488) !important;
+  border-color: #bbf7d0 !important;
+  color: #022c22 !important;
+}
+
+.stageDockPanel .floatHeader button.recHeaderBtnStop {
+  background: linear-gradient(135deg, #ef4444, #991b1b) !important;
+  border-color: #fca5a5 !important;
+  color: #ffffff !important;
+}
+
+.stageDockPanel .floatHeader button.recHeaderBtnSave {
+  background: linear-gradient(135deg, #34d399, #06b6d4) !important;
+  border-color: #a7f3d0 !important;
+  color: #03222b !important;
+}
+
+/* Compact Shortcut Hint Bar inside REC STUDIO */
+.recShortcutStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(14, 116, 144, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #bae6fd;
+}
+.recShortcutStrip b {
+  display: inline-block;
+  padding: 0 5px;
+  margin-right: 2px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+}
+.modal.light .recShortcutStrip {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0c4a6e;
+}
+.modal.light .recShortcutStrip b {
+  background: #ffffff;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+/* Compact REC STUDIO tuning inside Fullscreen FloatingStagePanel */
+.stageDockPanel .recStudioStage {
+  margin: 0 0 8px 0;
+  padding: 7px 9px;
+  border-radius: 11px;
+  gap: 6px;
+}
+.stageDockPanel .recStudioStage .recBtn {
+  min-height: 28px;
+  padding: 4px 9px;
+  font-size: 10.5px;
+}
+.stageDockPanel .recStudioStage .recCustomGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.stageDockPanel .recStudioStage .recFieldWide {
+  grid-column: 1 / -1;
+}
+/* =====================================================================
+   V111: MINIMAL LEFT-SIDE VERTICAL RAIL + RIGHT POP-OUT + SEPARATE REC TRIGGER
+   ===================================================================== */
+.stadium[data-rec-clean='true'] .stageLeftDockWrap {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition: none !important;
+}
+
+.recLeftHotzone {
+  position: absolute;
+  top: 15%;
+  left: 0;
+  width: 16px;
+  height: 70%;
+  z-index: 66;
+  background: transparent;
+  cursor: default;
+}
+
+.stageLeftDockWrap {
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left));
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 64;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  opacity: 0.42;
+  transition: opacity 0.24s ease;
+}
+
+.stageLeftDockWrap[data-wake='true'],
+.stageLeftDockWrap:hover,
+.stageLeftDockWrap:focus-within {
+  opacity: 1;
+}
+
+.stageLeftRail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(6, 18, 36, 0.86), rgba(4, 12, 26, 0.92));
+  border: 1px solid rgba(125, 211, 252, 0.36);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+}
+
+.railBtn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 34, 60, 0.78);
+  color: #f0f9ff;
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.railBtn:hover:not(:disabled) {
+  transform: scale(1.07);
+  border-color: #38bdf8;
+  background: rgba(24, 62, 102, 0.95);
+}
+.railBtn[aria-pressed='true'] {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  border-color: #bae6fd;
+  color: #021d2e;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.6);
+}
+.railBtn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.railBtnPlay {
+  background: linear-gradient(135deg, #2dd4bf, #0891b2);
+  border-color: #99f6e4;
+  color: #022c22;
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgba(45, 212, 191, 0.45);
+}
+
+.railBtnExit {
+  background: rgba(51, 65, 85, 0.75);
+  border-color: rgba(148, 163, 184, 0.4);
+  font-size: 13px;
+}
+
+/* Right-side Pop-out Drawer for Main Rail */
+.stageRailPopout {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 0;
+  width: min(292px, calc(100vw - 74px));
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(6, 20, 40, 0.95), rgba(4, 13, 28, 0.97));
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  color: #f0f9ff;
+  overflow: hidden;
+  animation: railPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes railPopIn {
+  from { opacity: 0; transform: translateX(-8px) scale(0.97); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.railPopHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.18), rgba(255, 255, 255, 0.03));
+  border-bottom: 1px solid rgba(125, 211, 252, 0.22);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  color: #bae6fd;
+}
+.railPopHead button {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.7);
+  color: #cbd5e1;
+  font-size: 11px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+
+.railPopBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px 10px;
+}
+
+.railTimeline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.railTimelineMeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+.railTimelineMeta b {
+  color: #7ee8ff;
+}
+.railTimeline input[type='range'] {
+  width: 100%;
+  accent-color: #22d3ee;
+  cursor: pointer;
+  margin: 0;
+}
+
+.railBtnGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+.railBtnRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.railBtnGrid button,
+.railBtnRow button {
+  flex: 1 1 auto;
+  min-height: 29px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(125, 211, 252, 0.32);
+  background: rgba(15, 38, 66, 0.85);
+  color: #f0f9ff;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.railBtnGrid button:hover:not(:disabled),
+.railBtnRow button:hover:not(:disabled) {
+  border-color: #38bdf8;
+  background: rgba(24, 62, 102, 0.95);
+}
+.railBtnRow button[aria-pressed='true'] {
+  background: linear-gradient(135deg, #22d3ee, #0284c7);
+  border-color: #a5f3fc;
+  color: #021d2e;
+}
+.railBtnRow button[data-danger='true'] {
+  background: linear-gradient(135deg, #e11d48, #9f1239);
+  border-color: #fda4af;
+  color: #ffffff;
+}
+.railBtnGrid button:disabled,
+.railBtnRow button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.railSliderRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #bae6fd;
+}
+.railSliderRow input[type='range'] {
+  flex: 1;
+  accent-color: #22d3ee;
+}
+
+.railSelectWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #bae6fd;
+}
+.railSelectWrap select {
+  min-height: 28px;
+  border-radius: 7px;
+  border: 1px solid rgba(125, 211, 252, 0.4);
+  background: #0b223d;
+  color: #f8fafc;
+  padding: 2px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+/* 2. Completely Separate Left-Side Minimal Recording Trigger & 4-Option Pop-Out */
+.stageLeftRecWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.railRecTrigger {
+  width: 44px;
+  height: auto;
+  min-height: 44px;
+  padding: 6px 4px;
+  border-radius: 999px;
+  flex-direction: column;
+  gap: 2px;
+  background: linear-gradient(180deg, rgba(46, 10, 24, 0.92), rgba(24, 8, 22, 0.95));
+  border: 1px solid rgba(251, 113, 133, 0.65);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65), 0 0 14px rgba(244, 63, 94, 0.35);
+}
+.railRecTrigger small {
+  font-size: 9px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: #ffe4e6;
+  line-height: 1;
+}
+
+.railRecLive {
+  background: linear-gradient(135deg, #e11d48, #881337);
+  border-color: #fda4af;
+  box-shadow: 0 0 18px rgba(244, 63, 94, 0.7);
+}
+.railRecPaused {
+  background: linear-gradient(135deg, #d97706, #78350f);
+  border-color: #fde68a;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.55);
+}
+.railRecReady {
+  background: linear-gradient(135deg, #059669, #065f46);
+  border-color: #6ee7b7;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.55);
+}
+
+.stageRecPopout {
+  position: absolute;
+  left: calc(100% + 10px);
+  bottom: 0;
+  width: min(264px, calc(100vw - 74px));
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(16, 12, 32, 0.96), rgba(6, 16, 34, 0.98));
+  border: 1px solid rgba(251, 113, 133, 0.55);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.78), 0 0 22px -6px rgba(244, 63, 94, 0.45);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  color: #f8fafc;
+  overflow: hidden;
+  animation: railPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.railRecFourGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 9px 10px;
+}
+
+.railRecOpt {
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: transform 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
+}
+.railRecOpt:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+.railRecOpt:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.railRecOptStart {
+  background: linear-gradient(135deg, #f43f5e, #be123c);
+  border-color: #fda4af;
+  color: #ffffff;
+}
+.railRecOptResume {
+  background: linear-gradient(135deg, #22c55e, #0d9488);
+  border-color: #86efac;
+  color: #022c22;
+}
+.railRecOptPause {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  border-color: #fef08a;
+  color: #291800;
+}
+.railRecOptStop {
+  background: linear-gradient(135deg, #ef4444, #991b1b);
+  border-color: #fca5a5;
+  color: #ffffff;
+}
+.railRecOptSave {
+  background: linear-gradient(135deg, #34d399, #06b6d4);
+  border-color: #a7f3d0;
+  color: #03222b;
+}
+
+.railRecFoot {
+  padding: 5px 10px 7px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-align: center;
+}
+.railRecFoot b {
+  color: #e2e8f0;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 700px) {
+  .stageLeftDockWrap {
+    left: 6px;
+    gap: 7px;
+  }
+  .railBtn {
+    width: 30px;
+    height: 30px;
+    font-size: 12.5px;
+  }
+  .railRecTrigger {
+    width: 38px;
+    min-height: 38px;
+  }
+}

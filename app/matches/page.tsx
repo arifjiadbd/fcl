@@ -6810,6 +6810,11 @@ export default function MatchesPage() {
            (Mobile view completely unchanged!)
         ============================================================ */
         @media (min-width: 1024px) {
+          .mx-mob-done-btn,
+          .mx-mob-filter-btn,
+          .mx-mob-reset-btn {
+            display: none !important;
+          }
           .match-root .mx-pc-title-glow {
             text-shadow: 0 4px 24px rgba(56, 189, 248, 0.25);
           }

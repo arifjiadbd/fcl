@@ -20,6 +20,8 @@ import Link from "next/link";
 type Lang = "bn" | "en";
 type L = { bn: string; en: string };
 type SystemEra = "digital" | "analog";
+type EntryView = "gate" | "fresher" | "full";
+const ENTRY_SESSION_KEY = "fcl_rules_entry_view_v1";
 
 type DigitalTabId =
   | "d-overview"
@@ -1177,6 +1179,13 @@ function SegmentedControl<T extends string | number>({
 
 type SimBall = { bat: number; bowl: number; out: boolean; runs: number };
 
+const BALL_ORDINALS_BN = ["১ম বল", "২য় বল", "৩য় বল", "৪র্থ বল", "৫ম বল", "৬ষ্ঠ বল"] as const;
+
+function formatOverText(ballCount: number): string {
+  const safe = Math.max(0, ballCount);
+  return `${Math.floor(safe / 6)}.${safe % 6}`;
+}
+
 function DigitalMiniSimulator({ lang }: { lang: Lang }) {
   const bn = lang === "bn";
   const [balls, setBalls] = useState<SimBall[]>([]);
@@ -1210,7 +1219,7 @@ function DigitalMiniSimulator({ lang }: { lang: Lang }) {
             <strong>
               {totalRuns}/{wickets}
             </strong>
-            <span>{bn ? `বল ${balls.length}/৬` : `BALL ${balls.length}/6`}</span>
+            <span>({formatOverText(balls.length)} Ov)</span>
           </div>
         </div>
 
@@ -1225,8 +1234,8 @@ function DigitalMiniSimulator({ lang }: { lang: Lang }) {
                   !b ? "is-empty" : b.out ? "is-out" : b.runs >= 4 ? "is-boundary" : "is-run"
                 }`}
               >
-                <small>B{i + 1}</small>
-                <strong>{!b ? "—" : b.out ? "OUT" : `+${b.runs}`}</strong>
+                <small>{bn ? BALL_ORDINALS_BN[i] : `BALL ${i + 1}`}</small>
+                <strong>{!b ? "—" : b.out ? "OUT" : b.runs === 0 ? "DOT" : `+${b.runs}`}</strong>
                 <span>{b ? `${b.bat} vs ${b.bowl}` : bn ? "বাকি" : "WAIT"}</span>
               </div>
             );
@@ -1238,8 +1247,8 @@ function DigitalMiniSimulator({ lang }: { lang: Lang }) {
           {overDone ? (
             <p>
               {bn
-                ? `🎉 দারুণ খেলেছেন! ১ ওভারে আপনার স্কোর ${totalRuns}/${wickets}। এখন আসল ম্যাচ খেলতে পারেন অথবা আবার প্র্যাকটিস করুন!`
-                : `🎉 Great over! You scored ${totalRuns}/${wickets}. Jump into a real match or play another over!`}
+                ? `🎉 দারুণ খেলেছেন! আপনার স্কোর ${totalRuns}/${wickets} (${formatOverText(balls.length)} Ov)। এখন আসল ম্যাচ খেলতে পারেন অথবা আবার প্র্যাকটিস করুন!`
+                : `🎉 Great over! Score: ${totalRuns}/${wickets} (${formatOverText(balls.length)} Ov). Jump into a real match or play another over!`}
             </p>
           ) : lastBall ? (
             <p>
@@ -2539,13 +2548,1131 @@ function ChallengeMatch({ lang }: { lang: Lang }) {
    MAIN PAGE — DUAL-SYSTEM RULEBOOK (DIGITAL + ANALOG)
    ========================================================= */
 
+/* =========================================================
+   FRESHER vs VETERAN ENTRY GATE & 6-MISSION ONBOARDING WIZARD
+   Order:
+   01. Core Rule Flashcards FIRST (Digits 0,1,2,3,4,6 · Different=Runs, Same=OUT)
+   02. Live Coin Toss (Heads/Tails + Bat/Bowl First)
+   03. Live 3-Ball Batting Debut
+   04. Live 3-Ball Bowling & Wicket Hunt
+   05. 1-Tap Quick Rule Check + FCL Online Modes Preview
+   06. FCL Rookie Pass + Enter /play or Full Rulebook
+   ========================================================= */
+
+type FlashcardDef = {
+  id: string;
+  badge: L;
+  frontIcon: string;
+  frontTitle: L;
+  frontPrompt: L;
+  backTone: "blue" | "win" | "out";
+  backHeadline: L;
+  backDetail: L;
+  example?: { bat: string; bowl: string; verdict: L };
+};
+
+const CORE_FLASHCARDS: FlashcardDef[] = [
+  {
+    id: "digits",
+    badge: text("ফ্ল্যাশকার্ড ০১ · ডিজিট", "FLASHCARD 01 · DIGITS"),
+    frontIcon: "🔢",
+    frontTitle: text("কোন কোন ডিজিট দিয়ে খেলা হয়?", "Which Digits Can You Pick?"),
+    frontPrompt: text("ট্যাপ করে উত্তর ও নিয়ম দেখুন", "Tap to reveal the allowed digits"),
+    backTone: "blue",
+    backHeadline: text("0, 1, 2, 3, 4, 6 — (5 নেই!)", "0, 1, 2, 3, 4, 6 — (No 5!)"),
+    backDetail: text(
+      "ব্যাটিং ও বোলিং—দুই ক্ষেত্রেই প্রতি বলে এই ৬টি ডিজিট থেকে যেকোনো ১টি বেছে নিতে হয়। ৫ ডিজিট নেই!",
+      "For both batting and bowling, pick any 1 of these 6 digits per ball. Digit 5 does not exist!"
+    ),
+  },
+  {
+    id: "runs",
+    badge: text("ফ্ল্যাশকার্ড ০২ · রান", "FLASHCARD 02 · RUNS"),
+    frontIcon: "🟢",
+    frontTitle: text("ডিজিট না মিললে কী হয়?", "What If the Digits Don't Match?"),
+    frontPrompt: text("উদাহরণ: ব্যাটার দিল 6, বোলার দিল 4 — ট্যাপ করুন!", "Example: Batter 6, Bowler 4 — Tap!"),
+    backTone: "win",
+    backHeadline: text("ডিজিট না মিললে = রান! (+6 রান)", "Different Digits = RUNS! (+6)"),
+    backDetail: text(
+      "ব্যাটসম্যান ও বোলারের ডিজিট আলাদা হলেই ব্যাটসম্যানের বেছে নেওয়া ডিজিটটি সরাসরি তার রানে যোগ হয়ে যায়!",
+      "Whenever batter and bowler pick different digits, the batter scores their chosen digit as runs!"
+    ),
+    example: { bat: "6", bowl: "4", verdict: text("আলাদা → +6 রান!", "Different → +6 RUNS!") },
+  },
+  {
+    id: "out",
+    badge: text("ফ্ল্যাশকার্ড ০৩ · আউট", "FLASHCARD 03 · OUT"),
+    frontIcon: "🔴",
+    frontTitle: text("ডিজিট মিলে গেলে কী হয়?", "What If Both Digits Match?"),
+    frontPrompt: text("উদাহরণ: ব্যাটার দিল 4, বোলারও দিল 4 — ট্যাপ করুন!", "Example: Batter 4, Bowler 4 — Tap!"),
+    backTone: "out",
+    backHeadline: text("ডিজিট মিলে গেলে = OUT! (০ রান)", "Matching Digits = OUT! (0 Runs)"),
+    backDetail: text(
+      "একই বলে ব্যাটসম্যান আর বোলার হুবহু একই ডিজিট বেছে নিলে ব্যাটসম্যান সরাসরি আউট—সেই বলে কোনো রান হয় না!",
+      "If batter and bowler pick the exact same digit on the same ball, the batter is OUT immediately!"
+    ),
+    example: { bat: "4", bowl: "4", verdict: text("মিলে গেছে → OUT!", "Matched → OUT!") },
+  },
+];
+
+const FRESHER_MODES_PREVIEW: { icon: string; name: string; sub: L; color: string }[] = [
+  { icon: "⚔️", name: "Play Online", sub: text("রুম কোডে 1v1 ও লাইভ ম্যাচ", "Room-code 1v1 & Watch Live"), color: "#fb923c" },
+  { icon: "🐯", name: "Practice vs Autobot", sub: text("AI বটের সাথে প্র্যাকটিস ও র‍্যাঙ্কিং", "Practice vs AI & Monthly Rank"), color: "#a855f7" },
+  { icon: "🏟️", name: "Team Match", sub: text("৫v৫ থেকে ১১v১১ স্কোয়াড যুদ্ধ", "5v5 to 11v11 Squad Battles"), color: "#06b6d4" },
+  { icon: "🏆", name: "Tournaments", sub: text("Solo নকআউট ও Team লিগ কাপ", "Solo Knockout & Team Leagues"), color: "#eab308" },
+  { icon: "🛡️", name: "The Test", sub: text("বহুদিনের ক্লাসিক টেস্ট ম্যাচ", "Multi-day Classic Test Match"), color: "#f43f5e" },
+  { icon: "🔨", name: "AucFCL Draft", sub: text("লাইভ বিড করে নিজের স্কোয়াড গড়া", "Live Bidding Player Auction"), color: "#f97316" },
+];
+
+function RulesEntryGate({
+  lang,
+  onLangChange,
+  onChooseFresher,
+  onChooseVeteran,
+}: {
+  lang: Lang;
+  onLangChange: (l: Lang) => void;
+  onChooseFresher: () => void;
+  onChooseVeteran: () => void;
+}) {
+  const bn = lang === "bn";
+
+  return (
+    <section className="fcl-gate-section">
+      <div className="fcl-container">
+        {/* Top Bar */}
+        <div className="fcl-hero-top">
+          <div className="fcl-brand">
+            <div className="fcl-brand-mark">
+              <img src="/fcl-logo.png" alt="FCL" width={30} height={30} />
+            </div>
+            <div className="fcl-brand-copy">
+              <strong>FCL ARENA · OFFICIAL RULES</strong>
+              <span>EST. 27 FEB 2013 · DIGITAL &amp; ANALOG</span>
+            </div>
+          </div>
+
+          <div className="fcl-top-actions">
+            <Link href="/" className="fcl-home-back-btn">
+              ← {bn ? "হোম" : "Home"}
+            </Link>
+            <div className="fcl-language-switch" role="group" aria-label="Select language">
+              <button
+                type="button"
+                onClick={() => onLangChange("bn")}
+                className={bn ? "active" : ""}
+                aria-pressed={bn}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => onLangChange("en")}
+                className={!bn ? "active" : ""}
+                aria-pressed={!bn}
+              >
+                English
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Center Choice Showcase */}
+        <div className="fcl-gate-center">
+          <div className="fcl-hero-eyebrow">
+            <span className="fcl-live-dot" />
+            {bn
+              ? "স্বাগতম Facebook Cricket League-এ · আপনার পথ বেছে নিন"
+              : "WELCOME TO FACEBOOK CRICKET LEAGUE · CHOOSE YOUR PATH"}
+          </div>
+
+          <h1 className="fcl-gate-title">
+            {bn ? (
+              <>
+                আপনি কি FCL-এ <span>নতুন</span>, নাকি <span>পুরাতন</span> সদস্য?
+              </>
+            ) : (
+              <>
+                Are You <span>New to FCL</span> or a <span>Returning Member</span>?
+              </>
+            )}
+          </h1>
+
+          <p className="fcl-gate-sub">
+            {bn
+              ? "নতুন হলে মজার ফ্ল্যাশকার্ড, কয়েন টস আর মিনি ম্যাচ খেলে ১ মিনিটেই পুরো খেলা শিখে নিন। আর আগে থেকে খেললে সরাসরি মূল রুলবুকে ঢুকে পড়ুন!"
+              : "If you're new, learn the game in 1 minute with interactive flashcards, a coin toss & mini match. Already play FCL? Jump straight to the full rulebook!"}
+          </p>
+
+          <div className="fcl-gate-grid">
+            {/* OPTION 1: FRESHER */}
+            <button
+              type="button"
+              onClick={onChooseFresher}
+              className="fcl-gate-card is-fresher"
+            >
+              <div className="fcl-gate-card-top">
+                <span className="fcl-gate-icon">🆕</span>
+                <span className="fcl-gate-pill is-hot">
+                  {bn ? "✨ নতুনদের জন্য সেরা · ১ মিনিট" : "✨ RECOMMENDED · 1 MIN"}
+                </span>
+              </div>
+
+              <h2>{bn ? "আমি নতুন (Fresher)" : "I'm New (Fresher)"}</h2>
+              <p>
+                {bn
+                  ? "কোনো বড় লেখা নয়! ৬টি মজার ধাপে ফ্ল্যাশকার্ডে মূল নিয়ম, কয়েন টস, ব্যাটিং ও বোলিং মিনি ম্যাচ খেলে হাতে-কলমে FCL শিখুন।"
+                  : "No long walls of text! Learn FCL hands-on in 6 fun steps: rule flashcards, live coin toss, batting & bowling mini match."}
+              </p>
+
+              <div className="fcl-gate-steps-preview">
+                <span>🃏 {bn ? "ফ্ল্যাশকার্ড" : "Flashcards"}</span>
+                <span>🪙 {bn ? "টস" : "Toss"}</span>
+                <span>🏏 {bn ? "ব্যাটিং" : "Bat"}</span>
+                <span>🎯 {bn ? "বোলিং" : "Bowl"}</span>
+                <span>🏆 {bn ? "পাস" : "Pass"}</span>
+              </div>
+
+              <div className="fcl-gate-cta is-gold">
+                <span>{bn ? "খেলতে খেলতে নিয়ম শিখুন" : "Start Interactive 6-Step Guide"}</span>
+                <b>→</b>
+              </div>
+            </button>
+
+            {/* OPTION 2: VETERAN / EXISTING MEMBER */}
+            <button
+              type="button"
+              onClick={onChooseVeteran}
+              className="fcl-gate-card is-veteran"
+            >
+              <div className="fcl-gate-card-top">
+                <span className="fcl-gate-icon">🏆</span>
+                <span className="fcl-gate-pill">
+                  {bn ? "ডিজিটাল + অ্যানালগ রুলবুক" : "FULL DUAL-ERA RULEBOOK"}
+                </span>
+              </div>
+
+              <h2>{bn ? "আমি পুরাতন (FCL Member)" : "I'm an FCL Member"}</h2>
+              <p>
+                {bn
+                  ? "আমি FCL-এর মূল খেলা জানি—সরাসরি বর্তমান ডিজিটাল প্ল্যাটফর্ম (৭ সেক্টর + অকশন রুলস) এবং ২০১৩–২৬ অ্যানালগ রুলবুকে যেতে চাই।"
+                  : "I already know FCL — take me straight to the full Digital System (7 sections + Auction Rules) and 2013–26 Analog Heritage rulebook."}
+              </p>
+
+              <div className="fcl-gate-steps-preview">
+                <span>⚡ {bn ? "ডিজিটাল (৭ সেক্টর)" : "Digital (7)"}</span>
+                <span>🔨 {bn ? "অকশন রুলস" : "Auction"}</span>
+                <span>🏛️ {bn ? "অ্যানালগ (৭ অধ্যায়)" : "Analog (7)"}</span>
+              </div>
+
+              <div className="fcl-gate-cta is-outline">
+                <span>{bn ? "সরাসরি পূর্ণাঙ্গ রুলবুক দেখুন" : "Open Full Rulebook Directly"}</span>
+                <b>→</b>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FresherOnboardingWizard({
+  lang,
+  onLangChange,
+  onCompleteToRules,
+  onBackToGate,
+}: {
+  lang: Lang;
+  onLangChange: (l: Lang) => void;
+  onCompleteToRules: () => void;
+  onBackToGate: () => void;
+}) {
+  const bn = lang === "bn";
+  const TOTAL_STEPS = 6;
+  const [step, setStep] = useState<number>(1);
+
+  // Mission 1: Core Rule Flashcards (all 3 revealed or flippable)
+  const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({
+    digits: true,
+    runs: false,
+    out: false,
+  });
+
+  // Mission 2: Live Coin Toss
+  const [tossCall, setTossCall] = useState<"heads" | "tails" | null>(null);
+  const [tossSpinning, setTossSpinning] = useState(false);
+  const [tossResult, setTossResult] = useState<"heads" | "tails" | null>(null);
+  const [tossChoice, setTossChoice] = useState<"bat" | "bowl" | null>(null);
+
+  // Mission 3: 6-Ball (1.0 Ov) Batting Debut
+  const [batBalls, setBatBalls] = useState<SimBall[]>([]);
+
+  // Mission 4: 6-Ball (1.0 Ov) Bowling Wicket Hunt
+  const [bowlBalls, setBowlBalls] = useState<SimBall[]>([]);
+
+  // Mission 5: 1-Tap Quick Rule Check
+  const [quizChoice, setQuizChoice] = useState<"A" | "B" | "C" | null>(null);
+
+  const batRuns = batBalls.reduce((s, b) => s + b.runs, 0);
+  const batWkts = batBalls.filter((b) => b.out).length;
+  const bowlWkts = bowlBalls.filter((b) => b.out).length;
+  const bowlRunsConceded = bowlBalls.reduce((s, b) => s + b.runs, 0);
+
+  const batOversText = formatOverText(batBalls.length);
+  const bowlOversText = formatOverText(bowlBalls.length);
+
+  const allFlashcardsSeen = Boolean(flippedCards.digits && flippedCards.runs && flippedCards.out);
+  const batDone = batBalls.length >= 6;
+  const bowlDone = bowlBalls.length >= 6;
+  const quizPassed = quizChoice === "B";
+
+  const toggleFlashcard = (id: string) => {
+    setFlippedCards((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const revealAllFlashcards = () => {
+    setFlippedCards({ digits: true, runs: true, out: true });
+  };
+
+  const handleCoinToss = (call: "heads" | "tails") => {
+    if (tossSpinning) return;
+    setTossCall(call);
+    setTossResult(null);
+    setTossChoice(null);
+    setTossSpinning(true);
+    window.setTimeout(() => {
+      // Friendly fresher toss: always lands on their call so they get to pick Bat/Bowl First!
+      setTossResult(call);
+      setTossSpinning(false);
+    }, 750);
+  };
+
+  const handleBatPick = (digit: number) => {
+    if (batDone) return;
+    const bowl = DIGITAL_DIGITS[Math.floor(Math.random() * DIGITAL_DIGITS.length)];
+    const out = digit === bowl;
+    setBatBalls((prev) => [...prev, { bat: digit, bowl, out, runs: out ? 0 : digit }]);
+  };
+
+  const handleBowlPick = (bowlerDigit: number) => {
+    if (bowlDone) return;
+    // Slight friendly boost on final ball if fresher hasn't taken a wicket yet so they feel the thrill!
+    let batterDigit: number = DIGITAL_DIGITS[Math.floor(Math.random() * DIGITAL_DIGITS.length)];
+    if (bowlBalls.length === 5 && bowlWkts === 0 && Math.random() < 0.65) {
+      batterDigit = bowlerDigit;
+    }
+    const out = batterDigit === bowlerDigit;
+    setBowlBalls((prev) => [...prev, { bat: batterDigit, bowl: bowlerDigit, out, runs: out ? 0 : batterDigit }]);
+  };
+
+  const resetJourney = () => {
+    setStep(1);
+    setFlippedCards({ digits: true, runs: false, out: false });
+    setTossCall(null);
+    setTossResult(null);
+    setTossChoice(null);
+    setBatBalls([]);
+    setBowlBalls([]);
+    setQuizChoice(null);
+  };
+
+  const goToStep = (next: number) => {
+    setStep(Math.max(1, Math.min(TOTAL_STEPS, next)));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const STEP_LABELS: L[] = [
+    text("ফ্ল্যাশকার্ড", "Flashcards"),
+    text("কয়েন টস", "Coin Toss"),
+    text("ব্যাটিং", "Batting"),
+    text("বোলিং", "Bowling"),
+    text("কুইক চেক", "Quick Check"),
+    text("Rookie পাস", "Rookie Pass"),
+  ];
+
+  return (
+    <section className="fcl-wiz-section">
+      <div className="fcl-container fcl-wiz-container">
+        {/* Top Navigation + Progress */}
+        <div className="fcl-wiz-topbar">
+          <button type="button" onClick={onBackToGate} className="fcl-wiz-back">
+            ← {bn ? "অপশন বদলান" : "Change Path"}
+          </button>
+
+          <div className="fcl-wiz-top-right">
+            <button type="button" onClick={onCompleteToRules} className="fcl-wiz-skip">
+              {bn ? "স্কিপ করে মূল রুলবুকে যান →" : "Skip to Full Rulebook →"}
+            </button>
+            <div className="fcl-language-switch" role="group" aria-label="Select language">
+              <button
+                type="button"
+                onClick={() => onLangChange("bn")}
+                className={bn ? "active" : ""}
+                aria-pressed={bn}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => onLangChange("en")}
+                className={!bn ? "active" : ""}
+                aria-pressed={!bn}
+              >
+                EN
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Visual 6-Mission Progress Stepper */}
+        <div className="fcl-wiz-stepper">
+          <div className="fcl-wiz-step-meta">
+            <span>
+              🎯 {bn ? `মিশন ${step} / ${TOTAL_STEPS}` : `MISSION ${step} / ${TOTAL_STEPS}`}
+            </span>
+            <strong>{STEP_LABELS[step - 1][lang]}</strong>
+          </div>
+          <div className="fcl-wiz-bar">
+            <div style={{ width: `${(step / TOTAL_STEPS) * 100}%` }} />
+          </div>
+          <div className="fcl-wiz-dots">
+            {STEP_LABELS.map((lbl, idx) => {
+              const num = idx + 1;
+              const isCurrent = num === step;
+              const isDone = num < step;
+              return (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => goToStep(num)}
+                  className={`fcl-wiz-dot ${isCurrent ? "is-cur" : isDone ? "is-done" : ""}`}
+                >
+                  <b>{isDone ? "✓" : `0${num}`}</b>
+                  <span>{lbl[lang]}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Main Chamfered Mission Card */}
+        <div className="fcl-cut-frame is-cyan">
+          <div className="fcl-cut-inner fcl-wiz-card" key={`step-${step}-${lang}`}>
+            {/* ==================== MISSION 1: CORE RULE FLASHCARDS FIRST ==================== */}
+            {step === 1 && (
+              <div className="fcl-wiz-body">
+                <div className="fcl-wiz-head">
+                  <span className="fcl-step-tag">
+                    🃏 {bn ? "মিশন ০১ · খেলার আগে মূল নিয়ম (ফ্ল্যাশকার্ড)" : "MISSION 01 · CORE RULES FIRST (FLASHCARDS)"}
+                  </span>
+                  <h2>
+                    {bn
+                      ? "আগে ৩টি ফ্ল্যাশকার্ডে ডিজিট ক্রিকেটের মূল নিয়ম বুঝে নিন!"
+                      : "Master Digit Cricket First with 3 Quick Flashcards!"}
+                  </h2>
+                  <p>
+                    {bn
+                      ? "FCL (২০১৩ থেকে) হলো ১০০% ফ্রি অনলাইন ডিজিট ক্রিকেট। প্রতিটি কার্ডে ট্যাপ করে মূল নিয়মটা জেনে নিন—তারপরই আমরা কয়েন টস আর লাইভ মিনি ম্যাচ খেলব!"
+                      : "FCL (est. 2013) is 100% free online Digit Cricket. Tap each flashcard below to lock in the core rule — then we'll jump into the coin toss & live mini match!"}
+                  </p>
+                </div>
+
+                {/* 3 Interactive Flashcards */}
+                <div className="fcl-fc-grid">
+                  {CORE_FLASHCARDS.map((fc) => {
+                    const revealed = !!flippedCards[fc.id];
+                    return (
+                      <button
+                        key={fc.id}
+                        type="button"
+                        onClick={() => toggleFlashcard(fc.id)}
+                        className={`fcl-fc-card ${revealed ? `is-revealed is-tone-${fc.backTone}` : ""}`}
+                      >
+                        <div className="fcl-fc-top">
+                          <span className="fcl-fc-badge">{fc.badge[lang]}</span>
+                          <span className="fcl-fc-state">
+                            {revealed
+                              ? bn
+                                ? "✓ দেখা হয়েছে"
+                                : "✓ Revealed"
+                              : bn
+                              ? "👆 ট্যাপ করুন"
+                              : "👆 Tap to flip"}
+                          </span>
+                        </div>
+
+                        {!revealed ? (
+                          <div className="fcl-fc-front">
+                            <span className="fcl-fc-big-icon">{fc.frontIcon}</span>
+                            <h3>{fc.frontTitle[lang]}</h3>
+                            <p>{fc.frontPrompt[lang]}</p>
+                          </div>
+                        ) : (
+                          <div className="fcl-fc-back">
+                            <div className="fcl-fc-back-head">
+                              <span>{fc.frontIcon}</span>
+                              <h3>{fc.backHeadline[lang]}</h3>
+                            </div>
+                            <p>{fc.backDetail[lang]}</p>
+                            {fc.example && (
+                              <div className="fcl-fc-example">
+                                <span>BAT {fc.example.bat}</span>
+                                <i>vs</i>
+                                <span>BOWL {fc.example.bowl}</span>
+                                <b>{fc.example.verdict[lang]}</b>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="fcl-wiz-footer">
+                  {!allFlashcardsSeen ? (
+                    <button type="button" onClick={revealAllFlashcards} className="fcl-wiz-ghost-btn">
+                      👀 {bn ? "সব ফ্ল্যাশকার্ড একসাথে দেখুন" : "Reveal All Flashcards"}
+                    </button>
+                  ) : (
+                    <span className="fcl-wiz-ready-note">
+                      ✅ {bn ? "দারুণ! মূল নিয়ম একদম পরিষ্কার!" : "Awesome! Core rules mastered!"}
+                    </span>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      revealAllFlashcards();
+                      goToStep(2);
+                    }}
+                    className="fcl-wiz-next-btn"
+                  >
+                    <span>
+                      🪙 {bn ? "বুঝেছি! এবার কয়েন টসে যাই" : "Got It! Go to Coin Toss"}
+                    </span>
+                    <b>→</b>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== MISSION 2: LIVE COIN TOSS ==================== */}
+            {step === 2 && (
+              <div className="fcl-wiz-body">
+                <div className="fcl-wiz-head">
+                  <span className="fcl-step-tag">
+                    🪙 {bn ? "মিশন ০২ · ম্যাচের শুরু — কয়েন টস" : "MISSION 02 · MATCH START — THE COIN TOSS"}
+                  </span>
+                  <h2>
+                    {bn
+                      ? "এবার আপনার প্রথম ম্যাচের টস করুন!"
+                      : "Flip the Coin for Your First Match!"}
+                  </h2>
+                  <p>
+                    {bn
+                      ? "FCL Online অ্যাপে প্রতিটি ম্যাচের আগে অফিসিয়াল কয়েন টস হয়। Heads বা Tails বেছে কয়েন ফ্লিপ করুন!"
+                      : "Every match in FCL Online starts with an official coin toss. Call Heads or Tails to flip!"}
+                  </p>
+                </div>
+
+                <div className="fcl-toss-arena">
+                  <div className={`fcl-coin ${tossSpinning ? "is-spinning" : tossResult ? "is-landed" : ""}`}>
+                    <span>
+                      {tossSpinning
+                        ? "✦"
+                        : tossResult === "heads"
+                        ? "HEADS"
+                        : tossResult === "tails"
+                        ? "TAILS"
+                        : "FCL"}
+                    </span>
+                  </div>
+
+                  {!tossResult ? (
+                    <div className="fcl-toss-btns">
+                      <button
+                        type="button"
+                        disabled={tossSpinning}
+                        onClick={() => handleCoinToss("heads")}
+                        className="fcl-toss-call-btn"
+                      >
+                        🪙 {bn ? "Heads কল করুন" : "Call Heads"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={tossSpinning}
+                        onClick={() => handleCoinToss("tails")}
+                        className="fcl-toss-call-btn is-alt"
+                      >
+                        🪙 {bn ? "Tails কল করুন" : "Call Tails"}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="fcl-toss-result-box">
+                      <p className="fcl-toss-win-msg">
+                        🎉{" "}
+                        {bn
+                          ? `কয়েন পড়েছে ${tossResult.toUpperCase()} — আপনি টসে জিতেছেন! কী বেছে নেবেন?`
+                          : `It's ${tossResult.toUpperCase()} — You won the toss! What will you choose?`}
+                      </p>
+                      <div className="fcl-toss-btns">
+                        <button
+                          type="button"
+                          onClick={() => setTossChoice("bat")}
+                          className={`fcl-toss-pick-btn ${tossChoice === "bat" ? "active" : ""}`}
+                        >
+                          🏏 {bn ? "আগে ব্যাটিং (Bat First)" : "Bat First"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setTossChoice("bowl")}
+                          className={`fcl-toss-pick-btn ${tossChoice === "bowl" ? "active" : ""}`}
+                        >
+                          🎯 {bn ? "আগে বোলিং (Bowl First)" : "Bowl First"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="fcl-wiz-footer">
+                  <button type="button" onClick={() => goToStep(1)} className="fcl-wiz-ghost-btn">
+                    ← {bn ? "ফ্ল্যাশকার্ড" : "Back"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToStep(3)}
+                    className="fcl-wiz-next-btn"
+                  >
+                    <span>
+                      🏏 {bn ? "ম্যাচ শুরু করুন (ব্যাটিং ডেবিউ)" : "Start Mini Match (Batting)"}
+                    </span>
+                    <b>→</b>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== MISSION 3: 6-BALL (1.0 OV) LIVE BATTING DEBUT ==================== */}
+            {step === 3 && (
+              <div className="fcl-wiz-body">
+                <div className="fcl-wiz-head">
+                  <span className="fcl-step-tag">
+                    🏏 {bn ? "মিশন ০৩ · আপনার ব্যাটিং ডেবিউ (১ ওভার · ৬ বল)" : "MISSION 03 · YOUR BATTING DEBUT (1 OVER · 6 BALLS)"}
+                  </span>
+                  <h2>
+                    {bn
+                      ? "এবার ব্যাট হাতে পূর্ণ ১ ওভার (৬ বল) খেলুন!"
+                      : "Face a Full 1 Over (6 Balls) — Pick Digits & Score Big!"}
+                  </h2>
+                  <p>
+                    {bn
+                      ? "প্রতিটি বল একে একে খেলুন — বোলারের ডিজিটের সাথে না মিললেই আপনার ডিজিট = রান, আর মিলে গেলে OUT!"
+                      : "Play all 6 balls of the over — different digit = RUNS, matching digit = OUT!"}
+                  </p>
+                </div>
+
+                <div className="fcl-mini-match-box">
+                  <div className="fcl-mini-scorebar">
+                    <span>{bn ? "আপনার ব্যাটিং স্কোর" : "YOUR BATTING SCORE"}</span>
+                    <strong>
+                      {batRuns}/{batWkts}{" "}
+                      <small>({batOversText} Ov)</small>
+                    </strong>
+                  </div>
+
+                  <div className="fcl-mini-6balls">
+                    {[0, 1, 2, 3, 4, 5].map((i) => {
+                      const b = batBalls[i];
+                      return (
+                        <div
+                          key={i}
+                          className={`fcl-sim-ball ${
+                            !b ? "is-empty" : b.out ? "is-out" : b.runs >= 4 ? "is-boundary" : "is-run"
+                          }`}
+                        >
+                          <small>{bn ? BALL_ORDINALS_BN[i] : `BALL ${i + 1}`}</small>
+                          <strong>{!b ? "—" : b.out ? "OUT!" : b.runs === 0 ? "DOT" : `+${b.runs}`}</strong>
+                          <span>
+                            {b
+                              ? bn
+                                ? `ব্যাট ${b.bat} · বোল ${b.bowl}`
+                                : `Bat ${b.bat} · Bowl ${b.bowl}`
+                              : bn
+                              ? "বাকি"
+                              : "WAIT"}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className={`fcl-sim-status ${batDone ? "is-done" : ""}`}>
+                    {batDone ? (
+                      <p>
+                        🎉{" "}
+                        {bn
+                          ? `চমৎকার ব্যাটিং ডেবিউ! ১ ওভার শেষে আপনার স্কোর ${batRuns}/${batWkts} (${batOversText} Ov)। এবার পূর্ণ ১ ওভার বোলিংয়ে উইকেট নেওয়ার পালা!`
+                          : `Great batting debut! Final score: ${batRuns}/${batWkts} (${batOversText} Ov). Now bowl a full over!`}
+                      </p>
+                    ) : batBalls.length > 0 ? (
+                      (() => {
+                        const lb = batBalls[batBalls.length - 1];
+                        return (
+                          <p>
+                            {lb.out
+                              ? bn
+                                ? `🔴 ওহ! আপনি ${lb.bat} দিয়েছেন, বোলারও ${lb.bowl} দিয়েছে — মিলে যাওয়ায় OUT!`
+                                : `🔴 Oh! Both picked ${lb.bat} — Matched = OUT!`
+                              : lb.runs === 0
+                              ? bn
+                                ? `⚪ ডট বল! আপনি ${lb.bat}, বোলার ${lb.bowl} — কোনো রান হয়নি।`
+                                : `⚪ Dot ball! You ${lb.bat}, bowler ${lb.bowl} — 0 runs.`
+                              : bn
+                              ? `🟢 দারুণ শট! আপনি ${lb.bat}, বোলার ${lb.bowl} — আলাদা হওয়ায় +${lb.runs} রান!`
+                              : `🟢 Cracking shot! You ${lb.bat}, bowler ${lb.bowl} — +${lb.runs} runs!`}
+                          </p>
+                        );
+                      })()
+                    ) : (
+                      <p>
+                        👇 {bn ? "ব্যাট করতে নিচের 0, 1, 2, 3, 4, 6 থেকে ১ম বলের ডিজিট বাছুন:" : "Tap a digit below (0, 1, 2, 3, 4, 6) to play Ball 1:"}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="fcl-sim-keypad-row">
+                    <div className="fcl-sim-keypad">
+                      {DIGITAL_DIGITS.map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          disabled={batDone}
+                          onClick={() => handleBatPick(d)}
+                          className={`fcl-digit-key ${d === 4 || d === 6 ? "is-hot" : ""}`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                      <span className="fcl-digit-key is-banned">5</span>
+                    </div>
+                    <div className="fcl-sim-actions">
+                      {batBalls.length > 0 && !batDone && (
+                        <button
+                          type="button"
+                          onClick={() => setBatBalls((p) => p.slice(0, -1))}
+                          className="fcl-mini-btn"
+                        >
+                          ↩ Back
+                        </button>
+                      )}
+                      {batDone && (
+                        <button
+                          type="button"
+                          onClick={() => setBatBalls([])}
+                          className="fcl-mini-btn"
+                        >
+                          ↻ {bn ? "আবার ১ ওভার ব্যাট করুন" : "Bat Again"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="fcl-wiz-footer">
+                  <button type="button" onClick={() => goToStep(2)} className="fcl-wiz-ghost-btn">
+                    ← {bn ? "কয়েন টস" : "Back"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToStep(4)}
+                    className="fcl-wiz-next-btn"
+                  >
+                    <span>
+                      🎯 {bn ? "এবার ১ ওভার বোলিং করুন" : "Next: Bowl 1 Over"}
+                    </span>
+                    <b>→</b>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== MISSION 4: 6-BALL (1.0 OV) BOWLING & WICKET HUNT ==================== */}
+            {step === 4 && (
+              <div className="fcl-wiz-body">
+                <div className="fcl-wiz-head">
+                  <span className="fcl-step-tag">
+                    🎯 {bn ? "মিশন ০৪ · বোলিং ও উইকেট হান্ট (১ ওভার · ৬ বল)" : "MISSION 04 · BOWLING & WICKET HUNT (1 OVER · 6 BALLS)"}
+                  </span>
+                  <h2>
+                    {bn
+                      ? "এবার আপনি বোলার! ৬ বলে ব্যাটসম্যানের ডিজিট মিলিয়ে আউট করুন!"
+                      : "Now You're Bowling! Deliver a Full 6-Ball Over & Hunt Wickets!"}
+                  </h2>
+                  <p>
+                    {bn
+                      ? "বোলিংয়ের সময় প্রতিপক্ষ ব্যাটসম্যান কোন ডিজিট দিতে পারে তা অনুমান করুন—মিলে গেলেই সরাসরি উইকেট!"
+                      : "Predict what digit the batter will pick — match their digit and BOOM, instant wicket!"}
+                  </p>
+                </div>
+
+                <div className="fcl-mini-match-box">
+                  <div className="fcl-mini-scorebar">
+                    <span>{bn ? "আপনার বোলিং ফিগার (উইকেট/রান)" : "YOUR BOWLING FIGURES (W/R)"}</span>
+                    <strong>
+                      {bowlWkts}/{bowlRunsConceded}{" "}
+                      <small>({bowlOversText} Ov)</small>
+                    </strong>
+                  </div>
+
+                  <div className="fcl-mini-6balls">
+                    {[0, 1, 2, 3, 4, 5].map((i) => {
+                      const b = bowlBalls[i];
+                      return (
+                        <div
+                          key={i}
+                          className={`fcl-sim-ball ${
+                            !b ? "is-empty" : b.out ? "is-boundary" : "is-run"
+                          }`}
+                        >
+                          <small>{bn ? BALL_ORDINALS_BN[i] : `BALL ${i + 1}`}</small>
+                          <strong>{!b ? "—" : b.out ? "🎯 W" : b.runs === 0 ? "DOT" : `${b.runs}R`}</strong>
+                          <span>
+                            {b
+                              ? bn
+                                ? `বোল ${b.bowl} · ব্যাট ${b.bat}`
+                                : `Bowl ${b.bowl} · Bat ${b.bat}`
+                              : bn
+                              ? "বাকি"
+                              : "WAIT"}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className={`fcl-sim-status ${bowlDone ? "is-done" : ""}`}>
+                    {bowlDone ? (
+                      <p>
+                        🔥{" "}
+                        {bn
+                          ? `১ ওভার বোলিং স্পেল শেষ! আপনার বোলিং ফিগার ${bowlWkts}/${bowlRunsConceded} (${bowlOversText} Ov)। ব্যাটিং-বোলিং দুটোই এখন আপনার আয়ত্তে!`
+                          : `Over complete! Bowling figures: ${bowlWkts}/${bowlRunsConceded} (${bowlOversText} Ov). You now know both batting & bowling!`}
+                      </p>
+                    ) : bowlBalls.length > 0 ? (
+                      (() => {
+                        const lb = bowlBalls[bowlBalls.length - 1];
+                        return (
+                          <p>
+                            {lb.out
+                              ? bn
+                                ? `🎯 বুম!! আপনি ${lb.bowl} দিলেন, ব্যাটসম্যানও ${lb.bat} দিল — দারুণ উইকেট!!`
+                                : `🎯 BOOM!! Both picked ${lb.bowl} — CLEAN WICKET!!`
+                              : lb.runs === 0
+                              ? bn
+                                ? `⚪ চমৎকার ডট বল! আপনি বোল করলেন ${lb.bowl}, ব্যাটসম্যান দিল ${lb.bat} — ০ রান!`
+                                : `⚪ Great dot ball! You bowled ${lb.bowl}, batter picked ${lb.bat} — 0 runs!`
+                              : bn
+                              ? `⚾ আপনি বোল করলেন ${lb.bowl}, ব্যাটসম্যান খেলল ${lb.bat} — ব্যাটসম্যান ${lb.runs} রান নিল। পরের বলে মিলিয়ে দিন!`
+                              : `⚾ You bowled ${lb.bowl}, batter played ${lb.bat} (${lb.runs} runs). Try matching the next ball!`}
+                          </p>
+                        );
+                      })()
+                    ) : (
+                      <p>
+                        👇 {bn ? "বোলিং করতে নিচের 0, 1, 2, 3, 4, 6 থেকে ১ম বলের ডিজিট বাছুন:" : "Pick a digit below to deliver Ball 1:"}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="fcl-sim-keypad-row">
+                    <div className="fcl-sim-keypad">
+                      {DIGITAL_DIGITS.map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          disabled={bowlDone}
+                          onClick={() => handleBowlPick(d)}
+                          className={`fcl-digit-key ${d === 4 || d === 6 ? "is-hot" : ""}`}
+                        >
+                          {d}
+                        </button>
+                      ))}
+                      <span className="fcl-digit-key is-banned">5</span>
+                    </div>
+                    <div className="fcl-sim-actions">
+                      {bowlBalls.length > 0 && !bowlDone && (
+                        <button
+                          type="button"
+                          onClick={() => setBowlBalls((p) => p.slice(0, -1))}
+                          className="fcl-mini-btn"
+                        >
+                          ↩ Back
+                        </button>
+                      )}
+                      {bowlDone && (
+                        <button
+                          type="button"
+                          onClick={() => setBowlBalls([])}
+                          className="fcl-mini-btn"
+                        >
+                          ↻ {bn ? "আবার ১ ওভার বোলিং করুন" : "Bowl Again"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="fcl-wiz-footer">
+                  <button type="button" onClick={() => goToStep(3)} className="fcl-wiz-ghost-btn">
+                    ← {bn ? "ব্যাটিং" : "Back"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToStep(5)}
+                    className="fcl-wiz-next-btn"
+                  >
+                    <span>
+                      ⚡ {bn ? "কুইক চেক ও গেম মোড দেখুন" : "Quick Check & Game Modes"}
+                    </span>
+                    <b>→</b>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== MISSION 5: QUICK CHECK + FCL ONLINE MODES ==================== */}
+            {step === 5 && (
+              <div className="fcl-wiz-body">
+                <div className="fcl-wiz-head">
+                  <span className="fcl-step-tag">
+                    ⚡ {bn ? "মিশন ০৫ · কুইক চেক ও FCL Online-এর দুনিয়া" : "MISSION 05 · QUICK CHECK & FCL ONLINE MODES"}
+                  </span>
+                  <h2>
+                    {bn
+                      ? "১ সেকেন্ডের কুইক চেক + দেখে নিন কী কী খেলা যায়!"
+                      : "1-Second Quick Check + Explore All Arena Modes!"}
+                  </h2>
+                </div>
+
+                {/* Fun 1-Tap Quiz */}
+                <div className="fcl-quiz-box">
+                  <div className="fcl-quiz-q">
+                    <span>❓</span>
+                    <strong>
+                      {bn
+                        ? "প্রশ্ন: ব্যাটসম্যান দিল 4, বোলারও দিল 4 — ফলাফল কী হবে?"
+                        : "Quick Check: Batter picks 4, Bowler also picks 4 — what happens?"}
+                    </strong>
+                  </div>
+
+                  <div className="fcl-quiz-opts">
+                    {[
+                      { id: "A" as const, label: text("A · +4 রান হবে", "A · +4 Runs") },
+                      { id: "B" as const, label: text("B · ব্যাটসম্যান OUT! (০ রান)", "B · Batter is OUT! (0 Runs)") },
+                      { id: "C" as const, label: text("C · +8 রান হবে", "C · +8 Runs") },
+                    ].map((opt) => {
+                      const selected = quizChoice === opt.id;
+                      const isRight = selected && opt.id === "B";
+                      const isWrong = selected && opt.id !== "B";
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setQuizChoice(opt.id)}
+                          className={`fcl-quiz-opt ${isRight ? "is-right" : isWrong ? "is-wrong" : ""}`}
+                        >
+                          {opt.label[lang]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {quizChoice && (
+                    <p className={`fcl-quiz-fb ${quizPassed ? "is-right" : "is-wrong"}`}>
+                      {quizPassed
+                        ? bn
+                          ? "✅ একদম সঠিক! ডিজিট মিলে গেলেই OUT — আপনি FCL-এর মূল নিয়ম ১০০% বুঝে ফেলেছেন!"
+                          : "✅ Spot on! Matching digits = OUT — you've 100% nailed FCL's core rule!"
+                        : bn
+                        ? "😅 আরেকবার ভাবুন! ডিজিট হুবহু মিলে গেলে কিন্তু রান হয় না—OUT হয়! অপশন B চাপুন।"
+                        : "😅 Almost! Remember: matching digits = OUT, not runs! Tap option B."}
+                    </p>
+                  )}
+                </div>
+
+                {/* Compact 6-Mode Preview Grid */}
+                <div className="fcl-wiz-modes-label">
+                  {bn
+                    ? "🎮 FCL Online (www.playfcl.online)-এ যেসব মোড খেলতে পারবেন:"
+                    : "🎮 Modes waiting for you inside FCL Online (www.playfcl.online):"}
+                </div>
+                <div className="fcl-wiz-modes-grid">
+                  {FRESHER_MODES_PREVIEW.map((m) => (
+                    <div
+                      key={m.name}
+                      className="fcl-wiz-mode-chip"
+                      style={{ borderLeftColor: m.color }}
+                    >
+                      <span>{m.icon}</span>
+                      <div>
+                        <strong>{m.name}</strong>
+                        <p>{m.sub[lang]}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="fcl-wiz-footer">
+                  <button type="button" onClick={() => goToStep(4)} className="fcl-wiz-ghost-btn">
+                    ← {bn ? "বোলিং" : "Back"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToStep(6)}
+                    className="fcl-wiz-next-btn"
+                  >
+                    <span>
+                      🏆 {bn ? "ফাইনাল Rookie পাস নিন" : "Claim Your FCL Rookie Pass"}
+                    </span>
+                    <b>→</b>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ==================== MISSION 6: FCL ROOKIE PASS + VISIT FULL RULES PAGE ==================== */}
+            {step === 6 && (
+              <div className="fcl-wiz-body fcl-wiz-finish">
+                <div className="fcl-rookie-badge">
+                  <span>🏆</span>
+                  <b>FCL ROOKIE PASS · UNLOCKED</b>
+                </div>
+
+                <h2>
+                  {bn
+                    ? "🎉 অভিনন্দন! আপনি FCL খেলার মূল নিয়ম শিখে ফেলেছেন!"
+                    : "🎉 Congratulations! You've Mastered the Basics of FCL!"}
+                </h2>
+                <p className="fcl-finish-sub">
+                  {bn
+                    ? "আপনি ফ্ল্যাশকার্ডে মূল নিয়ম জেনেছেন, টস করেছেন এবং পূর্ণ ১ ওভার ব্যাটিং ও বোলিং খেলে ফেলেছেন! এবার আমাদের সম্পূর্ণ রুলস পেজটি ঘুরে দেখুন—অফিসিয়াল ম্যাচ কখন হয়, সব ফরম্যাট, গেম মোড, অকশন ও র‍্যাঙ্কিং জেনে নিয়ে সেখান থেকেই সরাসরি খেলায় নেমে পড়ুন!"
+                    : "You learned the core flashcards, flipped the toss, and played a full over of batting & bowling! Now explore the full Rules page to learn match timings, formats, modes, auctions & rankings — and jump straight into live play from there!"}
+                </p>
+
+                {/* Rookie Debut Summary Card (Pro Cricket Score Format) */}
+                <div className="fcl-rookie-stats">
+                  <div>
+                    <small>{bn ? "টস সিদ্ধান্ত" : "TOSS CALL"}</small>
+                    <strong>
+                      {tossChoice === "bowl"
+                        ? bn
+                          ? "🎯 বোলিং"
+                          : "🎯 Bowl First"
+                        : bn
+                        ? "🏏 ব্যাটিং"
+                        : "🏏 Bat First"}
+                    </strong>
+                  </div>
+                  <div>
+                    <small>{bn ? "ডেবিউ ব্যাটিং" : "DEBUT BATTING"}</small>
+                    <strong>
+                      {batRuns}/{batWkts} <span>({batOversText} Ov)</span>
+                    </strong>
+                  </div>
+                  <div>
+                    <small>{bn ? "ডেবিউ বোলিং" : "DEBUT BOWLING"}</small>
+                    <strong>
+                      {bowlWkts}/{bowlRunsConceded} <span>({bowlOversText} Ov)</span>
+                    </strong>
+                  </div>
+                </div>
+
+                {/* Primary Final CTA: Visit Complete Rules Page first so freshers learn timings, formats & modes */}
+                <div className="fcl-finish-actions">
+                  <button
+                    type="button"
+                    onClick={onCompleteToRules}
+                    className="fcl-arena-gold-btn fcl-finish-primary"
+                  >
+                    <span>
+                      📖 {bn ? "সম্পূর্ণ রুলস পেজ ভিজিট করুন (বিস্তারিত জানুন)" : "Visit Complete Rules Page (Explore All Details)"}
+                    </span>
+                    <b>→</b>
+                  </button>
+                  <p className="fcl-finish-hint">
+                    {bn
+                      ? "💡 রুলস পেজেই খেলার সময়, সব মোড, অকশন ও র‍্যাঙ্কিংয়ের পাশাপাশি সরাসরি খেলার (Play FCL) লিংক পেয়ে যাবেন।"
+                      : "💡 Inside the Rules page you'll find match timings, all modes, auction & ranking rules, plus direct Play FCL invitations."}
+                  </p>
+                </div>
+
+                <div className="fcl-finish-replay">
+                  <button type="button" onClick={resetJourney} className="fcl-wiz-ghost-btn">
+                    ↻ {bn ? "গাইডটি আবার শুরু থেকে খেলুন" : "Replay Onboarding Guide"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function RulesPage() {
   const isDark = useIsDark();
 
   const [lang, setLang] = useState<Lang>("bn");
+  const [entryView, setEntryView] = useState<EntryView>("gate");
   const [era, setEra] = useState<SystemEra>("digital");
   const [digitalTab, setDigitalTab] = useState<DigitalTabId>("d-overview");
   const [analogTab, setAnalogTab] = useState<AnalogTabId>("basic");
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qMode = (params.get("mode") || "").toLowerCase();
+      if (qMode === "fresher" || qMode === "new" || qMode === "guide") {
+        setEntryView("fresher");
+        return;
+      }
+      if (qMode === "full" || qMode === "rules" || qMode === "veteran") {
+        setEntryView("full");
+        return;
+      }
+      const saved = sessionStorage.getItem(ENTRY_SESSION_KEY);
+      if (saved === "full") {
+        setEntryView("full");
+      }
+    } catch {
+      /* keep gate */
+    }
+  }, []);
+
+  const enterFullRulebook = useCallback(() => {
+    try {
+      sessionStorage.setItem(ENTRY_SESSION_KEY, "full");
+    } catch {}
+    setEntryView("full");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const startFresherGuide = useCallback(() => {
+    setEntryView("fresher");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const reopenGate = useCallback(() => {
+    try {
+      sessionStorage.removeItem(ENTRY_SESSION_KEY);
+    } catch {}
+    setEntryView("gate");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   const bn = lang === "bn";
   const isDigital = era === "digital";
@@ -2685,6 +3812,22 @@ export default function RulesPage() {
         <div className="fcl-arena-beams" />
       </div>
 
+      {entryView === "gate" ? (
+        <RulesEntryGate
+          lang={lang}
+          onLangChange={setLang}
+          onChooseFresher={startFresherGuide}
+          onChooseVeteran={enterFullRulebook}
+        />
+      ) : entryView === "fresher" ? (
+        <FresherOnboardingWizard
+          lang={lang}
+          onLangChange={setLang}
+          onCompleteToRules={enterFullRulebook}
+          onBackToGate={reopenGate}
+        />
+      ) : (
+        <>
       {/* ===================================================
           STAGE 1: FRESHER-FIRST ARENA HERO + CORE RULE + LIVE 1-OVER DEMO
           (Zero wall of text — learn & play your first over in 30 seconds!)
@@ -2704,6 +3847,13 @@ export default function RulesPage() {
             </div>
 
             <div className="fcl-top-actions">
+              <button
+                type="button"
+                onClick={startFresherGuide}
+                className="fcl-fresher-replay-btn"
+              >
+                🆕 {bn ? "নতুনদের গাইড" : "Fresher Guide"}
+              </button>
               <Link href="/" className="fcl-home-back-btn">
                 ← {bn ? "হোম" : "Home"}
               </Link>
@@ -3239,6 +4389,9 @@ export default function RulesPage() {
           </div>
         </div>
       </section>
+
+        </>
+      )}
 
       <style jsx global>{RULEBOOK_STYLES}</style>
     </div>
@@ -4004,6 +5157,7 @@ const RULEBOOK_STYLES = `
 }
 
 .fcl-arena-gold-btn {
+  border: 0;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -4853,6 +6007,776 @@ const RULEBOOK_STYLES = `
   .fcl-format-summary > div:nth-child(4) { border-top: 1px solid var(--fcl-border); }
   .fcl-rule { grid-template-columns: 44px minmax(0, 1fr); gap: 8px; }
   .fcl-bottom-card { padding: 18px 15px; }
+}
+
+
+/* ==================== ENTRY GATE & 6-MISSION FRESHER WIZARD (v111) ==================== */
+
+.fcl-fresher-replay-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(251,191,36,.48);
+  background: rgba(251,191,36,.13);
+  color: var(--fcl-amber);
+  font-size: 11.5px;
+  font-weight: 850;
+  transition: transform .15s ease, filter .15s ease;
+}
+.fcl-fresher-replay-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+
+.fcl-gate-section {
+  position: relative;
+  z-index: 2;
+  padding: 20px 0 60px;
+}
+
+.fcl-gate-center {
+  margin: 34px auto 0;
+  max-width: 960px;
+  text-align: center;
+}
+
+.fcl-gate-title {
+  margin: 14px 0 0;
+  color: var(--fcl-heading);
+  font-family: var(--font-arena), var(--font-bengali), sans-serif;
+  font-size: clamp(26px, 4.2vw, 46px);
+  font-weight: 900;
+  line-height: 1.22;
+}
+
+.fcl-gate-title span {
+  background-image: linear-gradient(95deg, #fbbf24 0%, #38bdf8 55%, #34d399 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.fcl-light .fcl-gate-title span {
+  background-image: linear-gradient(95deg, #d97706 0%, #1d5bd6 55%, #059669 100%);
+}
+
+.fcl-gate-sub {
+  margin: 12px auto 0;
+  max-width: 680px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--fcl-text);
+}
+
+.fcl-gate-grid {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  text-align: left;
+}
+
+.fcl-gate-card {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  border-radius: 18px;
+  border: 1.5px solid var(--fcl-border);
+  background: var(--fcl-surface);
+  box-shadow: var(--fcl-shadow);
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+
+.fcl-dark .fcl-gate-card {
+  background: rgba(13, 22, 44, 0.94);
+  backdrop-filter: blur(10px);
+}
+
+.fcl-gate-card:hover {
+  transform: translateY(-4px);
+}
+
+.fcl-gate-card.is-fresher {
+  border-color: rgba(56,189,248,.65);
+  box-shadow: 0 18px 46px rgba(29,91,214,.22), 0 0 28px rgba(56,189,248,.14);
+}
+
+.fcl-gate-card.is-fresher:hover {
+  border-color: #fbbf24;
+  box-shadow: 0 22px 52px rgba(245,158,11,.24), 0 0 32px rgba(56,189,248,.22);
+}
+
+.fcl-gate-card.is-veteran:hover {
+  border-color: var(--fcl-cyan);
+}
+
+.fcl-gate-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fcl-gate-icon { font-size: 30px; line-height: 1; }
+
+.fcl-gate-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  background: var(--fcl-surface-raised);
+  border: 1px solid var(--fcl-border);
+  color: var(--fcl-muted);
+}
+
+.fcl-gate-pill.is-hot {
+  background: rgba(251,191,36,.16);
+  border-color: rgba(251,191,36,.48);
+  color: var(--fcl-amber);
+}
+
+.fcl-gate-card h2 {
+  margin: 14px 0 8px;
+  font-family: var(--font-arena), var(--font-bengali), sans-serif;
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--fcl-heading);
+}
+
+.fcl-gate-card p {
+  margin: 0;
+  flex: 1;
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: var(--fcl-text);
+}
+
+.fcl-gate-steps-preview {
+  margin-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fcl-gate-steps-preview span {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--fcl-bg-secondary);
+  border: 1px solid var(--fcl-border);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--fcl-heading);
+}
+
+.fcl-gate-cta {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 900;
+}
+
+.fcl-gate-cta.is-gold {
+  background: linear-gradient(105deg, #fde047 0%, #fbbf24 45%, #fb923c 100%);
+  color: #091224;
+  box-shadow: 0 10px 24px rgba(245,158,11,.34);
+}
+
+.fcl-gate-cta.is-outline {
+  background: var(--fcl-blue-soft);
+  border: 1.5px solid rgba(56,189,248,.42);
+  color: var(--fcl-cyan);
+}
+
+/* ==================== 6-MISSION FRESHER WIZARD ==================== */
+
+.fcl-wiz-section {
+  position: relative;
+  z-index: 2;
+  padding: 18px 0 64px;
+}
+
+.fcl-wiz-container {
+  max-width: 960px;
+}
+
+.fcl-wiz-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.fcl-wiz-back,
+.fcl-wiz-skip {
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--fcl-border);
+  background: var(--fcl-surface);
+  color: var(--fcl-heading);
+  font-size: 12px;
+  font-weight: 800;
+  transition: border-color .16s ease, color .16s ease;
+}
+
+.fcl-wiz-back:hover,
+.fcl-wiz-skip:hover {
+  border-color: var(--fcl-cyan);
+  color: var(--fcl-cyan);
+}
+
+.fcl-wiz-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fcl-wiz-stepper {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--fcl-border);
+  background: var(--fcl-surface);
+}
+
+.fcl-dark .fcl-wiz-stepper {
+  background: rgba(13, 22, 44, 0.90);
+}
+
+.fcl-wiz-step-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.fcl-wiz-step-meta span { color: var(--fcl-amber); font-family: var(--font-arena), var(--font-bengali), sans-serif; }
+.fcl-wiz-step-meta strong { color: var(--fcl-heading); }
+
+.fcl-wiz-bar {
+  margin-top: 9px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--fcl-border);
+  overflow: hidden;
+}
+
+.fcl-wiz-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #1d5bd6, #38bdf8, #fbbf24);
+  transition: width .3s ease;
+}
+
+.fcl-wiz-dots {
+  margin-top: 11px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fcl-wiz-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 5px;
+  border-radius: 8px;
+  border: 1px solid var(--fcl-border);
+  background: var(--fcl-bg-secondary);
+  color: var(--fcl-muted);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.fcl-wiz-dot b {
+  font-family: var(--font-arena), sans-serif;
+  font-size: 10px;
+}
+
+.fcl-wiz-dot.is-cur {
+  border-color: #38bdf8;
+  background: var(--fcl-blue-soft);
+  color: var(--fcl-heading);
+}
+
+.fcl-wiz-dot.is-done {
+  border-color: rgba(16,185,129,.45);
+  background: rgba(16,185,129,.12);
+  color: var(--fcl-green);
+}
+
+.fcl-wiz-card {
+  padding: 24px;
+  animation: fclPageEnter .26s ease both;
+}
+
+.fcl-wiz-head h2 {
+  margin: 8px 0 6px;
+  font-family: var(--font-arena), var(--font-bengali), sans-serif;
+  font-size: clamp(20px, 2.8vw, 28px);
+  font-weight: 900;
+  color: var(--fcl-heading);
+  line-height: 1.3;
+}
+
+.fcl-wiz-head p {
+  margin: 0;
+  font-size: 13.8px;
+  line-height: 1.72;
+  color: var(--fcl-text);
+}
+
+/* Mission 1 Flashcards */
+.fcl-fc-grid {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fcl-fc-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  min-height: 215px;
+  padding: 15px;
+  border-radius: 14px;
+  border: 1.5px solid var(--fcl-border);
+  background: var(--fcl-bg-secondary);
+  transition: transform .18s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+
+.fcl-fc-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--fcl-cyan);
+}
+
+.fcl-fc-card.is-tone-blue {
+  border-color: rgba(56,189,248,.52);
+  background: linear-gradient(160deg, rgba(29,91,214,.14), var(--fcl-bg-secondary));
+}
+
+.fcl-fc-card.is-tone-win {
+  border-color: rgba(16,185,129,.52);
+  background: linear-gradient(160deg, rgba(16,185,129,.14), var(--fcl-bg-secondary));
+}
+
+.fcl-fc-card.is-tone-out {
+  border-color: rgba(239,68,68,.52);
+  background: linear-gradient(160deg, rgba(239,68,68,.14), var(--fcl-bg-secondary));
+}
+
+.fcl-fc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.fcl-fc-badge {
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--fcl-cyan);
+}
+
+.fcl-fc-state {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--fcl-surface-raised);
+  font-size: 9.5px;
+  font-weight: 850;
+  color: var(--fcl-muted);
+}
+
+.fcl-fc-front {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 7px;
+}
+
+.fcl-fc-big-icon { font-size: 34px; line-height: 1; }
+.fcl-fc-front h3 { margin: 0; font-size: 15px; font-weight: 900; color: var(--fcl-heading); }
+.fcl-fc-front p { margin: 0; font-size: 12px; color: var(--fcl-amber); font-weight: 800; }
+
+.fcl-fc-back {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fcl-fc-back-head { display: flex; align-items: center; gap: 7px; }
+.fcl-fc-back-head span { font-size: 20px; }
+.fcl-fc-back-head h3 { margin: 0; font-size: 14.5px; font-weight: 900; color: var(--fcl-heading); line-height: 1.3; }
+.fcl-fc-back p { margin: 0; font-size: 12.2px; line-height: 1.68; color: var(--fcl-text); }
+
+.fcl-fc-example {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: var(--fcl-surface);
+  border: 1px solid var(--fcl-border);
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.fcl-fc-example span { color: var(--fcl-heading); }
+.fcl-fc-example i { font-style: normal; color: var(--fcl-subtle); }
+.fcl-fc-example b { margin-left: auto; color: var(--fcl-amber); }
+
+/* Mission 2 Coin Toss */
+.fcl-toss-arena {
+  margin-top: 20px;
+  padding: 26px 18px;
+  border-radius: 15px;
+  border: 1px solid var(--fcl-border);
+  background: var(--fcl-bg-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+@keyframes fclCoinFlip {
+  0% { transform: rotateY(0deg) scale(1); }
+  50% { transform: rotateY(540deg) scale(1.14); }
+  100% { transform: rotateY(1080deg) scale(1); }
+}
+
+.fcl-coin {
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 25%, #fef08a 0%, #f59e0b 60%, #b45309 100%);
+  border: 4px solid #fde68a;
+  box-shadow: 0 12px 32px rgba(245,158,11,.42), inset 0 0 14px rgba(255,255,255,.55);
+  font-family: var(--font-arena), sans-serif;
+  font-size: 22px;
+  font-weight: 900;
+  color: #1e1102;
+  letter-spacing: .06em;
+}
+
+.fcl-coin.is-spinning { animation: fclCoinFlip 0.75s ease-in-out; }
+
+.fcl-toss-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.fcl-toss-call-btn,
+.fcl-toss-pick-btn {
+  padding: 11px 20px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(251,191,36,.55);
+  background: rgba(251,191,36,.14);
+  color: var(--fcl-heading);
+  font-size: 13.5px;
+  font-weight: 900;
+  transition: transform .15s ease, background .15s ease;
+}
+
+.fcl-toss-call-btn.is-alt {
+  border-color: rgba(56,189,248,.55);
+  background: var(--fcl-blue-soft);
+}
+
+.fcl-toss-pick-btn.active {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  color: #091224;
+  border-color: transparent;
+}
+
+.fcl-toss-call-btn:hover,
+.fcl-toss-pick-btn:hover { transform: translateY(-2px); }
+
+.fcl-toss-win-msg {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--fcl-green);
+}
+
+/* Missions 3 & 4 Mini Batting/Bowling Box */
+.fcl-mini-match-box {
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--fcl-border);
+  background: var(--fcl-bg-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fcl-mini-scorebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: var(--fcl-surface);
+  border: 1px solid var(--fcl-border);
+}
+
+.fcl-mini-scorebar span { font-size: 11.5px; font-weight: 900; color: var(--fcl-muted); }
+.fcl-mini-scorebar strong { font-family: var(--font-arena), sans-serif; font-size: 20px; font-weight: 900; color: var(--fcl-cyan); }
+.fcl-mini-scorebar small { font-size: 12px; color: var(--fcl-muted); font-weight: 700; }
+
+.fcl-mini-6balls {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* Mission 5 Quiz & Modes */
+.fcl-quiz-box {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(56,189,248,.38);
+  background: var(--fcl-bg-secondary);
+}
+
+.fcl-quiz-q {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14.5px;
+  color: var(--fcl-heading);
+}
+
+.fcl-quiz-opts {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.fcl-quiz-opt {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--fcl-border);
+  background: var(--fcl-surface);
+  color: var(--fcl-heading);
+  font-size: 12.8px;
+  font-weight: 850;
+  transition: transform .14s ease, border-color .15s ease;
+}
+
+.fcl-quiz-opt:hover { transform: translateY(-1px); border-color: var(--fcl-cyan); }
+.fcl-quiz-opt.is-right { border-color: #10b981; background: rgba(16,185,129,.16); color: var(--fcl-green); }
+.fcl-quiz-opt.is-wrong { border-color: #ef4444; background: rgba(239,68,68,.14); color: #ef4444; }
+
+.fcl-quiz-fb { margin: 11px 0 0; font-size: 12.8px; font-weight: 850; }
+.fcl-quiz-fb.is-right { color: var(--fcl-green); }
+.fcl-quiz-fb.is-wrong { color: var(--fcl-amber); }
+
+.fcl-wiz-modes-label {
+  margin: 18px 0 10px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--fcl-cyan);
+}
+
+.fcl-wiz-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.fcl-wiz-mode-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--fcl-border);
+  border-left-width: 3px;
+  background: var(--fcl-bg-secondary);
+}
+
+.fcl-wiz-mode-chip span { font-size: 19px; line-height: 1; }
+.fcl-wiz-mode-chip strong { display: block; font-size: 13px; font-weight: 900; color: var(--fcl-heading); }
+.fcl-wiz-mode-chip p { margin: 2px 0 0; font-size: 11.2px; color: var(--fcl-muted); line-height: 1.45; }
+
+/* Mission 6 Rookie Pass */
+.fcl-wiz-finish { text-align: center; }
+
+.fcl-rookie-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: rgba(251,191,36,.16);
+  border: 1.5px solid rgba(251,191,36,.52);
+  color: var(--fcl-amber);
+  font-family: var(--font-arena), sans-serif;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: .12em;
+}
+
+.fcl-wiz-finish h2 {
+  margin: 14px 0 8px;
+  font-size: clamp(22px, 3vw, 31px);
+  font-weight: 900;
+  color: var(--fcl-heading);
+}
+
+.fcl-finish-sub {
+  margin: 0 auto;
+  max-width: 620px;
+  font-size: 13.8px;
+  line-height: 1.72;
+  color: var(--fcl-text);
+}
+
+.fcl-rookie-stats {
+  margin: 20px auto;
+  max-width: 560px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fcl-rookie-stats > div {
+  padding: 13px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--fcl-border);
+  background: var(--fcl-bg-secondary);
+}
+
+.fcl-rookie-stats small { display: block; font-size: 10px; font-weight: 900; color: var(--fcl-muted); }
+.fcl-rookie-stats strong { display: block; margin-top: 5px; font-size: 17px; font-weight: 900; color: var(--fcl-cyan); }
+.fcl-rookie-stats strong span { font-size: 12px; font-weight: 700; color: var(--fcl-muted); }
+.fcl-finish-hint { margin: 4px 0 0; max-width: 480px; font-size: 12px; font-weight: 700; line-height: 1.55; color: var(--fcl-muted); }
+
+.fcl-finish-actions {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.fcl-finish-primary {
+  width: 100%;
+  max-width: 440px;
+  justify-content: center;
+  font-size: 14.5px;
+}
+
+.fcl-finish-secondary {
+  width: 100%;
+  max-width: 440px;
+  padding: 12px 18px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(56,189,248,.45);
+  background: var(--fcl-blue-soft);
+  color: var(--fcl-heading);
+  font-size: 13px;
+  font-weight: 850;
+  transition: transform .15s ease, border-color .15s ease;
+}
+
+.fcl-finish-secondary:hover { transform: translateY(-1px); border-color: var(--fcl-cyan); }
+.fcl-finish-replay { margin-top: 14px; }
+
+/* Wizard Footer Buttons */
+.fcl-wiz-footer {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid var(--fcl-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fcl-wiz-ghost-btn {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--fcl-border);
+  background: var(--fcl-bg-secondary);
+  color: var(--fcl-heading);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.fcl-wiz-ready-note {
+  font-size: 12.5px;
+  font-weight: 850;
+  color: var(--fcl-green);
+}
+
+.fcl-wiz-next-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 11px;
+  background: linear-gradient(105deg, #fde047 0%, #fbbf24 45%, #fb923c 100%);
+  color: #091224;
+  font-size: 13.5px;
+  font-weight: 900;
+  box-shadow: 0 10px 24px rgba(245,158,11,.34);
+  transition: transform .16s ease, filter .16s ease;
+}
+
+.fcl-wiz-next-btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
+
+@media (max-width: 820px) {
+  .fcl-gate-grid,
+  .fcl-fc-grid,
+  .fcl-quiz-opts,
+  .fcl-wiz-modes-grid {
+    grid-template-columns: 1fr;
+  }
+  .fcl-wiz-dots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fcl-mini-6balls {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .fcl-gate-center { margin-top: 20px; }
+  .fcl-gate-card { padding: 17px; }
+  .fcl-wiz-card { padding: 16px 14px; }
+  .fcl-fc-card { min-height: 165px; }
+  .fcl-wiz-next-btn { width: 100%; justify-content: center; }
+  .fcl-mini-6balls { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .fcl-rookie-stats { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

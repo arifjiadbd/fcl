@@ -29,7 +29,7 @@ function extractYouTubeId(raw: string): string | null {
   return null;
 }
 
-export default function HighlightsMusicPlayer({ open }: { open: boolean }) {
+export default function HighlightsMusicPlayer({ open, hideUi = false }: { open: boolean; hideUi?: boolean }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [tab, setTab] = useState<MusicTab>("youtube");
@@ -209,9 +209,14 @@ export default function HighlightsMusicPlayer({ open }: { open: boolean }) {
 
   const isAnythingPlaying = localPlaying || Boolean(ytId);
 
-  const containerPosStyle: React.CSSProperties = pos
-    ? { position: "fixed", left: pos.x, top: pos.y, zIndex: 9980 }
-    : { position: "fixed", right: 14, bottom: 68, zIndex: 9980 };
+  const containerPosStyle: React.CSSProperties = {
+    ...(pos
+      ? { position: "fixed", left: pos.x, top: pos.y, zIndex: 9980 }
+      : { position: "fixed", right: 14, bottom: 68, zIndex: 9980 }),
+    ...(hideUi
+      ? { opacity: 0, visibility: "hidden", pointerEvents: "none" }
+      : {}),
+  };
 
   return (
     <>

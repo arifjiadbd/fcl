@@ -5,8 +5,11 @@ import Link from "next/link";
 
 /* =========================================================
    FCL ONLINE — OFFICIAL ESPORTS GAMING LAUNCHPAD (/play)
-   Matches FCL Arena App Visual DNA • Blazing Play CTA Focus
-   Direct Bridge to https://www.playfcl.online
+   Full Visual Audit v110:
+   - Zero overlapping chips/bars on App Screenshot
+   - Upgraded readable Bangla/English typography everywhere
+   - Clean intact neon borders (zero clipped corner strokes)
+   - Zero redundant duplicate sections (tight, high-conversion flow)
    ========================================================= */
 
 type Lang = "bn" | "en";
@@ -28,13 +31,13 @@ const ARENA_MODES: {
 }[] = [
   {
     id: "multiplayer",
-    kicker: t("মাল্টিপ্লেয়ার · রুম কোড", "MULTIPLAYER"),
+    kicker: t("মাল্টিপ্লেয়ার", "MULTIPLAYER"),
     title: t("Play Online", "Play Online"),
     desc: t(
-      "রুম কোড (যেমন 4433, FCL42) দিয়ে সাথে সাথে ম্যাচ তৈরি বা জয়েন করুন—Watch Live ও MOM রেজাল্টসহ!",
-      "Create or join a match instantly with a room code — Watch Live ongoing battles & MOM results!"
+      "রুম কোড (4433, FCL42) দিয়ে সাথে সাথে 1v1 বা টিম ম্যাচ খুলুন বা জয়েন করুন।",
+      "Create or join 1v1 and team rooms instantly with a room code."
     ),
-    meta: t("1v1 ডুয়েল · ইনভাইট · লাইভ ওয়াচ", "1v1 Duels · Invites · Watch Live"),
+    meta: t("Watch Live · MOM রেজাল্ট", "Watch Live · MOM Results"),
     icon: "⚔️",
     accent: "#fb923c",
     glow: "rgba(251, 146, 60, 0.34)",
@@ -42,24 +45,24 @@ const ARENA_MODES: {
   },
   {
     id: "autobot",
-    kicker: t("প্র্যাকটিস · এআই বট", "PRACTICE"),
+    kicker: t("এআই প্র্যাকটিস", "AI PRACTICE"),
     title: t("Practice vs Autobot", "Practice vs Autobot"),
     desc: t(
-      "স্পেশাল ট্রেইনড AI বটের বিরুদ্ধে টস থেকে শেষ বল পর্যন্ত প্র্যাকটিস করে হাত পাকান ও মাসিক র‍্যাঙ্কিংয়ে উঠুন।",
-      "Play against our specially trained Autobot from coin toss to finish & climb the Monthly Bot Ranking."
+      "স্পেশাল ট্রেইনড AI বটের সাথে খেলে হাত পাকান ও মাসিক বট র‍্যাঙ্কিংয়ে উঠুন।",
+      "Sharpen your digit game vs Autobot and climb the Monthly Bot Ranking."
     ),
-    meta: t("জিতলে +30 · হ্যাটট্রিক/ফিফটি +10", "Win +30 · Hat-Trick/50 +10"),
+    meta: t("জিতলে +30 · বোনাস +10", "Win +30 · Bonus +10"),
     icon: "🐯",
     accent: "#a855f7",
     glow: "rgba(168, 85, 247, 0.34)",
   },
   {
     id: "team-match",
-    kicker: t("স্কোয়াড যুদ্ধ · ৫v৫ – ১১v১১", "SQUADS"),
+    kicker: t("৫v৫ – ১১v১১", "SQUADS"),
     title: t("Team Match", "Team Match"),
     desc: t(
-      "নিজের স্কোয়াড নিয়ে নামুন! অফিসিয়াল FCL স্পেশাল সিরিজ (T20–ODI Dhamaka) অথবা সবার জন্য খোলা ৩/৪ ওভারের ম্যাচ।",
-      "Battle squad vs squad — Official FCL Special Series (T20 to ODI Dhamaka) or open 3/4-over matches."
+      "স্কোয়াড নিয়ে অফিসিয়াল স্পেশাল সিরিজ (T20–ODI Dhamaka) বা ফ্রি ৩/৪ ওভারের ম্যাচ।",
+      "Official FCL Special Series (T20–ODI Dhamaka) or open 3/4-over squad matches."
     ),
     meta: t("Powerplay · Super Powerplay", "Powerplay · Super Powerplay"),
     icon: "🏟️",
@@ -71,8 +74,8 @@ const ARENA_MODES: {
     kicker: t("চ্যাম্পিয়নশিপ", "CHAMPIONSHIP"),
     title: t("Solo Tournaments", "Solo Tournaments"),
     desc: t(
-      "একক খেলোয়াড়দের Knockout ও Round Robin কাপ—অফিসিয়াল টুর্নামেন্ট অথবা বন্ধুদের নিয়ে ৪/৮ জনের কাস্টম কাপ।",
-      "Solo Knockout or Round Robin cups — join Official events or host 4 & 8-player custom tournaments."
+      "একক খেলোয়াড়দের Knockout ও Round Robin কাপ—অফিসিয়াল বা ৪/৮ জনের কাস্টম কাপ।",
+      "Solo Knockout or Round Robin cups — official events or 4/8-player custom cups."
     ),
     meta: t("নকআউট · রাউন্ড রবিন", "Knockout · Round Robin"),
     icon: "🏆",
@@ -81,26 +84,26 @@ const ARENA_MODES: {
   },
   {
     id: "team-cup",
-    kicker: t("লিগ ও গ্রুপ স্টেজ", "LEAGUES"),
+    kicker: t("লিগ ও গ্রুপ", "LEAGUES"),
     title: t("Team Tournaments", "Team Tournaments"),
     desc: t(
-      "দলগত লিগ, গ্রুপ স্টেজ ও শিরোপার লড়াই—ফিকশ্চার, চলমান ইভেন্ট, বিজয়ী ও রানার-আপের পূর্ণ ইতিহাস।",
-      "Team leagues and group stages with full fixtures, live event tracking, winners & runners-up."
+      "দলগত লিগ, গ্রুপ স্টেজ ও শিরোপার লড়াই—ফিকশ্চার, চ্যাম্পিয়ন ও রানার-আপ রেকর্ডসহ।",
+      "Team leagues and group stages with fixtures, champions & runners-up records."
     ),
-    meta: t("Tournaments & Series হাব", "Tournaments & Series Hub"),
+    meta: t("Tournaments & Series", "Tournaments & Series"),
     icon: "👑",
     accent: "#14b8a6",
     glow: "rgba(20, 184, 166, 0.34)",
   },
   {
     id: "test",
-    kicker: t("ক্লাসিক · বহুদিন", "CLASSIC"),
+    kicker: t("ক্লাসিক টেস্ট", "CLASSIC"),
     title: t("The Test", "The Test"),
     desc: t(
-      "অফিসিয়াল বহুদিনের টেস্ট ও সবার জন্য খোলা ৩ দিনের (৮/১০/১২ ওভার/দিন) আনঅফিসিয়াল টেস্ট—লাইভ Day ও Stumps-সহ!",
-      "Play multi-day Official Tests or open 3-day Unofficial Tests (8/10/12 ov/day) with live Day & Stumps!"
+      "বহুদিনের অফিসিয়াল টেস্ট বা সবার জন্য খোলা ৩ দিনের (৮/১০/১২ ওভার/দিন) টেস্ট ম্যাচ।",
+      "Multi-day Official Tests or open 3-day Unofficial Tests (8/10/12 ov/day)."
     ),
-    meta: t("মাল্টি-ডে · স্টাম্পস লাইভ", "Multi-Day · Live Stumps"),
+    meta: t("লাইভ Day · Stumps স্ট্যাটাস", "Live Day · Stumps Status"),
     icon: "🛡️",
     accent: "#f43f5e",
     glow: "rgba(244, 63, 94, 0.34)",
@@ -110,21 +113,21 @@ const ARENA_MODES: {
     kicker: t("লাইভ নিলাম", "AUCTION"),
     title: t("AucFCL Draft", "AucFCL Draft"),
     desc: t(
-      "লাইভ বিড করে নিজের ড্রিম স্কোয়াড গড়ুন! সমান পার্স, ৬০ সে. টাইমার, টিম ওনার বিডিং আর সবার জন্য লাইভ ওয়াচ।",
-      "Bid live to build your squad! Equal purse, 60s bid timer, owner bidding & live viewing for every member."
+      "লাইভ বিড করে ড্রিম স্কোয়াড গড়ুন! সমান পার্স, ৬০ সে. টাইমার আর সবার জন্য লাইভ ওয়াচ।",
+      "Bid live to draft your squad! Equal purse, 60s timer & live viewing for all."
     ),
-    meta: t("লাইভ বিডিং · ১৫ বেসিক ধারা", "Live Bidding · Squad Draft"),
+    meta: t("টিম ওনার বিডিং · লাইভ", "Owner Bidding · Live"),
     icon: "🔨",
     accent: "#f97316",
     glow: "rgba(249, 115, 22, 0.34)",
   },
   {
     id: "rankings",
-    kicker: t("র‍্যাঙ্কড · প্রোফাইল", "RANKED"),
-    title: t("Player Rankings & Profile", "Player Rankings & Profile"),
+    kicker: t("র‍্যাঙ্কিং ও প্রোফাইল", "RANKED"),
+    title: t("Rankings & Profile", "Rankings & Profile"),
     desc: t(
-      "Official ও Unofficial আলাদা লিডারবোর্ড (T20, ODI, TEST) + প্রতি ম্যাচ শেষে অটো-আপডেটেড ক্যারিয়ার প্রোফাইল ও মাইলস্টোন!",
-      "Separate Official/Unofficial rankings (T20, ODI, TEST) + auto-updated career stats & milestones!"
+      "Official/Unofficial আলাদা র‍্যাঙ্কিং (T20, ODI, TEST) ও অটো-আপডেটেড ক্যারিয়ার প্রোফাইল।",
+      "Separate Official/Unofficial rankings (T20, ODI, TEST) & auto career profile."
     ),
     meta: t("Batsmen · Bowlers · All-Rounders", "Batsmen · Bowlers · All-Rounders"),
     icon: "💎",
@@ -133,66 +136,39 @@ const ARENA_MODES: {
   },
 ];
 
-const HYPE_PILLARS: { icon: string; stat: L; label: L }[] = [
+const HYPE_PILLARS: { icon: string; stat: L; label: L; accent: string }[] = [
   {
     icon: "⚡",
-    stat: t("০–৬ ডিজিট", "0–6 DIGITS"),
+    stat: t("০–৬ ডিজিট ক্রিকেট", "0–6 DIGIT CRICKET"),
     label: t("ডিজিট না মিললে রান, মিলে গেলে আউট!", "Different = Runs, Match = Out!"),
+    accent: "#fbbf24",
   },
   {
     icon: "🎙️",
     stat: t("অটো আম্পায়ার", "AUTO UMPIRE"),
-    label: t("Live Comm Box ও ১-ট্যাপ স্কোরকার্ড", "Live Commentary & 1-Tap Scorecard"),
+    label: t("লাইভ ধারাভাষ্য ও ১-ট্যাপ স্কোরকার্ড", "Live Commentary & 1-Tap Scorecard"),
+    accent: "#38bdf8",
   },
   {
     icon: "🕤",
-    stat: t("রাত ৯:৩০ টা", "9:30 PM LIVE"),
-    label: t("৩০–৬০ মিনিটেই অফিসিয়াল ম্যাচ শেষ", "Fast 30–60 Min Official Matches"),
+    stat: t("রাত ৯:৩০ অফিসিয়াল", "9:30 PM OFFICIAL"),
+    label: t("৩০–৬০ মিনিটেই জমে ওঠে আসল ম্যাচ", "Fast 30–60 Min Official Matches"),
+    accent: "#a855f7",
   },
   {
     icon: "🎁",
-    stat: t("১০০% ফ্রি", "100% FREE"),
-    label: t("কোনো টাকা বা ডাউনলোড লাগে না", "No Fees · Instant Browser Play"),
-  },
-];
-
-const LAUNCH_STEPS: { num: string; icon: string; title: L; sub: L }[] = [
-  {
-    num: "01",
-    icon: "🚀",
-    title: t("অ্যাপে ঢুকুন", "Launch the App"),
-    sub: t(
-      "উপরের 'গেম খেলা শুরু করুন' বাটনে ক্লিক করে সরাসরি playfcl.online ওপেন করুন।",
-      "Tap 'Start Playing Now' to jump straight into playfcl.online in your browser."
-    ),
-  },
-  {
-    num: "02",
-    icon: "🎮",
-    title: t("মোড বা রুম বেছে নিন", "Pick Mode or Room"),
-    sub: t(
-      "রুম কোডে বন্ধুর সাথে 1v1/টিম ম্যাচ খেলুন অথবা Autobot-এর সাথে প্র্যাকটিস শুরু করুন।",
-      "Enter a room code for 1v1/Team matches or jump right into Practice vs Autobot."
-    ),
-  },
-  {
-    num: "03",
-    icon: "🏆",
-    title: t("খেলুন ও র‍্যাঙ্কিংয়ে উঠুন", "Play & Climb Ranks"),
-    sub: t(
-      "কয়েন টস জিতে ডিজিট চেপে রান তুলুন—আপনার প্রোফাইল ও র‍্যাঙ্কিং অটোমেটিক আপডেট হবে!",
-      "Win the toss, pick your digits, score big — your profile & rankings update automatically!"
-    ),
+    stat: t("১০০% ফ্রি · নো ডাউনলোড", "100% FREE · INSTANT"),
+    label: t("মোবাইল ও পিসি ব্রাউজারেই সরাসরি খেলা", "Play Instantly on Mobile & PC"),
+    accent: "#34d399",
   },
 ];
 
 const SPARKS = [
-  { top: "8%", left: "6%", color: "#fbbf24", size: 5, delay: "0s", dur: "2.8s" },
-  { top: "14%", right: "8%", color: "#00e5ff", size: 6, delay: "0.6s", dur: "3.2s" },
-  { top: "28%", left: "4%", color: "#a855f7", size: 5, delay: "1.1s", dur: "3.5s" },
-  { top: "42%", right: "5%", color: "#fb923c", size: 6, delay: "0.3s", dur: "2.9s" },
-  { top: "62%", left: "7%", color: "#34d399", size: 5, delay: "1.5s", dur: "3.4s" },
-  { top: "78%", right: "9%", color: "#f43f5e", size: 5, delay: "0.9s", dur: "3.1s" },
+  { top: "10%", left: "6%", color: "#fbbf24", size: 5, delay: "0s", dur: "2.8s" },
+  { top: "18%", right: "7%", color: "#00e5ff", size: 6, delay: "0.6s", dur: "3.2s" },
+  { top: "36%", left: "4%", color: "#a855f7", size: 5, delay: "1.1s", dur: "3.5s" },
+  { top: "54%", right: "5%", color: "#fb923c", size: 6, delay: "0.3s", dur: "2.9s" },
+  { top: "76%", left: "7%", color: "#34d399", size: 5, delay: "1.5s", dur: "3.4s" },
 ];
 
 export default function PlayOnlinePage() {
@@ -228,16 +204,15 @@ export default function PlayOnlinePage() {
       </div>
 
       <div className="fcl-play-wrap">
-        {/* ==================== TOP COMPACT BAR ==================== */}
+        {/* ==================== SLIM UTILITY HEADER (NO DUPLICATE NAVBAR LOGO) ==================== */}
         <div className="fcl-play-topbar">
-          <div className="fcl-play-brand">
-            <span className="fcl-play-logo-box">
-              <img src="/fcl-logo.png" alt="FCL Logo" width={28} height={28} />
+          <div className="fcl-live-badge">
+            <span className="fcl-live-ping" />
+            <span>
+              {bn
+                ? "FCL ONLINE ARENA · লাইভ ডিজিটাল প্ল্যাটফর্ম"
+                : "FCL ONLINE ARENA · LIVE DIGITAL PLATFORM"}
             </span>
-            <div>
-              <strong>DIGITAL · FCL ARENA</strong>
-              <span>OFFICIAL FACEBOOK CRICKET LEAGUE APP</span>
-            </div>
           </div>
 
           <div className="fcl-play-top-right">
@@ -265,42 +240,25 @@ export default function PlayOnlinePage() {
           </div>
         </div>
 
-        {/* ==================== HERO: MAGNETIC PLAY CTA + LIVE APP SCREENSHOT ==================== */}
+        {/* ==================== HERO: FOCAL PLAY LAUNCHER + UNOBSTRUCTED APP PREVIEW ==================== */}
         <section className="fcl-play-hero">
-          {/* LEFT: HIGH-CONVERSION PROMO & FOCAL PLAY BUTTON */}
+          {/* LEFT: MAGNETIC PROMO & BLAZING PLAY BUTTON */}
           <div className="fcl-hero-left">
-            <div className="fcl-live-badge">
-              <span className="fcl-live-ping" />
-              <span>
-                {bn
-                  ? "লাইভ গেমিং এরিনা · এখনই খেলুন বিনামূল্যে!"
-                  : "LIVE DIGITAL ARENA · PLAY FREE RIGHT NOW!"}
-              </span>
-            </div>
-
             <h1 className="fcl-hero-title">
-              {bn ? (
-                <>
-                  FCL <span className="is-gold">ONLINE</span>{" "}
-                  <span className="is-cyan">ARENA</span>
-                  <small>মাঠে নামুন, ডিজিটে জিতুন!</small>
-                </>
-              ) : (
-                <>
-                  FCL <span className="is-gold">ONLINE</span>{" "}
-                  <span className="is-cyan">ARENA</span>
-                  <small>ENTER THE PITCH · RULE THE DIGITS!</small>
-                </>
-              )}
+              FCL <span className="is-gold">ONLINE</span>{" "}
+              <span className="is-cyan">ARENA</span>
+              <small>
+                {bn ? "মাঠে নামুন, ডিজিটে জিতুন!" : "ENTER THE PITCH · RULE THE DIGITS!"}
+              </small>
             </h1>
 
             <p className="fcl-hero-sub">
               {bn
                 ? "1v1 ডুয়েল, ৫v৫ থেকে ১১v১১ স্কোয়াড টিম ম্যাচ, নকআউট টুর্নামেন্ট, বহুদিনের ক্লাসিক টেস্ট আর লাইভ AucFCL নিলাম—অটো আম্পায়ার ও রিয়েলিস্টিক ধারাভাষ্যসহ সরাসরি আপনার ব্রাউজারে!"
-                : "1v1 Duels, 5v5 to 11v11 Team Matches, Knockout Tournaments, Multi-day Tests & Live AucFCL Auctions — with Automated Umpiring & Realistic Live Commentary right in your browser!"}
+                : "1v1 Duels, 5v5 to 11v11 Team Matches, Knockout Tournaments, Multi-day Tests & Live AucFCL Auctions — with Automated Umpiring & Realistic Commentary right in your browser!"}
             </p>
 
-            {/* 🔥 THE #1 FOCAL POINT: BLAZING ORANGE-GOLD ESPORTS PLAY LAUNCHER CTA */}
+            {/* 🔥 #1 FOCAL POINT: BLAZING ORANGE-GOLD ESPORTS PLAY CTA */}
             <div className="fcl-cta-spotlight">
               <a
                 href={PLAY_APP_URL}
@@ -311,14 +269,10 @@ export default function PlayOnlinePage() {
                 <span className="fcl-mega-shine" aria-hidden="true" />
                 <span className="fcl-mega-left">
                   <span className="fcl-mega-emblem">
-                    <img src="/fcl-logo.png" alt="" width={34} height={34} />
+                    <img src="/fcl-logo.png" alt="FCL Logo" width={36} height={36} />
                   </span>
                   <span className="fcl-mega-copy">
-                    <small>
-                      {bn
-                        ? "⚡ MULTIPLAYER · PLAYFCL.ONLINE"
-                        : "⚡ MULTIPLAYER · PLAYFCL.ONLINE"}
-                    </small>
+                    <small>⚡ MULTIPLAYER · WWW.PLAYFCL.ONLINE</small>
                     <strong>
                       {bn ? "গেম খেলা শুরু করুন" : "START PLAYING NOW"}
                     </strong>
@@ -333,24 +287,16 @@ export default function PlayOnlinePage() {
                   →
                 </span>
               </a>
-
-              {/* Instant Trust & Urgency Micro-Perks */}
-              <div className="fcl-cta-perks">
-                <span>✓ {bn ? "১০০% ফ্রি" : "100% Free"}</span>
-                <span>✓ {bn ? "অ্যাপ ডাউনলোড লাগবে না" : "No Download Needed"}</span>
-                <span>✓ {bn ? "মোবাইল ও পিসি" : "Mobile & PC"}</span>
-                <span>✓ {bn ? "অটো স্কোর ও র‍্যাঙ্ক" : "Auto Stats & Rank"}</span>
-              </div>
             </div>
 
-            {/* Secondary Fresher & Directory Actions */}
+            {/* Helpful Fresher & Archive Actions */}
             <div className="fcl-secondary-row">
               <Link href="/rules" className="fcl-sec-btn is-cyan">
                 <span>🎮</span>
                 <span>
                   {bn
                     ? "নতুন খেলোয়াড়? ৩০ সেকেন্ডে ডেমো খেলুন"
-                    : "New here? Try the 30-sec Demo"}
+                    : "New here? Play the 30-sec Demo"}
                 </span>
                 <b>→</b>
               </Link>
@@ -361,43 +307,11 @@ export default function PlayOnlinePage() {
             </div>
           </div>
 
-          {/* RIGHT: GLOWING 3D GAMING PHONE MOCKUP SHOWCASING THE UPLOADED APP SCREENSHOT */}
+          {/* RIGHT: CRISP, 100% UNOBSTRUCTED NEON APP PREVIEW FRAME */}
           <div className="fcl-hero-right">
             <div className="fcl-phone-stage">
-              {/* Neon Orbit Halo behind Phone */}
               <div className="fcl-phone-halo" aria-hidden="true" />
 
-              {/* Floating Cyber Callout Chips (PC) */}
-              <div className="fcl-float-chip is-tl">
-                <span>🐯</span>
-                <div>
-                  <small>AI PRACTICE</small>
-                  <strong>Autobot Ranked</strong>
-                </div>
-              </div>
-              <div className="fcl-float-chip is-tr">
-                <span>🔨</span>
-                <div>
-                  <small>LIVE AUCTION</small>
-                  <strong>AucFCL Draft</strong>
-                </div>
-              </div>
-              <div className="fcl-float-chip is-bl">
-                <span>🏟️</span>
-                <div>
-                  <small>SQUAD WAR</small>
-                  <strong>5v5 – 11v11</strong>
-                </div>
-              </div>
-              <div className="fcl-float-chip is-br">
-                <span>🛡️</span>
-                <div>
-                  <small>CLASSIC</small>
-                  <strong>Multi-Day Test</strong>
-                </div>
-              </div>
-
-              {/* Realistic Neon-Bezel Gaming Phone Frame */}
               <a
                 href={PLAY_APP_URL}
                 target="_blank"
@@ -405,33 +319,34 @@ export default function PlayOnlinePage() {
                 className="fcl-phone-frame"
                 title={bn ? "ক্লিক করে FCL Online অ্যাপ চালু করুন" : "Click to launch FCL Online App"}
               >
-                <div className="fcl-phone-notch" aria-hidden="true">
-                  <span />
-                </div>
-
                 <div className="fcl-phone-screen">
                   <img
                     src="/fcl-online-arena-preview.jpg"
-                    alt="FCL Online Arena App Preview — Play Online, Autobot, Team Match, Tournaments, The Test, AucFCL Draft, Player Rankings"
+                    alt="FCL Online Arena App Preview"
                     className="fcl-phone-img"
                   />
-                  {/* Sleek Bottom Tap-to-Launch Overlay Pill */}
-                  <div className="fcl-phone-tap-bar">
-                    <span>⚡ {bn ? "ট্যাপ করে লাইভ খেলুন" : "TAP TO LAUNCH LIVE"}</span>
-                    <b>↗</b>
-                  </div>
+                </div>
+
+                {/* Clean Launch Footer BELOW the image — ZERO overlap on screenshot! */}
+                <div className="fcl-phone-footer-cta">
+                  <span>⚡ {bn ? "ট্যাপ করে লাইভ অ্যাপ খুলুন" : "TAP TO LAUNCH LIVE APP"}</span>
+                  <b>↗</b>
                 </div>
               </a>
             </div>
           </div>
         </section>
 
-        {/* ==================== 4 HYPE PILLARS STRIP ==================== */}
+        {/* ==================== 4 CRISP HYPE PILLARS (BIGGER READABLE TEXT) ==================== */}
         <section className="fcl-pillars-grid" aria-label="FCL Online Highlights">
           {HYPE_PILLARS.map((item, idx) => (
-            <div key={idx} className="fcl-pillar-card">
+            <div
+              key={idx}
+              className="fcl-pillar-card"
+              style={{ "--pillar-accent": item.accent } as CSSProperties}
+            >
               <span className="fcl-pillar-ic">{item.icon}</span>
-              <div>
+              <div className="min-w-0">
                 <strong>{item.stat[lang]}</strong>
                 <p>{item.label[lang]}</p>
               </div>
@@ -439,7 +354,7 @@ export default function PlayOnlinePage() {
           ))}
         </section>
 
-        {/* ==================== ALL 8 ARENA MODES (MATCHING APP SCREENSHOT PALETTE) ==================== */}
+        {/* ==================== ALL 8 GAMING MODES (INTACT NEON BORDERS & CRISP TYPOGRAPHY) ==================== */}
         <section className="fcl-modes-section">
           <div className="fcl-sec-head">
             <div>
@@ -493,40 +408,19 @@ export default function PlayOnlinePage() {
             ))}
           </div>
 
-          {/* Co-Op Mode Coming Soon + App Dock Teaser Strip */}
+          {/* Slim Co-Op Coming Soon Teaser (Removed redundant bottom dock preview!) */}
           <div className="fcl-coop-strip">
-            <div className="fcl-coop-left">
-              <span className="fcl-coop-badge">🤝 PARTNERS · CO-OP MODE</span>
-              <strong>
-                {bn
-                  ? "Co-Op Mode আসছে শীঘ্রই (Coming Soon)!"
-                  : "Co-Op Partners Mode — Coming Soon!"}
-              </strong>
-            </div>
-            <div className="fcl-dock-preview" aria-label="App Navigation Bar">
-              <span className="is-hot">🏠 Home</span>
-              <span>🤖 Play Bot</span>
-              <span>🌐 Online</span>
-              <span>🏆 Ranking</span>
-              <span>👤 Profile</span>
-            </div>
+            <span className="fcl-coop-badge">🤝 CO-OP MODE · COMING SOON</span>
+            <p>
+              {bn
+                ? "পার্টনারদের সাথে একসাথে খেলার Co-Op Mode খুব শীঘ্রই FCL Online-এ যুক্ত হচ্ছে!"
+                : "Team up with partners in Co-Op Mode — arriving soon inside FCL Online!"}
+            </p>
           </div>
         </section>
 
-        {/* ==================== 3-STEP QUICK START + FINAL EXPLOSIVE CTA ==================== */}
-        <section className="fcl-launch-footer">
-          <div className="fcl-steps-row">
-            {LAUNCH_STEPS.map((st) => (
-              <div key={st.num} className="fcl-step-tile">
-                <div className="fcl-step-num">
-                  {st.icon} {st.num}
-                </div>
-                <h4>{st.title[lang]}</h4>
-                <p>{st.sub[lang]}</p>
-              </div>
-            ))}
-          </div>
-
+        {/* ==================== FINAL HIGH-CONVERSION LAUNCH BANNER ==================== */}
+        <section className="fcl-final-section">
           <div className="fcl-final-banner">
             <div className="fcl-final-copy">
               <span className="fcl-final-tag">
@@ -534,12 +428,12 @@ export default function PlayOnlinePage() {
               </span>
               <h2>
                 {bn
-                  ? "সকল বন্ধু অপেক্ষা করছে FCL Online-এ — এখনই জয়েন করুন!"
+                  ? "সকল বন্ধু অপেক্ষা করছে FCL Online-এ — এখনই জয়েন করুন!"
                   : "Your FCL Squad Is Waiting — Jump Into PlayFCL Online!"}
               </h2>
               <p>
                 {bn
-                  ? "সরাসরি www.playfcl.online-এ গিয়ে ফ্রি অ্যাকাউন্টে খেলা শুরু করুন। প্রতিদিন রাত ৯:৩০-এ অফিসিয়াল সিরিজ ও টুর্নামেন্ট!"
+                  ? "সরাসরি www.playfcl.online-এ গিয়ে বিনামূল্যে খেলা শুরু করুন। প্রতিদিন রাত ৯:৩০-এ অফিসিয়াল সিরিজ ও টুর্নামেন্ট!"
                   : "Jump into www.playfcl.online for free. Official series & tournaments kick off around 9:30 PM daily!"}
               </p>
             </div>
@@ -568,14 +462,14 @@ export default function PlayOnlinePage() {
 }
 
 /* =========================================================
-   HIGH-VOLTAGE ESPORTS CYBER-STADIUM STYLES (GPU-OPTIMIZED)
+   HIGH-VOLTAGE ESPORTS CYBER-STADIUM STYLES (v110 AUDITED)
    ========================================================= */
 
 const PLAY_ARENA_STYLES = `
 .fcl-play-arena {
   position: relative;
   min-height: 100vh;
-  padding: 72px 0 64px;
+  padding: 76px 0 64px;
   overflow-x: clip;
   background: #050915;
   color: #e2e8f0;
@@ -606,11 +500,11 @@ const PLAY_ARENA_STYLES = `
 
 .fcl-play-stadium {
   position: absolute;
-  inset: 0 0 auto 0;
-  height: 620px;
-  opacity: 0.36;
+  inset: 64px 0 auto 0;
+  height: 580px;
+  opacity: 0.30;
   background-image:
-    linear-gradient(180deg, rgba(6, 10, 24, 0.35) 0%, rgba(6, 10, 24, 0.72) 55%, #050915 100%),
+    linear-gradient(180deg, #050915 0%, rgba(6, 10, 24, 0.35) 18%, rgba(6, 10, 24, 0.78) 65%, #050915 100%),
     url('/fcl-header-stadium.webp');
   background-size: cover;
   background-position: center top;
@@ -621,8 +515,8 @@ const PLAY_ARENA_STYLES = `
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(56, 189, 248, 0.085) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(168, 85, 247, 0.075) 1px, transparent 1px);
+    linear-gradient(rgba(56, 189, 248, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168, 85, 247, 0.07) 1px, transparent 1px);
   background-size: 40px 40px;
   -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 35%, transparent 90%);
   mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 35%, transparent 90%);
@@ -638,25 +532,25 @@ const PLAY_ARENA_STYLES = `
 .fcl-play-beam.is-purple {
   width: 520px;
   height: 520px;
-  top: -160px;
+  top: -140px;
   left: -120px;
-  background: radial-gradient(circle, rgba(168, 85, 247, 0.65), transparent 70%);
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.62), transparent 70%);
 }
 
 .fcl-play-beam.is-cyan {
   width: 540px;
   height: 540px;
-  top: -110px;
+  top: -90px;
   right: -130px;
-  background: radial-gradient(circle, rgba(0, 229, 255, 0.55), transparent 70%);
+  background: radial-gradient(circle, rgba(0, 229, 255, 0.52), transparent 70%);
 }
 
 .fcl-play-beam.is-gold {
   width: 460px;
   height: 360px;
-  top: 300px;
-  left: 30%;
-  background: radial-gradient(circle, rgba(251, 146, 60, 0.34), transparent 72%);
+  top: 280px;
+  left: 28%;
+  background: radial-gradient(circle, rgba(251, 146, 60, 0.30), transparent 72%);
 }
 
 .fcl-play-spark {
@@ -680,7 +574,7 @@ const PLAY_ARENA_STYLES = `
 
 @keyframes fclPhoneFloat {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -8px, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
 }
 
 @keyframes fclPulseRing {
@@ -691,11 +585,11 @@ const PLAY_ARENA_STYLES = `
 .fcl-play-wrap {
   position: relative;
   z-index: 2;
-  width: min(100% - 28px, 1220px);
+  width: min(100% - 32px, 1240px);
   margin-inline: auto;
 }
 
-/* ==================== TOP BAR ==================== */
+/* ==================== SLIM TOP UTILITY BAR ==================== */
 
 .fcl-play-topbar {
   display: flex;
@@ -703,62 +597,49 @@ const PLAY_ARENA_STYLES = `
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  padding-bottom: 18px;
+  padding-bottom: 16px;
 }
 
-.fcl-play-brand {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-}
-
-.fcl-play-logo-box {
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
+.fcl-live-badge {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(0, 229, 255, 0.20));
-  border: 1px solid rgba(0, 229, 255, 0.48);
-  box-shadow: 0 0 18px rgba(0, 229, 255, 0.25);
-}
-
-.fcl-play-logo-box img { object-fit: contain; }
-
-.fcl-play-brand strong {
-  display: block;
-  font-family: var(--font-arena), sans-serif;
-  font-size: 12.5px;
+  gap: 9px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.48);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  font-family: var(--font-arena), var(--font-bengali), sans-serif;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.14em;
-  color: #ffffff;
+  letter-spacing: 0.05em;
 }
 
-.fcl-play-brand span {
-  display: block;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #7dd3fc;
+.fcl-live-ping {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  flex-shrink: 0;
+  animation: fclPulseRing 2s infinite;
 }
 
 .fcl-play-top-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
 
 .fcl-ghost-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 12px;
-  border-radius: 9px;
-  border: 1px solid rgba(56, 189, 248, 0.36);
-  background: rgba(14, 24, 48, 0.78);
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.40);
+  background: rgba(14, 24, 48, 0.84);
   color: #bae6fd;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 800;
   text-decoration: none;
   transition: border-color .16s ease, color .16s ease, transform .16s ease;
@@ -773,18 +654,18 @@ const PLAY_ARENA_STYLES = `
 .fcl-lang-pill {
   display: inline-flex;
   padding: 3px;
-  border-radius: 9px;
-  border: 1px solid rgba(148, 163, 184, 0.26);
-  background: rgba(10, 17, 36, 0.85);
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(10, 17, 36, 0.88);
 }
 
 .fcl-lang-pill button {
   border: 0;
   background: transparent;
-  color: #94a3b8;
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 11px;
+  color: #cbd5e1;
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
   transition: all .16s ease;
@@ -799,40 +680,18 @@ const PLAY_ARENA_STYLES = `
 
 .fcl-play-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+  gap: 32px;
   align-items: center;
-  padding: 10px 0 28px;
-}
-
-.fcl-live-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 5px 13px;
-  border-radius: 999px;
-  border: 1px solid rgba(16, 185, 129, 0.45);
-  background: rgba(16, 185, 129, 0.13);
-  color: #6ee7b7;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-}
-
-.fcl-live-ping {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #10b981;
-  animation: fclPulseRing 2s infinite;
+  padding: 4px 0 30px;
 }
 
 .fcl-hero-title {
-  margin: 14px 0 0;
+  margin: 0;
   font-family: var(--font-arena), var(--font-bengali), sans-serif;
-  font-size: clamp(32px, 5vw, 58px);
+  font-size: clamp(36px, 5vw, 60px);
   font-weight: 900;
-  line-height: 1.08;
+  line-height: 1.06;
   letter-spacing: 0.02em;
   color: #ffffff;
 }
@@ -853,25 +712,26 @@ const PLAY_ARENA_STYLES = `
 
 .fcl-hero-title small {
   display: block;
-  margin-top: 8px;
-  font-size: clamp(16px, 2.2vw, 24px);
+  margin-top: 10px;
+  font-size: clamp(19px, 2.3vw, 26px);
   font-weight: 800;
-  letter-spacing: 0.02em;
-  color: #e2e8f0;
+  letter-spacing: 0.015em;
+  color: #f1f5f9;
 }
 
 .fcl-hero-sub {
   margin: 14px 0 0;
-  max-width: 600px;
-  font-size: 14.5px;
+  max-width: 610px;
+  font-size: 16px;
+  font-weight: 500;
   line-height: 1.78;
-  color: #cbd5e1;
+  color: #dbe5f2;
 }
 
-/* 🔥 HERO MAGNETIC BLAZING PLAY BUTTON (EXACT APP BANNER DNA!) */
+/* 🔥 HERO MAGNETIC BLAZING PLAY BUTTON (INTACT ROUNDED-ESPORTS BORDER) */
 .fcl-cta-spotlight {
-  margin-top: 22px;
-  max-width: 570px;
+  margin-top: 24px;
+  max-width: 590px;
 }
 
 .fcl-mega-play-btn {
@@ -881,15 +741,16 @@ const PLAY_ARENA_STYLES = `
   justify-content: space-between;
   gap: 16px;
   width: 100%;
-  padding: 16px 20px;
+  padding: 18px 22px;
   overflow: hidden;
+  border-radius: 18px;
+  border: 2px solid rgba(254, 240, 138, 0.85);
   text-decoration: none;
-  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
-  background-image: linear-gradient(105deg, #fde047 0%, #fbbf24 22%, #fb923c 62%, #f97316 100%);
+  background-image: linear-gradient(105deg, #fde047 0%, #fbbf24 24%, #fb923c 64%, #f97316 100%);
   color: #091224;
   box-shadow:
     0 18px 46px rgba(249, 115, 22, 0.48),
-    0 0 34px rgba(251, 191, 36, 0.40),
+    0 0 36px rgba(251, 191, 36, 0.40),
     inset 0 2px 0 rgba(255, 255, 255, 0.65);
   transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.18s ease;
 }
@@ -899,8 +760,8 @@ const PLAY_ARENA_STYLES = `
   filter: brightness(1.05);
   box-shadow:
     0 24px 56px rgba(249, 115, 22, 0.62),
-    0 0 46px rgba(251, 191, 36, 0.55),
-    inset 0 2px 0 rgba(255, 255, 255, 0.8);
+    0 0 48px rgba(251, 191, 36, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.82);
 }
 
 .fcl-mega-play-btn:active {
@@ -921,21 +782,21 @@ const PLAY_ARENA_STYLES = `
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 15px;
   min-width: 0;
 }
 
 .fcl-mega-emblem {
-  width: 54px;
-  height: 54px;
+  width: 58px;
+  height: 58px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 14px;
+  border-radius: 15px;
   background: linear-gradient(145deg, #0b1938, #162e63);
-  border: 2px solid rgba(255, 255, 255, 0.72);
-  box-shadow: 0 8px 20px rgba(9, 18, 36, 0.35);
+  border: 2px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 8px 20px rgba(9, 18, 36, 0.36);
 }
 
 .fcl-mega-emblem img { object-fit: contain; }
@@ -948,45 +809,44 @@ const PLAY_ARENA_STYLES = `
 
 .fcl-mega-copy small {
   font-family: var(--font-arena), sans-serif;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 900;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.13em;
   color: #451a03;
 }
 
 .fcl-mega-copy strong {
   margin-top: 2px;
   font-family: var(--font-bengali), var(--font-arena), sans-serif;
-  font-size: clamp(20px, 2.7vw, 27px);
+  font-size: clamp(22px, 2.8vw, 29px);
   font-weight: 900;
   line-height: 1.15;
   color: #091224;
 }
 
 .fcl-mega-copy em {
-  margin-top: 3px;
+  margin-top: 4px;
   font-style: normal;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 700;
   color: #291205;
-  opacity: 0.9;
 }
 
 .fcl-mega-arrow {
   position: relative;
   z-index: 2;
-  width: 48px;
-  height: 48px;
+  width: 50px;
+  height: 50px;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  border-radius: 13px;
   background: linear-gradient(145deg, #2563eb, #1d4ed8);
   color: #ffffff;
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 900;
-  box-shadow: 0 6px 18px rgba(29, 78, 216, 0.48);
+  box-shadow: 0 6px 18px rgba(29, 78, 216, 0.50);
   transition: transform 0.2s ease;
 }
 
@@ -994,31 +854,21 @@ const PLAY_ARENA_STYLES = `
   transform: translateX(4px);
 }
 
-.fcl-cta-perks {
-  margin-top: 11px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 14px;
-  font-size: 12px;
-  font-weight: 800;
-  color: #bae6fd;
-}
-
 .fcl-secondary-row {
-  margin-top: 16px;
+  margin-top: 18px;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 11px;
 }
 
 .fcl-sec-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 15px;
-  border-radius: 11px;
-  font-size: 12.5px;
-  font-weight: 850;
+  padding: 11px 17px;
+  border-radius: 12px;
+  font-size: 13.8px;
+  font-weight: 800;
   text-decoration: none;
   transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
 }
@@ -1026,18 +876,18 @@ const PLAY_ARENA_STYLES = `
 .fcl-sec-btn:hover { transform: translateY(-2px); }
 
 .fcl-sec-btn.is-cyan {
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  background: rgba(56, 189, 248, 0.12);
-  color: #7dd3fc;
+  border: 1.5px solid rgba(56, 189, 248, 0.50);
+  background: rgba(56, 189, 248, 0.13);
+  color: #bae6fd;
 }
 
 .fcl-sec-btn.is-purple {
-  border: 1px solid rgba(168, 85, 247, 0.45);
-  background: rgba(168, 85, 247, 0.14);
-  color: #e9d5ff;
+  border: 1.5px solid rgba(168, 85, 247, 0.50);
+  background: rgba(168, 85, 247, 0.15);
+  color: #f3e8ff;
 }
 
-/* ==================== 3D GAMING PHONE SHOWCASE (UPLOADED IMAGE) ==================== */
+/* ==================== UNOBSTRUCTED NEON APP PREVIEW FRAME ==================== */
 
 .fcl-hero-right {
   display: flex;
@@ -1050,27 +900,28 @@ const PLAY_ARENA_STYLES = `
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 12px 38px;
+  padding: 8px;
 }
 
 .fcl-phone-halo {
   position: absolute;
-  width: 320px;
-  height: 440px;
+  width: 340px;
+  height: 480px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(168, 85, 247, 0.42) 0%, rgba(0, 229, 255, 0.28) 45%, transparent 72%);
-  filter: blur(42px);
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.42) 0%, rgba(0, 229, 255, 0.28) 46%, transparent 72%);
+  filter: blur(44px);
   pointer-events: none;
 }
 
 .fcl-phone-frame {
   position: relative;
   z-index: 2;
-  display: block;
-  width: 268px;
+  display: flex;
+  flex-direction: column;
+  width: 296px;
   padding: 8px;
-  border-radius: 34px;
-  background: linear-gradient(145deg, #38bdf8 0%, #a855f7 48%, #fb923c 100%);
+  border-radius: 26px;
+  background: linear-gradient(145deg, #38bdf8 0%, #a855f7 50%, #fb923c 100%);
   box-shadow:
     0 28px 70px rgba(0, 0, 0, 0.72),
     0 0 38px rgba(0, 229, 255, 0.28);
@@ -1082,35 +933,13 @@ const PLAY_ARENA_STYLES = `
 .fcl-phone-frame:hover {
   box-shadow:
     0 32px 80px rgba(0, 0, 0, 0.8),
-    0 0 54px rgba(251, 146, 60, 0.45);
-}
-
-.fcl-phone-notch {
-  position: absolute;
-  top: 13px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 4;
-  width: 78px;
-  height: 15px;
-  border-radius: 999px;
-  background: #060a16;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.fcl-phone-notch span {
-  width: 30px;
-  height: 3.5px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.35);
+    0 0 54px rgba(251, 146, 60, 0.46);
 }
 
 .fcl-phone-screen {
   position: relative;
   overflow: hidden;
-  border-radius: 27px;
+  border-radius: 19px 19px 12px 12px;
   background: #060b18;
   border: 2px solid #091124;
 }
@@ -1122,103 +951,66 @@ const PLAY_ARENA_STYLES = `
   object-fit: cover;
 }
 
-.fcl-phone-tap-bar {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 10px;
+.fcl-phone-footer-cta {
+  margin-top: 7px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
-  border-radius: 11px;
-  background: linear-gradient(90deg, rgba(249, 115, 22, 0.95), rgba(251, 191, 36, 0.95));
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: linear-gradient(95deg, #fde047 0%, #fbbf24 35%, #f97316 100%);
   color: #091224;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 900;
-  letter-spacing: 0.04em;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 18px rgba(9, 18, 36, 0.35);
 }
 
-/* Floating Cyber Callout Chips around Phone */
-.fcl-float-chip {
-  position: absolute;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 11px;
-  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
-  background: rgba(11, 18, 38, 0.92);
-  border: 1px solid rgba(56, 189, 248, 0.48);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.55);
-  white-space: nowrap;
-}
-
-.fcl-float-chip span { font-size: 18px; }
-.fcl-float-chip small {
-  display: block;
-  font-family: var(--font-arena), sans-serif;
-  font-size: 8.5px;
-  font-weight: 900;
-  letter-spacing: 0.1em;
-  color: #7dd3fc;
-}
-.fcl-float-chip strong {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 900;
-  color: #ffffff;
-}
-
-.fcl-float-chip.is-tl { top: 44px; left: -34px; border-color: rgba(168, 85, 247, 0.65); }
-.fcl-float-chip.is-tr { top: 115px; right: -38px; border-color: rgba(249, 115, 22, 0.65); }
-.fcl-float-chip.is-bl { bottom: 132px; left: -42px; border-color: rgba(6, 182, 212, 0.65); }
-.fcl-float-chip.is-br { bottom: 54px; right: -34px; border-color: rgba(244, 63, 94, 0.65); }
-
-/* ==================== 4 HYPE PILLARS ==================== */
+/* ==================== 4 HYPE PILLARS (INTACT BORDERS, BIGGER FONTS) ==================== */
 
 .fcl-pillars-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 8px;
+  gap: 14px;
+  margin-top: 6px;
 }
 
 .fcl-pillar-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 15px;
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
-  background: rgba(13, 22, 46, 0.88);
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  gap: 13px;
+  padding: 16px 17px;
+  border-radius: 15px;
+  background: rgba(13, 22, 46, 0.90);
+  border: 1.5px solid rgba(56, 189, 248, 0.28);
+  border-left: 3.5px solid var(--pillar-accent);
   backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
 }
 
 .fcl-pillar-ic {
-  font-size: 24px;
+  font-size: 26px;
   flex-shrink: 0;
 }
 
 .fcl-pillar-card strong {
   display: block;
   font-family: var(--font-arena), var(--font-bengali), sans-serif;
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 900;
   color: #fde047;
+  line-height: 1.25;
 }
 
 .fcl-pillar-card p {
-  margin: 2px 0 0;
-  font-size: 11.5px;
-  font-weight: 650;
-  line-height: 1.45;
-  color: #cbd5e1;
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #dbe5f2;
 }
 
-/* ==================== 8 GAMING MODE CARDS (APP DNA) ==================== */
+/* ==================== 8 GAMING MODE CARDS (CRISP & READABLE) ==================== */
 
 .fcl-modes-section {
   margin-top: 38px;
@@ -1236,16 +1028,16 @@ const PLAY_ARENA_STYLES = `
 .fcl-kicker {
   display: inline-block;
   font-family: var(--font-arena), var(--font-bengali), sans-serif;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 900;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   color: #38bdf8;
 }
 
 .fcl-sec-head h2 {
-  margin: 5px 0 0;
+  margin: 6px 0 0;
   font-family: var(--font-arena), var(--font-bengali), sans-serif;
-  font-size: clamp(22px, 3vw, 32px);
+  font-size: clamp(23px, 3vw, 34px);
   font-weight: 900;
   color: #ffffff;
 }
@@ -1253,12 +1045,12 @@ const PLAY_ARENA_STYLES = `
 .fcl-head-launch {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 9px 15px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #f59e0b, #fb923c);
+  gap: 7px;
+  padding: 10px 17px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #fde047, #fb923c);
   color: #091224;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 900;
   text-decoration: none;
   box-shadow: 0 8px 20px rgba(249, 115, 22, 0.34);
@@ -1270,29 +1062,29 @@ const PLAY_ARENA_STYLES = `
 .fcl-modes-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 13px;
+  gap: 15px;
 }
 
 .fcl-mode-tile {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 16px;
+  padding: 18px 18px 16px;
+  border-radius: 16px;
   text-decoration: none;
-  clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 13px, 100% calc(100% - 13px), calc(100% - 13px) 100%, 13px 100%, 0 calc(100% - 13px), 0 13px);
-  background: linear-gradient(160deg, rgba(16, 26, 54, 0.94) 0%, rgba(8, 14, 30, 0.97) 100%);
+  background: linear-gradient(160deg, rgba(16, 26, 54, 0.95) 0%, rgba(8, 14, 30, 0.98) 100%);
   border: 1.5px solid var(--mode-accent);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 0 24px rgba(255, 255, 255, 0.02);
-  transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease;
+  transition: transform 0.18s ease, box-shadow 0.2s ease;
 }
 
 .fcl-mode-tile:hover {
   transform: translateY(-4px);
-  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55), 0 0 28px var(--mode-glow);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.56), 0 0 28px var(--mode-glow);
 }
 
 .fcl-mode-tile.is-featured {
-  background: linear-gradient(155deg, rgba(251, 146, 60, 0.22) 0%, rgba(16, 24, 52, 0.96) 62%);
+  background: linear-gradient(155deg, rgba(251, 146, 60, 0.24) 0%, rgba(16, 24, 52, 0.96) 62%);
 }
 
 .fcl-mode-top {
@@ -1303,42 +1095,44 @@ const PLAY_ARENA_STYLES = `
 }
 
 .fcl-mode-icon {
-  font-size: 24px;
+  font-size: 26px;
   line-height: 1;
 }
 
 .fcl-mode-kicker {
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.07);
   border: 1px solid var(--mode-accent);
   color: var(--mode-accent);
   font-family: var(--font-arena), var(--font-bengali), sans-serif;
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.05em;
 }
 
 .fcl-mode-tile h3 {
-  margin: 10px 0 6px;
+  margin: 12px 0 7px;
   font-family: var(--font-arena), var(--font-bengali), sans-serif;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 900;
   color: #ffffff;
+  line-height: 1.25;
 }
 
 .fcl-mode-tile p {
   margin: 0;
   flex: 1;
-  font-size: 12px;
+  font-size: 13.8px;
+  font-weight: 500;
   line-height: 1.65;
-  color: #cbd5e1;
+  color: #dbe5f2;
 }
 
 .fcl-mode-foot {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  margin-top: 14px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1346,8 +1140,8 @@ const PLAY_ARENA_STYLES = `
 }
 
 .fcl-mode-meta {
-  font-size: 10.5px;
-  font-weight: 750;
+  font-size: 12px;
+  font-weight: 700;
   color: #94a3b8;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1355,116 +1149,49 @@ const PLAY_ARENA_STYLES = `
 }
 
 .fcl-mode-go {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 900;
   color: var(--mode-accent);
   white-space: nowrap;
 }
 
-/* Co-Op Strip + App Bottom Dock Teaser */
+/* Slim Co-Op Coming Soon Strip */
 .fcl-coop-strip {
-  margin-top: 14px;
-  padding: 13px 16px;
-  border-radius: 13px;
-  border: 1px solid rgba(20, 184, 166, 0.36);
-  background: rgba(11, 20, 42, 0.88);
+  margin-top: 16px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(20, 184, 166, 0.40);
+  background: rgba(11, 20, 42, 0.90);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.fcl-coop-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .fcl-coop-badge {
-  padding: 3px 9px;
+  padding: 4px 11px;
   border-radius: 999px;
-  background: rgba(20, 184, 166, 0.16);
-  border: 1px solid rgba(20, 184, 166, 0.45);
+  background: rgba(20, 184, 166, 0.18);
+  border: 1px solid rgba(20, 184, 166, 0.48);
   color: #5eead4;
   font-family: var(--font-arena), sans-serif;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 
-.fcl-coop-left strong {
-  font-size: 12.5px;
-  font-weight: 800;
+.fcl-coop-strip p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
   color: #e2e8f0;
 }
 
-.fcl-dock-preview {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+/* ==================== FINAL LAUNCH BANNER (INTACT NEON BORDER) ==================== */
 
-.fcl-dock-preview span {
-  padding: 4px 9px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  color: #94a3b8;
-  font-size: 10.5px;
-  font-weight: 800;
-}
-
-.fcl-dock-preview span.is-hot {
-  background: linear-gradient(135deg, #f59e0b, #fb923c);
-  color: #091224;
-  border-color: transparent;
-}
-
-/* ==================== 3-STEP QUICK START & FINAL BANNER ==================== */
-
-.fcl-launch-footer {
-  margin-top: 34px;
-}
-
-.fcl-steps-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.fcl-step-tile {
-  padding: 16px;
-  border-radius: 14px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  background: rgba(11, 19, 40, 0.85);
-}
-
-.fcl-step-num {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-arena), sans-serif;
-  font-size: 12px;
-  font-weight: 900;
-  color: #fbbf24;
-  letter-spacing: 0.1em;
-}
-
-.fcl-step-tile h4 {
-  margin: 8px 0 4px;
-  font-size: 15px;
-  font-weight: 900;
-  color: #ffffff;
-}
-
-.fcl-step-tile p {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.65;
-  color: #94a3b8;
+.fcl-final-section {
+  margin-top: 32px;
 }
 
 .fcl-final-banner {
@@ -1475,10 +1202,10 @@ const PLAY_ARENA_STYLES = `
   justify-content: space-between;
   gap: 24px;
   flex-wrap: wrap;
-  padding: 26px 28px;
-  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
-  background: linear-gradient(125deg, rgba(29, 78, 216, 0.34) 0%, rgba(15, 23, 48, 0.96) 52%, rgba(168, 85, 247, 0.28) 100%);
-  border: 1.5px solid rgba(56, 189, 248, 0.5);
+  padding: 28px 30px;
+  border-radius: 20px;
+  background: linear-gradient(125deg, rgba(29, 78, 216, 0.36) 0%, rgba(15, 23, 48, 0.96) 52%, rgba(168, 85, 247, 0.30) 100%);
+  border: 1.5px solid rgba(56, 189, 248, 0.52);
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55), 0 0 34px rgba(56, 189, 248, 0.16);
 }
 
@@ -1490,15 +1217,15 @@ const PLAY_ARENA_STYLES = `
 .fcl-final-tag {
   display: inline-block;
   font-family: var(--font-arena), var(--font-bengali), sans-serif;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 900;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: #fde047;
 }
 
 .fcl-final-copy h2 {
-  margin: 6px 0 6px;
-  font-size: clamp(19px, 2.5vw, 27px);
+  margin: 8px 0 8px;
+  font-size: clamp(20px, 2.6vw, 28px);
   font-weight: 900;
   color: #ffffff;
   line-height: 1.3;
@@ -1506,16 +1233,16 @@ const PLAY_ARENA_STYLES = `
 
 .fcl-final-copy p {
   margin: 0;
-  font-size: 13px;
+  font-size: 14.5px;
   line-height: 1.7;
-  color: #cbd5e1;
+  color: #dbe5f2;
 }
 
 .fcl-final-actions {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  min-width: 240px;
+  gap: 10px;
+  min-width: 250px;
 }
 
 .fcl-final-play-btn {
@@ -1523,11 +1250,12 @@ const PLAY_ARENA_STYLES = `
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 14px 22px;
-  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  padding: 15px 24px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(254, 240, 138, 0.78);
   background: linear-gradient(105deg, #fde047 0%, #fbbf24 35%, #fb923c 100%);
   color: #091224;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 900;
   text-decoration: none;
   box-shadow: 0 14px 32px rgba(249, 115, 22, 0.45);
@@ -1541,12 +1269,12 @@ const PLAY_ARENA_STYLES = `
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 10px 16px;
-  border-radius: 10px;
-  border: 1px solid rgba(56, 189, 248, 0.42);
-  background: rgba(15, 23, 42, 0.72);
+  padding: 11px 16px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(56, 189, 248, 0.45);
+  background: rgba(15, 23, 42, 0.78);
   color: #bae6fd;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-weight: 850;
   text-decoration: none;
   transition: border-color 0.16s ease, color 0.16s ease;
@@ -1556,30 +1284,28 @@ const PLAY_ARENA_STYLES = `
 
 /* ==================== RESPONSIVE ==================== */
 
-@media (max-width: 1120px) {
+@media (max-width: 1180px) {
   .fcl-modes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fcl-float-chip { display: none; }
-  .fcl-phone-stage { padding: 8px 10px; }
 }
 
-@media (max-width: 920px) {
+@media (max-width: 940px) {
   .fcl-play-hero { grid-template-columns: 1fr; gap: 26px; }
   .fcl-pillars-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fcl-steps-row { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {
-  .fcl-play-arena { padding: 58px 0 48px; }
-  .fcl-play-wrap { width: min(100% - 20px, 1220px); }
-  .fcl-play-brand span { display: none; }
-  .fcl-mega-play-btn { padding: 14px 14px; gap: 11px; }
-  .fcl-mega-emblem { width: 44px; height: 44px; }
+  .fcl-play-arena { padding: 62px 0 48px; }
+  .fcl-play-wrap { width: min(100% - 20px, 1240px); }
+  .fcl-hero-sub { font-size: 14.5px; }
+  .fcl-mega-play-btn { padding: 15px 15px; gap: 12px; }
+  .fcl-mega-emblem { width: 46px; height: 46px; }
   .fcl-mega-emblem img { width: 28px; height: 28px; }
-  .fcl-mega-arrow { width: 40px; height: 40px; font-size: 18px; }
-  .fcl-phone-frame { width: 244px; }
+  .fcl-mega-copy em { font-size: 12px; }
+  .fcl-mega-arrow { width: 42px; height: 42px; font-size: 19px; }
+  .fcl-phone-frame { width: 264px; }
   .fcl-modes-grid { grid-template-columns: 1fr; }
   .fcl-pillars-grid { grid-template-columns: 1fr; }
-  .fcl-final-banner { padding: 20px 16px; }
+  .fcl-final-banner { padding: 22px 18px; }
   .fcl-final-actions { width: 100%; }
 }
 
