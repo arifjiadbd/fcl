@@ -1733,12 +1733,27 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [railPopout, setRailPopout] = useState<'none' | 'playback' | 'audio' | 'settings'>('none');
   const [recPopoutOpen, setRecPopoutOpen] = useState(false);
   const [railMinimized, setRailMinimized] = useState(false);
+  const [railPos, setRailPos] = useState<{ x: number; y: number } | null>(null);
+  const railDragRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    parentW: number;
+    parentH: number;
+    elW: number;
+    elH: number;
+  } | null>(null);
+  const stageLeftDockRef = useRef<HTMLDivElement | null>(null);
   const [stageMode, setStageMode] = useState<'normal'|'focus'|'full'>('normal');
   const [stageOrigin, setStageOrigin] = useState<'mobile'|'desktop'>('desktop');
   const stageNative = useRef(false);
   const stageElement = useRef<HTMLElement | null>(null);
   const restoreStage = useCallback(async () => {
-    setStageControlsVisible(false); setStageOptions(false); setRailPopout('none'); setRecPopoutOpen(false); setRailMinimized(false);
+    setStageControlsVisible(false); setStageOptions(false); setRailPopout('none'); setRecPopoutOpen(false); setRailMinimized(false); setRailPos(null);
     setStageMode('normal'); setFullScreen(false);
     stageNative.current = false;
     const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
@@ -3396,6 +3411,53 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     },
   };
 
+  const startRailDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const el = stageLeftDockRef.current;
+    const parent = el?.offsetParent as HTMLElement | null;
+    if (!el || !parent) return;
+    const pRect = parent.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    const origX = railPos ? railPos.x : Math.max(8, eRect.left - pRect.left);
+    const origY = railPos ? railPos.y : Math.max(8, eRect.top - pRect.top);
+    railDragRef.current = {
+      active: true,
+      moved: false,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX,
+      origY,
+      parentW: pRect.width,
+      parentH: pRect.height,
+      elW: eRect.width,
+      elH: eRect.height,
+    };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    pingStageHud(true);
+  };
+
+  const moveRailDrag = (e: ReactPointerEvent<HTMLElement>) => {
+    const d = railDragRef.current;
+    if (!d || !d.active || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (Math.hypot(dx, dy) > 4) d.moved = true;
+    const maxX = Math.max(8, d.parentW - d.elW - 8);
+    const maxY = Math.max(8, d.parentH - d.elH - 8);
+    const nx = Math.min(maxX, Math.max(8, d.origX + dx));
+    const ny = Math.min(maxY, Math.max(8, d.origY + dy));
+    setRailPos({ x: nx, y: ny });
+  };
+
+  const endRailDrag = (e?: ReactPointerEvent<HTMLElement>) => {
+    const d = railDragRef.current;
+    if (e && d && d.pointerId === e.pointerId) {
+      try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+    }
+    railDragRef.current = null;
+  };
+
   const renderRecStudio = (inStage: boolean) => {
     const canRecordOrResume = stageRecStatus === 'idle' || stageRecStatus === 'ready' || stageRecStatus === 'paused';
     const canPause = stageRecStatus === 'recording';
@@ -3833,7 +3895,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             )}
             {!presentationSequenceActive && (stageMode !== 'normal' || fullScreen) && (
               <div
+                ref={stageLeftDockRef}
                 className={styles.stageLeftDockWrap}
+                style={railPos ? { left: railPos.x, top: railPos.y, bottom: 'auto', transform: 'none' } : undefined}
                 data-wake={stageControlsVisible || railPopout !== 'none' || recPopoutOpen || stageRecPaused ? 'true' : 'false'}
                 data-minimized={railMinimized ? 'true' : 'false'}
                 onPointerDown={e => { e.stopPropagation(); pingStageHud(true); }}
@@ -4014,13 +4078,19 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     type="button"
                     className={styles.railMinToggle}
                     aria-pressed={railMinimized}
-                    onClick={() => {
+                    onPointerDown={startRailDrag}
+                    onPointerMove={moveRailDrag}
+                    onPointerUp={e => {
+                      const moved = railDragRef.current?.moved;
+                      endRailDrag(e);
+                      if (moved) return;
                       pingStageHud(true);
                       setRailPopout('none');
                       setRecPopoutOpen(false);
                       setRailMinimized(v => !v);
                     }}
-                    title={railMinimized ? 'Expand left controls & pull up' : 'Minimize left controls'}
+                    onPointerCancel={endRailDrag}
+                    title={railMinimized ? 'Drag to move · Click to expand controls' : 'Drag to move · Click to minimize'}
                     aria-label={railMinimized ? 'Expand left controls' : 'Minimize left controls'}
                   >
                     {railMinimized ? '⌃' : '⌄'}
@@ -4037,11 +4107,17 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                             : ''
                     }`}
                     aria-pressed={recPopoutOpen}
-                    onClick={() => {
+                    onPointerDown={startRailDrag}
+                    onPointerMove={moveRailDrag}
+                    onPointerUp={e => {
+                      const moved = railDragRef.current?.moved;
+                      endRailDrag(e);
+                      if (moved) return;
                       pingStageHud(true);
                       setRailPopout('none');
                       setRecPopoutOpen(v => !v);
                     }}
+                    onPointerCancel={endRailDrag}
                     title="Recording Controls (Record / Pause / Stop / Save)"
                     aria-label="Recording Controls"
                   >
@@ -4125,19 +4201,10 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   className={styles.channelBugNew}
                   aria-label="FCL Sports HD Replay"
                 >
+                  {/* V113: Guaranteed 3D Red Glossy Circle behind FCL on PC & Mobile */}
+                  <span className={styles.channelBugSphere} aria-hidden="true" />
                   <svg width="168" height="57" viewBox="0 0 380 128" className={styles.channelBugSvg} role="img" aria-hidden="true">
                     <defs>
-                      <radialGradient id="fclBugSphereGrad" cx="35%" cy="26%" r="70%" fx="33%" fy="24%">
-                        <stop offset="0%" stopColor="#ff8a7d" />
-                        <stop offset="30%" stopColor="#ee1d1d" />
-                        <stop offset="74%" stopColor="#b80707" />
-                        <stop offset="100%" stopColor="#6b0000" />
-                      </radialGradient>
-                      <radialGradient id="fclBugGlossGrad" cx="34%" cy="22%" r="45%">
-                        <stop offset="0%" stopColor="#ffffff" stopOpacity="0.46" />
-                        <stop offset="55%" stopColor="#ffffff" stopOpacity="0.08" />
-                        <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-                      </radialGradient>
                       <linearGradient id="fclBugDividerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                         <stop offset="0%" stopColor="#ef4444" stopOpacity="0" />
                         <stop offset="14%" stopColor="#ef4444" stopOpacity="1" />
@@ -4147,19 +4214,16 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                       </linearGradient>
                     </defs>
                     <g>
-                      {/* Perfect 3D Red Glossy Circle: cx=62, cy=60, r=52 -> exact bounds x=[10..114] */}
-                      <circle cx="62" cy="60" r="52" fill="url(#fclBugSphereGrad)" />
-                      <circle cx="62" cy="60" r="52" fill="url(#fclBugGlossGrad)" />
                       {/* Red-to-White Glowing Divider Line right under SPORTS */}
                       <rect x="114" y="81" width="242" height="3.4" rx="1.7" fill="url(#fclBugDividerGrad)" />
-                      {/* FCL — fills the entire red circle cleanly edge-to-edge */}
-                      <text x="61" y="75" textAnchor="middle" textLength="96" lengthAdjust="spacingAndGlyphs" fill="#ffffff" fontSize="47" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">FCL</text>
-                      {/* SPORTS — starts flush right outside the red circle edge (x=115.5) with zero overlap & zero gap */}
-                      <text x="115.5" y="75" textLength="182" lengthAdjust="spacingAndGlyphs" fill="#ffffff" fontSize="37" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">SPORTS</text>
+                      {/* FCL — centered inside the 3D red sphere */}
+                      <text x="62" y="75" textAnchor="middle" textLength="94" lengthAdjust="spacingAndGlyphs" fill="#ffffff" fontSize="45" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">FCL</text>
+                      {/* SPORTS — flush right beside the red sphere edge (x=116) */}
+                      <text x="116" y="75" textLength="180" lengthAdjust="spacingAndGlyphs" fill="#ffffff" fontSize="37" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">SPORTS</text>
                       {/* Compact Premium HD Badge */}
                       <rect x="304" y="49" width="42" height="26" rx="5.5" fill="rgba(0,0,0,0.42)" stroke="#ffffff" strokeWidth="2.2" />
                       <text x="325" y="67.5" textAnchor="middle" fill="#ffffff" fontSize="16" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">HD</text>
-                      {/* Compact Red-Background REPLAY Pill (widened so italic Y never clips) */}
+                      {/* Compact Red-Background REPLAY Pill */}
                       <rect x="172" y="90" width="128" height="26" rx="6" fill="#dc2626" stroke="rgba(255,255,255,0.38)" strokeWidth="1.2" />
                       <circle className={styles.channelBugWaves} cx="187" cy="103" r="4.6" fill="#ffffff" />
                       <text x="198" y="109.5" fill="#ffffff" fontSize="18.5" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif" letterSpacing="1">REPLAY</text>
