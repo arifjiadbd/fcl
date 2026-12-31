@@ -776,74 +776,212 @@ function editSim(a: string, b: string): number {
   return 1 - row[bb.length] / Math.max(aa.length, bb.length);
 }
 
+const GENERIC_SURNAME_TOKENS = new Set([
+  'khan', 'ahmed', 'islam', 'hossain', 'rahman', 'hasan', 'alam',
+  'mia', 'miah', 'uddin', 'ali', 'sheikh', 'chowdhury', 'sarkar', 'sarker',
+  'mahmud', 'karim', 'ab', 'paul', 'roy', 'das', 'sen', 'dey', 'saha', 'bose', 'nath', 'deb', 'barua', 'ghosh', 'biswas',
+]);
+
+const STRICT_NAME_CANON: Record<string, string> = {
+  ziad: 'jiad', jiad: 'jiad',
+  siam: 'siyam', siyam: 'siyam',
+  zahid: 'zaheed', zaheed: 'zaheed',
+  shakib: 'sakib', sakib: 'sakib',
+  shovon: 'shovon', shuvon: 'shovon', shobhon: 'shovon',
+  tofael: 'tofayel', tofayel: 'tofayel', tufayel: 'tofayel',
+  tonmay: 'tonmoy', tonmoy: 'tonmoy', tanmoy: 'tonmoy',
+  hasan: 'hasan', hassan: 'hasan',
+  hossen: 'hossain', hossin: 'hossain', husain: 'hossain', hussain: 'hossain', hossain: 'hossain',
+  ahmad: 'ahmed', ahammed: 'ahmed', ahammad: 'ahmed', ahmed: 'ahmed',
+  mahmud: 'mahmud', mahmood: 'mahmud',
+  faisal: 'foysal', foysal: 'foysal', foysol: 'foysal', faysal: 'foysal',
+  nayem: 'naieem', naeem: 'naieem', nayim: 'naieem', naieem: 'naieem',
+  ridoy: 'ridoy', hridoy: 'ridoy',
+  rakib: 'rakib', raqib: 'rakib',
+  rakibul: 'rakibul', rokibul: 'rakibul',
+  mahabubur: 'mahabubur', mahbubur: 'mahabubur',
+  raiyan: 'raian', raian: 'raian',
+  rayhan: 'raihan', raihan: 'raihan',
+  jobayer: 'zobayer', jubayer: 'zobayer', zubayer: 'zobayer', zobayer: 'zobayer',
+  sohag: 'shohag', shohag: 'shohag',
+  shishir: 'shishir', sisir: 'shishir',
+  sagar: 'sagar', sagor: 'sagar', shagor: 'sagar',
+  sumon: 'sumon', shumon: 'sumon',
+  susmoy: 'susmoy', shusmoy: 'susmoy',
+  niamul: 'niamul', neyamul: 'niamul',
+  noor: 'nur', nur: 'nur',
+  ashik: 'ashik', ashiq: 'ashik',
+  ashikur: 'ashikur', ashiqur: 'ashikur',
+  tanvir: 'tanvir', tanveer: 'tanvir',
+  shahriar: 'shahriar', sahriar: 'shahriar',
+  saifullah: 'saifullah', saifulla: 'saifullah',
+  sayed: 'sayed', syed: 'sayed',
+};
+
+function canonStrictToken(t: string): string {
+  return STRICT_NAME_CANON[t] || t;
+}
+
+/**
+ * Strict token equality:
+ * - Exact match after canonical Bangla/English spelling normalization
+ * - NEVER fuzzy-merges 4-6 letter lookalikes (Kamil != Kamal, Nahid != Zahid, Sakib != Rakib, Sumon != Jumon, Sadrul != Badrul, Rubel != Rabel)
+ * - Only allows 1-char typo on 7+ letter tokens sharing the exact same first letter
+ */
+function strictNameTokEq(a: string, b: string): boolean {
+  const ca = canonStrictToken(a);
+  const cb = canonStrictToken(b);
+  if (!ca || !cb) return false;
+  if (ca === cb) return true;
+  return ca.length >= 7 && cb.length >= 7 && ca[0] === cb[0] && editSim(ca, cb) >= 0.87;
+}
+
+function uniqueCanonTokens(v: string): string[] {
+  const out: string[] = [];
+  for (const t of playerTokens(v)) {
+    const c = canonStrictToken(t);
+    if (c && !out.includes(c)) out.push(c);
+  }
+  return out;
+}
+
 function comparePlayerNames(a: string, b: string): number {
-  const xa = translitPlayerName(a), xb = translitPlayerName(b);
-  if (!xa || !xb) return 0;
-  if (xa === xb) return 1;
-  const ta = playerTokens(a), tb = playerTokens(b);
-  if (!ta.length || !tb.length) return editSim(xa, xb);
-  const hitA = ta.filter((t) => tb.some((u) => u === t || (t.length >= 4 && u.length >= 4 && editSim(t, u) >= 0.8))).length;
-  const hitB = tb.filter((t) => ta.some((u) => u === t || (t.length >= 4 && u.length >= 4 && editSim(t, u) >= 0.8))).length;
-  const coverage = (hitA / ta.length + hitB / tb.length) / 2;
-  const lastA = ta[ta.length - 1], lastB = tb[tb.length - 1];
-  const lastMatch = lastA === lastB || (lastA.length >= 4 && lastB.length >= 4 && editSim(lastA, lastB) >= 0.8);
-  if (hitA === ta.length && hitB === tb.length) return 0.99;
-  if (hitA === ta.length || hitB === tb.length) return lastMatch ? 0.96 : 0.91;
-  if (hitA >= 2 && hitB >= 2) return lastMatch ? 0.95 : 0.88;
-  if (hitA === 1 && ta.length > 1 && tb.length > 1) return lastMatch ? 0.56 : 0.42 + coverage * 0.22;
-  if (hitA === 1 && (ta.length === 1 || tb.length === 1)) return 0.90;
-  return Math.max(coverage * 0.85, editSim(ta.join(' '), tb.join(' ')) * 0.9);
+  const ta = uniqueCanonTokens(a);
+  const tb = uniqueCanonTokens(b);
+  if (!ta.length || !tb.length) {
+    const xa = translitPlayerName(a), xb = translitPlayerName(b);
+    return xa && xb && xa === xb ? 1 : 0;
+  }
+  const hitA = ta.filter((t) => tb.some((u) => strictNameTokEq(t, u))).length;
+  const hitB = tb.filter((t) => ta.some((u) => strictNameTokEq(t, u))).length;
+  const da = ta.filter((t) => !GENERIC_SURNAME_TOKENS.has(t));
+  const db = tb.filter((t) => !GENERIC_SURNAME_TOKENS.has(t));
+  const distHit = da.filter((t) => db.some((u) => strictNameTokEq(t, u))).length;
+  if (hitA === ta.length && hitB === tb.length) return 1;
+  if (distHit === 0) return 0;
+  if (hitA === ta.length || hitB === tb.length) return ta.length >= 2 && tb.length >= 2 ? 0.95 : 0.91;
+  if (distHit >= 2 && hitA === da.length) return 0.92;
+  return 0;
 }
 
 function createNickResolver(directory: PlayerDirectoryEntry[]) {
   const cache = new Map<string, { key: string; nick: string }>();
+
+  const prepared = directory
+    .filter((p) => p && typeof p.name === 'string' && p.name.trim())
+    .map((p) => {
+      const pToks = uniqueCanonTokens(p.name);
+      const pDist = pToks.filter((t) => !GENERIC_SURNAME_TOKENS.has(t));
+      const pNickToks = uniqueCanonTokens(p.nickName || '');
+      const pNickDist = pNickToks.filter((t) => !GENERIC_SURNAME_TOKENS.has(t));
+      const canonKey = pToks.join(' ') || translitPlayerName(p.name);
+      return { p, pToks, pDist, pNickToks, pNickDist, canonKey };
+    });
+
+  const genericFallbackDisplay = /^(?:khan|ahmed|ahmad|islam|hossain|hossen|hossin|rahman|hasan|hassan|alam|mia|miah|uddin|ali|sheikh|chowdhury|sarkar|sarker|mahmud|karim|ab|paul|roy|das|sen|dey|saha|bose|nath|deb|barua|ghosh|biswas|খান|আহমেদ|ইসলাম|হোসেন|রহমান|হাসান|আলম|মিয়া|মিয়া|উদ্দিন|আলী|শেখ|চৌধুরী|সরকার|পল|রায়|দাস|সেন|দে|সাহা|বড়ুয়া)$/i;
+
+  const pickFallbackNick = (src: string) => {
+    const parts = src.trim().split(/\s+/).filter((w) => !NAME_PREFIXES.has(w.toLowerCase().replace(/\./g, '')));
+    if (!parts.length) return src;
+    const nonGen = parts.filter((w) => !genericFallbackDisplay.test(w));
+    const pool = nonGen.length ? nonGen : parts;
+    const chosen = pool[pool.length - 1] || pool[0];
+    return /^[a-z]{2,}$/.test(chosen) ? chosen[0].toUpperCase() + chosen.slice(1) : chosen;
+  };
+
   return (rawName: string): { key: string; nick: string } => {
     const cleanRaw = (rawName || '').replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi, '').trim();
     if (!cleanRaw) return { key: '', nick: 'Unknown' };
     if (cache.has(cleanRaw)) return cache.get(cleanRaw)!;
 
-    const queryTokens = playerTokens(cleanRaw);
-    let bestEntry: PlayerDirectoryEntry | null = null;
-    let bestScore = 0;
-    let secondScore = 0;
+    const qToks = uniqueCanonTokens(cleanRaw);
+    const qDist = qToks.filter((t) => !GENERIC_SURNAME_TOKENS.has(t));
 
-    for (const p of directory) {
-      const pNick = translitPlayerName(p.nickName || '');
-      const pNameTokens = playerTokens(p.name);
-      let s = Math.max(comparePlayerNames(cleanRaw, p.name), comparePlayerNames(cleanRaw, p.nickName || ''));
-      if (pNick && pNick.length >= 3 && queryTokens.some((t) => t === pNick || (t.length >= 4 && editSim(t, pNick) >= 0.84))) {
-        s = Math.max(s, 0.97);
-      }
-      if (s > bestScore) {
-        secondScore = bestScore;
-        bestScore = s;
-        bestEntry = p;
-      } else if (s > secondScore) {
-        secondScore = s;
+    type Candidate = {
+      entry: (typeof prepared)[number];
+      score: number;
+      distHitAll: number;
+      distConflict: number;
+      qInP: number;
+    };
+    const candidates: Candidate[] = [];
+
+    if (qToks.length > 0) {
+      for (const entry of prepared) {
+        const { pToks, pDist, pNickToks, pNickDist } = entry;
+        if (!pToks.length) continue;
+
+        const qInP = qToks.filter((t) => pToks.some((u) => strictNameTokEq(t, u))).length;
+        const pInQ = pToks.filter((t) => qToks.some((u) => strictNameTokEq(t, u))).length;
+        const distHitName = qDist.filter((t) => pDist.some((u) => strictNameTokEq(t, u))).length;
+        const distHitAll = qDist.filter(
+          (t) => pDist.some((u) => strictNameTokEq(t, u)) || pNickDist.some((u) => strictNameTokEq(t, u))
+        ).length;
+        const distConflict = qDist.filter(
+          (t) => !pDist.some((u) => strictNameTokEq(t, u)) && !pNickDist.some((u) => strictNameTokEq(t, u))
+        ).length;
+
+        const exactNick =
+          pNickToks.length > 0 &&
+          pNickDist.length > 0 &&
+          qToks.length === pNickToks.length &&
+          qToks.every((t) => pNickToks.some((u) => strictNameTokEq(t, u)));
+
+        const nickInQ =
+          pNickDist.length > 0 &&
+          pNickDist.every((u) => qToks.some((t) => strictNameTokEq(u, t)));
+
+        let s = 0;
+        if (qToks.length === pToks.length && qInP === qToks.length && pInQ === pToks.length) {
+          s = 1.0;
+        } else if (exactNick) {
+          s = 0.98;
+        } else if (qInP === qToks.length && distHitName >= 1) {
+          s = qToks.length >= 2 ? 0.96 : 0.92;
+        } else if (pInQ === pToks.length && distHitName >= 1 && distConflict === 0) {
+          s = pToks.length >= 2 ? 0.95 : 0.89;
+        } else if (nickInQ && distConflict === 0) {
+          s = qToks.length >= 2 ? 0.96 : 0.94;
+        } else if (distHitAll >= 2 && distConflict === 0) {
+          s = 0.93;
+        }
+
+        if (s > 0) {
+          candidates.push({ entry, score: s, distHitAll, distConflict, qInP });
+        }
       }
     }
 
-    const matched = bestEntry && (bestScore >= 0.85 || (bestScore >= 0.72 && bestScore - secondScore >= 0.06)) ? bestEntry : null;
-    let nick = cleanRaw;
-    let key = queryTokens.join(' ') || translitPlayerName(cleanRaw) || cleanRaw.toLowerCase();
+    candidates.sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.distHitAll - a.distHitAll ||
+        a.distConflict - b.distConflict ||
+        b.qInP - a.qInP
+    );
 
-    const genericSurnames = /^(?:khan|ahmed|ahmad|islam|hossain|hossen|hossin|rahman|hasan|hassan|alam|mia|miah|uddin|ali|sheikh|chowdhury|sarkar|sarker|mahmud|karim|খান|আহমেদ|ইসলাম|হোসেন|রহমান|হাসান|আলম|মিয়া|মিয়া|উদ্দিন|আলী|শেখ|চৌধুরী|সরকার)$/i;
-    const pickFallbackNick = (src: string) => {
-      const parts = src.trim().split(/\s+/).filter((w) => !NAME_PREFIXES.has(w.toLowerCase().replace(/\./g, '')));
-      if (!parts.length) return src;
-      const nonGen = parts.filter((w) => !genericSurnames.test(w));
-      const pool = nonGen.length ? nonGen : parts;
-      const chosen = pool[pool.length - 1] || pool[0];
-      return /^[a-z]{2,}$/.test(chosen) ? chosen[0].toUpperCase() + chosen.slice(1) : chosen;
-    };
+    const best = candidates[0] || null;
+    const second = candidates[1] || null;
+    const isAmbiguous =
+      !!best &&
+      !!second &&
+      best.score - second.score < 0.025 &&
+      best.entry.canonKey !== second.entry.canonKey;
+
+    const matched = best && best.score >= 0.88 && !isAmbiguous ? best.entry : null;
+
+    let key = qToks.join(' ') || translitPlayerName(cleanRaw) || cleanRaw.toLowerCase();
+    let nick = cleanRaw;
 
     if (matched) {
-      key = translitPlayerName(matched.name) || key;
-      const nk = (matched.nickName || '').trim();
+      key = matched.canonKey || key;
+      const nk = (matched.p.nickName || '').trim();
       if (nk && nk !== '—' && Array.from(nk).length >= 2) {
         nick = nk;
-      } else if (matched.name && !/[ঀ-৿]/.test(matched.name)) {
-        nick = pickFallbackNick(matched.name);
+      } else if (matched.p.name && !/[ঀ-৿]/.test(matched.p.name)) {
+        nick = pickFallbackNick(matched.p.name);
+      } else {
+        nick = pickFallbackNick(cleanRaw);
       }
     } else {
       nick = pickFallbackNick(cleanRaw);
@@ -898,7 +1036,7 @@ function searchTokEq(a: string, b: string): boolean {
   const ca = canonSearchToken(a);
   const cb = canonSearchToken(b);
   if (ca === cb) return true;
-  return ca.length >= 5 && cb.length >= 5 && editSim(ca, cb) >= 0.85;
+  return ca.length >= 7 && cb.length >= 7 && ca[0] === cb[0] && editSim(ca, cb) >= 0.87;
 }
 
 function searchQueryTokens(input: string): string[] {
@@ -1486,174 +1624,298 @@ interface MatchPerfAnalysis {
 function analyzeMatchPerformance(match: MatchItem, resolveNick: NickResolverFn): MatchPerfAnalysis {
   const tags: EomTag[] = [];
 
-  const batMap = new Map<
-    string,
-    { nick: string; totalRuns: number; maxInningsRuns: number; inningsCount: number; singleFifties: number; singleHundreds: number; totalSixes: number }
-  >();
-  const bowlMap = new Map<
-    string,
-    { nick: string; totalWickets: number; maxSpellWickets: number; legalBalls: number; spells: number; hasHatTrick: boolean; maidens: number }
-  >();
+  type BatRec = {
+    nick: string;
+    playerKey: string;
+    teamKey: string;
+    totalRuns: number;
+    maxInningsRuns: number;
+    inningsCount: number;
+    singleFifties: number;
+    singleHundreds: number;
+    totalSixes: number;
+  };
+  type BowlRec = {
+    nick: string;
+    playerKey: string;
+    teamKey: string;
+    totalWickets: number;
+    maxSpellWickets: number;
+    legalBalls: number;
+    spells: number;
+    hasHatTrick: boolean;
+    maidens: number;
+  };
+
+  const batMap = new Map<string, BatRec>();
+  const bowlMap = new Map<string, BowlRec>();
   let totalDucks = 0;
 
-  const scorePattern = /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*(?:d|dec(?:lared)?)?\s*\(\s*(\d{1,3}(?:\.\d)?)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
-  const batterPattern = /^(.+?)\s+(\d{1,3})\s*\(\s*(\d*)\s*\)\s+(\d{1,2})\s+(\d{1,2})\s*$/;
-  const bowlingPattern = /^(.+?)\s+(\d{1,2}\.\d)\s+(\d{1,3})\s+(\d{1,2})((?:\s*\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
+  const normTeamKey = (t?: string) =>
+    (t || "")
+      .replace(/\*\*/g, "")
+      .replace(/\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\s*innings\b/gi, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()
+      .toLowerCase();
 
-  let section: "batting" | "bowling" | "maidens" | "special" | "other" = "other";
-  const lines = (match.summary || "").replace(/\r/g, "").split("\n");
+  const replay = getReplay(match);
+  const isTestMatch =
+    !!replay?.isTest ||
+    /\btest\b/i.test(match.format || "") ||
+    /\btest\b/i.test(match.category || "") ||
+    /\btest\b/i.test(match.title || "") ||
+    /\bday\s*\d+\s*stumps\b/i.test(match.summary || "");
 
-  for (const raw of lines) {
-    const line = raw.replace(/\*\*/g, "").replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, "").trim();
-    if (!line || /^[-=\s]+$/.test(line)) continue;
-    const sc = line.match(scorePattern);
-    if (sc && !/^total\b/i.test(sc[1])) {
-      section = "batting";
-      continue;
+  const addBatEntry = (
+    rawName: string,
+    runs: number,
+    sixes: number,
+    notOut: boolean,
+    teamKey: string,
+    seenInInnings: Set<string>
+  ) => {
+    if (runs === 0 && !notOut) totalDucks += 1;
+    const { key, nick } = resolveNick(rawName);
+    if (!key) return;
+    const scopedKey = `${teamKey}|${key}`;
+    // Prevent duplicate batter rows within the same single innings
+    if (seenInInnings.has(scopedKey)) return;
+    seenInInnings.add(scopedKey);
+
+    const rec = batMap.get(scopedKey) ?? {
+      nick,
+      playerKey: key,
+      teamKey,
+      totalRuns: 0,
+      maxInningsRuns: 0,
+      inningsCount: 0,
+      singleFifties: 0,
+      singleHundreds: 0,
+      totalSixes: 0,
+    };
+    rec.nick = nick;
+    rec.totalRuns += runs;
+    rec.maxInningsRuns = Math.max(rec.maxInningsRuns, runs);
+    rec.inningsCount += 1;
+    rec.totalSixes += sixes;
+    if (runs >= 50) rec.singleFifties += 1;
+    if (runs >= 100) rec.singleHundreds += 1;
+    batMap.set(scopedKey, rec);
+  };
+
+  const getOrCreateBowl = (rawName: string, teamKey: string): { scopedKey: string; rec: BowlRec } | null => {
+    const { key, nick } = resolveNick(rawName);
+    if (!key) return null;
+    const scopedKey = `${teamKey}|${key}`;
+    const rec = bowlMap.get(scopedKey) ?? {
+      nick,
+      playerKey: key,
+      teamKey,
+      totalWickets: 0,
+      maxSpellWickets: 0,
+      legalBalls: 0,
+      spells: 0,
+      hasHatTrick: false,
+      maidens: 0,
+    };
+    rec.nick = nick;
+    bowlMap.set(scopedKey, rec);
+    return { scopedKey, rec };
+  };
+
+  const markHatTrickByName = (rawName: string) => {
+    const { key, nick } = resolveNick(rawName);
+    if (!key) return;
+    let found = false;
+    for (const rec of bowlMap.values()) {
+      if (rec.playerKey === key) {
+        rec.hasHatTrick = true;
+        found = true;
+      }
     }
-    if (/^bowler\b/i.test(line)) { section = "bowling"; continue; }
-    if (/^batter\b|^batsman\b/i.test(line)) { section = "batting"; continue; }
-    if (/^maidens?\s*:?/i.test(line)) {
-      section = "maidens";
-      const inline = line.replace(/^maidens?\s*:?\s*/i, "").trim();
-      if (inline) {
+    if (!found) {
+      bowlMap.set(`special|${key}`, {
+        nick,
+        playerKey: key,
+        teamKey: "special",
+        totalWickets: 0,
+        maxSpellWickets: 0,
+        legalBalls: 0,
+        spells: 0,
+        hasHatTrick: true,
+        maidens: 0,
+      });
+    }
+  };
+
+  // PRIMARY SOURCE: Use battle-tested summaryToReplay (handles 1-4 Test innings, 5-col 0s batting, 4-col O M R W bowling, Maidens, Day/Stumps exclusion)
+  if (replay && replay.innings.length > 0) {
+    const uniqueTeams: string[] = [];
+    for (const inn of replay.innings) {
+      const tk = normTeamKey(inn.team);
+      if (tk && !uniqueTeams.includes(tk)) uniqueTeams.push(tk);
+    }
+
+    replay.innings.forEach((inn, idx) => {
+      const batTeamKey = normTeamKey(inn.team) || `team-${idx % 2}`;
+      const bowlTeamKey =
+        uniqueTeams.find((t) => t !== batTeamKey) || `team-${(idx + 1) % 2}`;
+
+      const seenBatInInn = new Set<string>();
+      for (const b of inn.batters) {
+        addBatEntry(b.name, b.runs, b.sixes || 0, b.out === false, batTeamKey, seenBatInInn);
+      }
+
+      const innMaidensByKey = new Map<string, number>();
+      for (const f of inn.bowlingFigures ?? []) {
+        const entry = getOrCreateBowl(f.name, bowlTeamKey);
+        if (!entry) continue;
+        const { scopedKey, rec } = entry;
+        const [ovWhole = 0, ovBalls = 0] = String(f.overs || "0").split(".").map(Number);
+        rec.totalWickets += f.wickets;
+        rec.maxSpellWickets = Math.max(rec.maxSpellWickets, f.wickets);
+        rec.legalBalls += (ovWhole || 0) * 6 + (ovBalls || 0);
+        rec.spells += 1;
+        if (
+          (f as { hatTrick?: boolean }).hatTrick ||
+          /\b(?:h|hat[\s-]*trick)\b/i.test(f.remark || "")
+        ) {
+          rec.hasHatTrick = true;
+        }
+        const explicitM = typeof f.maidens === "number" && f.maidens > 0 ? f.maidens : 0;
+        const inferredM = (ovWhole || 0) >= 1 && (ovBalls || 0) === 0 && f.runs === 0 ? ovWhole || 1 : 0;
+        const figM = Math.max(explicitM, inferredM);
+        if (figM > 0) {
+          innMaidensByKey.set(scopedKey, (innMaidensByKey.get(scopedKey) || 0) + figM);
+        }
+      }
+
+      for (const mEntry of inn.maidens ?? []) {
+        const entry = getOrCreateBowl(mEntry.name, bowlTeamKey);
+        if (!entry) continue;
+        const prev = innMaidensByKey.get(entry.scopedKey) || 0;
+        innMaidensByKey.set(entry.scopedKey, Math.max(prev, Number(mEntry.count) || 1));
+      }
+
+      for (const [scopedKey, mCount] of innMaidensByKey.entries()) {
+        const rec = bowlMap.get(scopedKey);
+        if (rec) rec.maidens += mCount;
+      }
+    });
+
+    for (const sp of replay.specialPerformers ?? []) {
+      const combined = `${sp.label}: ${sp.text}`;
+      const ht = combined.match(/^hat[\s-]*trick\s*:\s*([^(]+)/i);
+      if (ht) markHatTrickByName(ht[1].trim());
+    }
+  } else {
+    // FALLBACK SOURCE (only when summaryToReplay cannot form a replay)
+    const scorePattern =
+      /^(.+?)\s*[:\-–]\s*(\d{1,3})\s*\/\s*(\d{1,2})\s*(?:d|dec(?:lared)?)?\s*\(\s*(\d{1,3}(?:\.\d)?)\s*(?:ov(?:ers?)?\.?)?\s*\)/i;
+    const batterPattern =
+      /^(.+?)\s+(\d{1,3})\s*\(\s*(\d*)\s*\)\s+(\d{1,2})\s+(\d{1,2})(?:\s+(\d{1,3}))?\s*$/;
+    const bowlingPattern4 =
+      /^(.+?)\s+(\d{1,2}(?:\.\d)?)\s+(\d{1,2})\s+(\d{1,3})\s+(\d{1,2})((?:\s*(?:[-–—]\s*)?\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
+    const bowlingPattern3 =
+      /^(.+?)\s+(\d{1,2}(?:\.\d)?)\s+(\d{1,3})\s+(\d{1,2})((?:\s*(?:[-–—]\s*)?\([^)]*\))*)\s*[^\p{L}\p{N}]*$/u;
+
+    const maxInn = isTestMatch ? 4 : 2;
+    let inningsSeen = 0;
+    let curBatTeam = "team-0";
+    let curBowlTeam = "team-1";
+    const teamList: string[] = [];
+    let seenBatInInn = new Set<string>();
+    let section: "batting" | "bowling" | "maidens" | "special" | "other" = "other";
+    const lines = (match.summary || "").replace(/\r/g, "").split("\n");
+
+    for (const raw of lines) {
+      const line = raw.replace(/\*\*/g, "").replace(/^[^\p{L}\p{N}*]+(?=[\p{L}\p{N}])/u, "").trim();
+      if (!line || /^[-=\s]+$/.test(line)) continue;
+      if (/^(?:opening|stumps|day\s*\d+\s*stumps|day\s*\d+\s*[·•\-–:])\b/i.test(line)) {
+        section = "other";
+        continue;
+      }
+      const sc = line.match(scorePattern);
+      if (sc && !/^(?:total|opening|stumps|day\s*\d+)\b/i.test(sc[1].trim())) {
+        if (inningsSeen >= maxInn) break;
+        inningsSeen += 1;
+        curBatTeam = normTeamKey(sc[1]) || `team-${(inningsSeen - 1) % 2}`;
+        if (!teamList.includes(curBatTeam)) teamList.push(curBatTeam);
+        curBowlTeam = teamList.find((t) => t !== curBatTeam) || `team-${inningsSeen % 2}`;
+        seenBatInInn = new Set<string>();
+        section = "batting";
+        continue;
+      }
+      if (/^bowler\b/i.test(line)) { section = "bowling"; continue; }
+      if (/^batter\b|^batsman\b/i.test(line)) { section = "batting"; continue; }
+      if (/^maidens?\s*:?/i.test(line)) {
+        section = "maidens";
+        const inline = line.replace(/^maidens?\s*:?\s*/i, "").trim();
         const mm = inline.match(/^(.+?)\s*[:\-–]\s*(\d+)\s*$/);
         if (mm) {
-          const { key, nick } = resolveNick(mm[1].trim());
-          if (key) {
-            const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, maxSpellWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false, maidens: 0 };
-            rec.nick = nick;
-            rec.maidens = Math.max(rec.maidens, Number(mm[2]) || 1);
-            bowlMap.set(key, rec);
+          const entry = getOrCreateBowl(mm[1].trim(), curBowlTeam);
+          if (entry) entry.rec.maidens = Math.max(entry.rec.maidens, Number(mm[2]) || 1);
+        }
+        continue;
+      }
+      if (/^special\s*performers?\s*:?/i.test(line)) { section = "special"; continue; }
+      if (/^(?:fall of wickets|fow|target|results?|mom|cpom|thanks|toss|total)\b/i.test(line)) {
+        section = "other";
+        continue;
+      }
+
+      if (section === "maidens") {
+        const mm = line.match(/^(.+?)\s*[:\-–]\s*(\d+)\s*$/);
+        if (mm) {
+          const entry = getOrCreateBowl(mm[1].trim(), curBowlTeam);
+          if (entry) entry.rec.maidens = Math.max(entry.rec.maidens, Number(mm[2]) || 1);
+        }
+      } else if (section === "special") {
+        const htLine = line.match(/^hat[\s-]*trick\s*:\s*([^(]+)/i);
+        if (htLine) markHatTrickByName(htLine[1].trim());
+      } else if (section === "batting") {
+        const bm = line.match(batterPattern);
+        if (bm) {
+          const rawBat = bm[1].trim();
+          addBatEntry(rawBat, Number(bm[2]), Number(bm[5] || 0), rawBat.endsWith("*"), curBatTeam, seenBatInInn);
+        }
+      } else if (section === "bowling") {
+        const b4 = line.match(bowlingPattern4);
+        const b3 = b4 ? null : line.match(bowlingPattern3);
+        if (b4 || b3) {
+          const bName = (b4 ? b4[1] : b3![1]).trim();
+          const ovStr = b4 ? b4[2] : b3![2];
+          const explicitM = b4 ? Number(b4[3]) : 0;
+          const runsConceded = Number(b4 ? b4[4] : b3![3]);
+          const wickets = Number(b4 ? b4[5] : b3![4]);
+          const remarkStr = (b4 ? b4[6] : b3![5]) || "";
+          const entry = getOrCreateBowl(bName, curBowlTeam);
+          if (entry) {
+            const [ovWhole = 0, ovBalls = 0] = ovStr.split(".").map(Number);
+            entry.rec.totalWickets += wickets;
+            entry.rec.maxSpellWickets = Math.max(entry.rec.maxSpellWickets, wickets);
+            entry.rec.legalBalls += (ovWhole || 0) * 6 + (ovBalls || 0);
+            entry.rec.spells += 1;
+            if (/\b(?:h|hat[\s-]*trick)\b/i.test(remarkStr)) entry.rec.hasHatTrick = true;
+            const inferredM = (ovWhole || 0) >= 1 && (ovBalls || 0) === 0 && runsConceded === 0 ? ovWhole || 1 : 0;
+            entry.rec.maidens += Math.max(explicitM, inferredM);
           }
         }
       }
-      continue;
-    }
-    if (/^special\s*performers?\s*:?/i.test(line)) { section = "special"; continue; }
-    if (/^(?:fall of wickets|fow|target|results?|mom|cpom|thanks|toss|total)\b/i.test(line)) {
-      section = "other";
-      continue;
-    }
-
-    if (section === "maidens") {
-      const mm = line.match(/^(.+?)\s*[:\-–]\s*(\d+)\s*$/);
-      if (mm) {
-        const { key, nick } = resolveNick(mm[1].trim());
-        if (key) {
-          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, maxSpellWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false, maidens: 0 };
-          rec.nick = nick;
-          rec.maidens = Math.max(rec.maidens, Number(mm[2]) || 1);
-          bowlMap.set(key, rec);
-        }
-      }
-      continue;
-    }
-
-    if (section === "special") {
-      const htLine = line.match(/^hat[\s-]*trick\s*:\s*([^(]+)/i);
-      if (htLine) {
-        const { key, nick } = resolveNick(htLine[1].trim());
-        if (key) {
-          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, maxSpellWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false, maidens: 0 };
-          rec.nick = nick;
-          rec.hasHatTrick = true;
-          bowlMap.set(key, rec);
-        }
-      }
-      continue;
-    }
-
-    if (section === "batting") {
-      const bm = line.match(batterPattern);
-      if (bm) {
-        const rawBat = bm[1].trim();
-        const notOut = rawBat.endsWith("*");
-        const { key, nick } = resolveNick(rawBat);
-        const runs = Number(bm[2]);
-        const sixes = Number(bm[5] || 0);
-        if (runs === 0 && !notOut) totalDucks += 1;
-        if (key) {
-          const rec = batMap.get(key) ?? { nick, totalRuns: 0, maxInningsRuns: 0, inningsCount: 0, singleFifties: 0, singleHundreds: 0, totalSixes: 0 };
-          rec.nick = nick;
-          rec.totalRuns += runs;
-          rec.maxInningsRuns = Math.max(rec.maxInningsRuns, runs);
-          rec.inningsCount += 1;
-          rec.totalSixes += sixes;
-          if (runs >= 50) rec.singleFifties += 1;
-          if (runs >= 100) rec.singleHundreds += 1;
-          batMap.set(key, rec);
-        }
-      }
-    } else if (section === "bowling") {
-      const bwm = line.match(bowlingPattern);
-      if (bwm) {
-        const { key, nick } = resolveNick(bwm[1]);
-        const [ovWhole, ovBalls] = bwm[2].split(".").map(Number);
-        const runsConceded = Number(bwm[3]);
-        const wickets = Number(bwm[4]);
-        const remarkStr = bwm[5] || "";
-        const isH = /\(\s*(?:h|hat[\s-]*trick)\s*\)/i.test(remarkStr) || /\b(?:h|hat[\s-]*trick)\b/i.test(remarkStr);
-        const isMaiden = (ovWhole || 0) >= 1 && (ovBalls || 0) === 0 && runsConceded === 0;
-        if (key) {
-          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, maxSpellWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false, maidens: 0 };
-          rec.nick = nick;
-          rec.totalWickets += wickets;
-          rec.maxSpellWickets = Math.max(rec.maxSpellWickets, wickets);
-          rec.legalBalls += (ovWhole || 0) * 6 + (ovBalls || 0);
-          rec.spells += 1;
-          if (isH) rec.hasHatTrick = true;
-          if (isMaiden) rec.maidens += ovWhole || 1;
-          bowlMap.set(key, rec);
-        }
-      }
     }
   }
 
-  // Fallback to parsed replay if summary headers weren't matched
-  if (batMap.size === 0 && bowlMap.size === 0) {
-    const replay = getReplay(match);
-    if (replay) {
-      for (const inn of replay.innings) {
-        for (const b of inn.batters) {
-          if (b.runs === 0 && b.out !== false) totalDucks += 1;
-          const { key, nick } = resolveNick(b.name);
-          if (!key) continue;
-          const rec = batMap.get(key) ?? { nick, totalRuns: 0, maxInningsRuns: 0, inningsCount: 0, singleFifties: 0, singleHundreds: 0, totalSixes: 0 };
-          rec.totalRuns += b.runs;
-          rec.maxInningsRuns = Math.max(rec.maxInningsRuns, b.runs);
-          rec.inningsCount += 1;
-          rec.totalSixes += b.sixes || 0;
-          if (b.runs >= 50) rec.singleFifties += 1;
-          if (b.runs >= 100) rec.singleHundreds += 1;
-          batMap.set(key, rec);
-        }
-        for (const f of inn.bowlingFigures ?? []) {
-          const { key, nick } = resolveNick(f.name);
-          if (!key) continue;
-          const [ovWhole, ovBalls] = f.overs.split(".").map(Number);
-          const isMaiden = (ovWhole || 0) >= 1 && (ovBalls || 0) === 0 && f.runs === 0;
-          const rec = bowlMap.get(key) ?? { nick, totalWickets: 0, maxSpellWickets: 0, legalBalls: 0, spells: 0, hasHatTrick: false, maidens: 0 };
-          rec.totalWickets += f.wickets;
-          rec.maxSpellWickets = Math.max(rec.maxSpellWickets, f.wickets);
-          rec.legalBalls += (ovWhole || 0) * 6 + (ovBalls || 0);
-          rec.spells += 1;
-          if ((f as { hatTrick?: boolean }).hatTrick || /\b(?:h|hat[\s-]*trick)\b/i.test(f.remark || "")) rec.hasHatTrick = true;
-          if (isMaiden) rec.maidens += ovWhole || 1;
-          bowlMap.set(key, rec);
-        }
-      }
-    }
-  }
-
-  // 1. 100+ Century & 50+ Batting (single innings OR combined across 2+ innings)
+  // 1. 100+ Century & 50+ Batting (single innings OR combined across 2 innings by the SAME player on the SAME team)
   const centuryPlayers: string[] = [];
   const fiftyPlayers: string[] = [];
   let hasPowerHitting = false;
   for (const rec of batMap.values()) {
     if (rec.totalSixes >= 4) hasPowerHitting = true;
     if (rec.totalRuns >= 100) {
-      centuryPlayers.push(rec.singleHundreds === 0 && rec.inningsCount >= 2 ? `${rec.nick} (${rec.inningsCount})` : rec.nick);
+      centuryPlayers.push(
+        rec.singleHundreds === 0 && rec.inningsCount >= 2 ? `${rec.nick} (${rec.inningsCount})` : rec.nick
+      );
     } else if (rec.totalRuns >= 50) {
       if (rec.singleFifties >= 2 || (rec.singleFifties === 0 && rec.inningsCount >= 2)) {
         fiftyPlayers.push(`${rec.nick} (${rec.inningsCount})`);
@@ -1669,25 +1931,26 @@ function analyzeMatchPerformance(match: MatchItem, resolveNick: NickResolverFn):
     tags.push({ kind: "fifty", label: `50+ (${fiftyPlayers.join(", ")})` });
   }
 
-  // 2. 4W+ / 5W+ Bowling & 3W+ spell check
+  // 2. 5W+ & 4W+ Bowling — strictly separate 5+ wicket hauls from 4-wicket hauls!
+  const fiveWicketPlayers: string[] = [];
   const fourWicketPlayers: string[] = [];
-  let maxWicketsInMatch = 0;
   let hasThreeWickets = false;
   for (const rec of bowlMap.values()) {
     if (rec.maxSpellWickets >= 3 || rec.totalWickets >= 4) hasThreeWickets = true;
-    if (rec.totalWickets >= 4) {
-      maxWicketsInMatch = Math.max(maxWicketsInMatch, rec.totalWickets);
+    if (rec.totalWickets >= 5) {
       const oversCount = Math.max(Math.ceil(rec.legalBalls / 6), rec.spells);
-      if (oversCount >= 2) {
-        fourWicketPlayers.push(`${rec.nick} (${oversCount} Ov)`);
-      } else {
-        fourWicketPlayers.push(rec.nick);
-      }
+      fiveWicketPlayers.push(oversCount >= 2 ? `${rec.nick} (${oversCount} Ov)` : rec.nick);
+    } else if (rec.totalWickets === 4) {
+      const oversCount = Math.max(Math.ceil(rec.legalBalls / 6), rec.spells);
+      fourWicketPlayers.push(oversCount >= 2 ? `${rec.nick} (${oversCount} Ov)` : rec.nick);
     }
   }
-  if (fourWicketPlayers.length) {
-    const wPrefix = maxWicketsInMatch >= 5 ? "5W+" : "4W+";
-    tags.push({ kind: "wickets", label: `${wPrefix} (${fourWicketPlayers.join(", ")})` });
+  if (fiveWicketPlayers.length) {
+    tags.push({ kind: "wickets", label: `5W+ (${fiveWicketPlayers.join(", ")})` });
+  }
+  if (fourWicketPlayers.length && (!isTestMatch || fiveWicketPlayers.length === 0)) {
+    const label4 = fiveWicketPlayers.length > 0 ? `4W (${fourWicketPlayers.join(", ")})` : `4W+ (${fourWicketPlayers.join(", ")})`;
+    tags.push({ kind: "wickets", label: label4 });
   }
 
   // 3. Hat-trick
@@ -1710,15 +1973,17 @@ function analyzeMatchPerformance(match: MatchItem, resolveNick: NickResolverFn):
     tags.push({ kind: "maiden", label: `Maiden (${maidenPlayers.join(", ")})` });
   }
 
-  // 5. All-Rounder (20+ runs AND 2+ wickets by same player)
+  // 5. All-Rounder (20+ runs AND 2+ wickets by the SAME player)
   let hasAllRounder = false;
-  for (const [key, bRec] of batMap.entries()) {
+  for (const bRec of batMap.values()) {
     if (bRec.totalRuns >= 20) {
-      const bwRec = bowlMap.get(key);
-      if (bwRec && bwRec.totalWickets >= 2) {
-        hasAllRounder = true;
-        break;
+      for (const bwRec of bowlMap.values()) {
+        if (bwRec.playerKey === bRec.playerKey && bwRec.totalWickets >= 2) {
+          hasAllRounder = true;
+          break;
+        }
       }
+      if (hasAllRounder) break;
     }
   }
 
@@ -1734,7 +1999,6 @@ function analyzeMatchPerformance(match: MatchItem, resolveNick: NickResolverFn):
     hasCollapse: totalDucks >= 3,
   };
 }
-
 function eomTagsOf(match: MatchItem, resolveNick: NickResolverFn): EomTag[] {
   return analyzeMatchPerformance(match, resolveNick).tags;
 }

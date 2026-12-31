@@ -2122,7 +2122,46 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const findPlayer = useMemo(() => {
     const cache = new Map<string, { name: string; nickName?: string; photo?: string; photoUrl?: string } | null>();
     const PREFIXES = new Set(['md', 'mohammad', 'mohammed', 'muhammad', 'mr', 'sk', 'sheikh', 'dr']);
-    // Use NFC so Bengali য়/ড়/ঢ় stay composed; strip punctuation and stray nukta.
+    const GENERIC_SURNAMES = new Set([
+      'khan', 'ahmed', 'islam', 'hossain', 'rahman', 'hasan', 'alam',
+      'mia', 'miah', 'uddin', 'ali', 'sheikh', 'chowdhury', 'sarkar', 'sarker',
+      'mahmud', 'karim', 'ab', 'paul', 'roy', 'das', 'sen', 'dey', 'saha', 'bose', 'nath', 'deb', 'barua', 'ghosh', 'biswas',
+    ]);
+    const CANON: Record<string, string> = {
+      ziad: 'jiad', jiad: 'jiad',
+      siam: 'siyam', siyam: 'siyam',
+      zahid: 'zaheed', zaheed: 'zaheed',
+      shakib: 'sakib', sakib: 'sakib',
+      shovon: 'shovon', shuvon: 'shovon', shobhon: 'shovon',
+      tofael: 'tofayel', tofayel: 'tofayel', tufayel: 'tofayel',
+      tonmay: 'tonmoy', tonmoy: 'tonmoy', tanmoy: 'tonmoy',
+      hasan: 'hasan', hassan: 'hasan',
+      hossen: 'hossain', hossin: 'hossain', husain: 'hossain', hussain: 'hossain', hossain: 'hossain',
+      ahmad: 'ahmed', ahammed: 'ahmed', ahammad: 'ahmed', ahmed: 'ahmed',
+      mahmud: 'mahmud', mahmood: 'mahmud',
+      faisal: 'foysal', foysal: 'foysal', foysol: 'foysal', faysal: 'foysal',
+      nayem: 'naieem', naeem: 'naieem', nayim: 'naieem', naieem: 'naieem',
+      ridoy: 'ridoy', hridoy: 'ridoy',
+      rakib: 'rakib', raqib: 'rakib',
+      rakibul: 'rakibul', rokibul: 'rakibul',
+      mahabubur: 'mahabubur', mahbubur: 'mahabubur',
+      raiyan: 'raian', raian: 'raian',
+      rayhan: 'raihan', raihan: 'raihan',
+      jobayer: 'zobayer', jubayer: 'zobayer', zubayer: 'zobayer', zobayer: 'zobayer',
+      sohag: 'shohag', shohag: 'shohag',
+      shishir: 'shishir', sisir: 'shishir',
+      sagar: 'sagar', sagor: 'sagar', shagor: 'sagar',
+      sumon: 'sumon', shumon: 'sumon',
+      susmoy: 'susmoy', shusmoy: 'susmoy',
+      niamul: 'niamul', neyamul: 'niamul',
+      noor: 'nur', nur: 'nur',
+      ashik: 'ashik', ashiq: 'ashik',
+      ashikur: 'ashikur', ashiqur: 'ashikur',
+      tanvir: 'tanvir', tanveer: 'tanvir',
+      shahriar: 'shahriar', sahriar: 'shahriar',
+      saifullah: 'saifullah', saifulla: 'saifullah',
+      sayed: 'sayed', syed: 'sayed',
+    };
     const clean = (v: string) =>
       norm(v.normalize('NFC'))
         .replace(/[ঃ:.]/g, ' ')
@@ -2143,6 +2182,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       'সুমন': 'sumon', 'কামাল': 'kamal', 'হোসেন': 'hossain', 'শিশির': 'shishir', 'জোবায়ের': 'zobayer',
       'জোবায়ের': 'zobayer', 'সৈয়দ': 'sayed', 'সৈয়দ': 'sayed', 'আনোয়ার': 'anwar', 'আনোয়ার': 'anwar',
       'শান্ত': 'shanto', 'তানভীর': 'tanvir', 'জাহিন': 'jahin', 'চৌধুরী': 'chowdhury', 'খোকন': 'khokon',
+      'সানি': 'sunny', 'সাকিব': 'sakib', 'মাহবুবুর': 'mahabubur', 'আকাশ': 'akash', 'নূর': 'nur',
     };
     const consonants: Record<string, string> = {
       'ক': 'k', 'খ': 'kh', 'গ': 'g', 'ঘ': 'gh', 'ঙ': 'ng', 'চ': 'ch', 'ছ': 'ch', 'জ': 'j', 'ঝ': 'jh', 'ঞ': 'n',
@@ -2179,8 +2219,17 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         .join(' ')
         .replace(/\s+/g, ' ')
         .trim();
-    const meaningfulTokens = (v: string) =>
-      translit(v).split(' ').filter(t => t.length >= 2 && !PREFIXES.has(t));
+    const canon = (t: string) => CANON[t] || t;
+    const meaningfulTokens = (v: string) => {
+      const out: string[] = [];
+      for (const rawT of translit(v).split(' ')) {
+        if (rawT.length >= 2 && !PREFIXES.has(rawT)) {
+          const c = canon(rawT);
+          if (c && !out.includes(c)) out.push(c);
+        }
+      }
+      return out;
+    };
     const sim = (a: string, b: string) => {
       if (!a || !b) return 0;
       if (a === b) return 1;
@@ -2193,58 +2242,98 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       }
       return 1 - row[bb.length] / Math.max(aa.length, bb.length);
     };
-    // Compare two names with token coverage + last-name/conflict awareness
-    // so "Shahriar Khan Shovon" never falsely matches "Shahriar Khokon".
-    const nameScore = (a: string, b: string) => {
-      const xa = translit(a), xb = translit(b);
-      if (!xa || !xb) return 0;
-      if (xa === xb) return 1;
-      const ta = meaningfulTokens(a), tb = meaningfulTokens(b);
-      if (!ta.length || !tb.length) return sim(xa, xb);
-      const tokenMatches = (src: string[], dst: string[]) =>
-        src.filter(t => dst.some(u => u === t || (t.length >= 4 && u.length >= 4 && sim(t, u) >= 0.80))).length;
-      const hitA = tokenMatches(ta, tb);
-      const hitB = tokenMatches(tb, ta);
-      const coverage = (hitA / ta.length + hitB / tb.length) / 2;
-      const lastA = ta[ta.length - 1], lastB = tb[tb.length - 1];
-      const lastMatch = lastA === lastB || (lastA.length >= 4 && lastB.length >= 4 && sim(lastA, lastB) >= 0.80);
-      if (hitA === ta.length && hitB === tb.length) return 0.99;
-      if (hitA === ta.length || hitB === tb.length) return lastMatch ? 0.96 : 0.91;
-      if (hitA >= 2 && hitB >= 2) return lastMatch ? 0.95 : 0.88;
-      // Single shared token between two multi-word names (e.g. "Shahriar Khokon" vs "Shahriar Khan Shovon"):
-      // if their distinguishing last names conflict, penalize heavily!
-      if (hitA === 1 && ta.length > 1 && tb.length > 1) {
-        return lastMatch ? 0.56 : 0.42 + coverage * 0.22;
-      }
-      if (hitA === 1 && (ta.length === 1 || tb.length === 1)) return 0.90;
-      return Math.max(coverage * 0.85, sim(ta.join(' '), tb.join(' ')) * 0.9);
+    const strictTokEq = (a: string, b: string) => {
+      const ca = canon(a), cb = canon(b);
+      if (!ca || !cb) return false;
+      if (ca === cb) return true;
+      return ca.length >= 7 && cb.length >= 7 && ca[0] === cb[0] && sim(ca, cb) >= 0.87;
     };
+    const nameScore = (a: string, b: string) => {
+      const ta = meaningfulTokens(a), tb = meaningfulTokens(b);
+      if (!ta.length || !tb.length) {
+        const xa = translit(a), xb = translit(b);
+        return xa && xb && xa === xb ? 1 : 0;
+      }
+      const hitA = ta.filter(t => tb.some(u => strictTokEq(t, u))).length;
+      const hitB = tb.filter(t => ta.some(u => strictTokEq(t, u))).length;
+      const da = ta.filter(t => !GENERIC_SURNAMES.has(t));
+      const db = tb.filter(t => !GENERIC_SURNAMES.has(t));
+      const distHit = da.filter(t => db.some(u => strictTokEq(t, u))).length;
+      if (hitA === ta.length && hitB === tb.length) return 1;
+      if (distHit === 0) return 0;
+      if (hitA === ta.length || hitB === tb.length) return ta.length >= 2 && tb.length >= 2 ? 0.95 : 0.91;
+      if (distHit >= 2 && hitA === da.length) return 0.92;
+      return 0;
+    };
+
+    const prepared = directory
+      .filter(p => p && typeof p.name === 'string' && p.name.trim())
+      .map(p => {
+        const pToks = meaningfulTokens(p.name);
+        const pDist = pToks.filter(t => !GENERIC_SURNAMES.has(t));
+        const pNickToks = meaningfulTokens(p.nickName || '');
+        const pNickDist = pNickToks.filter(t => !GENERIC_SURNAMES.has(t));
+        const canonKey = pToks.join(' ') || translit(p.name);
+        return { p, pToks, pDist, pNickToks, pNickDist, canonKey };
+      });
+
     return (name: string, team?: string) => {
-      const rawName = (name || '').replace(/\*$/, '').trim();
+      const rawName = (name || '').replace(/\*$/, '').replace(/\((?:c|vc|wk|c\/wk)\)/gi, '').trim();
       if (!rawName) return null;
       const key = (team || '') + '|' + rawName;
       if (cache.has(key)) return cache.get(key) ?? null;
+
       const squads = Object.entries(match.squads ?? {}).filter(([k]) => !team || clean(k) === clean(team));
-      const candidates = squads.flatMap(([, v]) => v).map(n => ({ n, s: nameScore(rawName, n) })).sort((a, b) => b.s - a.s);
-      const full = candidates[0] && candidates[0].s >= 0.80 ? candidates[0].n : rawName;
-      const queryTokens = [...new Set([...meaningfulTokens(rawName), ...meaningfulTokens(full)])];
+      const squadCands = squads.flatMap(([, v]) => v).map(n => ({ n, s: nameScore(rawName, n) })).sort((a, b) => b.s - a.s);
+      const full = squadCands[0] && squadCands[0].s >= 0.90 ? squadCands[0].n : rawName;
+      const qToks = [...new Set([...meaningfulTokens(rawName), ...meaningfulTokens(full)])];
+      const qDist = qToks.filter(t => !GENERIC_SURNAMES.has(t));
 
-      const ranked = directory
-        .map(p => {
-          const pNick = translit(p.nickName || '');
-          const pNameTokens = meaningfulTokens(p.name);
-          let s = Math.max(nameScore(full, p.name), nameScore(rawName, p.name));
-          // Direct nickname match (e.g. "Shovon" in "Shahriar Khan Shovon" matches nickName "Shovon")
-          const nickHit = !!pNick && pNick.length >= 3 && queryTokens.some(t => t === pNick || (t.length >= 4 && sim(t, pNick) >= 0.84));
-          if (nickHit) s = Math.max(s, 0.97);
-          // Count how many distinct tokens match
-          const hits = queryTokens.filter(t => pNameTokens.some(u => u === t || (t.length >= 4 && u.length >= 4 && sim(t, u) >= 0.80))).length;
-          return { p, s, hits, nickHit: nickHit ? 1 : 0, fullSim: sim(translit(full), translit(p.name)) };
-        })
-        .sort((a, b) => b.s - a.s || b.nickHit - a.nickHit || b.hits - a.hits || b.fullSim - a.fullSim);
+      const ranked: { entry: (typeof prepared)[number]; score: number; distHitAll: number; distConflict: number; qInP: number }[] = [];
+      if (qToks.length > 0) {
+        for (const entry of prepared) {
+          const { pToks, pDist, pNickToks, pNickDist } = entry;
+          if (!pToks.length) continue;
+          const qInP = qToks.filter(t => pToks.some(u => strictTokEq(t, u))).length;
+          const pInQ = pToks.filter(t => qToks.some(u => strictTokEq(t, u))).length;
+          const distHitName = qDist.filter(t => pDist.some(u => strictTokEq(t, u))).length;
+          const distHitAll = qDist.filter(t => pDist.some(u => strictTokEq(t, u)) || pNickDist.some(u => strictTokEq(t, u))).length;
+          const distConflict = qDist.filter(t => !pDist.some(u => strictTokEq(t, u)) && !pNickDist.some(u => strictTokEq(t, u))).length;
 
-      const best = ranked[0];
-      const matched = best && (best.s >= 0.85 || (best.s >= 0.72 && (!ranked[1] || best.s - ranked[1].s >= 0.06))) ? best.p : null;
+          const exactNick =
+            pNickToks.length > 0 &&
+            pNickDist.length > 0 &&
+            qToks.length === pNickToks.length &&
+            qToks.every(t => pNickToks.some(u => strictTokEq(t, u)));
+          const nickInQ =
+            pNickDist.length > 0 &&
+            pNickDist.every(u => qToks.some(t => strictTokEq(u, t)));
+
+          let s = 0;
+          if (qToks.length === pToks.length && qInP === qToks.length && pInQ === pToks.length) {
+            s = 1.0;
+          } else if (exactNick) {
+            s = 0.98;
+          } else if (qInP === qToks.length && distHitName >= 1) {
+            s = qToks.length >= 2 ? 0.96 : 0.92;
+          } else if (pInQ === pToks.length && distHitName >= 1 && distConflict === 0) {
+            s = pToks.length >= 2 ? 0.95 : 0.89;
+          } else if (nickInQ && distConflict === 0) {
+            s = qToks.length >= 2 ? 0.96 : 0.94;
+          } else if (distHitAll >= 2 && distConflict === 0) {
+            s = 0.93;
+          }
+
+          if (s > 0) ranked.push({ entry, score: s, distHitAll, distConflict, qInP });
+        }
+      }
+
+      ranked.sort((a, b) => b.score - a.score || b.distHitAll - a.distHitAll || a.distConflict - b.distConflict || b.qInP - a.qInP);
+      const best = ranked[0] || null;
+      const second = ranked[1] || null;
+      const isAmbiguous = !!best && !!second && best.score - second.score < 0.025 && best.entry.canonKey !== second.entry.canonKey;
+      const matched = best && best.score >= 0.88 && !isAmbiguous ? best.entry.p : null;
+
       cache.set(key, matched);
       return matched;
     };
@@ -2263,7 +2352,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const nickFor = useCallback((name: string, team?: string) => {
     const rawName = (name || '').replace(/\*$/, '').replace(/\((?:c|vc|wk|c\/wk)\)/gi, '').trim();
     if (!rawName) return '—';
-    const genericSurnames = /^(?:khan|ahmed|ahmad|islam|hossain|hossen|hossin|rahman|hasan|hassan|alam|mia|miah|uddin|ali|sheikh|chowdhury|sarkar|sarker|mahmud|karim|খান|আহমেদ|ইসলাম|হোসেন|রহমান|হাসান|আলম|মিয়া|মিয়া|উদ্দিন|আলী|শেখ|চৌধুরী|সরকার)$/i;
+    const genericSurnames = /^(?:khan|ahmed|ahmad|islam|hossain|hossen|hossin|rahman|hasan|hassan|alam|mia|miah|uddin|ali|sheikh|chowdhury|sarkar|sarker|mahmud|karim|ab|paul|roy|das|sen|dey|saha|bose|nath|deb|barua|ghosh|biswas|খান|আহমেদ|ইসলাম|হোসেন|রহমান|হাসান|আলম|মিয়া|মিয়া|উদ্দিন|আলী|শেখ|চৌধুরী|সরকার|পল|রায়|দাস|সেন|দে|সাহা|বড়ুয়া)$/i;
     const pickBestPart = (src: string) => {
       const parts = src.trim().split(/\s+/).filter(w => !/^(?:md|mohammad|mohammed|muhammad|mr|sk|sheikh|dr|মোঃ?|মোহাম্মদ|মুহাম্মদ)\.?$/i.test(w));
       if (!parts.length) return cleanDisplayName(src);
