@@ -2672,3 +2672,340 @@
   min-height: 0;
   overflow: hidden;
 }
+
+
+/* v27: My News Card (👤 আমার নিউজ কার্ড) Button, Modal, Player Picker, Customizer & Stat Strip */
+.proMyCardBtn {
+  border-color: #0b63a8 !important;
+  color: #0b63a8 !important;
+  background: #eff6ff !important;
+  white-space: nowrap;
+}
+.proMyCardBtn:hover,
+.proHeader .proMyCardBtn.proActionActive {
+  background: #0b63a8 !important;
+  color: #ffffff !important;
+  border-color: #0b63a8 !important;
+}
+.epaperBtnMyCard {
+  padding: 7px 13px;
+  border: 1px solid #0f766e;
+  background: var(--surface);
+  color: #0f766e;
+  font: 800 12px/1.3 'Noto Sans Bengali', Arial, sans-serif;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.epaperBtnMyCard:hover,
+.epaperBtnMyCardOn {
+  background: #0f766e;
+  color: #ffffff;
+}
+.paper:global(.dark) .epaperBtnMyCard,
+:global(.dark) .paper .epaperBtnMyCard {
+  color: #5eead4 !important;
+  border-color: #14b8a6 !important;
+  background: #0f766e28 !important;
+}
+.paper:global(.dark) .epaperBtnMyCard:hover,
+.paper:global(.dark) .epaperBtnMyCardOn,
+:global(.dark) .paper .epaperBtnMyCard:hover,
+:global(.dark) .paper .epaperBtnMyCardOn {
+  background: #0f766e !important;
+  color: #ffffff !important;
+}
+.myCardDialog {
+  width: min(100%, 820px);
+  max-height: calc(100dvh - var(--fcl-navbar-height, 56px) - 28px);
+  background: var(--surface);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 24px 80px #00000080;
+  font-family: 'Noto Sans Bengali', Arial, sans-serif;
+}
+.myCardTopBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.myCardTopBar strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.myCardTopBar p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.myCardBody {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+.myCardPicker {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.myCardSearchRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.myCardSearchRow input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 600 13px/1.35 'Noto Sans Bengali', Arial, sans-serif;
+}
+.myCardCount {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.myCardPlayerGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 7px;
+  max-height: 148px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.myCardPlayerChip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.myCardPlayerChip:hover {
+  border-color: #0b63a8;
+}
+.myCardPlayerChipOn {
+  border-color: #0b63a8 !important;
+  background: #0b63a818 !important;
+  box-shadow: inset 0 0 0 1px #0b63a8;
+}
+.myCardChipAvatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: top center;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  background: #f1f5f9;
+}
+.myCardChipInit {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #0b63a822;
+  color: #0b63a8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.myCardChipInfo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.myCardChipInfo strong {
+  font-size: 12px;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.myCardChipInfo small {
+  font-size: 10.5px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.myCardControls {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.myCardCtrlRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+.myCardField {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.myCardField input {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 12.5px/1.35 'Noto Sans Bengali', Arial, sans-serif;
+}
+.myCardUploadWrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.myCardFileInput {
+  display: none;
+}
+.myCardUploadBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px dashed #0b63a8;
+  border-radius: 5px;
+  background: #0b63a812;
+  color: #0b63a8;
+  font: 700 12px/1.3 'Noto Sans Bengali', Arial, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.myCardUploadBtn:hover {
+  background: #0b63a8;
+  color: #ffffff;
+}
+.paper:global(.dark) .myCardUploadBtn,
+:global(.dark) .paper .myCardUploadBtn {
+  color: #7dd3fc;
+  border-color: #38bdf8;
+}
+.myCardResetBtn {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 11.5px/1.3 'Noto Sans Bengali', Arial, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.myCardPresets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.myCardPresetBtn {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 11px/1.25 'Noto Sans Bengali', Arial, sans-serif;
+  cursor: pointer;
+}
+.myCardPresetBtn:hover,
+.myCardPresetOn {
+  border-color: #a41d2c;
+  background: #a41d2c;
+  color: #ffffff;
+}
+.myCardActionBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.myCardEpaperBtn {
+  padding: 7px 12px;
+  border: 1px solid #0b63a8;
+  background: #0b63a8;
+  color: #ffffff;
+  font: 800 12px/1.2 'Noto Sans Bengali', Arial, sans-serif;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.myCardEpaperBtn:hover {
+  background: #084d85;
+}
+.myCardStatStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-top: 3px solid #0b63a8;
+  border-radius: 4px;
+  text-align: center;
+}
+.myCardStatStrip div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.myCardStatStrip span {
+  font: 700 9.5px/1.2 'Noto Sans Bengali', Arial, sans-serif;
+  color: #475569;
+}
+.myCardStatStrip strong {
+  font: 900 14.5px/1.25 'Noto Sans Bengali', Arial, sans-serif;
+  color: #0b4a82;
+}
+@media (max-width: 600px) {
+  .proBtnRow {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .proActionBox {
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+  .myCardDialog {
+    max-height: calc(100dvh - var(--fcl-navbar-height, 56px) - 18px);
+  }
+  .myCardPlayerGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 132px;
+  }
+  .myCardStatStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
