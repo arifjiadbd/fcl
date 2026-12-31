@@ -3591,134 +3591,222 @@ export default function GlobalSearch({
         <div
           id="fcl-global-search-list"
           role="listbox"
-          className={`absolute right-0 z-[10000] mt-2 max-h-[65vh] w-full overflow-y-auto rounded-2xl border p-1.5 shadow-2xl xl:w-[420px] ${t.panel}`}
+          style={
+            isDark
+              ? {
+                  clipPath:
+                    "polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px)",
+                  background:
+                    "linear-gradient(165deg, rgba(7,14,30,0.98) 0%, rgba(11,22,46,0.98) 55%, rgba(5,10,22,0.99) 100%)",
+                  boxShadow:
+                    "0 26px 70px rgba(0,0,0,0.82), 0 0 28px rgba(56,189,248,0.18), inset 0 1px 0 rgba(56,189,248,0.28)",
+                }
+              : {
+                  clipPath:
+                    "polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px)",
+                }
+          }
+          className={`absolute right-0 z-[10000] mt-2 max-h-[68vh] w-full overflow-y-auto border p-2 xl:w-[440px] ${
+            isDark
+              ? "border-sky-400/35 text-slate-100"
+              : "border-slate-300 bg-white/95 text-slate-900 shadow-2xl backdrop-blur-md"
+          }`}
         >
+          {/* Arena Tactical Search Header */}
+          <div
+            className={`mb-2 flex items-center justify-between border-b px-2 pb-1.5 text-[10px] font-black uppercase tracking-[0.14em] ${
+              isDark ? "border-sky-400/20 text-sky-300" : "border-slate-200 text-sky-700"
+            }`}
+          >
+            <span className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
+              FCL ARENA SEARCH
+            </span>
+            <span className={isDark ? "text-amber-300" : "text-amber-700"}>
+              {loading && entries.length === 0 ? "LOADING..." : `${hits.length} RESULTS`}
+            </span>
+          </div>
+
           {loading && entries.length === 0 ? (
-            <p className={`px-3 py-5 text-center text-xs font-semibold ${t.empty}`}>
+            <p className={`px-3 py-6 text-center text-xs font-bold ${t.empty}`}>
               ডাটা লোড হচ্ছে…
             </p>
           ) : hits.length === 0 ? (
-            <p className={`px-3 py-5 text-center text-xs font-semibold ${t.empty}`}>
+            <p className={`px-3 py-6 text-center text-xs font-bold ${t.empty}`}>
               “{query.trim()}” নামে কিছু পাওয়া যায়নি। অন্য শব্দ দিয়ে চেষ্টা করুন।
             </p>
           ) : (
-            hits.map(({ entry }, index) => {
-              const isPlayer = entry.kind === "player";
+            <div className="space-y-1.5">
+              {hits.map(({ entry }, index) => {
+                const isPlayer = entry.kind === "player";
+                const isActive = index === active;
+                const accentBorder = entry.matchBundle
+                  ? "border-l-emerald-400"
+                  : entry.memoryBundle
+                  ? "border-l-amber-400"
+                  : isPlayer
+                  ? "border-l-sky-400"
+                  : "border-l-violet-400";
 
-              return (
-                <div
-                  key={entry.key}
-                  role="option"
-                  aria-selected={index === active}
-                  onMouseEnter={() => setActive(index)}
-                  onClick={entry.matchBundle || entry.memoryBundle ? () => go(entry) : undefined}
-                  className={`flex w-full flex-col gap-1.5 rounded-xl px-2.5 py-2 text-left transition touch-manipulation ${
-                    entry.matchBundle || entry.memoryBundle ? "cursor-pointer" : ""
-                  } ${
-                    index === active ? t.rowActive : t.row
-                  }`}
-                >
-                  <div className="flex w-full items-center gap-3">
+                return (
                   <div
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-3"
-                    onClick={entry.matchBundle || entry.memoryBundle ? undefined : () => go(entry)}
-                  >
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border text-base ${t.icon}`}
-                    >
-                      {entry.photo ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={entry.photo}
-                          alt=""
-                          className="h-full w-full object-cover"
-                          onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = PLACEHOLDER;
-                          }}
-                        />
-                      ) : (
-                        entry.icon
-                      )}
-                    </span>
-
-                    <span className="min-w-0 flex-1">
-                      <span
-                        className={`block truncate text-xs font-extrabold ${t.title}`}
-                      >
-                        {entry.title}
-                      </span>
-                      {entry.sub && (
-                        <span className={`mt-0.5 block truncate text-[10px] ${t.sub}`}>
-                          {entry.sub}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-
-                  {isPlayer && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setOpen(false);
-                        const raw = entry.rawPlayer || {};
-                        setPopupPlayer({
-                          ...raw,
-                          name: entry.title,
-                          photo: entry.photo,
-                          matches: raw.matches ?? 0,
-                          runs: raw.runs ?? 0,
-                          wickets: raw.wickets ?? 0,
-                          role: raw.role || entry.sub,
-                        });
-                      }}
-                      className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-extrabold transition-all ${t.cardBtn}`}
-                      title="প্লেয়ার কার্ড দেখুন"
-                    >
-                      🃏 কার্ড
-                    </button>
-                  )}
-
-                  <span
-                    className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] font-black ${
-                      entry.matchBundle
-                        ? isDark
-                          ? "border-emerald-400/40 bg-emerald-500/20 !text-emerald-300"
-                          : "border-emerald-300 bg-emerald-50 !text-emerald-700"
-                        : entry.memoryBundle
-                        ? isDark
-                          ? "border-amber-400/40 bg-amber-500/20 !text-amber-300"
-                          : "border-amber-300 bg-amber-50 !text-amber-700"
-                        : t.chip
+                    key={entry.key}
+                    role="option"
+                    aria-selected={isActive}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={entry.matchBundle || entry.memoryBundle ? () => go(entry) : undefined}
+                    className={`group flex w-full flex-col gap-2 rounded-xl border border-l-[3px] px-2.5 py-2 text-left transition-all touch-manipulation ${accentBorder} ${
+                      entry.matchBundle || entry.memoryBundle ? "cursor-pointer" : ""
+                    } ${
+                      isDark
+                        ? isActive
+                          ? "border-sky-400/50 bg-gradient-to-r from-sky-500/15 via-[#102142] to-[#0a1630] shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+                          : "border-white/10 bg-[#0b162d]/85 hover:border-sky-400/35"
+                        : isActive
+                        ? "border-sky-400 bg-sky-50/90 shadow-sm"
+                        : "border-slate-200 bg-slate-50/80 hover:border-sky-300"
                     }`}
                   >
-                    {entry.matchBundle
-                      ? entry.matchBundle.agg.exactMatches > 0
-                        ? `${entry.matchBundle.agg.exactMatches} ম্যাচ ↗`
-                        : `${entry.matchBundle.agg.relatedMatches} কাছাকাছি ↗`
-                      : entry.memoryBundle
-                      ? entry.memoryBundle.agg.exactItems > 0
-                        ? `${entry.memoryBundle.agg.exactItems} লেখা ↗`
-                        : `${entry.memoryBundle.agg.relatedItems} কাছাকাছি ↗`
-                      : KIND_LABEL[entry.kind]}
-                  </span>
-                  </div>
-                  {isPlayer && (
-                    <div className="flex flex-wrap gap-1.5 pl-0 sm:pl-12">
-                      <button type="button" onClick={() => openPlayerSearch(entry, "records")}
-                        className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${t.cardBtn}`}>
-                        🏆 Records ↗
-                      </button>
-                      <button type="button" onClick={() => openPlayerSearch(entry, "rankings")}
-                        className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${t.cardBtn}`}>
-                        👑 MVP Ranking ↗
-                      </button>
+                    <div className="flex w-full items-center gap-2.5">
+                      <div
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5"
+                        onClick={entry.matchBundle || entry.memoryBundle ? undefined : () => go(entry)}
+                      >
+                        <span
+                          style={{
+                            clipPath:
+                              "polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)",
+                          }}
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden border text-base ${
+                            isPlayer
+                              ? "border-sky-400/60 bg-[#0a1936] shadow-[0_0_12px_rgba(56,189,248,0.22)]"
+                              : isDark
+                              ? "border-white/15 bg-slate-900"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        >
+                          {entry.photo ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={entry.photo}
+                              alt=""
+                              className="h-full w-full object-cover"
+                              onError={(e) => {
+                                e.currentTarget.onerror = null;
+                                e.currentTarget.src = PLACEHOLDER;
+                              }}
+                            />
+                          ) : (
+                            entry.icon
+                          )}
+                        </span>
+
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={`block truncate text-[13px] font-black tracking-tight ${
+                              isDark ? "text-white" : "text-slate-900"
+                            }`}
+                          >
+                            {entry.title}
+                          </span>
+                          {entry.sub && (
+                            <span
+                              className={`mt-0.5 block truncate text-[10.5px] font-semibold ${
+                                isDark ? "text-sky-200/75" : "text-slate-500"
+                              }`}
+                            >
+                              {entry.sub}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+
+                      {isPlayer && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpen(false);
+                            const raw = entry.rawPlayer || {};
+                            setPopupPlayer({
+                              ...raw,
+                              name: entry.title,
+                              photo: entry.photo,
+                              matches: raw.matches ?? 0,
+                              runs: raw.runs ?? 0,
+                              wickets: raw.wickets ?? 0,
+                              role: raw.role || entry.sub,
+                            });
+                          }}
+                          className={`shrink-0 inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[10.5px] font-black transition ${
+                            isDark
+                              ? "border-amber-400/55 bg-amber-400/15 text-amber-300 hover:bg-amber-400 hover:text-slate-950"
+                              : "border-amber-400 bg-amber-50 text-amber-800 hover:bg-amber-400 hover:text-slate-950"
+                          }`}
+                          title="FCL প্লেয়ার আইডি কার্ড দেখুন"
+                        >
+                          <span>🪪</span>
+                          <span>ID কার্ড</span>
+                        </button>
+                      )}
+
+                      <span
+                        className={`shrink-0 rounded-md border px-2 py-0.5 text-[9.5px] font-black uppercase tracking-wider ${
+                          entry.matchBundle
+                            ? isDark
+                              ? "border-emerald-400/45 bg-emerald-500/15 !text-emerald-300"
+                              : "border-emerald-300 bg-emerald-50 !text-emerald-700"
+                            : entry.memoryBundle
+                            ? isDark
+                              ? "border-amber-400/45 bg-amber-500/15 !text-amber-300"
+                              : "border-amber-300 bg-amber-50 !text-amber-700"
+                            : isDark
+                            ? "border-sky-400/30 bg-sky-500/12 !text-sky-300"
+                            : "border-sky-200 bg-sky-50 !text-sky-700"
+                        }`}
+                      >
+                        {entry.matchBundle
+                          ? entry.matchBundle.agg.exactMatches > 0
+                            ? `${entry.matchBundle.agg.exactMatches} ম্যাচ ↗`
+                            : `${entry.matchBundle.agg.relatedMatches} কাছাকাছি ↗`
+                          : entry.memoryBundle
+                          ? entry.memoryBundle.agg.exactItems > 0
+                            ? `${entry.memoryBundle.agg.exactItems} লেখা ↗`
+                            : `${entry.memoryBundle.agg.relatedItems} কাছাকাছি ↗`
+                          : KIND_LABEL[entry.kind]}
+                      </span>
                     </div>
-                  )}
-                </div>
-              );
-            })
+
+                    {isPlayer && (
+                      <div className="flex flex-wrap gap-1.5 pl-0 sm:pl-12">
+                        <button
+                          type="button"
+                          onClick={() => openPlayerSearch(entry, "records")}
+                          className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[10px] font-extrabold transition ${
+                            isDark
+                              ? "border-sky-400/30 bg-sky-500/10 text-sky-300 hover:border-sky-400 hover:bg-sky-500/20"
+                              : "border-sky-200 bg-white text-sky-700 hover:bg-sky-50"
+                          }`}
+                        >
+                          🏆 Records ↗
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openPlayerSearch(entry, "rankings")}
+                          className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[10px] font-extrabold transition ${
+                            isDark
+                              ? "border-amber-400/30 bg-amber-500/10 text-amber-300 hover:border-amber-400 hover:bg-amber-500/20"
+                              : "border-amber-200 bg-white text-amber-700 hover:bg-amber-50"
+                          }`}
+                        >
+                          👑 MVP Ranking ↗
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       )}

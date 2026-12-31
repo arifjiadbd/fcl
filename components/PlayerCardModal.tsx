@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, ReactNode, useMemo } from "react";
 import { toPng } from "html-to-image";
 import { createPortal } from "react-dom";
+import { stripDiacritics } from "@/lib/nameNormalize";
 
 interface Player {
   id?: number;
@@ -660,47 +661,82 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
     const empty = { list: [] as Teammate[], count: 0, tourCount: 0, span: "", bestList: [] as Teammate[] };
     if (!selectedPlayer || !tournamentsData || tournamentsData.length === 0) return empty;
 
-    const pNameLower = (selectedPlayer.name || "").trim().toLowerCase();
+    const normKey = (v?: string) =>
+      stripDiacritics(String(v || ""))
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
 
-    const meta = new Map<string, { year: string; month: string }>();
+    const pNameNorm = normKey(selectedPlayer.name);
+    const pNickNorm = normKey(selectedPlayer.nickName);
+
+    const isSelectedRow = (r: TournamentRecord) => {
+      const rowPlayer = normKey(r.playerName);
+      const rowNick = normKey(r.name);
+      if (pNameNorm && rowPlayer && rowPlayer === pNameNorm) return true;
+      if (pNickNorm && rowNick && rowNick === pNickNorm) return true;
+      if (pNickNorm && rowPlayer && rowPlayer === pNickNorm) return true;
+      if (pNameNorm && rowPlayer && rowPlayer.length >= 4 && (pNameNorm.includes(rowPlayer) || rowPlayer.includes(pNameNorm))) {
+        return true;
+      }
+      return false;
+    };
+
+    const meta = new Map<string, { display: string; year: string; month: string }>();
     tournamentsData.forEach((r) => {
-      const key = (r.tournament || "").trim();
+      const display = (r.tournament || "").trim();
+      const key = normKey(display);
       if (!key) return;
       const cur = meta.get(key);
       if (cur && cur.year && cur.month) return;
       const y = extractYear(r.time);
       const mi = extractMonthIdx(r.time);
-      meta.set(key, { year: (cur?.year || y), month: cur?.month || (mi >= 0 ? MONTH_SHORT[mi] : "") });
+      meta.set(key, {
+        display: cur?.display || display,
+        year: cur?.year || y,
+        month: cur?.month || (mi >= 0 ? MONTH_SHORT[mi] : ""),
+      });
     });
     const yearOf = new Map<string, string>();
-    meta.forEach((v, k) => { if (v.year) yearOf.set(k, v.year); });
+    meta.forEach((v) => {
+      if (v.year) yearOf.set(v.display, v.year);
+    });
 
     const playerTourTeams = new Map<string, string>();
     tournamentsData.forEach((r) => {
-      if ((r.playerName || "").trim().toLowerCase() === pNameLower) {
-        if (r.tournament && r.team) playerTourTeams.set(r.tournament.trim(), r.team.trim());
+      if (isSelectedRow(r)) {
+        const tKey = normKey(r.tournament);
+        const tmKey = normKey(r.team);
+        if (tKey && tmKey) playerTourTeams.set(tKey, tmKey);
       }
     });
 
-    const teammateMap = new Map<string, Set<string>>();
+    const teammateMap = new Map<string, { displayName: string; tours: Set<string> }>();
     tournamentsData.forEach((r) => {
-      const tour = (r.tournament || "").trim();
-      const team = (r.team || "").trim();
-      const rName = (r.playerName || "").trim();
-      if (tour && team && rName) {
-        if (playerTourTeams.has(tour) && playerTourTeams.get(tour) === team) {
-          if (rName.toLowerCase() !== pNameLower) {
-            if (!teammateMap.has(rName)) teammateMap.set(rName, new Set<string>());
-            teammateMap.get(rName)!.add(tour);
+      const tKey = normKey(r.tournament);
+      const tmKey = normKey(r.team);
+      const rawName = (r.playerName || r.name || "").trim();
+      const rKey = normKey(rawName);
+      if (tKey && tmKey && rKey) {
+        if (playerTourTeams.has(tKey) && playerTourTeams.get(tKey) === tmKey) {
+          if (!isSelectedRow(r)) {
+            const tourDisplay = meta.get(tKey)?.display || (r.tournament || "").trim();
+            if (!teammateMap.has(rKey)) {
+              teammateMap.set(rKey, { displayName: rawName, tours: new Set<string>() });
+            }
+            teammateMap.get(rKey)!.tours.add(tourDisplay);
           }
         }
       }
     });
 
-    const list: Teammate[] = Array.from(teammateMap.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([name, tours]) => {
-        const foundPlayer = allPlayers.find((ap) => ap.name.toLowerCase().trim() === name.toLowerCase().trim());
+    const list: Teammate[] = Array.from(teammateMap.values())
+      .sort((a, b) => a.displayName.localeCompare(b.displayName))
+      .map(({ displayName: name, tours }) => {
+        const nKey = normKey(name);
+        const foundPlayer = allPlayers.find(
+          (ap) => normKey(ap.name) === nKey || (ap.nickName && normKey(ap.nickName) === nKey)
+        );
         const rawP = foundPlayer?.photo || foundPlayer?.photoUrl;
         const photo = rawP && rawP !== "—" && rawP !== ""
           ? (rawP.startsWith("/") ? rawP : `/players/${rawP}`)
@@ -711,7 +747,7 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
           year,
           items: tourArr
             .filter((t) => yearOf.get(t) === year)
-            .map((t) => ({ name: t, month: meta.get(t)?.month || "" }))
+            .map((t) => ({ name: t, month: meta.get(normKey(t))?.month || "" }))
             .sort((a, b) => MONTH_SHORT.indexOf(a.month) - MONTH_SHORT.indexOf(b.month) || a.name.localeCompare(b.name)),
         }));
         const noYear = tourArr.filter((t) => !yearOf.get(t));
@@ -728,7 +764,7 @@ export default function PlayerCardModal({ selectedPlayer, onClose, tournamentsDa
     }
 
     const myYears = Array.from(
-      new Set(Array.from(playerTourTeams.keys()).map((t) => yearOf.get(t)).filter(Boolean) as string[])
+      new Set(Array.from(playerTourTeams.keys()).map((tk) => meta.get(tk)?.year).filter(Boolean) as string[])
     ).sort();
     const span = myYears.length === 0 ? "" : myYears.length === 1 || myYears[0] === myYears[myYears.length - 1]
       ? myYears[0]
