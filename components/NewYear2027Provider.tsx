@@ -464,6 +464,53 @@ function HomeThemeOverlay({
           88% { opacity: 0.42; }
           100% { transform: translateY(-12vh) translateX(-4px) rotate(-3deg); opacity: 0; }
         }
+        @keyframes fclGiftWiggle {
+          0%, 72%, 100% { transform: rotate(0deg) scale(1); }
+          78% { transform: rotate(-14deg) scale(1.18); }
+          84% { transform: rotate(12deg) scale(1.22); }
+          90% { transform: rotate(-8deg) scale(1.14); }
+          96% { transform: rotate(5deg) scale(1.06); }
+        }
+        @keyframes fclGiftGlow {
+          0%, 100% { text-shadow: 0 0 4px rgba(103,232,249,0.55); filter: brightness(1); }
+          50% { text-shadow: 0 0 12px rgba(251,191,36,0.95), 0 0 22px rgba(103,232,249,0.65); filter: brightness(1.22); }
+        }
+        @keyframes fclGiftShine {
+          0% { transform: translateX(-130%) skewX(-18deg); opacity: 0; }
+          12% { opacity: 1; }
+          42%, 100% { transform: translateX(240%) skewX(-18deg); opacity: 0; }
+        }
+        .fcl-gift-cta {
+          position: relative;
+          overflow: hidden;
+          border-radius: 6px;
+          animation: fclGiftGlow 2.4s ease-in-out infinite;
+        }
+        .fcl-gift-cta::after {
+          content: "";
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: 0;
+          width: 42%;
+          background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+          animation: fclGiftShine 2.4s ease-in-out infinite;
+          pointer-events: none;
+        }
+        .fcl-gift-icon {
+          display: inline-block;
+          transform-origin: 50% 78%;
+          animation: fclGiftWiggle 2.4s ease-in-out infinite;
+        }
+        .fcl-gift-arrow {
+          display: inline-block;
+          animation: fclGiftGlow 2.4s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .fcl-gift-cta, .fcl-gift-cta::after, .fcl-gift-icon, .fcl-gift-arrow {
+            animation: none !important;
+          }
+        }
       `}</style>
 
       {/* Optimized Theme-Specific Canvas Effect */}
@@ -556,12 +603,12 @@ function HomeThemeOverlay({
       )}
 
       {/* LEFT SIDE FLAG + NEON FOCAL ORNAMENT
-          - Mobile (< md): lowered to bottom-[188px] so flags sit below the ORBIT label in the empty side space, ~25% bigger (44-50px)
+          - Mobile (< md): raised to bottom-[300px] so flags/balloons sit higher in the empty side space beside the MAIN MENU panel, ~25% bigger (44-50px)
           - PC (md+): top-[104px]/[112px], BIGGER (82-104px) with Neon Glow Halo! */}
       {theme.leftFlag.lines.length > 0 && (
         <div
           aria-hidden="true"
-          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed left-0.5 md:left-3 lg:left-4 bottom-[188px] md:bottom-auto md:top-[104px] lg:top-[112px] z-[36] opacity-85 md:opacity-100"
+          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed left-0.5 md:left-3 lg:left-4 bottom-[300px] md:bottom-auto md:top-[96px] lg:top-[104px] z-[36] opacity-85 md:opacity-100"
           style={{ animation: "fclEvSlideInLeft 0.7s ease-out both" }}
         >
           <div
@@ -607,16 +654,16 @@ function HomeThemeOverlay({
               style={{ animation: "fclEvFloat 4.8s ease-in-out infinite" }}
             >
               <GlossyBalloon
-                width={19}
-                height={24}
+                width={23}
+                height={29}
                 gradient="radial-gradient(circle at 32% 28%, #fef08a, #f59e0b 65%, #92400e)"
                 shadow={`0 0 18px ${theme.neonGlowLeft}, 0 6px 14px rgba(245,158,11,0.45)`}
                 stringH={12}
                 className="md:scale-[2.05] md:origin-top"
               />
               <GlossyBalloon
-                width={17}
-                height={22}
+                width={21}
+                height={27}
                 gradient="radial-gradient(circle at 32% 28%, #bae6fd, #06b6d4 65%, #155e75)"
                 shadow={`0 0 18px ${theme.neonGlowRight}, 0 6px 14px rgba(6,182,212,0.45)`}
                 stringH={10}
@@ -657,12 +704,12 @@ function HomeThemeOverlay({
       )}
 
       {/* RIGHT SIDE FLAG + NEON FOCAL ORNAMENT
-          - Mobile (< md): lowered to bottom-[188px] so flags sit below the ORBIT label in the empty side space, ~25% bigger (46-52px)
+          - Mobile (< md): raised to bottom-[300px] so flags/balloons sit higher in the empty side space beside the MAIN MENU panel, ~25% bigger (46-52px)
           - PC (md+): top-[104px]/[112px], BIGGER (84-106px) with Neon Glow Halo! */}
       {theme.rightFlag.lines.length > 0 && (
         <div
           aria-hidden="true"
-          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed right-0.5 md:right-3 lg:right-4 bottom-[188px] md:bottom-auto md:top-[104px] lg:top-[112px] z-[36] opacity-85 md:opacity-100"
+          className="flex flex-col items-center gap-1.5 md:gap-4 pointer-events-none fixed right-0.5 md:right-3 lg:right-4 bottom-[300px] md:bottom-auto md:top-[96px] lg:top-[104px] z-[36] opacity-85 md:opacity-100"
           style={{ animation: "fclEvSlideInRight 0.7s ease-out both" }}
         >
           <div
@@ -708,16 +755,16 @@ function HomeThemeOverlay({
               style={{ animation: "fclEvFloat 5.2s ease-in-out infinite" }}
             >
               <GlossyBalloon
-                width={17}
-                height={22}
+                width={21}
+                height={27}
                 gradient="radial-gradient(circle at 32% 28%, #fda4af, #e11d48 65%, #881337)"
                 shadow="0 0 18px rgba(244,63,94,0.72), 0 6px 14px rgba(225,29,72,0.45)"
                 stringH={10}
                 className="mt-1.5 md:mt-3.5 md:scale-[1.95] md:origin-top"
               />
               <GlossyBalloon
-                width={19}
-                height={24}
+                width={23}
+                height={29}
                 gradient="radial-gradient(circle at 32% 28%, #fef08a, #eab308 65%, #854d0e)"
                 shadow={`0 0 18px ${theme.neonGlowLeft}, 0 6px 14px rgba(234,179,8,0.45)`}
                 stringH={12}
@@ -799,10 +846,11 @@ function HomeThemeOverlay({
             {calendarGiftEnabled && (
               <Link
                 href="/calendar-2027"
-                className="mt-0.5 inline-flex items-center gap-1 py-1 text-[8.5px] whitespace-nowrap min-[761px]:text-[11.5px] font-bold leading-tight text-cyan-300 hover:text-amber-200 transition min-[761px]:whitespace-nowrap"
+                className="fcl-gift-cta mt-0.5 inline-flex items-center gap-1 px-0.5 py-1 text-[8.5px] whitespace-nowrap min-[761px]:text-[11.5px] font-bold leading-tight text-cyan-300 hover:text-amber-200 transition min-[761px]:whitespace-nowrap"
               >
-                <span>🎁 Take Your Gift</span>
-                <span>→</span>
+                <span className="fcl-gift-icon">🎁</span>
+                <span>Take Your Gift</span>
+                <span className="fcl-gift-arrow">→</span>
               </Link>
             )}
           </div>
