@@ -3653,20 +3653,15 @@ export default function RulesPage() {
         setEntryView("full");
         return;
       }
-      const saved = sessionStorage.getItem(ENTRY_SESSION_KEY);
-      if (saved === "full") {
-        setEntrySource(done ? "fresher" : "veteran");
-        setEntryView("full");
-      }
+      setEntrySource("gate");
+      setEntryView("gate");
     } catch {
-      /* keep gate */
+      setEntrySource("gate");
+      setEntryView("gate");
     }
   }, []);
 
   const enterFullRulebookFromVeteran = useCallback(() => {
-    try {
-      sessionStorage.setItem(ENTRY_SESSION_KEY, "full");
-    } catch {}
     setEntrySource("veteran");
     setPracticeOpen(false);
     setEntryView("full");
@@ -3675,7 +3670,6 @@ export default function RulesPage() {
 
   const completeFresherToRulebook = useCallback(() => {
     try {
-      sessionStorage.setItem(ENTRY_SESSION_KEY, "full");
       sessionStorage.setItem(FRESHER_DONE_KEY, "1");
     } catch {}
     setFresherCompleted(true);
