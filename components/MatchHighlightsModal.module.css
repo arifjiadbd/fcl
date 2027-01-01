@@ -4700,3 +4700,159 @@
     font-weight: 800 !important;
   }
 }
+
+/* =====================================================================
+   V132: PREMIUM PRODUCT-GRADE FCL-TUBE HEADER (UNIFIED HEIGHT & SHAPES)
+   - Fixes 2-line button wrapping, mismatched chamfer/pill shapes & cramped height
+   - Clean 3-zone grid (auto 1fr auto), unified 36px pill controls, crisp Light/Dark
+   ===================================================================== */
+@media (min-width: 701px) {
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .head {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 16px !important;
+    min-height: 64px !important;
+    padding: 10px 20px !important;
+    background: #0f1115 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  }
+  .modal.light[data-sector-view='fcltube']:not(.stageOnly) .head {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05) !important;
+  }
+
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .brand {
+    gap: 10px !important;
+    font-size: 18px !important;
+    font-weight: 900 !important;
+    letter-spacing: -0.02em !important;
+  }
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .brand img {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 50% !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22) !important;
+  }
+
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .matchHeading {
+    min-width: 0;
+    padding: 0 8px;
+  }
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .matchHeading strong {
+    font-size: clamp(14px, 1.35vw, 18px) !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.02em !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Unified single-line right actions rail */
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .headActions {
+    display: flex !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    flex-shrink: 0;
+  }
+
+  /* Segmented Switcher Pill (Broadcast | FclTube) */
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .sectorSwitch {
+    height: 36px !important;
+    padding: 3px !important;
+    border-radius: 999px !important;
+    background: #1b1f27 !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+  }
+  .modal.light[data-sector-view='fcltube']:not(.stageOnly) .sectorSwitch {
+    background: #f1f5f9 !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .sectorSwitch button {
+    height: 28px !important;
+    padding: 0 13px !important;
+    border-radius: 999px !important;
+    clip-path: none !important;
+    font-size: 12px !important;
+    font-weight: 800 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    white-space: nowrap !important;
+    line-height: 1 !important;
+  }
+
+  /* Unified 36px Pill Action Buttons (TV, Dark/Light, Close) */
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .headActions .iconBtn {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 13px !important;
+    border-radius: 999px !important;
+    clip-path: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 5px !important;
+    white-space: nowrap !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    background: #1b1f27 !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #e2e8f0 !important;
+    box-shadow: none !important;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease !important;
+  }
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .headActions .iconBtn:hover {
+    background: #272d38 !important;
+    border-color: rgba(255, 255, 255, 0.24) !important;
+    transform: none !important;
+    box-shadow: none !important;
+  }
+  .modal.light[data-sector-view='fcltube']:not(.stageOnly) .headActions .iconBtn {
+    background: #f8fafc !important;
+    border: 1px solid #cbd5e1 !important;
+    color: #0f172a !important;
+  }
+  .modal.light[data-sector-view='fcltube']:not(.stageOnly) .headActions .iconBtn:hover {
+    background: #e2e8f0 !important;
+    border-color: #94a3b8 !important;
+  }
+
+  /* Circular 36x36 Close button */
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .headActions .iconBtn:last-child {
+    width: 36px !important;
+    padding: 0 !important;
+    font-size: 14px !important;
+  }
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .headActions .iconBtn:last-child:hover {
+    background: #ef4444 !important;
+    border-color: #ef4444 !important;
+    color: #ffffff !important;
+  }
+
+  /* Clean 36px VIRTUAL LIVE badge matching the exact pill geometry */
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .headActions .live {
+    height: 36px !important;
+    padding: 0 13px !important;
+    border-radius: 999px !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.06em !important;
+    background: rgba(230, 33, 23, 0.14) !important;
+    border: 1px solid rgba(230, 33, 23, 0.45) !important;
+    color: #ff6b6b !important;
+    box-shadow: none !important;
+  }
+  .modal.light[data-sector-view='fcltube']:not(.stageOnly) .headActions .live {
+    background: #fef2f2 !important;
+    border: 1px solid #fecaca !important;
+    color: #dc2626 !important;
+  }
+}

@@ -2191,7 +2191,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     if (!ball || !fire) return;
     if (!muted && volume > 0 && audioRef.current) playSfx(audioRef.current, ballTag(ball), volume / 100, lightweight);
     if (voice && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      const u = new SpeechSynthesisUtterance(commentaryFor(ball, lang, match, balls, limit).speak);
+      const u = new SpeechSynthesisUtterance(commentaryFor(ball, lang, match, balls, limit, nickFor).speak);
       u.lang = lang === 'bn' ? 'bn-BD' : 'en-IN';
       u.rate = Math.min(1.8, 1 + (speed - 1) * 0.25);
       u.volume = muted ? 0 : volume / 100;
@@ -2343,7 +2343,19 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       if (ca === cb) return true;
       return ca.length >= 7 && cb.length >= 7 && ca[0] === cb[0] && sim(ca, cb) >= 0.87;
     };
+    const initialLastMatch = (shortStr: string, fullStr: string): boolean => {
+      const ws = translit(shortStr).split(' ').filter(Boolean);
+      const wf = translit(fullStr).split(' ').filter(Boolean);
+      if (ws.length < 2 || wf.length < 2) return false;
+      const sLast = canon(ws[ws.length - 1]);
+      const fLast = canon(wf[wf.length - 1]);
+      if (!sLast || !fLast || !strictTokEq(sLast, fLast)) return false;
+      const sInit = ws[0][0];
+      if (!sInit || ws[0].length > 2) return false;
+      return wf.slice(0, -1).some(w => !PREFIXES.has(w) && w[0] === sInit);
+    };
     const nameScore = (a: string, b: string) => {
+      if (initialLastMatch(a, b) || initialLastMatch(b, a)) return 0.95;
       const ta = meaningfulTokens(a), tb = meaningfulTokens(b);
       if (!ta.length || !tb.length) {
         const xa = translit(a), xb = translit(b);
@@ -2425,6 +2437,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             s = 0.91;
           } else if (qDist.length === 1 && distHitAll === 1) {
             s = 0.90;
+          } else if (initialLastMatch(rawName, entry.p.name)) {
+            s = 0.93;
           }
 
           if (s > 0) ranked.push({ entry, score: s, distHitAll, distConflict, qInP, hasPhoto: hasRealPhoto(entry.p) ? 1 : 0 });
@@ -2541,7 +2555,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const comparable = !testMode && chasing && firstBalls.length > 0 && live.legalBalls <= firstEnd && (live.legalBalls === 0 || !!sameStage);
   const previousScore = sameStage?.score ?? 0, previousWickets = sameStage?.wickets ?? 0;
   const delta = live.score - previousScore;
-  const cm = cur ? commentaryFor(cur, lang, match, balls, limit) : undefined;
+  const cm = cur ? commentaryFor(cur, lang, match, balls, limit, nickFor) : undefined;
   const tag = cur ? ballTag(cur) : undefined;
   const milestones = currentMilestones;
   const situation = cur ? chaseMessage(cur, match, lang, limit) : '';
@@ -4446,7 +4460,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
             {hypeActive && situation && !ended && !ppActive && !celebration && <div key={`hype-${position}`} className={styles.chaseHype} role="status"><small>FCL LIVE TV · HIGH VOLTAGE MOMENT</small><div className={styles.hypeNumbers}><div><strong>{live.need}</strong><span>RUNS NEEDED</span></div><i>FROM</i><div><strong>{live.ballsLeft}</strong><span>BALLS LEFT</span></div></div><b>{(()=>{const batter=nextPpBall?.batter||innings.team;const bowler=nextPpBall?.bowler&&!/unverified/i.test(nextPpBall.bowler)?nextPpBall.bowler:match.innings[0].team;const bn=lang==='bn';const options=cur?.wicket?(bn?[`${bowler} কি চাপ ধরে রাখতে পারবে?`,`${batter} কি ঘুরে দাঁড়াবে?`]:[`${bowler}: can the pressure continue?`, `Can ${batter} rebuild?`]):(bn?[`${batter} কি জয়ের পথ দেখাবে?`,`${bowler} কি ম্যাচ ঘুরিয়ে দেবে?`,`${innings.team} কি শেষ হাসি হাসবে?`]:[`Can ${batter} deliver the finish?`,`Can ${bowler} turn the game?`,`Will ${innings.team} hold their nerve?`]);return options[position%options.length];})()}</b><p>{nextPpBall?.batter && nextPpBall?.bowler && !/unverified/i.test(nextPpBall.bowler)?`${nextPpBall.batter} vs ${nextPpBall.bowler} · `:''}{situation}</p><div className={styles.hypeProgress}/></div>}
             {chasing && !ended && !ppActive && !celebration && !hypeActive && <FloatingStagePanel title="AT THE SAME STAGE" className={styles.sameStageBox} layout={comparisonLayout} update={setComparisonLayout}><small>{comparable?(simulated?'EST.':'LIVE'):'FINAL REF.'}</small><div className={styles.sameStageGrid}><div><span>1ST · {shortTeams[0]}</span><b>{comparable?`${previousScore}/${previousWickets}`:`${match.innings[0].total}/${match.innings[0].wickets}`}</b><em>{comparable?`${live.oversText} OV`:`${match.innings[0].overs} OV · FINAL`}</em></div><div><span>2ND · {shortTeams[1]}</span><b>{live.score}/{live.wickets}</b><em>{live.oversText} OV</em></div></div><p className={comparable?(delta>0?styles.ahead:delta<0?styles.behind:''):''}>{comparable?(delta===0?'LEVEL ON RUNS':`${Math.abs(delta)} RUNS ${delta>0?'AHEAD':'BEHIND'}`):'FINAL SCORE REFERENCE'}</p></FloatingStagePanel>}
-            {stageMode!=='normal' && !preToss && !ended && !celebration && !atBreak && !ppActive && !hypeActive && <FloatingStagePanel title={`🎙 COMMENTARY · ${simulated?'REPLAY':'LIVE'}`} className={styles.stageCommentary} layout={commentaryLayout} update={setCommentaryLayout} extraOptions={<><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button></>}>{stageFeed.length ? stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit);return <button type="button" key={b.ballInInnings} className={styles.stageCommentaryRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead}<strong className={styles.floatEvent} data-event={c.tag}>{c.headline}</strong>{renderRichText(c.detail, true)}{c.telemetry&&<span className={styles.floatTelemetry}>{c.telemetry}</span>}{c.humor&&<span className={styles.floatHumor}>😄 {c.humor}</span>}{c.verdict&&<span className={c.verdictTone==='funny'?styles.floatHumor:styles.floatVerdict}>{c.verdictTitle} · {c.verdict}</span>}</span></button>;}):<p className={styles.stageCommentaryEmpty}>Commentary will appear here.</p>}</FloatingStagePanel>}
+            {stageMode!=='normal' && !preToss && !ended && !celebration && !atBreak && !ppActive && !hypeActive && <FloatingStagePanel title={`🎙 COMMENTARY · ${simulated?'REPLAY':'LIVE'}`} className={styles.stageCommentary} layout={commentaryLayout} update={setCommentaryLayout} extraOptions={<><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button></>}>{stageFeed.length ? stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit,nickFor);return <button type="button" key={b.ballInInnings} className={styles.stageCommentaryRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead}<strong className={styles.floatEvent} data-event={c.tag}>{c.headline}</strong>{renderRichText(c.detail, true)}{c.telemetry&&<span className={styles.floatTelemetry}>{c.telemetry}</span>}{c.humor&&<span className={styles.floatHumor}>😄 {c.humor}</span>}{c.verdict&&<span className={c.verdictTone==='funny'?styles.floatHumor:styles.floatVerdict}>{c.verdictTitle} · {c.verdict}</span>}</span></button>;}):<p className={styles.stageCommentaryEmpty}>Commentary will appear here.</p>}</FloatingStagePanel>}
 
             {!lightweight && presentationSequenceActive && <div className="v8-fireworks" aria-hidden="true">{Array.from({length:performanceLevel==='high'?2:5},(_,j)=><div key={j} className="v8-fire-center" style={{left:`${[12,82,48,25,70][j]}%`,top:`${[22,30,12,62,55][j]}%`,animationDelay:`${j*.35}s`}}>{Array.from({length:16},(_,i)=><i key={i} style={{background:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],color:['#ffe16b','#35dfff','#ff6687','#fff'][j%4],transform:`rotate(${i*22.5}deg)`,animationDelay:`${j*.35}s`}}/>)}</div>)}</div>}
             {presentationSequenceActive && <div className={styles.presentationBackdrop} aria-hidden="true"><div className={styles.presentationBackdropInner}>{Array.from({length:lightweight?0:performanceLevel==='high'?6:18},(_,i)=><i key={i} style={{left:`${4+(i*11)%92}%`,top:`${8+(i*17)%76}%`,animationDelay:`${i*.18}s`,animationDuration:`${3.8+(i%4)*.7}s`}} />)}</div></div>}
@@ -5046,18 +5060,18 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         .fcl-arena-tv-overlay {
           background: radial-gradient(ellipse at 50% 0%, rgba(245, 158, 11, 0.12), rgba(7, 12, 23, 0.92) 65%) !important;
         }
-        .fcl-arena-tv-overlay > section[role="dialog"] {
+        .fcl-arena-tv-overlay > section[role="dialog"]:not([data-sector-view="fcltube"]) {
           border-radius: 0 !important;
           clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 16px), calc(100% - 16px) 100%, 16px 100%, 0 calc(100% - 16px), 0 16px) !important;
           border: 1.5px solid rgba(251, 191, 36, 0.45) !important;
           box-shadow: 0 28px 80px rgba(2, 6, 23, 0.78), 0 0 26px rgba(59, 130, 246, 0.16) !important;
           font-family: var(--font-arena), var(--font-body), var(--font-bengali), sans-serif !important;
         }
-        .fcl-arena-tv-overlay > section[role="dialog"] > header {
+        .fcl-arena-tv-overlay > section[role="dialog"]:not([data-sector-view="fcltube"]) > header {
           border-bottom: 1px solid rgba(251, 191, 36, 0.25) !important;
           background: linear-gradient(90deg, rgba(11, 20, 40, 0.98), rgba(16, 31, 61, 0.96), rgba(11, 20, 40, 0.98)) !important;
         }
-        .fcl-arena-tv-overlay > section[role="dialog"] button {
+        .fcl-arena-tv-overlay > section[role="dialog"]:not([data-sector-view="fcltube"]) button {
           border-radius: 0 !important;
           clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
         }
@@ -5306,7 +5320,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               {feedFilter==='special' && (visibleMoments.length?visibleMoments.map((m,i)=><button type="button" key={`${m.pos}-${m.event.title}-${i}`} className={styles.ballRow} onClick={()=>{go(m.pos,false,true);setSelectedMoment(m);setSummaryClosed(true);}}><img className="v81-moment-photo" src={photoFor(m.event.name,m.team)} alt="" onError={e=>{if(!e.currentTarget.src.includes('Placeholder'))e.currentTarget.src='/FCL Cricket Avatar Placeholder.jpg';}}/><span><b>{m.event.title}</b><br/>{m.event.name} · {m.event.stat}{m.event.estimated?' · Estimated replay':''}</span></button>):<p className={styles.muted}>Special performances will appear here as the match unfolds.</p>)}
               {feedFilter === 'all'  && [...live.overList].reverse().map(o => <div className={styles.overGroup} key={o.index}>
                 {[...o.balls].reverse().map(b => {
-                  const c = commentaryFor(b, lang, match, balls, limit);
+                  const c = commentaryFor(b, lang, match, balls, limit, nickFor);
                   const isNew = cur === b;
                   return <button type="button" key={b.ballInInnings} className={`${styles.ballRow} ${isNew ? styles.ballNew : ''}`} onClick={() => go(posOf(b), false)}>
                     <span className={styles.ballNo}><b>{b.over}</b>{c.badge && <i className={`${styles.badge} ${badgeClass(c.badge)}`}>{c.badge}</i>}</span>
@@ -5322,7 +5336,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                 </div>
               </div>)}
               {feedFilter === 'key' && (keyFeed.length ? keyFeed.map(b => {
-                const c = commentaryFor(b, lang, match, balls, limit);
+                const c = commentaryFor(b, lang, match, balls, limit, nickFor);
                 return <button type="button" key={b.ballInInnings} className={styles.ballRow} onClick={() => go(posOf(b), false)}>
                   <span className={styles.ballNo}><b>{b.over}</b>{c.badge && <i className={`${styles.badge} ${badgeClass(c.badge)}`}>{c.badge}</i>}</span>
                   {commentaryBody(c)}

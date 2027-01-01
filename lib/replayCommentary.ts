@@ -445,12 +445,27 @@ const SIX_ROPE_DRAMA_EN = [
 
 const stripRichTags = (s: string) => s.replace(/\*\*(.+?)\*\*/g, '$1').replace(/!!(.+?)!!/g, '$1');
 
-export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', match?: ReplayMatch, balls:ReplayBall[] = [], limit=match?.maxOvers ?? 0): BallCommentary {
-  const tag = ballTag(ball), bn = lang === 'bn', batter = ball.batter.replace(/\*$/, ''), bowler = ball.bowler;
+export function commentaryFor(
+  ball: ReplayBall,
+  lang: CommentaryLang = 'en',
+  match?: ReplayMatch,
+  balls: ReplayBall[] = [],
+  limit = match?.maxOvers ?? 0,
+  nickFn?: (name: string, team?: string) => string,
+): BallCommentary {
+  const tag = ballTag(ball), bn = lang === 'bn';
+  const rawBatter = ball.batter.replace(/\*$/, '').trim();
+  const rawBowler = ball.bowler.trim();
+  const batTeam = match?.innings[ball.inningsIndex]?.team;
+  const bowlTeam = match ? oppositionTeamOf(match, ball.inningsIndex) : undefined;
+  const batter = nickFn ? nickFn(rawBatter, batTeam) : rawBatter;
+  const bowler = nickFn ? nickFn(rawBowler, bowlTeam) : rawBowler;
   const ordinal = eventOrdinal(ball, balls, tag), pool = POOLS[lang][tag];
   const fmt = detectFormatKind(match, limit);
   const tele = deliveryDetail(ball, match);
-  const fName = tele.fielder || (bn ? 'একজন ফিল্ডার' : 'a fielder');
+  const fName = tele.fielder
+    ? (nickFn ? nickFn(tele.fielder, bowlTeam) : tele.fielder)
+    : (bn ? 'একজন ফিল্ডার' : 'a fielder');
   const values: Record<string, string> = {
     bat: batter,
     bowl: bowler,
@@ -466,8 +481,8 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
   const posInInn = innBalls.findIndex(x => x.ballInInnings === ball.ballInInnings);
   const prevBall = posInInn > 0 ? innBalls[posInInn - 1] : undefined;
   const nextBall = posInInn >= 0 && posInInn < innBalls.length - 1 ? innBalls[posInInn + 1] : undefined;
-  const samePairPrev = !!prevBall && isSamePlayerName(prevBall.batter, batter) && isSamePlayerName(prevBall.bowler, bowler);
-  const samePairNext = !!nextBall && isSamePlayerName(nextBall.batter, batter) && isSamePlayerName(nextBall.bowler, bowler);
+  const samePairPrev = !!prevBall && isSamePlayerName(prevBall.batter, rawBatter) && isSamePlayerName(prevBall.bowler, rawBowler);
+  const samePairNext = !!nextBall && isSamePlayerName(nextBall.batter, rawBatter) && isSamePlayerName(nextBall.bowler, rawBowler);
 
   // Per-over sledging budget (max 2 sledging moments per over, so Bat PP / boundary-heavy overs stay crisp & realistic)
   const overBallsSoFar = innBalls.filter(x => x.overIndex === ball.overIndex && x.ballInInnings < ball.ballInInnings);
