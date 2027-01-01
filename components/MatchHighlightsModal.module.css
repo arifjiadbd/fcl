@@ -4582,3 +4582,49 @@
     max-height: 540px;
   }
 }
+
+/* =====================================================================
+   V130: FIX FCL-TUBE HEADER CONTRAST (LIGHT & DARK) + CLEAN PILL SWITCHER
+   ===================================================================== */
+@media (min-width: 701px) {
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .head {
+    background: #0f0f0f !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+    color: #f8fafc !important;
+  }
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .head .brand,
+  .modal[data-sector-view='fcltube']:not(.stageOnly) .head .matchHeading strong {
+    color: #f8fafc !important;
+    text-shadow: none !important;
+  }
+
+  .modal.light[data-sector-view='fcltube']:not(.stageOnly) .head {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    color: #0f172a !important;
+  }
+  .modal.light[data-sector-view='fcltube']:not(.stageOnly) .head .brand,
+  .modal.light[data-sector-view='fcltube']:not(.stageOnly) .head .matchHeading strong {
+    color: #0f172a !important;
+    text-shadow: none !important;
+  }
+
+  /* Clean pill shape & crisp active contrast for Broadcast / FclTube switcher */
+  .modal .sectorSwitch button {
+    border-radius: 999px !important;
+    clip-path: none !important;
+  }
+  .modal .sectorSwitch button[aria-pressed='true']:first-child {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .modal.light .sectorSwitch button[aria-pressed='true']:first-child {
+    background: #0f172a !important;
+    color: #ffffff !important;
+  }
+  .modal .sectorSwitch button[aria-pressed='true']:last-child,
+  .modal.light .sectorSwitch button[aria-pressed='true']:last-child {
+    background: #e62117 !important;
+    color: #ffffff !important;
+  }
+}
