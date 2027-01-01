@@ -4932,3 +4932,34 @@
 .modal .stadium[data-score-layout='layout2'] .stageCommentary.floatPanel[data-glass='true'] .stageCommentaryRow {
   background: rgba(6, 16, 32, 0.24) !important;
 }
+
+/* =====================================================================
+   V144: MOBILE CLEANUP — COMPACT 3D STADIUM TOGGLE & HIDE REDUNDANT EVENT META
+   ===================================================================== */
+@media (max-width: 700px) {
+  .modal .view3dToggle {
+    top: 5px !important;
+    left: 5px !important;
+    padding: 3px 8px !important;
+    font-size: 9.5px !important;
+    line-height: 1.15 !important;
+    border-width: 1px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
+    animation: none !important;
+  }
+
+  /* Hide redundant "BALL X.Y · Bowler to Batter" pill on phone TV screen
+     (already shown on live scoreboard & commentary) */
+  .modal .eventMeta {
+    display: none !important;
+  }
+}
+
+@media (min-width: 701px) {
+  /* Keep eventMeta subtle and compact on PC */
+  .modal .eventMeta {
+    font-size: clamp(9px, 0.8vw, 11.5px) !important;
+    padding: 2px 8px !important;
+    opacity: 0.88;
+  }
+}
