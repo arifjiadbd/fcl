@@ -17,6 +17,7 @@ type ScoreTab = 'all' | 'bat' | 'bowl' | 'fow';
 type ViewInnings = 'live' | number;
 type FeedFilter = 'all' | 'key' | 'special';
 type ScoreLayout = 'layout1' | 'layout2';
+type SectorView = 'broadcast' | 'fcltube';
 type DockLayout = 'bar' | 'square' | 'portrait' | 'pill';
 type StageRecStatus = 'idle' | 'countdown' | 'recording' | 'paused' | 'ready';
 type StageRecFormat = 'auto' | 'mp4' | 'webm';
@@ -1836,6 +1837,21 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       try { localStorage.setItem('fcl-replay-score-layout-v1', scoreLayout); } catch { /* privacy mode */ }
     }
   }, [scoreLayout, scoreLayoutReady, open]);
+  const [sectorView, setSectorView] = useState<SectorView>('broadcast');
+  const [sectorViewReady, setSectorViewReady] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    try {
+      const saved = localStorage.getItem('fcl-replay-sector-view-v1');
+      if (saved === 'broadcast' || saved === 'fcltube') setSectorView(saved);
+    } catch { /* privacy mode */ }
+    setSectorViewReady(true);
+  }, [open]);
+  useEffect(() => {
+    if (sectorViewReady && open) {
+      try { localStorage.setItem('fcl-replay-sector-view-v1', sectorView); } catch { /* privacy mode */ }
+    }
+  }, [sectorView, sectorViewReady, open]);
   const [tickerIdx, setTickerIdx] = useState(0);
   useEffect(() => {
     if (!open || scoreLayout !== 'layout2') return;
@@ -5090,11 +5106,16 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   );
 
   return <div className={`${styles.overlay} fcl-arena-tv-overlay`} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-    <section ref={boxRef} data-performance={performanceLevel} data-device={adaptive.device.kind === 'Smart TV' || tvMode ? 'tv' : 'other'} className={`${styles.modal} ${theme === 'light' ? styles.light : ''} ${tvMode ? styles.tvOn : ''} ${stageMode!=='normal'?styles.stageOnly:''}`} role="dialog" aria-modal="true" aria-label={`${match.title || 'Cricket'} Virtual TV`}>
+    <section ref={boxRef} data-sector-view={sectorView} data-performance={performanceLevel} data-device={adaptive.device.kind === 'Smart TV' || tvMode ? 'tv' : 'other'} className={`${styles.modal} ${theme === 'light' ? styles.light : ''} ${tvMode ? styles.tvOn : ''} ${stageMode!=='normal'?styles.stageOnly:''}`} role="dialog" aria-modal="true" aria-label={`${match.title || 'Cricket'} Virtual TV`}>
       <header className={styles.head}>
         <div className={styles.brand}><img src="/fcl-logo.png" alt="FCL official logo" /><span>FCL <em>LIVE TV</em></span></div>
         <div className={styles.matchHeading}><span className={styles.ribbon}>{testMode ? (match.status || 'OFFICIAL TEST MATCH') : 'SPECIAL CRICKET MATCH'}</span><strong>{match.title || `${teamA} vs ${teamB}`}</strong></div>
-        <div className={styles.headActions}><button type="button" className={`${styles.iconBtn} ${tvMode?styles.tvBtnOn:''}`} aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={toggleTV}>📺 TV</button><button type="button" className={styles.iconBtn} onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')}>{theme === 'light' ? '☾ Dark' : '☀ Light'}</button><span className={styles.live}><span className={styles.dot} /> VIRTUAL LIVE</span><button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close TV">✕</button></div>
+        <div className={styles.headActions}>
+          <div className={styles.sectorSwitch} role="group" aria-label="PC layout view">
+            <button type="button" aria-pressed={sectorView === 'broadcast'} onClick={() => setSectorView('broadcast')} title="Classic 3-column Broadcast View">📺 Broadcast</button>
+            <button type="button" aria-pressed={sectorView === 'fcltube'} onClick={() => setSectorView('fcltube')} title="Clean 2-column FclTube Watch View">▶ FclTube</button>
+          </div>
+          <button type="button" className={`${styles.iconBtn} ${tvMode?styles.tvBtnOn:''}`} aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={toggleTV}>📺 TV</button><button type="button" className={styles.iconBtn} onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')}>{theme === 'light' ? '☾ Dark' : '☀ Light'}</button><span className={styles.live}><span className={styles.dot} /> VIRTUAL LIVE</span><button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close TV">✕</button></div>
       </header>
 
       <div className={styles.scoreHero} style={preToss?{display:"none"}:undefined}>
@@ -5153,6 +5174,77 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
         <main className={styles.center}>
           <div className={`${styles.desktopStage} ${stageMode!=='normal'&&stageOrigin==='desktop'?styles.stageActive:stageMode!=='normal'?styles.stageInactive:''}`}>{stadiumView}</div>
+
+          {sectorView === 'fcltube' && stageMode === 'normal' && (
+            <div className={styles.fclTubeWatch}>
+              {/* Compact FclTube Player Transport Bar */}
+              <div className={styles.fclTubePlayerBar}>
+                {!preToss && (
+                  <div className={styles.fclTubeScrub}>
+                    <input type="range" min={0} max={balls.length} value={position} onChange={e => go(Number(e.target.value), false)} aria-label="Replay timeline" />
+                    <div className={styles.marks} aria-hidden>
+                      {balls.map((b, i) => isKey(b) ? <i key={i} className={b.wicket ? styles.markW : b.runs === 6 ? styles.mark6 : styles.mark4} style={{ left: `${((i + 1) / balls.length) * 100}%` }} /> : null)}
+                      {firstLength > 0 && firstLength < balls.length && <i className={styles.markBreak} style={{ left: `${(firstLength / balls.length) * 100}%` }} />}
+                    </div>
+                  </div>
+                )}
+                <div className={styles.fclTubeBarRow}>
+                  <div className={styles.fclTubeBarLeft}>
+                    <button type="button" className={styles.fclTubePlayBtn} onClick={togglePlay} disabled={!balls.length} title="Play / Pause (Space)">{playing ? 'Ⅱ' : '▶'}</button>
+                    <button type="button" onClick={prevWicket} disabled={preToss || !wicketIdx.length} title="Previous wicket">◀ Wkt</button>
+                    <button type="button" onClick={prevOver} disabled={preToss} title="Previous over">⏮ Ov</button>
+                    <button type="button" onClick={() => go(position - 1)} disabled={preToss} title="Previous ball">◀</button>
+                    <button type="button" onClick={() => go(position + 1)} disabled={preToss} title="Next ball">▶</button>
+                    <button type="button" onClick={nextOver} disabled={preToss} title="Next over">Ov ⏭</button>
+                    <button type="button" onClick={nextWicket} disabled={preToss || !wicketIdx.length} title="Next wicket">Wkt ▶</button>
+                    <span className={styles.fclTubeTime}>
+                      {preToss ? 'PRE-MATCH' : `OV ${live.oversText} · ${position}/${balls.length}`}
+                    </span>
+                  </div>
+                  <div className={styles.fclTubeBarRight}>
+                    <select aria-label="Replay speed" value={speed} onChange={e => setSpeed(Number(e.target.value))}>
+                      {SPEEDS.map(v => <option key={v} value={v}>{v === DEFAULT_SPEED ? v.toFixed(2) : v}×</option>)}
+                    </select>
+                    <button type="button" onClick={() => { ensureAudio(); setMuted(m => !m); }} title="Mute / Unmute">{muted || volume === 0 ? '🔇' : '🔊'}</button>
+                    <button type="button" onClick={() => setScoreLayout(l => l === 'layout2' ? 'layout1' : 'layout2')} title="Switch scoreboard layout">{scoreLayout === 'layout2' ? 'L2' : 'L1'}</button>
+                    <button type="button" onClick={e => { const el = e.currentTarget.closest(`.${styles.center}`)?.querySelector<HTMLElement>(`.${styles.stadium}`); if (el) void expandStage(el); }} title="Fullscreen">⛶</button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Clean FclTube Video Title + Score + Action Pills */}
+              <div className={styles.fclTubeMeta}>
+                <div className={styles.fclTubeTitleRow}>
+                  <h2>{match.title || `${teamA} vs ${teamB}`}</h2>
+                  <div className={styles.fclTubeScoreLine}>
+                    <span><b>{teamA}</b> {s0.text} <small>({s0.overs})</small></span>
+                    <em>vs</em>
+                    <span><b>{teamB}</b> {s1.text} <small>({s1.overs})</small></span>
+                    <span className={styles.fclTubeStatusPill}>{heroTitle}</span>
+                  </div>
+                </div>
+                <div className={styles.fclTubePills}>
+                  <button type="button" aria-pressed={mode === 'full'} onClick={() => setMode('full')}>Full Match</button>
+                  <button type="button" aria-pressed={mode === 'highlights'} onClick={() => setMode('highlights')}>⭐ Highlights</button>
+                  <button type="button" onClick={endInnings} disabled={!balls.length || ended}>⏩ Innings</button>
+                  <button type="button" onClick={endMatch}>■ End</button>
+                  <button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button>
+                  <button type="button" aria-pressed={stageRecPanelOpen} onClick={() => setStageRecPanelOpen(v => !v)}>{stageRecording ? `🔴 ${formatRecTime(stageRecSec)}` : '🎬 Rec Studio'}</button>
+                  <button type="button" aria-pressed={dashboardOptions} onClick={() => setDashboardOptions(v => !v)}>⚙ Options</button>
+                  {ended && <button type="button" onClick={() => { setSummaryClosed(false); setManualSummary(false); }}>▤ Scorecard</button>}
+                  {ended && <button type="button" onClick={() => void copyShortSummary()}>{copyStatus || '▣ Copy'}</button>}
+                </div>
+                {dashboardOptions && (
+                  <div className={styles.fclTubeOptsDrawer}>
+                    <label>Voice <button type="button" aria-pressed={voice} onClick={() => setVoice(v => !v)}>{voice ? 'ON' : 'OFF'}</button></label>
+                    <label>HVM <button type="button" aria-pressed={hypeEnabled} onClick={() => setHypeEnabled(v => !v)}>{hypeEnabled ? 'ON' : 'OFF'}</button></label>
+                    <label>Lang <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button><button type="button" aria-pressed={lang === 'bn'} onClick={() => setLang('bn')}>বাংলা</button></label>
+                    <label>Graphics <select aria-label="Performance profile" value={performanceProfile} onChange={e => adaptive.setProfile(e.target.value as PerformanceMode)}><option value="auto">Auto</option><option value="ultra">Ultra</option><option value="high">High</option><option value="balanced">Balanced</option><option value="lite">Lite</option></select></label>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           <section ref={scorecardRef} className={`${styles.panel} ${styles.scorecard}`} style={preToss?{display:"none"}:undefined}>
             <h3>📋 LIVE SCORECARD
