@@ -442,7 +442,7 @@ function solveFclInnings(inn: ReplayInnings, match: ReplayMatch, relaxed = false
         }
         if (maxRun < 3) continue;
       }
-      path.push({batter:batter.name,batterIndex:slot.i,runs:n,creditedRuns:r,wicket:slot.wicket,bowler:fullFigures?figures[oi].name:relaxed?'Bowler (unverified)':undefined});
+      path.push({batter:batter.name,batterIndex:slot.i,runs:n,creditedRuns:r,wicket:slot.wicket,bowler:fullFigures?figures[oi].name:inn.overBowlers?.[oi]??(relaxed?'Bowler (unverified)':undefined)});
       if(visit(pos+1,slot.last?0:nr,slot.last?0:nf,slot.last?0:ns,end?0:raw+n,end?0:no,total,nw,end?0:nb))return true;
       path.pop();
     }
@@ -751,15 +751,30 @@ function solveTestInnings(inn: ReplayInnings): Draft[] | null {
     if (remRuns < 0) return null;
 
     let dots = b.dots;
+    if (dots !== undefined && b.out && dots > nwCount && dots <= b.balls) {
+      // FCL App sometimes counts the wicket delivery itself inside `0s` (e.g. 00 (6) with 0s = 6)
+      dots = nwCount;
+    }
     if (dots === undefined) {
       const minScoring = f4 + s6 + Math.ceil(remRuns / 3);
       dots = Math.max(0, nwCount - minScoring);
     }
-    const singlesCount = nwCount - dots - f4 - s6;
+    let singlesCount = nwCount - dots - f4 - s6;
     if (singlesCount < 0 || remRuns < singlesCount || remRuns > singlesCount * 3) {
-      if (b.dots !== undefined) return null;
-      const minScoring = f4 + s6 + Math.ceil(remRuns / 3);
-      dots = Math.max(0, nwCount - minScoring);
+      // Also handle off-by-1 when wicket delivery was included in `0s` alongside scoring shots
+      if (b.out && dots > 0) {
+        const adjDots = dots - 1;
+        const adjSingles = nwCount - adjDots - f4 - s6;
+        if (adjSingles >= 0 && remRuns >= adjSingles && remRuns <= adjSingles * 3) {
+          dots = adjDots;
+          singlesCount = adjSingles;
+        }
+      }
+      if (singlesCount < 0 || remRuns < singlesCount || remRuns > singlesCount * 3) {
+        if (b.dots !== undefined) return null;
+        const minScoring = f4 + s6 + Math.ceil(remRuns / 3);
+        dots = Math.max(0, nwCount - minScoring);
+      }
     }
     const scBalls = Math.max(0, nwCount - (dots ?? 0) - f4 - s6);
     const nonBd: number[] = [];
