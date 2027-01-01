@@ -4865,3 +4865,9 @@
 .stadium3dComm{flex:1 1 auto;min-width:0;background:linear-gradient(110deg,#043660f0,#06172ff0);border:1px solid #37bbeb70;border-radius:6px;padding:7px 12px}
 .stadium3dComm b{display:block;color:#fff;font-size:clamp(11px,1.05vw,15px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stadium3dComm span{display:block;color:#c9d9ec;font-size:clamp(10px,.9vw,13px);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+.view3dToggle{position:absolute;top:8px;left:8px;z-index:65;padding:8px 14px;border-radius:999px;border:2px solid #ffd34d;background:linear-gradient(135deg,#b91c1c,#7f1d1d);color:#fff;font-weight:900;font-size:14px;letter-spacing:.02em;cursor:pointer;box-shadow:0 4px 18px #000c,0 0 0 3px #ffd34d33;animation:view3dPulse 2.2s ease-in-out infinite}
+.view3dToggle:hover,.view3dToggle:focus-visible{background:linear-gradient(135deg,#dc2626,#991b1b);outline:2px solid #fff}
+@keyframes view3dPulse{0%,100%{box-shadow:0 4px 18px #000c,0 0 0 3px #ffd34d33}50%{box-shadow:0 4px 22px #000c,0 0 0 7px #ffd34d55}}
+@media(max-width:700px){.view3dToggle{top:6px;left:6px;padding:7px 12px;font-size:13px}}
+@media(prefers-reduced-motion:reduce){.view3dToggle{animation:none}}
