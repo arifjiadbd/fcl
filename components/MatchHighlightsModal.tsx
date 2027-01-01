@@ -1726,6 +1726,10 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     }, 5500);
   }, []);
   const [dashboardOptions,setDashboardOptions]=useState(false);
+  const [ytSheet,setYtSheet]=useState<'none'|'settings'|'more'>('none');
+  const [ytHud,setYtHud]=useState(true);
+  const ytHudTimer=useRef<number|null>(null);
+  const pingYtHud=useCallback(()=>{setYtHud(true);if(ytHudTimer.current)window.clearTimeout(ytHudTimer.current);ytHudTimer.current=window.setTimeout(()=>setYtHud(false),3000);},[]);
   const [squadOpen,setSquadOpen]=useState(true);
   const [commentaryOpen,setCommentaryOpen]=useState(true);
   const layoutId=useId();
@@ -3893,6 +3897,78 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                 <button type="button" onClick={e=>{const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} title="Fullscreen screen only" aria-label="Fullscreen screen only">⛶</button>
               </div>
             )}
+
+            {!presentationSequenceActive && stageMode === 'normal' && !fullScreen && (
+              <div className={`${styles.ytOverlay} ${ytHud||!playing||ytSheet!=='none'?styles.ytHudOn:''}`} onPointerDown={pingYtHud}>
+                <button type="button" className={styles.ytTapLayer} aria-label="Show or hide controls" onClick={()=>{if(ytHud&&playing)setYtHud(false);else pingYtHud();}} onDoubleClick={e=>{const r=e.currentTarget.getBoundingClientRect();go(position+(e.clientX-r.left<r.width/2?-1:1));}} />
+                <div className={styles.ytTopBar}>
+                  <button type="button" onClick={onClose} aria-label="Close TV">⌄</button>
+                  <img src="/fcl-logo.png" alt="" />
+                  <span className={styles.ytTitle}>{match.title || `${teamA} vs ${teamB}`}<small>● VIRTUAL LIVE</small></span>
+                  <button type="button" aria-pressed={ytSheet==='settings'} onClick={()=>setYtSheet(v=>v==='settings'?'none':'settings')} aria-label="Settings">⚙</button>
+                  <button type="button" aria-pressed={ytSheet==='more'} onClick={()=>setYtSheet(v=>v==='more'?'none':'more')} aria-label="More options">⋮</button>
+                </div>
+                <div className={styles.ytCenter}>
+                  <button type="button" onClick={prevOver} disabled={preToss} aria-label="Previous over">⏮<small>Over</small></button>
+                  <button type="button" onClick={()=>go(position-1)} disabled={preToss} aria-label="Previous ball">◀<small>Ball</small></button>
+                  <button type="button" className={styles.ytPlay} onClick={togglePlay} disabled={!balls.length} aria-label={playing?'Pause':'Play'}>{playing?'Ⅱ':'▶'}</button>
+                  <button type="button" onClick={()=>go(position+1)} disabled={preToss} aria-label="Next ball">▶<small>Ball</small></button>
+                  <button type="button" onClick={nextOver} disabled={preToss} aria-label="Next over">⏭<small>Over</small></button>
+                </div>
+                <div className={styles.ytBottomBar} style={preToss?{display:"none"}:undefined}>
+                  <div className={styles.ytProgress}>
+                    <input type="range" min={0} max={balls.length} value={position} onChange={e=>go(Number(e.target.value),false)} aria-label="Replay timeline" />
+                    <div className={styles.marks} aria-hidden>{balls.map((b,i)=>isKey(b)?<i key={i} className={b.wicket?styles.markW:b.runs===6?styles.mark6:styles.mark4} style={{left:`${((i+1)/balls.length)*100}%`}}/>:null)}{firstLength>0&&firstLength<balls.length&&<i className={styles.markBreak} style={{left:`${(firstLength/balls.length)*100}%`}}/>}</div>
+                  </div>
+                  <div className={styles.ytBottomRow}>
+                    <b>OVER {live.oversText} · BALL {position}/{balls.length} · ⭐ {keyIdx.length}</b>
+                    <span>
+                      <button type="button" onClick={()=>{ensureAudio();setMuted(m=>!m);}} aria-label="Toggle sound">{muted||volume===0?'🔇':'🔊'}</button>
+                      <button type="button" onClick={e=>{setStageOrigin(e.currentTarget.closest(`.${styles.mobileStage}`)?'mobile':'desktop');setStageMode('focus');}} aria-label="Theater mode">▣</button>
+                      <button type="button" onClick={e=>{const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} aria-label="Fullscreen">⛶</button>
+                    </span>
+                  </div>
+                </div>
+                {ytSheet==='settings'&&<div className={styles.ytSheet} role="dialog" aria-label="Settings">
+                  <div className={styles.ytSheetHead}><b>⚙ Settings</b><button type="button" onClick={()=>setYtSheet('none')} aria-label="Close settings">✕</button></div>
+                  <label>Playback speed<select aria-label="Replay speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{SPEEDS.map(v=><option key={v} value={v}>{v===DEFAULT_SPEED?v.toFixed(2):v}×</option>)}</select></label>
+                  <label>Quality / Graphics<select aria-label="Performance profile" value={performanceProfile} onChange={e=>adaptive.setProfile(e.target.value as PerformanceMode)}><option value="auto">Auto</option><option value="ultra">Ultra</option><option value="high">High</option><option value="balanced">Balanced</option><option value="lite">Lite</option></select></label>
+                  <label>TV layout<select aria-label="TV layout preference" value={adaptive.tvPreference} onChange={e=>adaptive.setTVPreference(e.target.value as TVPreference)}><option value="auto">Auto</option><option value="on">On</option><option value="off">Off</option></select></label>
+                  <label>Volume<input type="range" min={0} max={100} value={volume} onChange={e=>{ensureAudio();setVolume(Number(e.target.value));setMuted(false);}} aria-label="Volume" /></label>
+                  <div className={styles.ytSheetGrid}>
+                    <button type="button" aria-pressed={voice} onClick={()=>setVoice(v=>!v)}>🎙 Voice {voice?'ON':'OFF'}</button>
+                    <button type="button" aria-pressed={hypeEnabled} onClick={()=>setHypeEnabled(v=>!v)}>⚡ HVM {hypeEnabled?'ON':'OFF'}</button>
+                    <button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button>
+                    <button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button>
+                    <button type="button" aria-pressed={scoreLayout==='layout1'} onClick={()=>setScoreLayout('layout1')}>Layout 1</button>
+                    <button type="button" aria-pressed={scoreLayout==='layout2'} onClick={()=>setScoreLayout('layout2')}>Layout 2</button>
+                    <button type="button" onClick={()=>setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button>
+                    <button type="button" aria-pressed={tvMode} onClick={toggleTV}>📺 TV {tvMode?'ON':'OFF'}</button>
+                    <button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button>
+                    <button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full Match</button>
+                  </div>
+                  <p>{adaptive.device.kind} · {performanceLevel.toUpperCase()}{adaptive.fps!==null?` · ${adaptive.fps} FPS`:''}</p>
+                </div>}
+                {ytSheet==='more'&&<div className={styles.ytSheet} role="dialog" aria-label="More options">
+                  <div className={styles.ytSheetHead}><b>⋮ More</b><button type="button" onClick={()=>setYtSheet('none')} aria-label="Close more options">✕</button></div>
+                  <div className={styles.ytSheetGrid}>
+                    <button type="button" disabled={preToss} onClick={prevKey}>⭐ ◀ Prev highlight</button>
+                    <button type="button" disabled={preToss} onClick={nextKey}>⭐ ▶ Next highlight</button>
+                    <button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button>
+                    <button type="button" onClick={endInnings} disabled={!balls.length||ended}>⏩ Finish innings</button>
+                    <button type="button" onClick={endMatch}>■ End match &amp; result</button>
+                    <button type="button" aria-pressed={stageRecPanelOpen} onClick={()=>setStageRecPanelOpen(v=>!v)}>{stageRecording?`🔴 REC ${formatRecTime(stageRecSec)}`:stageRecPaused?`⏸ PAUSED ${formatRecTime(stageRecSec)}`:stageRecStatus==='ready'?'💾 Clip Ready':'🎬 Rec Studio'}</button>
+                    {ended&&<button type="button" onClick={()=>{setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}
+                    {ended&&<button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy summary'}</button>}
+                    <button type="button" aria-pressed={performanceProfile==='lite'} onClick={toggleOptimize}>⚡ Optimize {performanceLevel.toUpperCase()}</button>
+                    <button type="button" aria-expanded={squadOpen} onClick={()=>setSquadOpen(v=>!v)}>{squadOpen?'Hide Squad':'Show Squad'}</button>
+                    <button type="button" aria-expanded={commentaryOpen} onClick={()=>setCommentaryOpen(v=>!v)}>{commentaryOpen?'Hide Commentary':'Show Commentary'}</button>
+                    <button type="button" onClick={()=>{setSquadOpen(true);setCommentaryOpen(true);}}>↺ Restore layout</button>
+                    <button type="button" onClick={()=>{adaptive.setProfile('auto');adaptive.setTVPreference('auto');}}>↺ Auto defaults</button>
+                  </div>
+                </div>}
+              </div>
+            )}
             {!presentationSequenceActive && (stageMode !== 'normal' || fullScreen) && (
               <div
                 ref={stageLeftDockRef}
@@ -4950,6 +5026,13 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       </div>
 
       <div className={`${styles.mobileStage} ${stageMode!=='normal'&&stageOrigin==='mobile'?styles.stageActive:stageMode!=='normal'?styles.stageInactive:''}`}>{stadiumView}</div>
+      <div className={styles.ytChips} style={preToss?{display:"none"}:undefined}>
+        <button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button>
+        <button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full Match</button>
+        <button type="button" onClick={() => jumpToPanel(scorecardRef.current)}>▤ Scorecard</button>
+        <button type="button" aria-pressed={stageRecPanelOpen} onClick={()=>setStageRecPanelOpen(v=>!v)}>🔴 Rec</button>
+        {ended&&<button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}
+      </div>
       <nav className={styles.mobileNav} aria-label="Replay details" style={preToss?{display:"none"}:undefined}>
         <button type="button" onClick={() => jumpToPanel(commentaryRef.current)}>🎙 Commentary</button>
         <button type="button" onClick={() => jumpToPanel(scorecardRef.current)}>▤ Scorecard</button>

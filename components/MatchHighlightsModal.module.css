@@ -4076,3 +4076,57 @@
 .stageLeftDockWrap .railRecTrigger {
   touch-action: none;
 }
+
+/* V123: YouTube-style phone Highlights layout (<=700px only; desktop/TV unchanged) */
+.ytOverlay,.ytChips{display:none}
+@media (max-width:700px){
+  .modal .head{display:none}
+  .modal .mobileStage{order:1;height:clamp(190px,32dvh,300px);padding:0}
+  .modal .mobileStage .stadium{border:0;border-radius:0}
+  .modal .scoreHero{order:2}
+  .modal .infoBar{order:3}
+  .modal .ytChips{order:4;display:flex;gap:6px;padding:6px 8px;overflow-x:auto;scrollbar-width:none;flex:0 0 auto}
+  .modal .ytChips::-webkit-scrollbar{display:none}
+  .modal .ytChips button{flex:0 0 auto;border:1px solid #3a7ca5;background:#123554;color:#e9f8ff;border-radius:999px;padding:6px 12px;font-size:11px;font-weight:800;cursor:pointer}
+  .modal .ytChips button[aria-pressed='true']{background:#e62117;border-color:#ff6b61;color:#fff}
+  .modal .mobileNav{order:5}
+  .modal .dashboardPanelControls{display:none}
+  .modal .mainGrid{order:6}
+  .modal .controls{order:7}
+  .modal .controls .replayDock{display:none}
+  .modal .controls:not(:has(.recStudio)){display:none}
+  .modal .stageWindowActions{display:none}
+  .ytOverlay{display:block;position:absolute;inset:0;z-index:58;pointer-events:none;color:#fff;font-family:Arial,system-ui,sans-serif}
+  .ytOverlay .ytTapLayer{position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;pointer-events:auto;cursor:pointer}
+  .ytTopBar,.ytCenter,.ytBottomBar{position:absolute;left:0;right:0;opacity:0;transition:opacity .25s ease;pointer-events:none}
+  .ytHudOn .ytTopBar,.ytHudOn .ytCenter,.ytHudOn .ytBottomBar{opacity:1}
+  .ytHudOn .ytTopBar button,.ytHudOn .ytCenter button,.ytHudOn .ytBottomBar button,.ytHudOn .ytBottomBar input{pointer-events:auto}
+  .ytTopBar{top:0;display:flex;align-items:center;gap:7px;padding:8px 10px;background:linear-gradient(180deg,rgba(0,0,0,.72),transparent)}
+  .ytTopBar img{width:26px;height:26px;object-fit:contain}
+  .ytTopBar button,.ytBottomRow button{background:transparent;border:0;color:#fff;font-size:19px;line-height:1;padding:6px;cursor:pointer;text-shadow:0 1px 4px #000}
+  .ytTitle{flex:1;min-width:0;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #000}
+  .ytTitle small{display:block;font-size:8px;color:#ff8a80;letter-spacing:.08em}
+  .ytCenter{top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;gap:14px}
+  .ytCenter button{display:flex;flex-direction:column;align-items:center;gap:1px;background:rgba(0,0,0,.45);border:0;color:#fff;border-radius:50%;width:44px;height:44px;justify-content:center;font-size:16px;cursor:pointer}
+  .ytCenter button small{font-size:7px;font-weight:800}
+  .ytCenter button:disabled{opacity:.35}
+  .ytCenter .ytPlay{width:58px;height:58px;font-size:24px;background:rgba(0,0,0,.6)}
+  .ytBottomBar{bottom:0;padding:14px 10px 5px;background:linear-gradient(0deg,rgba(0,0,0,.78),transparent)}
+  .ytProgress{position:relative;height:18px;display:flex;align-items:center}
+  .ytProgress input[type='range']{width:100%;accent-color:#e62117;height:4px;cursor:pointer;margin:0}
+  .ytProgress .marks{position:absolute;left:0;right:0;top:50%;height:0;pointer-events:none}
+  .ytBottomRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .ytBottomRow b{font-size:10px;text-shadow:0 1px 4px #000;white-space:nowrap}
+  .ytBottomRow span{display:flex;align-items:center}
+  .ytSheet{position:absolute;left:0;right:0;bottom:0;max-height:82%;overflow-y:auto;pointer-events:auto;background:rgba(10,18,32,.97);border-top:1px solid #3a7ca5;border-radius:14px 14px 0 0;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));display:grid;gap:9px;z-index:2}
+  .ytSheetHead{display:flex;align-items:center;justify-content:space-between;font-size:14px}
+  .ytSheetHead button{background:transparent;border:0;color:#fff;font-size:16px;cursor:pointer;padding:4px 8px}
+  .ytSheet label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;font-weight:700}
+  .ytSheet select{background:#163e59;color:#fff;border:1px solid #5993b0;border-radius:7px;padding:6px;font-weight:800}
+  .ytSheet input[type='range']{accent-color:#e62117;width:45%}
+  .ytSheetGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .ytSheetGrid button{border:1px solid #5993b0;border-radius:8px;background:#163e59;color:#f1faff;font-weight:800;padding:9px 6px;font-size:11px;cursor:pointer;text-align:left}
+  .ytSheetGrid button[aria-pressed='true']{background:#086f79;border-color:#49e5d9}
+  .ytSheetGrid button:disabled{opacity:.4}
+  .ytSheet p{margin:0;font-size:10px;opacity:.75}
+}
