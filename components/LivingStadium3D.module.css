@@ -1,7 +1,7 @@
 /* Living 3D Stadium — clean TV screen: all controls behind one small 🎥 button. */
-.controlsToggle{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:62;width:34px;height:30px;display:grid;place-items:center;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(12,16,24,.72);color:#fff;font-size:15px;cursor:pointer;backdrop-filter:blur(6px);opacity:.85}
+.controlsToggle{pointer-events:auto;touch-action:manipulation;position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483000;width:44px;height:36px;display:grid;place-items:center;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(12,16,24,.72);color:#fff;font-size:15px;cursor:pointer;backdrop-filter:blur(6px);opacity:.85}
 .controlsToggle:hover,.controlsToggle:focus-visible{opacity:1;outline:2px solid #fff}
-.controls{position:absolute;top:44px;left:50%;transform:translateX(-50%);z-index:63;width:min(340px,calc(100% - 16px));padding:10px 12px;border-radius:14px;background:rgba(10,14,22,.94);border:1px solid rgba(255,255,255,.16);box-shadow:0 14px 40px rgba(0,0,0,.55);backdrop-filter:blur(10px);color:#e2e8f0}
+.controls{pointer-events:auto;position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:2147483001;width:min(340px,calc(100% - 16px));padding:10px 12px;border-radius:14px;background:rgba(10,14,22,.94);border:1px solid rgba(255,255,255,.16);box-shadow:0 14px 40px rgba(0,0,0,.55);backdrop-filter:blur(10px);color:#e2e8f0}
 .controlsHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:13px}
 .controlsHead button{border:0;background:transparent;color:#fff;font-size:15px;cursor:pointer;padding:2px 6px}
 .controls small{display:block;margin:7px 0 4px;font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#94a3b8}
@@ -11,4 +11,4 @@
 .controlsRow button[aria-pressed='true']{color:#0b111e;background:#f8fafc;border-color:rgba(255,255,255,.7)}
 .lights[aria-pressed='true']{color:#fef3c7;background:rgba(217,119,6,.32);border-color:rgba(251,191,36,.65)}
 .placardHint{position:absolute;bottom:12px;right:12px;z-index:58;padding:5px 11px;border-radius:999px;background:rgba(12,16,24,.84);border:1px solid rgba(255,255,255,.16);color:#e2e8f0;font-size:11px;font-weight:700;pointer-events:none;backdrop-filter:blur(6px)}
-@media(max-width:700px){.controlsToggle{top:6px;width:32px;height:28px;font-size:14px}.controls{top:40px}.placardHint{display:none}}
+@media(max-width:700px){.controlsToggle{pointer-events:auto;touch-action:manipulation;top:6px;width:32px;height:28px;font-size:14px}.controls{pointer-events:auto;top:40px}.placardHint{display:none}}

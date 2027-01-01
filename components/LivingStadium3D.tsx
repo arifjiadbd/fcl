@@ -5,6 +5,7 @@
    Lazy: three.js is imported only when this view is opened. */
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import styles from './LivingStadium3D.module.css';
 
 export type StadiumBall = {
@@ -79,6 +80,7 @@ export default function LivingStadium3D({
   const [turf, setTurf] = useState<TurfMode>('checker');
   const [placardZooming, setPlacardZooming] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
+  useEffect(()=>{const open=()=>setControlsOpen(true);window.addEventListener('fcl-3d-controls',open);return()=>window.removeEventListener('fcl-3d-controls',open);},[]);
   const teamKey = (teams ?? []).join('|');
   const captainKey = (captains ?? []).join('|');
   const squadKey = (squads ?? [[], []]).map(s => s.join(',')).join('|');
@@ -1374,7 +1376,8 @@ export default function LivingStadium3D({
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 1, overflow: 'hidden' }}>
       <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} aria-label="3D Stadium view" role="img" />
-      <button type="button" className={styles.controlsToggle} aria-expanded={controlsOpen} aria-label="3D camera, field design and lights settings" title="🎥 Camera · Field Design · Lights" onClick={() => setControlsOpen(v => !v)}>🎥</button>
+      {typeof document!=='undefined'&&createPortal(<>
+      <button type="button" className={styles.controlsToggle} aria-expanded={controlsOpen} aria-label="3D camera, field design and lights settings" title="🎥 Camera · Field Design · Lights" onClick={(e) => {e.stopPropagation();setControlsOpen(v => !v);}}>🎥</button>
       {controlsOpen && (
       <div className={styles.controls} role="group" aria-label="3D Stadium camera and lights">
         <div className={styles.controlsHead}><b>🎥 Camera · Field Design · Lights</b><button type="button" aria-label="Close 3D settings" onClick={() => setControlsOpen(false)}>✕</button></div>
@@ -1396,6 +1399,7 @@ export default function LivingStadium3D({
         </div>
       </div>
       )}
+      </>,document.body)}
       {placardZooming && (
         <div className={styles.placardHint} role="status">
           📸 Placard Zoom · Tap anywhere to return

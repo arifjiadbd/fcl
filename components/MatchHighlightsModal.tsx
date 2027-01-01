@@ -4102,6 +4102,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     <button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button>
                     <button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full Match</button>
                     <button type="button" aria-pressed={view3d} onClick={toggleView3d}>{view3d?'📺 Classic View':'🏟 3D Stadium'}</button>
+                    {view3d&&<button type="button" onClick={()=>{setYtSheet('none');window.dispatchEvent(new Event('fcl-3d-controls'));}}>🎥 Camera · Field Design · Lights</button>}
                   </div>
                   <p>{adaptive.device.kind} · {performanceLevel.toUpperCase()}{adaptive.fps!==null?` · ${adaptive.fps} FPS`:''}</p>
                 </div>}
