@@ -22,7 +22,7 @@ type Props = {
   lite: boolean;
   batColor: string;
   bowlColor: string;
-  onFail: () => void;
+  onFail: (reason?: string) => void;
 };
 
 const ZONE_ANGLE = [2.55, 1.85, 1.05, 0.35, -0.75, -2.35]; // radians around pitch, leg side positive x
@@ -38,20 +38,25 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
     let disposed = false;
     let cleanup = () => {};
     (async () => {
+      const host = hostRef.current;
+      if (!host || disposed) return;
+      // Do not spin up a second WebGL context inside a hidden (display:none) mobile/desktop duplicate stage
+      if (host.offsetParent === null || (host.clientWidth === 0 && host.clientHeight === 0)) {
+        return;
+      }
       let THREE: typeof import('three');
       try {
         THREE = await import('three');
       } catch {
-        failRef.current();
+        failRef.current('3D engine (three.js) not installed. Run "npm install" and restart.');
         return;
       }
-      const host = hostRef.current;
-      if (!host || disposed) return;
+      if (disposed) return;
       let renderer: import('three').WebGLRenderer;
       try {
         renderer = new THREE.WebGLRenderer({ antialias: !lite, powerPreference: 'high-performance' });
       } catch {
-        failRef.current();
+        failRef.current('WebGL is unavailable or disabled in this browser.');
         return;
       }
       const W = () => host.clientWidth || 960;
@@ -554,5 +559,5 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lite, batColor, bowlColor]);
 
-  return <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} aria-label="3D Stadium view" role="img" />;
+  return <div ref={hostRef} style={{ position: 'absolute', inset: 0, zIndex: 1, overflow: 'hidden' }} aria-label="3D Stadium view" role="img" />;
 }

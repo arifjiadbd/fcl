@@ -4871,3 +4871,43 @@
 @keyframes view3dPulse{0%,100%{box-shadow:0 4px 18px #000c,0 0 0 3px #ffd34d33}50%{box-shadow:0 4px 22px #000c,0 0 0 7px #ffd34d55}}
 @media(max-width:700px){.view3dToggle{top:6px;left:6px;padding:7px 12px;font-size:13px}}
 @media(prefers-reduced-motion:reduce){.view3dToggle{animation:none}}
+
+/* =====================================================================
+   V136: 3D STADIUM AUDIT FIXES + REFINED COMPACT PC FCL SPORTS LOGO
+   ===================================================================== */
+.view3dErrorToast {
+  position: absolute;
+  top: 52px;
+  left: 12px;
+  z-index: 70;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(360px, 85%);
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: rgba(127, 29, 29, 0.92);
+  border: 1px solid rgba(252, 165, 165, 0.7);
+  color: #fef2f2;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+@media (min-width: 701px) {
+  /* Keep 3D Stadium toggle neatly beside Theater/Fullscreen buttons without overlapping */
+  .modal:not(.stageOnly) .view3dToggle {
+    top: 10px;
+    left: 86px;
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  /* Sleek, compact, premium FCL SPORTS HD channel bug tucked into top-right on PC */
+  .channelBugNew {
+    top: 10px !important;
+    right: 16px !important;
+    width: clamp(114px, 9.2vw, 144px) !important;
+  }
+}

@@ -1755,8 +1755,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [dashboardOptions,setDashboardOptions]=useState(false);
   const [ytSheet,setYtSheet]=useState<'none'|'settings'|'more'>('none');
   const [view3d,setView3d]=useState(false);
+  const [view3dError,setView3dError]=useState('');
   useEffect(()=>{try{setView3d(localStorage.getItem('fcl-view3d')==='1');}catch{}},[]);
-  const toggleView3d=useCallback(()=>setView3d(v=>{try{localStorage.setItem('fcl-view3d',v?'0':'1');}catch{} return !v;}),[]);
+  const toggleView3d=useCallback(()=>{setView3dError('');setView3d(v=>{try{localStorage.setItem('fcl-view3d',v?'0':'1');}catch{} return !v;});},[]);
   const [ytHud,setYtHud]=useState(true);
   const ytHudTimer=useRef<number|null>(null);
   const pingYtHud=useCallback(()=>{setYtHud(true);if(ytHudTimer.current)window.clearTimeout(ytHudTimer.current);ytHudTimer.current=window.setTimeout(()=>setYtHud(false),3000);},[]);
@@ -4401,7 +4402,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               </div>
             )}
             <button type="button" className={styles.view3dToggle} aria-pressed={view3d} onClick={toggleView3d} title="Switch between Classic Highlights and living 3D Stadium">{view3d?'📺 Classic':'🏟 3D Stadium'}</button>
-            {view3d ? <LivingStadium3D lite={lightweight||tvMode} playing={playing} batColor={batShape.bg0} bowlColor={bowlShape.bg0} onFail={()=>setView3d(false)} ball={cur?{key:position,zone:ballZone(cur,match,balls,limit),runs:cur.runs,wicket:!!cur.wicket,legal:cur.legal,bowler:cur.bowler,batter:cur.batter}:null} /> : <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />}
+            {view3d ? <LivingStadium3D lite={lightweight||tvMode} playing={playing} batColor={batShape.bg0} bowlColor={bowlShape.bg0} onFail={(reason)=>{setView3d(false);try{localStorage.setItem('fcl-view3d','0');}catch{} if(reason)setView3dError(reason);}} ball={cur?{key:position,zone:ballZone(cur,match,balls,limit),runs:cur.runs,wicket:!!cur.wicket,legal:cur.legal,bowler:cur.bowler,batter:cur.batter}:null} /> : <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />}
+            {view3dError && <div className={styles.view3dErrorToast} role="alert" onClick={()=>setView3dError('')}><span>⚠ {view3dError}</span><b>✕</b></div>}
             {view3d && cur && cm && !ended && <div className={styles.stadium3dLower} role="status"><div className={styles.stadium3dScore}><b>{shortOfTeam(innings.team)} {live.score}/{live.wickets}</b><span>{live.oversText} OV</span></div><div className={styles.stadium3dComm}><b>{cm.lead} {cm.headline}</b><span>{cm.detail}</span></div></div>}
             <div className={styles.stadiumShade} />
             <div className={styles.stadiumScan} />
