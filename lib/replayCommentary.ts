@@ -1,4 +1,5 @@
 import type { ReplayBall, ReplayMatch } from './matchReplay';
+import { stripDiacritics } from './nameNormalize';
 import { inningsLeadTrail, isTestMatch, oppositionTeamOf, powerplayAt } from './matchReplay';
 
 export type CommentaryLang = 'en' | 'bn';
@@ -67,12 +68,30 @@ export function replayRandom(ball: ReplayBall, salt: number, matchId = '') {
   h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 }
+function isSamePlayerName(a?: string, b?: string): boolean {
+  const norm = (v?: string) =>
+    stripDiacritics(String(v || ''))
+      .replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi, '')
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  const x = norm(a), y = norm(b);
+  if (!x || !y) return false;
+  if (x === y || x.includes(y) || y.includes(x)) return true;
+  const tx = x.split(' ').filter(Boolean);
+  const ty = y.split(' ').filter(Boolean);
+  const [small, big] = tx.length <= ty.length ? [tx, ty] : [ty, tx];
+  if (small.length >= 2 && small.every(t => big.includes(t))) return true;
+  return false;
+}
+
 export function deliveryDetail(ball: ReplayBall, match?: ReplayMatch) {
   const rnd = (n:number) => replayRandom(ball,n,match?.id);
-  const clean = (v:string) => v.replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi,'').trim().toLowerCase();
+  const clean = (v:string) => stripDiacritics(v).replace(/\*|\((?:c|vc|wk|c\/wk)\)/gi,'').trim().toLowerCase();
   const team = match ? oppositionTeamOf(match, ball.inningsIndex) : undefined;
   const squad = Object.entries(match?.squads ?? {}).find(([k])=>clean(k)===clean(team||''))?.[1] ?? [];
-  const fielders = squad.filter(n=>clean(n)!==clean(ball.bowler) && !clean(n).includes(clean(ball.bowler)) && !clean(ball.bowler).includes(clean(n)));
+  const fielders = squad.filter(n => !isSamePlayerName(n, ball.bowler) && !isSamePlayerName(n, ball.batter));
   const types = ['bowled','caught','caught','caught','lbw','caught & bowled','stumped','runout'] as const;
   const dismissal = types[Math.floor(rnd(21)*types.length)];
   const rawFielder = fielders.length ? fielders[Math.floor(rnd(51)*fielders.length)] : undefined;
@@ -275,7 +294,7 @@ const TEST_DOT_EN = [
 const TEST_SINGLE_BN = [
   'সফট হ্যান্ডে গ্যাপে ঠেলে দিয়েই স্মার্ট সিঙ্গেল নিলেন **{bat}**! টেস্টে এভাবেই স্কোরবোর্ড সচল রাখতে হয়।',
   'কব্জির মোচড়ে মিড-উইকেটে ১ রান—দারুণ স্ট্রাইক রোটেশন **{bat}**-এর!',
-  'পয়েন্টের ফাঁক গলে শান্ত ১ রান! তাড়াহুড়ো নেই, একদম টেস্ট মেজাজে ইনিংস গড়ছেন **{bat}**।',
+  'পয়েন্টের ফাঁক দিয়ে শান্ত ১ রান! তাড়াহুড়ো নেই, একদম টেস্ট মেজাজে ইনিংস গড়ছেন **{bat}**।',
   'হালকা টোকা দিয়েই দ্রুত সিঙ্গেল! **{bowl}**-এর ছন্দটা একটু নষ্ট করে দিলেন **{bat}**।',
   'কভারের দিকে ঠেলে ১ রান। টেস্ট ক্রিকেটে এই সিঙ্গেলগুলোই বড় জুটির ভিত গড়ে দেয়।',
   'ফাইন লেগের দিকে আলতো গ্লান্স করে ১ রান চুরি করে নিলেন **{bat}**—চমৎকার রানিং বিটুইন দ্য উইকেট!',
@@ -358,9 +377,31 @@ const SLEDGE_REPLY_FOUR_EN = [
   '🔥 Instant answer! Right after the dot-ball stare, **{bat}** threads the gap for FOUR!',
 ];
 
+const BATTER_SLEDGE_BEFORE_WICKET_BN = [
+  '😎 বাউন্ডারি মেরেই **{bowl}**-এর দিকে তাকিয়ে মুচকি হাসলেন **{bat}**—ব্যাটারের দিক থেকে হালকা স্লেজিং! **{bowl}**-এর কিন্তু বেশ খারাপ লেগেছে!',
+  '🔥 দারুণ শট মেরেই **{bowl}**-কে উদ্দেশ্য করে কিছু একটা বললেন **{bat}**! মাঠে উত্তাপ বাড়ছে—দেখা যাক পরের বলে **{bowl}** কী জবাব দেন!',
+  '😏 চার-ছক্কা মেরে একটু বেশিই উত্তেজিত **{bat}**—বোলারের সামনে গিয়ে খোঁচা দিলেন! **{bowl}** চুপচাপ রানআপে ফিরে যাচ্ছেন...',
+];
+const BATTER_SLEDGE_BEFORE_WICKET_EN = [
+  '😎 **{bat}** flashes a cheeky grin and has a word with **{bowl}** right after that boundary — **{bowl}** is fired up now!',
+  '🔥 Big shot and a bit of banter from **{bat}**! **{bowl}** clearly did not like that — watch the next delivery!',
+  '😏 **{bat}** gives **{bowl}** a playful chirp after the boundary! Let us see if **{bowl}** hits back!',
+];
+
+const BOWLER_REVENGE_WICKET_BN = [
+  '🔥 আউট!! কী দারুণ প্রতিশোধ! আগের বলেই চার-ছক্কা মেরে স্লেজিং করেছিলেন **{bat}**—পরের বলেই সোজা প্যাভিলিয়নে পাঠিয়ে দিলেন **{bowl}**!',
+  '💥 বোলারের কড়া জবাব!! আগের বলের খোঁচা হজম না করেই **{bat}**-কে আউট করে দিলেন **{bowl}**—এবার ড্রেসিংরুমের পথ দেখালেন!',
+  '⚡ স্লেজিংয়ের চরম শাস্তি! আগের বলে বাউন্ডারি মেরে হাসছিলেন **{bat}**, আর এই বলেই উইকেট নিয়ে শেষ হাসি হাসলেন **{bowl}**!',
+];
+const BOWLER_REVENGE_WICKET_EN = [
+  '🔥 OUT!! SWEET REVENGE! **{bat}** had plenty to say after the previous boundary — and **{bowl}** sends him packing the very next ball!',
+  '💥 Instant payback! **{bowl}** answers the batter’s sledging with a massive wicket — what a fiery send-off!',
+  '⚡ Talk about backfiring! One ball after chirping at **{bowl}**, **{bat}** has to walk back to the pavilion!',
+];
+
 const FOUR_MISFIELD_FUNNY_BN = [
   '😂 ফিল্ডার !!{f}!! বলটা ধরতে গিয়ে মিসফিল্ড করে ফেললেন—বলের বদলে ঘাস ধরে বসে আছেন! ফ্রি চার পেলেন **{bat}**!',
-  '😅 ওহো! !!{f}!!-এর পায়ের ফাঁক দিয়ে গলে গেল বল—বাউন্ডারি! **{bowl}** কিন্তু হতাশ চোখে !!{f}!!-এর দিকে তাকাচ্ছেন!',
+  '😅 ওহো! !!{f}!!-এর পায়ের ফাঁক দিয়ে বেরিয়ে গেল বল—বাউন্ডারি! **{bowl}** কিন্তু হতাশ চোখে !!{f}!!-এর দিকে তাকাচ্ছেন!',
   '😂 !!{f}!! দৌড়ে গিয়েও হাত ফসকে চার বানিয়ে দিলেন! আজকে ড্রেসিংরুমে !!{f}!!-কে নিয়ে ভালোই মজা হবে!',
   '🤦‍♂️ সহজ ক্যাচ/স্টপ ছিল, কিন্তু !!{f}!! মিস করে বসলেন—বাউন্ডারি! ক্যাপ্টেন মাথায় হাত দিয়ে বসেছেন!',
 ];
@@ -425,10 +466,19 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
   const posInInn = innBalls.findIndex(x => x.ballInInnings === ball.ballInInnings);
   const prevBall = posInInn > 0 ? innBalls[posInInn - 1] : undefined;
   const nextBall = posInInn >= 0 && posInInn < innBalls.length - 1 ? innBalls[posInInn + 1] : undefined;
-  const samePairPrev = !!prevBall && prevBall.batter.replace(/\*$/, '') === batter && prevBall.bowler === bowler;
-  const samePairNext = !!nextBall && nextBall.batter.replace(/\*$/, '') === batter && nextBall.bowler === bowler;
-  const nextIsBig = samePairNext && !nextBall.wicket && (nextBall.runs === 6 || (nextBall.runs === 4 && ordinal % 2 === 0));
+  const samePairPrev = !!prevBall && isSamePlayerName(prevBall.batter, batter) && isSamePlayerName(prevBall.bowler, bowler);
+  const samePairNext = !!nextBall && isSamePlayerName(nextBall.batter, batter) && isSamePlayerName(nextBall.bowler, bowler);
+
+  // Per-over sledging budget (max 2 sledging moments per over, so Bat PP / boundary-heavy overs stay crisp & realistic)
+  const overBallsSoFar = innBalls.filter(x => x.overIndex === ball.overIndex && x.ballInInnings < ball.ballInInnings);
+  const priorBoundariesInOver = overBallsSoFar.filter(x => !x.wicket && (x.runs === 4 || x.runs === 6)).length;
+  const allowSledgeInOver = priorBoundariesInOver < 2;
+
+  const nextIsBig = allowSledgeInOver && samePairNext && !nextBall.wicket && (nextBall.runs === 6 || (nextBall.runs === 4 && ordinal % 2 === 0));
   const prevWasDot = samePairPrev && !prevBall.wicket && prevBall.runs === 0 && !prevBall.extras;
+  const prevDotSledged = prevWasDot && (ball.runs === 6 || (ball.runs === 4 && (ordinal - 1) % 2 === 0));
+  const nextIsWicket = samePairNext && !!nextBall.wicket;
+  const prevWasBig = samePairPrev && !prevBall.wicket && (prevBall.runs === 4 || prevBall.runs === 6);
 
   let detail = fill(pool?.length ? pool[ordinal % pool.length] : '');
   const lead = bn ? `${bowler}-এর বলে ${batter}` : `${bowler} to ${batter}`;
@@ -462,7 +512,9 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
       detail = fill((bn ? DROP_CATCH_BN : DROP_CATCH_EN)[ordinal % DROP_CATCH_BN.length]);
     } else if (tag === 'four') {
       const roll = ordinal % 6;
-      if (prevWasDot && ordinal % 2 === 0) {
+      if (nextIsWicket) {
+        detail = fill((bn ? BATTER_SLEDGE_BEFORE_WICKET_BN : BATTER_SLEDGE_BEFORE_WICKET_EN)[ordinal % BATTER_SLEDGE_BEFORE_WICKET_BN.length]);
+      } else if (prevDotSledged && allowSledgeInOver) {
         detail = fill((bn ? SLEDGE_REPLY_FOUR_BN : SLEDGE_REPLY_FOUR_EN)[ordinal % 2]);
       } else if (tele.fielder && (roll === 1 || roll === 4)) {
         detail = fill((bn ? FOUR_MISFIELD_FUNNY_BN : FOUR_MISFIELD_FUNNY_EN)[ordinal % FOUR_MISFIELD_FUNNY_BN.length]);
@@ -476,7 +528,9 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
       }
     } else if (tag === 'six') {
       const roll = ordinal % 5;
-      if (prevWasDot) {
+      if (nextIsWicket) {
+        detail = fill((bn ? BATTER_SLEDGE_BEFORE_WICKET_BN : BATTER_SLEDGE_BEFORE_WICKET_EN)[ordinal % BATTER_SLEDGE_BEFORE_WICKET_BN.length]);
+      } else if (prevDotSledged && allowSledgeInOver) {
         detail = fill((bn ? SLEDGE_REPLY_SIX_BN : SLEDGE_REPLY_SIX_EN)[ordinal % SLEDGE_REPLY_SIX_BN.length]);
       } else if (tele.fielder && (roll === 1 || roll === 3)) {
         detail = fill((bn ? SIX_ROPE_DRAMA_BN : SIX_ROPE_DRAMA_EN)[ordinal % SIX_ROPE_DRAMA_BN.length]);
@@ -486,6 +540,8 @@ export function commentaryFor(ball: ReplayBall, lang: CommentaryLang = 'en', mat
         const line = T.line[(ordinal + Math.floor(ordinal / T.length.length)) % T.line.length];
         detail = bn ? `${length} ডেলিভারি, ${line}। **${batter}** ${shot}।` : `${length[0].toUpperCase() + length.slice(1)} delivery, ${line}. **${batter}** ${shot}.`;
       }
+    } else if (tag === 'wicket' && prevWasBig) {
+      detail = fill((bn ? BOWLER_REVENGE_WICKET_BN : BOWLER_REVENGE_WICKET_EN)[ordinal % BOWLER_REVENGE_WICKET_BN.length]);
     } else if (ball.simulated && ['two', 'three', 'runs'].includes(tag)) {
       const shotPool = T[tag as 'two' | 'three' | 'runs'];
       const shot = shotPool[ordinal % shotPool.length];
