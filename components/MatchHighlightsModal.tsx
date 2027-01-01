@@ -9,6 +9,7 @@ import { ballTag, chipLabel, commentaryFor, milestoneAt, chaseMessage, powerplay
 import styles from './MatchHighlightsModal.module.css';
 import HighlightsMusicPlayer from './HighlightsMusicPlayer';
 import { renderHighlightsVideo, type RenderVideoResult } from '@/lib/highlightsVideoRenderer';
+import { stripDiacritics } from '@/lib/nameNormalize';
 
 type Props = { match: ReplayMatch; open: boolean; onClose: () => void };
 type PlayMode = 'full' | 'highlights';
@@ -217,7 +218,7 @@ function useAdaptiveReplay(open: boolean, playing: boolean) {
 const DEFAULT_SPEED = 0.20;
 const SPEEDS = [DEFAULT_SPEED, 0.5, 1, 2, 4];
 const isKey = (b: ReplayBall) => !!b.wicket || b.runs >= 4;
-const norm = (s: string) => s.replace(/\*/g, '').replace(/\((?:c|vc|wk|c\/wk)\)/gi, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const norm = (s: string) => stripDiacritics(s).replace(/\*/g, '').replace(/\((?:c|vc|wk|c\/wk)\)/gi, '').replace(/\s+/g, ' ').trim().toLowerCase();
 const sameName = (a: string, b: string) => {
   const x = norm(a), y = norm(b);
   if (!x || !y) return false;
@@ -642,7 +643,7 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
   const isTestSc = isTestMatch(d.match);
   const innCount = d.match.innings.length;
   const [scTeam0, scTeam1] = matchTeams(d.match);
-  const isFullView = d.view === 'full' || isTestSc || innCount !== 2;
+  const isFullView = d.view === 'full' || innCount !== 2;
   const dark = d.theme === 'dark';
   const P = dark ? {
     bg0: '#030d22', bg1: '#06214a', veil0: 'rgba(2,10,30,.58)', veil1: 'rgba(3,16,44,.78)', glowA: 'rgba(32,120,255,.34)', glowB: 'rgba(0,200,170,.20)',
@@ -765,7 +766,9 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
   })();
 
   const spBaseH = !hasSP ? 0 : (spWrapLines.length <= 1 ? (isFullView ? 30 : 27) : (24 + spWrapLines.length * 17.5));
-  const base = isFullView
+  const base = isTestSc
+    ? { hdr: 46, kick: 22, teams: 40, meta: 38, pp: 20, toss: 25, innHdr: 33, th: 19, fow1: 52, fow2: 74, fow0: 24, target: 23, result: 40, bottom: 132, sp: Math.min(spBaseH, 54), foot: 16, gap: 3.6, bodyPad: 4.0, maidenStrip: 15 }
+    : isFullView
     ? { hdr: 54, kick: 26, teams: 46, meta: 44, pp: 24, toss: 29, innHdr: 38, th: 22, fow1: 64, fow2: 100, fow0: 28, target: 28, result: 48, bottom: 156, sp: spBaseH, foot: 20, gap: 6.5, bodyPad: 6, maidenStrip: 18 }
     : { hdr: 48, kick: 23, teams: 42, meta: 40, pp: 22, toss: 26, innHdr: 35, th: 20, fow1: 62, fow2: 92, fow0: 26, target: 25, result: 43, bottom: 140, sp: spBaseH, foot: 18, gap: 5.2, bodyPad: 5.0, maidenStrip: 17 };
 
@@ -795,7 +798,15 @@ async function renderScorecardPng(d: ScorecardInput): Promise<{ blob: Blob; widt
   let rowH = 26;
   let squadLayout = measureSquadsLayout(1);
 
-  if (isFullView) {
+  if (isTestSc) {
+    f = 0.96;
+    const { fixed, gaps, sqPlan } = fixedFor(f);
+    squadLayout = sqPlan;
+    const targetRowH = rows > 36 ? 21.5 : rows > 24 ? 24.5 : 28;
+    const rawH = fixed + gaps + rows * targetRowH;
+    H = Math.max(1180, Math.min(3400, Math.ceil((rawH + 12) / 20) * 20));
+    rowH = Math.max(17.5, Math.min(32, (H - fixed - gaps) / rows));
+  } else if (isFullView) {
     f = 1;
     const { fixed, gaps, sqPlan } = fixedFor(1);
     squadLayout = sqPlan;
@@ -2951,7 +2962,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       const raw = (recCustomNameRef.current || '').trim() || defaultRecBaseName;
       const cleaned = raw
         .replace(/\.(mp4|webm)$/i, '')
-        .replace(/[<>:"/\|?* -]+/g, '_')
+        .replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_')
         .replace(/\s+/g, '-')
         .replace(/^[-_.]+|[-_.]+$/g, '')
         .slice(0, 72);
@@ -4281,7 +4292,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   <span className={styles.channelBugSphere} aria-hidden="true" />
                   <svg width="168" height="57" viewBox="0 0 380 128" className={styles.channelBugSvg} role="img" aria-hidden="true">
                     <defs>
-                      <linearGradient id="fclBugDividerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <linearGradient id={`${layoutId}-bug-div`} x1="0%" y1="0%" x2="100%" y2="0%">
                         <stop offset="0%" stopColor="#ef4444" stopOpacity="0" />
                         <stop offset="14%" stopColor="#ef4444" stopOpacity="1" />
                         <stop offset="38%" stopColor="#ffffff" stopOpacity="1" />
@@ -4291,7 +4302,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     </defs>
                     <g>
                       {/* Red-to-White Glowing Divider Line right under SPORTS */}
-                      <rect x="114" y="81" width="242" height="3.4" rx="1.7" fill="url(#fclBugDividerGrad)" />
+                      <rect x="114" y="81" width="242" height="3.4" rx="1.7" fill={`url(#${layoutId}-bug-div)`} />
                       {/* FCL — centered inside the 3D red sphere */}
                       <text x="62" y="75" textAnchor="middle" textLength="94" lengthAdjust="spacingAndGlyphs" fill="#ffffff" fontSize="45" fontWeight="900" fontStyle="italic" fontFamily="'Arial Black', 'Segoe UI', system-ui, sans-serif">FCL</text>
                       {/* SPORTS — flush right beside the red sphere edge (x=116) */}
@@ -5171,7 +5182,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <div className="fcl-final-inner">
           <div className="fcl-final-head"><span className="fcl-final-brand"><img src="/fcl-logo.png" alt="FCL"/><span>FCL LIVE TV <em>FINAL MATCH SCORECARD</em></span></span><div className="fcl-final-actions"><span className="fcl-export-live">● {testMode && !match.result ? `DAY ${match.currentDay || 1} STUMPS` : "FINAL"}</span><button type="button" onClick={() => setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" onClick={downloadSummary}>↓ Download PNG</button><button type="button" onClick={()=>void startVideoRender()} disabled={videoRendering}>{videoRendering ? `🎬 Rendering ${videoProgress}%` : "🎬 Highlight Video (Mp4)"}</button><button type="button" onClick={()=>{setSummaryClosed(true);setStageRecPanelOpen(true);if(stageRecActive){stopLiveStageRecord();}else{void startLiveStageRecord();}}}>{stageRecording ? `⏹ Stop REC ${formatRecTime(stageRecSec)}` : stageRecPaused ? `⏹ Stop PAUSED ${formatRecTime(stageRecSec)}` : "🎬 Open Rec Studio"}</button><button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||"Copy Short Summary"}</button><button type="button" onClick={()=>setManualSummary(v=>!v)}>View Summary</button><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button className="fcl-preview-close" type="button" aria-label="Close scorecard preview and return to match summary" onClick={() => {setManualSummary(false);setSummaryClosed(true);}}>✕ Close</button></div></div>
           <div className="fcl-view-switcher" role="group" aria-label="Scorecard PNG layout view">
-            <span className="fcl-view-label">SCORECARD VIEW:</span>
+            <span className="fcl-view-label">{testMode ? "TEST AUTO-RATIO:" : "SCORECARD VIEW:"}</span>
             {([
               ['hybrid', 'View 1 · Hybrid', 'Default: Scorecard names with nickname dismissals (4:5 PNG)'],
               ['full', 'View 2 · Full Name', 'Full names with 2-line nickname dismissals (auto-height PNG)'],

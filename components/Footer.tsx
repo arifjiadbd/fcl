@@ -112,6 +112,22 @@ function ArenaBottomIcon({ id }: { id: string }) {
           <path d="M12 13.5V18M8.5 19.5h7" />
         </svg>
       );
+    case "matches":
+      return (
+        <svg {...p}>
+          <rect x="4" y="5.5" width="16" height="14" rx="2" />
+          <path d="M8 3.5v3M16 3.5v3M4 9.5h16" />
+          <path d="M8.5 13.5h3M8.5 16.5h7" />
+        </svg>
+      );
+    case "records":
+      return (
+        <svg {...p}>
+          <path d="M7 4.5h10v4.5a5 5 0 0 1-10 0z" />
+          <path d="M7 6.5H4.5a2 2 0 0 0 0 4H7M17 6.5h2.5a2 2 0 0 1 0 4H17" />
+          <path d="M12 14v4M9 19.5h6" />
+        </svg>
+      );
     case "memories":
       return (
         <svg {...p}>
@@ -126,9 +142,9 @@ function ArenaBottomIcon({ id }: { id: string }) {
 
 const items = [
   { id: "home", href: "/", en: "Home", bn: "হোম" },
-  { id: "play", href: "/play", en: "Play", bn: "গেম" },
+  { id: "matches", href: "/matches", en: "Matches", bn: "ম্যাচ" },
   { id: "players", href: "/players", en: "Players", bn: "খেলোয়াড়" },
-  { id: "ranking", href: "/rankings", en: "Ranking", bn: "র‍্যাঙ্কিং" },
+  { id: "records", href: "/records", en: "Records", bn: "রেকর্ড" },
   { id: "memories", href: "/memories", en: "Memories", bn: "স্মৃতি" },
 ];
 

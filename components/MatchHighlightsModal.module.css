@@ -4130,3 +4130,27 @@
   .ytSheetGrid button:disabled{opacity:.4}
   .ytSheet p{margin:0;font-size:10px;opacity:.75}
 }
+
+/* =====================================================================
+   V124 AUDIT FIXES:
+   1. Guarantee FCL text (.channelBugSvg) ALWAYS stays above red circle
+      (.channelBugSphere) on Mobile & Lite/Balanced performance modes
+   2. Prevent YouTube HUD (ytTopBar / ytCenter) overlap with logo & comparison box
+   ===================================================================== */
+.channelBugSvg {
+  position: relative;
+  z-index: 2;
+}
+
+@media (max-width: 700px) {
+  .stadium:has(.ytHudOn) .channelBugNew,
+  .stadium:has(.ytHudOn) .channelBug {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .stadium:has(.ytHudOn) .sameStageBox {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+}
