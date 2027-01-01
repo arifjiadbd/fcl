@@ -5058,13 +5058,15 @@
 .stadium3dLower{display:none!important}
 @media(max-width:700px){
   .stageLeftDockWrap{display:none!important}
-  .stadium .sameStageBox,.stadium .stageCommentary{display:none!important}
+  .stadium .sameStageBox{display:none!important}
+  .stadium .stageCommentary{z-index:60}
   .stadium:has(.ytHudOn) :global(.fcl-l2-wrap){bottom:56px!important}
   .stadium:has(.ytHudOn) :global(.fcl-tv-strip){bottom:56px!important}
 }
 @media(pointer:coarse) and (max-height:500px){
   .stageLeftDockWrap{display:none!important}
-  .stadium .sameStageBox,.stadium .stageCommentary,.stadium .view3dToggle,.stadium .stageWindowActions{display:none!important}
+  .stadium .sameStageBox,.stadium .view3dToggle,.stadium .stageWindowActions{display:none!important}
+  .stadium .stageCommentary{z-index:60}
   .ytOverlay{display:block;position:absolute;inset:0;z-index:58;pointer-events:none;color:#fff;font-family:Arial,system-ui,sans-serif}
   .ytOverlay .ytTapLayer{position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;pointer-events:auto;cursor:pointer}
   .ytTopBar,.ytCenter,.ytBottomBar{position:absolute;left:0;right:0;opacity:0;transition:opacity .25s ease;pointer-events:none}
@@ -5102,15 +5104,4 @@
   .stadium:has(.ytHudOn) .channelBugNew,.stadium:has(.ytHudOn) .channelBug{opacity:0}
   .stadium:has(.ytHudOn) :global(.fcl-l2-wrap){bottom:56px!important}
   .stadium:has(.ytHudOn) :global(.fcl-tv-strip){bottom:56px!important}
-}
-@media(max-width:700px),(pointer:coarse) and (max-height:500px){
-  .ytCommPanel{position:absolute;top:46px;right:0;bottom:54px;width:min(320px,52%);z-index:3;pointer-events:auto;display:flex;flex-direction:column;background:rgba(6,17,32,.94);border-left:1px solid #37bbeb70;border-radius:12px 0 0 12px;box-shadow:-8px 0 24px #0009;overflow:hidden}
-  .ytCommHead{display:flex;align-items:center;justify-content:space-between;padding:7px 9px;border-bottom:1px solid #2f6789;font-size:12px}
-  .ytCommHead span{display:flex;gap:4px}
-  .ytCommHead button{background:#163e59;border:1px solid #5993b0;color:#fff;border-radius:7px;padding:4px 8px;font-weight:800;cursor:pointer}
-  .ytCommBody{overflow-y:auto;padding:4px;scrollbar-width:thin}
-  .ytCommRow{display:grid;grid-template-columns:auto 1fr;gap:7px;width:100%;border:0;border-top:1px solid #ffffff14;background:transparent;color:#eefaff;text-align:left;padding:7px 6px;cursor:pointer;font-size:11px;line-height:1.4}
-  .ytCommRow b{color:#8ee9ff;white-space:nowrap}
-  .ytCommRow strong{display:block;color:#ffe39a}
-  .ytCommBody p{font-size:11px;padding:8px;color:#c8dbe7}
 }

@@ -1374,21 +1374,21 @@ export default function LivingStadium3D({
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 1, overflow: 'hidden' }}>
       <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} aria-label="3D Stadium view" role="img" />
-      <button type="button" className={styles.controlsToggle} aria-expanded={controlsOpen} aria-label="3D camera, turf and lights settings" title="Camera · Turf · Lights" onClick={() => setControlsOpen(v => !v)}>🎥</button>
+      <button type="button" className={styles.controlsToggle} aria-expanded={controlsOpen} aria-label="3D camera, field design and lights settings" title="🎥 Camera · Field Design · Lights" onClick={() => setControlsOpen(v => !v)}>🎥</button>
       {controlsOpen && (
       <div className={styles.controls} role="group" aria-label="3D Stadium camera and lights">
-        <div className={styles.controlsHead}><b>🎥 3D Settings</b><button type="button" aria-label="Close 3D settings" onClick={() => setControlsOpen(false)}>✕</button></div>
-        <small>Camera</small>
+        <div className={styles.controlsHead}><b>🎥 Camera · Field Design · Lights</b><button type="button" aria-label="Close 3D settings" onClick={() => setControlsOpen(false)}>✕</button></div>
+        <small>📷 Camera View</small>
         <div className={styles.controlsRow}>
         <button type="button" aria-pressed={preset === 'auto'} title="Auto TV Director" onClick={() => setPreset('auto')}>🎬 Auto</button>
         {(Object.keys(CAM_PRESETS) as Exclude<CamPreset, 'custom' | 'auto'>[]).map((key) => (
           <button key={key} type="button" aria-pressed={preset === key} title={`${CAM_PRESETS[key].label} camera`} onClick={() => setPreset(key)}>{CAM_PRESETS[key].label}</button>
         ))}
         </div>
-        <small>Turf</small>
+        <small>🏟 Field Design · মাঠের ডিজাইন</small>
         <div className={styles.controlsRow}>
         {(['checker', 'stripes', 'emerald', 'nightPro'] as const).map((tm) => (
-          <button key={tm} type="button" aria-pressed={turf === tm} title={`Turf: ${tm}`} onClick={() => setTurf(tm)}>{tm === 'checker' ? 'Checker' : tm === 'stripes' ? 'Stripes' : tm === 'emerald' ? 'Emerald' : 'Night Pro'}</button>
+          <button key={tm} type="button" aria-pressed={turf === tm} title={`Field design: ${tm}`} onClick={() => setTurf(tm)}>{tm === 'checker' ? '🏁 Checker' : tm === 'stripes' ? '〰 Stripes' : tm === 'emerald' ? '💚 Emerald' : '🌙 Night Pro'}</button>
         ))}
         </div>
         <div className={styles.controlsRow}>
