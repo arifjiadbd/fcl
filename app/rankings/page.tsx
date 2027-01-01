@@ -2754,4 +2754,23 @@ const RANKINGS_STYLES = `
 .fcl-rankings .fcl-portrait-visual img {object-fit:contain;object-position:center;}
 @media(min-width:1051px){.fcl-rankings .fcl-portrait-card {grid-template-columns:minmax(0,44%) minmax(0,1fr);align-items:center;}}
 @media(max-width:767px){.fcl-rankings .fcl-portrait-visual {aspect-ratio:1;}}
+
+/* Light-mode readability: pale dark-theme text must never sit on white panels. */
+.fcl-rankings[data-fcl-theme="light"] .fcl-sidebar-panel [class*="text-white"],
+.fcl-rankings[data-fcl-theme="light"] .fcl-board-panel [class*="text-white"],
+.fcl-rankings[data-fcl-theme="light"] .fcl-sidebar-panel .fcl-side-button,
+.fcl-rankings[data-fcl-theme="light"] .fcl-sidebar-panel .fcl-side-button span {color:#1e293b !important;}
+.fcl-rankings[data-fcl-theme="light"] .fcl-sidebar-panel .fcl-side-button:hover {background:#e2e8f0 !important;color:#0f172a !important;}
+.fcl-rankings[data-fcl-theme="light"] .fcl-sidebar-panel .fcl-side-button-active,
+.fcl-rankings[data-fcl-theme="light"] .fcl-sidebar-panel .fcl-side-button-active span,
+.fcl-rankings[data-fcl-theme="light"] .fcl-board-panel button[class*="bg-[#1877F2]"] {color:#ffffff !important;}
+.fcl-rankings[data-fcl-theme="light"] .fcl-sidebar-panel .fcl-side-count {background:#e2e8f0;color:#334155 !important;}
+.fcl-rankings[data-fcl-theme="light"] .fcl-sidebar-panel .fcl-side-button-active .fcl-side-count {background:rgba(2,6,23,.55);color:#ffffff !important;}
+.fcl-rankings[data-fcl-theme="light"] [class*="text-[#cbd5e1]"] {color:#475569 !important;}
+.fcl-rankings[data-fcl-theme="light"] .fcl-board-panel [class*="text-[#86efac]"] {color:#15803d !important;}
+.fcl-rankings[data-fcl-theme="light"] .fcl-board-panel [class*="text-[#60a5fa]"] {color:#1d4ed8 !important;}
+.fcl-rankings[data-fcl-theme="light"] .fcl-sidebar-input {background:#ffffff !important;color:#0f172a !important;border-color:#94a3b8 !important;}
+.fcl-rankings[data-fcl-theme="light"] .fcl-sidebar-input::placeholder {color:#64748b !important;opacity:1;}
+.fcl-rankings[data-fcl-theme="light"] .fcl-elite-tag {color:#b45309 !important;}
+.fcl-rankings[data-fcl-theme="light"] .fcl-summary-label {color:#475569 !important;}
 `;
