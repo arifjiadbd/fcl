@@ -1648,6 +1648,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const limit = useMemo(() => oversLimit(match), [match]);
   const [testBreakSeen, setTestBreakSeen] = useState('');
   const keyIdx = useMemo(() => balls.map((b, i) => (isKey(b) || milestoneAt(b,balls,match).length ? i : -1)).filter(i => i >= 0), [balls,match]);
+  const wicketIdx = useMemo(() => balls.map((b, i) => (b.wicket ? i : -1)).filter(i => i >= 0), [balls]);
   const overEnds = useMemo(() => {
     const m = new Map<string, number>();
     balls.forEach((b, i) => m.set(`${b.inningsIndex}:${b.overIndex}`, i + 1));
@@ -2057,6 +2058,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const prevOver = () => { const e = [...overEnds].reverse().find(v => v < position); go(e ?? 0); };
   const nextKey = () => { const n = keyIdx.find(i => i >= position); go(n === undefined ? balls.length : n + 1); };
   const prevKey = () => { const n = [...keyIdx].reverse().find(i => i < position - 1); go(n === undefined ? 0 : n + 1); };
+  const nextWicket = () => { const n = wicketIdx.find(i => i >= position); go(n === undefined ? balls.length : n + 1); };
+  const prevWicket = () => { const n = [...wicketIdx].reverse().find(i => i < position - 1); go(n === undefined ? 0 : n + 1); };
   const toggleFullScreen = useCallback(async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -3886,11 +3889,13 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           <b className={styles.keyCount}>⭐ {keyIdx.length}</b>
         </div>
       <div className={styles.dockPrimary}>
+        <button type="button" data-tone="wicket" onClick={prevWicket} disabled={preToss || !wicketIdx.length} title="Previous wicket" aria-label="Previous wicket">◀ <span>Wkt</span></button>
         <button type="button" data-tone="nav" onClick={prevOver} disabled={preToss} title="Previous over" aria-label="Previous over">⏮ <span>Over</span></button>
         <button type="button" data-tone="nav" onClick={()=>go(position-1)} disabled={preToss} title="Previous ball" aria-label="Previous ball">◀ <span>Ball</span></button>
         <button type="button" data-tone="play" onClick={togglePlay} disabled={!balls.length} title="Play / pause (Space)">{playing?'Ⅱ Pause':'▶ Play'}</button>
         <button type="button" data-tone="nav" onClick={()=>go(position+1)} disabled={preToss} title="Next ball" aria-label="Next ball"><span>Ball</span> ▶</button>
         <button type="button" data-tone="nav" onClick={nextOver} disabled={preToss} title="Next over" aria-label="Next over"><span>Over</span> ⏭</button>
+        <button type="button" data-tone="wicket" onClick={nextWicket} disabled={preToss || !wicketIdx.length} title="Next wicket" aria-label="Next wicket"><span>Wkt</span> ▶</button>
         <button type="button" data-tone="innings" onClick={endInnings} disabled={!balls.length||ended} title={match.innings.length > 1 ? `Finish ${inningsOrdinalLabel(idx)} innings` : 'Finish Day / Innings'}>⏩ Innings</button>
         <button type="button" data-tone="end" onClick={endMatch} title="End match and view result">■ End</button>
         <button type="button" data-tone="restart" onClick={restartMatch} disabled={!balls.length} title="Restart match replay from the beginning">↺ Restart</button>
@@ -3993,11 +3998,13 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                   <button type="button" aria-pressed={ytSheet==='more'} onClick={()=>setYtSheet(v=>v==='more'?'none':'more')} aria-label="More options">⋮</button>
                 </div>
                 <div className={styles.ytCenter}>
+                  <button type="button" className={styles.ytWktBtn} onClick={prevWicket} disabled={preToss || !wicketIdx.length} aria-label="Previous wicket">◀<small>Wkt</small></button>
                   <button type="button" onClick={prevOver} disabled={preToss} aria-label="Previous over">⏮<small>Over</small></button>
                   <button type="button" onClick={()=>go(position-1)} disabled={preToss} aria-label="Previous ball">◀<small>Ball</small></button>
                   <button type="button" className={styles.ytPlay} onClick={togglePlay} disabled={!balls.length} aria-label={playing?'Pause':'Play'}>{playing?'Ⅱ':'▶'}</button>
                   <button type="button" onClick={()=>go(position+1)} disabled={preToss} aria-label="Next ball">▶<small>Ball</small></button>
                   <button type="button" onClick={nextOver} disabled={preToss} aria-label="Next over">⏭<small>Over</small></button>
+                  <button type="button" className={styles.ytWktBtn} onClick={nextWicket} disabled={preToss || !wicketIdx.length} aria-label="Next wicket">▶<small>Wkt</small></button>
                 </div>
                 <div className={styles.ytBottomBar} style={preToss?{display:"none"}:undefined}>
                   <div className={styles.ytProgress}>
@@ -4171,6 +4178,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                           <button type="button" onClick={nextOver} disabled={preToss}>Over ⏭</button>
                         </div>
                         <div className={styles.railBtnRow}>
+                          <button type="button" onClick={prevWicket} disabled={preToss || !wicketIdx.length} title="Previous wicket">◀ Wkt</button>
+                          <button type="button" onClick={nextWicket} disabled={preToss || !wicketIdx.length} title="Next wicket">Wkt ▶</button>
                           <button type="button" onClick={prevKey} disabled={preToss} title="Previous highlight">⭐ ◀</button>
                           <button type="button" onClick={nextKey} disabled={preToss} title="Next highlight">⭐ ▶</button>
                           <button type="button" onClick={endInnings} disabled={!balls.length || ended}>⏩ Inn</button>
@@ -5111,6 +5120,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
       <div className={`${styles.mobileStage} ${stageMode!=='normal'&&stageOrigin==='mobile'?styles.stageActive:stageMode!=='normal'?styles.stageInactive:''}`}>{stadiumView}</div>
       <div className={styles.ytChips} style={preToss?{display:"none"}:undefined}>
+        <button type="button" onClick={prevWicket} disabled={!wicketIdx.length} aria-label="Previous wicket">◀ Wkt</button>
+        <button type="button" onClick={nextWicket} disabled={!wicketIdx.length} aria-label="Next wicket">Wkt ▶</button>
         <button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button>
         <button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full Match</button>
         <button type="button" onClick={() => jumpToPanel(scorecardRef.current)}>▤ Scorecard</button>
