@@ -1754,6 +1754,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   }, []);
   const [dashboardOptions,setDashboardOptions]=useState(false);
   const [ytSheet,setYtSheet]=useState<'none'|'settings'|'more'>('none');
+  const [ytComm,setYtComm]=useState(false);
   const [view3d,setView3d]=useState(false);
   const [view3dError,setView3dError]=useState('');
   const [fieldStyle,setFieldStyle]=useState<'classic'|'checker'|'night'>('classic');
@@ -4050,13 +4051,14 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               </div>
             )}
 
-            {!presentationSequenceActive && stageMode === 'normal' && !fullScreen && (
+            {!presentationSequenceActive && (
               <div className={`${styles.ytOverlay} ${ytHud||!playing||ytSheet!=='none'?styles.ytHudOn:''}`} onPointerDown={pingYtHud}>
                 <button type="button" className={styles.ytTapLayer} aria-label="Show or hide controls" onClick={()=>{if(ytHud&&playing)setYtHud(false);else pingYtHud();}} onDoubleClick={e=>{const r=e.currentTarget.getBoundingClientRect();go(position+(e.clientX-r.left<r.width/2?-1:1));}} />
                 <div className={styles.ytTopBar}>
                   <button type="button" onClick={onClose} aria-label="Close TV">⌄</button>
                   <img src="/fcl-logo.png" alt="" />
                   <span className={styles.ytTitle}>{match.title || `${teamA} vs ${teamB}`}<small>● VIRTUAL LIVE</small></span>
+                  <button type="button" aria-pressed={ytComm} onClick={()=>setYtComm(v=>!v)} aria-label={ytComm?'Hide commentary panel':'Show commentary panel'} title="Commentary">💬</button>
                   <button type="button" aria-pressed={ytSheet==='settings'} onClick={()=>setYtSheet(v=>v==='settings'?'none':'settings')} aria-label="Settings">⚙</button>
                   <button type="button" aria-pressed={ytSheet==='more'} onClick={()=>setYtSheet(v=>v==='more'?'none':'more')} aria-label="More options">⋮</button>
                 </div>
@@ -4078,11 +4080,15 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     <b>OVER {live.oversText} · BALL {position}/{balls.length} · ⭐ {keyIdx.length}</b>
                     <span>
                       <button type="button" onClick={()=>{ensureAudio();setMuted(m=>!m);}} aria-label="Toggle sound">{muted||volume===0?'🔇':'🔊'}</button>
-                      <button type="button" onClick={e=>{setStageOrigin(e.currentTarget.closest(`.${styles.mobileStage}`)?'mobile':'desktop');setStageMode('focus');}} aria-label="Theater mode">▣</button>
-                      <button type="button" onClick={e=>{const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} aria-label="Fullscreen">⛶</button>
+                      <button type="button" onClick={e=>{if(stageMode!=='normal'||fullScreen){void restoreStage();return;}setStageOrigin(e.currentTarget.closest(`.${styles.mobileStage}`)?'mobile':'desktop');setStageMode('focus');}} aria-label="Theater mode">▣</button>
+                      <button type="button" onClick={e=>{if(stageMode!=='normal'||fullScreen){void restoreStage();return;}const el=e.currentTarget.closest<HTMLElement>(`.${styles.stadium}`);if(el)void expandStage(el);}} aria-label={stageMode!=='normal'||fullScreen?'Exit fullscreen':'Fullscreen'}>{stageMode!=='normal'||fullScreen?'⤢':'⛶'}</button>
                     </span>
                   </div>
                 </div>
+                {ytComm&&<aside className={styles.ytCommPanel} aria-label="Live commentary panel">
+                  <div className={styles.ytCommHead}><b>🎙 Commentary</b><span><button type="button" onClick={()=>setLang(lang==='bn'?'en':'bn')} aria-label="Toggle commentary language">{lang==='bn'?'EN':'বাংলা'}</button><button type="button" onClick={()=>setYtComm(false)} aria-label="Collapse commentary panel" title="Collapse">›</button></span></div>
+                  <div className={styles.ytCommBody}>{stageFeed.length?stageFeed.map(b=>{const c=commentaryFor(b,lang,match,balls,limit,nickFor);return <button type="button" key={b.ballInInnings} className={styles.ytCommRow} onClick={()=>go(posOf(b),false)}><b>{b.over}</b><span>{c.lead}<strong>{c.headline}</strong>{renderRichText(c.detail,true)}</span></button>;}):<p>Commentary will appear here.</p>}</div>
+                </aside>}
                 {ytSheet==='settings'&&<div className={styles.ytSheet} role="dialog" aria-label="Settings">
                   <div className={styles.ytSheetHead}><b>⚙ Settings</b><button type="button" onClick={()=>setYtSheet('none')} aria-label="Close settings">✕</button></div>
                   <label>Playback speed<select aria-label="Replay speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{SPEEDS.map(v=><option key={v} value={v}>{v===DEFAULT_SPEED?v.toFixed(2):v}×</option>)}</select></label>
