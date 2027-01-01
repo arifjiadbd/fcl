@@ -4006,9 +4006,37 @@ export default function MatchesPage() {
      PAGE
   ================================================================ */
 
+  const [isDarkMatch, setIsDarkMatch] = useState(true);
+  useEffect(() => {
+    const readTheme = () => {
+      try {
+        const root = document.documentElement;
+        if (root.classList.contains('light')) return false;
+        if (root.classList.contains('dark')) return true;
+        const dt = root.getAttribute('data-theme');
+        if (dt === 'light') return false;
+        if (dt === 'dark') return true;
+        const saved = localStorage.getItem('fcl-theme') || localStorage.getItem('theme');
+        if (saved === 'light') return false;
+        if (saved === 'dark') return true;
+      } catch {}
+      return true;
+    };
+    setIsDarkMatch(readTheme());
+    const observer = new MutationObserver(() => setIsDarkMatch(readTheme()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+    const onStorage = () => setIsDarkMatch(readTheme());
+    window.addEventListener('storage', onStorage);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
   return (
     <div
-      className="match-root match-dark relative min-h-screen overflow-x-clip pb-8 font-sans"
+      data-match-theme={isDarkMatch ? 'dark' : 'light'}
+      className={`match-root ${isDarkMatch ? 'match-dark' : 'match-light'} relative min-h-screen overflow-x-clip pb-8 font-sans`}
     >
       {/* ============================================================
           GLOBAL CSS
@@ -4057,6 +4085,60 @@ export default function MatchesPage() {
           transition:
             background 0.3s ease,
             color 0.3s ease;
+        }
+
+        .match-root.match-light {
+          --match-bg: #f4f7fb;
+          --match-bg-alt: #e8eef6;
+          --match-card: #ffffff;
+          --match-card-alt: #f8fafc;
+          --match-heading: #0f172a;
+          --match-text: #334155;
+          --match-muted: #64748b;
+          --match-border: #cbd5e1;
+          --match-blue: #1d4ed8;
+          --match-primary: #1877F2;
+          --match-input: #ffffff;
+          --match-summary-bg: #f8fafc;
+          --match-modal-bg: #ffffff;
+          --match-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+          --match-hover-shadow: 0 20px 45px rgba(24, 119, 242, 0.14);
+          --match-grid: rgba(15, 23, 42, 0.045);
+          background: var(--match-bg);
+          color: var(--match-heading);
+        }
+
+        .match-root.match-light .match-gradient-text {
+          color: #0f172a;
+        }
+        .match-root.match-light .match-category-badge {
+          background: #eff6ff;
+          color: #1d4ed8;
+          border-color: #bfdbfe;
+        }
+        .match-root.match-light .match-date-box {
+          background: #f8fafc;
+          color: #0f172a;
+          border-color: #cbd5e1;
+        }
+        .match-root.match-light .match-highlight {
+          background: #fef9c3;
+          color: #713f12;
+        }
+        .match-root.match-light .match-replay-chip {
+          background: #ecfdf5;
+          color: #047857;
+          border-color: #a7f3d0;
+        }
+        .match-root.match-light .match-result {
+          color: #047857;
+        }
+        .match-root.match-light input,
+        .match-root.match-light select,
+        .match-root.match-light textarea {
+          background: #ffffff;
+          color: #0f172a;
+          border-color: #cbd5e1;
         }
 
         .match-root.match-dark {
@@ -7784,7 +7866,7 @@ export default function MatchesPage() {
           }}
         />
       )}
-      <SearchMatchListHost isDark={true} />
+      <SearchMatchListHost isDark={isDarkMatch} />
     </div>
   );
 }
