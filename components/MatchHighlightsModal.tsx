@@ -8,6 +8,8 @@ import type { CommentaryLang, CommentaryTag } from '@/lib/replayCommentary';
 import { ballTag, chipLabel, commentaryFor, milestoneAt, chaseMessage, powerplayIntro, testBreakIntro, deliveryDetail, replayRandom } from '@/lib/replayCommentary';
 import styles from './MatchHighlightsModal.module.css';
 import HighlightsMusicPlayer from './HighlightsMusicPlayer';
+import dynamic from 'next/dynamic';
+const LivingStadium3D = dynamic(() => import('./LivingStadium3D'), { ssr: false });
 import { renderHighlightsVideo, type RenderVideoResult } from '@/lib/highlightsVideoRenderer';
 import { stripDiacritics } from '@/lib/nameNormalize';
 
@@ -89,6 +91,18 @@ function computeScoringAreas(
   const ranked = ints.map((pct, i) => ({ i, pct })).filter(x => x.pct > 0).sort((a, b) => b.pct - a.pct);
   const topSet = new Set(ranked.slice(0, 2).map(x => x.i));
   return ints.map((pct, id) => ({ id, label: labels[id], runs: runs[id], pct, top: topSet.has(id) }));
+}
+
+/* 3D Stadium: same commentary-zone logic as scoring areas, per ball */
+function ballZone(b: ReplayBall, match: ReplayMatch, allBalls: ReplayBall[], limit: number): number {
+  const detail = commentaryFor(b, 'en', match, allBalls, limit).detail.toLowerCase();
+  if (/fine leg|down the leg|pads|behind square/.test(detail)) return 0;
+  if (/mid-wicket|pull|heave|leg side|flick/.test(detail)) return 1;
+  if (/long-on|mid-on|straight down/.test(detail)) return 2;
+  if (/long-off|extra cover|drives it|lofts it/.test(detail)) return 3;
+  if (/cover|point|punch|cut|off side/.test(detail)) return 4;
+  if (/third man|behind point|guides it|steers it|dabs it/.test(detail)) return 5;
+  return Math.floor(replayRandom(b, 77, match.id) * 6);
 }
 
 function computeWinPredictor(
@@ -1740,6 +1754,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   }, []);
   const [dashboardOptions,setDashboardOptions]=useState(false);
   const [ytSheet,setYtSheet]=useState<'none'|'settings'|'more'>('none');
+  const [view3d,setView3d]=useState(false);
+  useEffect(()=>{try{setView3d(localStorage.getItem('fcl-view3d')==='1');}catch{}},[]);
+  const toggleView3d=useCallback(()=>setView3d(v=>{try{localStorage.setItem('fcl-view3d',v?'0':'1');}catch{} return !v;}),[]);
   const [ytHud,setYtHud]=useState(true);
   const ytHudTimer=useRef<number|null>(null);
   const pingYtHud=useCallback(()=>{setYtHud(true);if(ytHudTimer.current)window.clearTimeout(ytHudTimer.current);ytHudTimer.current=window.setTimeout(()=>setYtHud(false),3000);},[]);
@@ -3930,11 +3947,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <button type="button" data-tone="end" onClick={endMatch} title="End match and view result">■ End</button>
         <button type="button" data-tone="restart" onClick={restartMatch} disabled={!balls.length} title="Restart match replay from the beginning">↺ Restart</button>
         <button type="button" data-tone={stageRecording ? 'end' : stageRecPaused ? 'innings' : stageRecStatus === 'ready' ? 'layout' : 'nav'} aria-pressed={stageRecPanelOpen} onClick={() => setStageRecPanelOpen(v => !v)} title="Show / hide Dedicated Recording Studio sector">{stageRecording ? `🔴 REC ${formatRecTime(stageRecSec)}` : stageRecPaused ? `⏸ PAUSED ${formatRecTime(stageRecSec)}` : stageRecStatus === 'ready' ? '💾 Clip Ready' : '🎬 Rec Studio'}</button>
-        {ended&&<button type="button" data-tone="nav" onClick={()=>{if(inStage)void restoreStage();setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}{ended&&<button type="button" data-tone="nav" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}<button type="button" data-tone="layout" onClick={()=>setScoreLayout(l=>l==='layout2'?'layout1':'layout2')} title="Switch scoreboard layout (Layout 1 / Layout 2)">▦ {scoreLayout==='layout2'?'Layout 2':'Layout 1'}</button><button type="button" data-tone="optimize" aria-pressed={performanceProfile==='lite'} onClick={toggleOptimize} title="Optimize graphics: force Lite / return to Auto">⚡ {performanceLevel.toUpperCase()}</button><button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':inStage?'Settings':'More'}</button>
+        {ended&&<button type="button" data-tone="nav" onClick={()=>{if(inStage)void restoreStage();setSummaryClosed(false);setManualSummary(false);}}>▤ Scorecard</button>}{ended&&<button type="button" data-tone="nav" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}<button type="button" data-tone="layout" aria-pressed={view3d} onClick={toggleView3d} title="Choose view: classic Highlights or living 3D Stadium">🏟 {view3d?'3D Stadium':'Classic'}</button><button type="button" data-tone="layout" onClick={()=>setScoreLayout(l=>l==='layout2'?'layout1':'layout2')} title="Switch scoreboard layout (Layout 1 / Layout 2)">▦ {scoreLayout==='layout2'?'Layout 2':'Layout 1'}</button><button type="button" data-tone="optimize" aria-pressed={performanceProfile==='lite'} onClick={toggleOptimize} title="Optimize graphics: force Lite / return to Auto">⚡ {performanceLevel.toUpperCase()}</button><button type="button" data-tone="settings" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded}>⚙ {expanded?'Less':inStage?'Settings':'More'}</button>
       </div>
       {expanded&&<div className={styles.dockOptions}>
         <div className={styles.dockGroup}><small>NAVIGATION</small><div><button type="button" onClick={restartMatch} disabled={!balls.length}>↺ Restart</button><button type="button" disabled={preToss} onClick={prevKey} title="Previous highlight">⭐ ◀</button><button type="button" disabled={preToss} onClick={nextKey} title="Next highlight">⭐ ▶</button></div></div>
-        <div className={styles.dockGroup}><small>PLAYBACK</small><div><button type="button" aria-pressed={hypeEnabled} onClick={()=>setHypeEnabled(v=>!v)}>⚡ HVM {hypeEnabled?"ON":"OFF"}</button><label>Speed <select aria-label="Replay speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{SPEEDS.map(v=><option key={v} value={v}>{v===DEFAULT_SPEED?v.toFixed(2):v}×</option>)}</select></label><button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full</button><button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button></div></div>
+        <div className={styles.dockGroup}><small>PLAYBACK</small><div><button type="button" aria-pressed={hypeEnabled} onClick={()=>setHypeEnabled(v=>!v)}>⚡ HVM {hypeEnabled?"ON":"OFF"}</button><label>Speed <select aria-label="Replay speed" value={speed} onChange={e=>setSpeed(Number(e.target.value))}>{SPEEDS.map(v=><option key={v} value={v}>{v===DEFAULT_SPEED?v.toFixed(2):v}×</option>)}</select></label><button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full</button><button type="button" aria-pressed={view3d} onClick={toggleView3d}>🏟 3D Stadium {view3d?'ON':'OFF'}</button><button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button></div></div>
         <div className={styles.dockGroup}><small>AUDIO</small><div><button type="button" aria-pressed={voice} onClick={()=>setVoice(v=>!v)}>🎙 Voice</button><button type="button" onClick={()=>{ensureAudio();setMuted(m=>!m);}} aria-label="Toggle sound">{muted||volume===0?'🔇':'🔊'}</button><input type="range" min={0} max={100} value={volume} onChange={e=>{ensureAudio();setVolume(Number(e.target.value));setMuted(false);}} aria-label="Volume"/></div></div>
         <div className={`${styles.dockGroup} ${styles.adaptiveSettings}`}><small>⚡ ADAPTIVE PERFORMANCE</small><div><label>Graphics <select aria-label="Performance profile" value={performanceProfile} onChange={e=>adaptive.setProfile(e.target.value as PerformanceMode)}><option value="auto">Auto</option><option value="ultra">Ultra</option><option value="high">High</option><option value="balanced">Balanced</option><option value="lite">Lite</option></select></label><label>TV layout <select aria-label="TV layout preference" value={adaptive.tvPreference} onChange={e=>adaptive.setTVPreference(e.target.value as TVPreference)}><option value="auto">Auto</option><option value="on">On</option><option value="off">Off</option></select></label></div><p>{adaptive.device.kind} · {adaptive.device.ram ? `~${adaptive.device.ram} GB RAM` : 'RAM unavailable'} · {adaptive.device.cores ? `${adaptive.device.cores} CPU threads` : 'CPU unavailable'}</p><p>{performanceLevel.toUpperCase()} · {adaptive.fps===null?'FPS sampling during Auto playback':`${adaptive.fps} FPS (last sample)`} · {performanceProfile==='auto'?adaptive.reason:'Manual profile'}</p><p>{adaptive.device.storage!==undefined?`Browser storage quota ~${(adaptive.device.storage/1073741824).toFixed(1)} GB (not ROM)`:'Physical ROM / GPU details unavailable'}</p><button type="button" onClick={()=>{adaptive.setProfile('auto');adaptive.setTVPreference('auto');}}>↺ Auto defaults</button></div>
         <div className={styles.dockGroup}><small>DISPLAY</small><div><button type="button" aria-pressed={scoreLayout==='layout1'} onClick={()=>setScoreLayout('layout1')}>Layout 1</button><button type="button" aria-pressed={scoreLayout==='layout2'} onClick={()=>setScoreLayout('layout2')}>Layout 2</button><button type="button" onClick={()=>setTheme(t=>t==='light'?'dark':'light')}>{theme==='light'?'☾ Dark':'☀ Light'}</button><button type="button" aria-pressed={tvMode} title="TV mode: larger text and controls for big screens" onClick={toggleTV}>📺 TV {tvMode?'ON':'OFF'}</button><button type="button" aria-pressed={lang==='en'} onClick={()=>setLang('en')}>EN</button><button type="button" aria-pressed={lang==='bn'} onClick={()=>setLang('bn')}>বাংলা</button><button type="button" onClick={inStage?()=>void restoreStage():toggleFullScreen}>{inStage?'Restore dashboard':fullScreen?'⤢ Exit':'⛶ Full'}</button></div></div>
@@ -4383,7 +4400,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                 </div>
               </div>
             )}
-            <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />
+            {view3d ? <LivingStadium3D lite={lightweight||tvMode} playing={playing} batColor={batShape.bg0} bowlColor={bowlShape.bg0} onFail={()=>setView3d(false)} ball={cur?{key:position,zone:ballZone(cur,match,balls,limit),runs:cur.runs,wicket:!!cur.wicket,legal:cur.legal,bowler:cur.bowler,batter:cur.batter}:null} /> : <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />}
+            {view3d && cur && cm && !ended && <div className={styles.stadium3dLower} role="status"><div className={styles.stadium3dScore}><b>{shortOfTeam(innings.team)} {live.score}/{live.wickets}</b><span>{live.oversText} OV</span></div><div className={styles.stadium3dComm}><b>{cm.lead} {cm.headline}</b><span>{cm.detail}</span></div></div>}
             <div className={styles.stadiumShade} />
             <div className={styles.stadiumScan} />
             {testBreakActive && completedTestBreakKind && (() => { const bi = testBreakIntro(completedTestBreakKind, lang); return <div key={`tb-${testBreakKey}`} className={`${styles.ppSplash} ${completedTestBreakKind === 'dinner' ? styles.ppBat : styles.ppBowl}`} role="status"><div className={styles.ppSweep}/><small>FCL OFFICIAL TEST · DAY {live.dayNumber || match.currentDay || 1}</small><b>{completedTestBreakKind === 'dinner' ? '🍽️ SCHEDULED INTERVAL' : '☕ SESSION BREAK'}</b><strong>{bi.label}</strong><span>{bi.rule}</span><em>{bi.outro}</em><i className={styles.ppTimer}/></div>; })()}
