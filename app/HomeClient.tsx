@@ -394,6 +394,46 @@ const MENU_GROUPS: MenuGroup[] = [
   },
 ];
 
+
+type Lang = "en" | "bn";
+
+/* বাংলা dictionary — একই লেআউট, শুধু লেখা বদলায় (আগের /bn পেজের লেখা) */
+const MENU_GROUPS_BN: MenuGroup[] = [
+  { id: "legends", icon: "records", title: "তারকাদের মঞ্চ", short: "স্ট্যাটস", english: "পরিসংখ্যান ও কিংবদন্তি", color: "#f59e0b", description: "র‍্যাঙ্কিং, রেকর্ড আর আপনার প্রিয় ক্রিকেটারের পরিসংখ্যান।", items: [
+    { href: "/rankings", icon: "rankings", title: "র‍্যাঙ্কিং ও এমভিপি", english: "লিডারবোর্ড", description: "সর্বকালের খেলোয়াড় র‍্যাঙ্কিং, এমভিপি রেটিং এবং শীর্ষ চ্যাম্পিয়নশিপ লিডারবোর্ড।" },
+    { href: "/records", icon: "records", title: "হল অব ফেম ও রেকর্ডসমূহ", english: "রেকর্ড সংগ্রহশালা", description: "ঐতিহাসিক অর্জন, সর্বাধিক রান, সর্বোচ্চ উইকেট, হ্যাটট্রিক এবং স্মরণীয় মাইলফলক।" },
+    { href: "/players", icon: "players", title: "খেলোয়াড় ও পরিসংখ্যান কার্ড", english: "খেলোয়াড় ডিরেক্টরি", description: "নিবন্ধিত সব খেলোয়াড়ের তথ্য ও অফিসিয়াল পরিসংখ্যান কার্ড।" },
+  ]},
+  { id: "arena", icon: "thrillers", title: "ম্যাচের দুনিয়া", short: "ম্যাচ", english: "ম্যাচের আঙিনা", color: "#8b5cf6", description: "পুরোনো ম্যাচ থেকে শেষ বলের রোমাঞ্চ—সব এক জায়গায়।", items: [
+    { href: "/matches", icon: "matches", title: "ম্যাচ ডিরেক্টরি ও ইতিহাস", english: "ম্যাচ আর্কাইভ", description: "টুর্নামেন্ট, সিরিজ ও ঐতিহাসিক ম্যাচের সংগ্রহ।" },
+    { href: "/thrillers", icon: "thrillers", title: "টানটান উত্তেজনার ম্যাচ", english: "রোমাঞ্চ", description: "শ্বাসরুদ্ধকর ম্যাচ, রোমাঞ্চকর শেষ মুহূর্ত এবং স্মরণীয় জয়।" },
+    { href: "/extraordinary", icon: "extraordinary", title: "অসাধারণ পারফরম্যান্স", english: "বীরত্বগাথা", description: "দুর্দান্ত ব্যক্তিগত নৈপুণ্য, ম্যাচজয়ী হ্যাটট্রিক এবং ঝোড়ো ইনিংস।" },
+  ]},
+  { id: "community", icon: "memories", title: "আমাদের এফসিএল", short: "কমিউনিটি", english: "আমাদের কমিউনিটি", color: "#f43f5e", description: "খবর, জন্মদিন আর একসঙ্গে কাটানো প্রিয় মুহূর্তগুলো।", items: [
+    { href: "/news", icon: "news", title: "এফসিএল সংবাদ পোর্টাল", english: "সংবাদপত্র", description: "সংবাদপত্রের আদলে প্রতিবেদন, টুর্নামেন্টের খবর ও কমিউনিটির বিজ্ঞপ্তি।" },
+    { href: "/memories", icon: "memories", title: "এফসিএল স্মৃতি ও আড্ডা", english: "স্মৃতি ও আড্ডা", description: "পুরোনো দিনের গল্প, হাসি আর জমে থাকা স্মৃতি।" },
+    { href: "/birthday", icon: "birthday", title: "জন্মদিন উদযাপন", english: "জন্মদিনের আয়োজন", description: "এফসিএল তারকাদের জন্মদিনের শুভেচ্ছা ও কার্ড।" },
+  ]},
+  { id: "play", icon: "play", title: "প্লে ও এক্সপ্লোর", short: "এক্সপ্লোর", english: "খেলুন ও ঘুরে দেখুন", color: "#06b6d4", description: "মাঠে নামুন, নিয়ম জানুন অথবা ঘুরে দেখুন ফটো গ্যালারি।", items: [
+    { href: "/play", icon: "play", title: "খেলা শুরু করুন", english: "এফসিএল অনলাইন", description: "এফসিএল অনলাইনে লগইন করুন, ম্যাচে যোগ দিন।" },
+    { href: "/gallery", icon: "gallery", title: "খেলোয়াড়দের ছবির গ্যালারি", english: "মিডিয়া হাব", description: "খেলোয়াড়দের অফিসিয়াল ছবি দেখুন ও ডাউনলোড করুন।" },
+    { href: "/rules", icon: "rules", title: "নিয়মাবলি ও ম্যাচের ধরন", english: "নিয়মাবলি", description: "অফিসিয়াল টুর্নামেন্ট নির্দেশিকা ও ম্যাচের নিয়ম।" },
+  ]},
+];
+
+function LangToggle({ lang, onChange, className = "" }: { lang: Lang; onChange: (l: Lang) => void; className?: string }) {
+  return (
+    <span className={className} role="group" aria-label="Language / ভাষা" style={{ display: "inline-flex", gap: 2 }}>
+      {(["en", "bn"] as Lang[]).map((l) => (
+        <button key={l} type="button" onClick={() => onChange(l)} aria-pressed={lang === l}
+          style={{ fontWeight: lang === l ? 800 : 500, opacity: lang === l ? 1 : 0.55, padding: "0 4px" }}>
+          {l === "en" ? "EN" : "বাংলা"}
+        </button>
+      ))}
+    </span>
+  );
+}
+
 const HERO_LIGHT = "/fcl-room.png";
 const HERO_FULL = "/fcl-room.png";
 
@@ -401,11 +441,17 @@ function MobileHome({
   isDark,
   reducedMotion,
   ready,
+  lang,
+  onLangChange,
 }: {
   isDark: boolean;
   reducedMotion: boolean;
   ready: boolean;
+  lang: Lang;
+  onLangChange: (l: Lang) => void;
 }) {
+  const bn = lang === "bn";
+  const groups = bn ? MENU_GROUPS_BN : MENU_GROUPS;
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [logoError, setLogoError] = useState(false);
@@ -418,11 +464,11 @@ function MobileHome({
   const timers = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
   const activeGroup =
-    MENU_GROUPS.find((group) => group.id === activeGroupId) ?? null;
+    groups.find((group) => group.id === activeGroupId) ?? null;
 
   const previewGroup =
     activeGroup ??
-    MENU_GROUPS.find((group) => group.id === previewId) ??
+    groups.find((group) => group.id === previewId) ??
     null;
 
   const accent = previewGroup?.color ?? "#f59e0b";
@@ -455,7 +501,7 @@ function MobileHome({
         event.preventDefault();
         setActiveGroupId(null);
         setPreviewId(null);
-        setAnnouncement("Returned to the main menu.");
+        setAnnouncement(bn ? "মূল মেনুতে ফিরে এসেছেন।" : "Returned to the main menu.");
         centerRef.current?.focus({ preventScroll: true });
       }
     };
@@ -467,14 +513,14 @@ function MobileHome({
   function openGroup(group: MenuGroup) {
     setActiveGroupId(group.id);
     setPreviewId(null);
-    setAnnouncement(`${group.title}: Three options are open.`);
+    setAnnouncement(bn ? `${group.title}: তিনটি অপশন খোলা হয়েছে।` : `${group.title}: Three options are open.`);
     centerRef.current?.focus({ preventScroll: true });
   }
 
   function goHome() {
     setActiveGroupId(null);
     setPreviewId(null);
-    setAnnouncement("Returned to the main menu.");
+    setAnnouncement(bn ? "মূল মেনুতে ফিরে এসেছেন।" : "Returned to the main menu.");
     centerRef.current?.focus({ preventScroll: true });
   }
 
@@ -530,14 +576,14 @@ function MobileHome({
             <div className="fh-badge-shell">
               <div className="fh-badge">
                 <span className="fh-live" />
-                FCL ARENA · DIGITAL GATEWAY
+                {bn ? "এফসিএল এরিনা · ডিজিটাল গেটওয়ে" : "FCL ARENA · DIGITAL GATEWAY"}
               </div>
             </div>
 
             <h1 className="fh-title">
-              <span className="fh-line">THE GAME LIVES</span>
+              <span className="fh-line">{bn ? "খেলার উন্মাদনা" : "THE GAME LIVES"}</span>
               <span className="fh-line">
-                <span className="fh-grad">BEYOND THE FIELD.</span>
+                <span className="fh-grad">{bn ? "মাঠের সীমানা পেরিয়ে।" : "BEYOND THE FIELD."}</span>
               </span>
             </h1>
 
@@ -563,8 +609,8 @@ function MobileHome({
                 <div className="fh-chip">
                   <span className="fh-live" />
                   <div>
-                    <b>FCL LIVE</b>
-                    <small className="fh-c-blue">Phoenix · 14/2</small>
+                    <b>{bn ? "এফসিএল লাইভ" : "FCL LIVE"}</b>
+                    <small className="fh-c-blue">{bn ? "ফিনিক্স · ১৪/২" : "Phoenix · 14/2"}</small>
                   </div>
                 </div>
               </div>
@@ -573,8 +619,8 @@ function MobileHome({
                 <div className="fh-chip">
                   <span className="fh-box fh-box-rose">6</span>
                   <div>
-                    <b className="fh-c-rose">OUT</b>
-                    <small>Ball 1</small>
+                    <b className="fh-c-rose">{bn ? "আউট" : "OUT"}</b>
+                    <small>{bn ? "বল ১" : "Ball 1"}</small>
                   </div>
                 </div>
               </div>
@@ -583,8 +629,8 @@ function MobileHome({
                 <div className="fh-chip">
                   <span className="fh-box fh-box-blue">4</span>
                   <div>
-                    <b className="fh-c-blue">+4 RUN</b>
-                    <small>Ball 2</small>
+                    <b className="fh-c-blue">{bn ? "+৪ রান" : "+4 RUN"}</b>
+                    <small>{bn ? "বল ২" : "Ball 2"}</small>
                   </div>
                 </div>
               </div>
@@ -593,9 +639,9 @@ function MobileHome({
                 <div className="fh-chip fh-chip-col">
                   <div className="fh-chip-row">
                     <ArenaIcon id="target" size={12} className="fh-c-amber" />
-                    <b className="fh-c-amber">Need 56 off 24</b>
+                    <b className="fh-c-amber">{bn ? "২৪ বলে ৫৬ রান প্রয়োজন" : "Need 56 off 24"}</b>
                   </div>
-                  <small>Target 70</small>
+                  <small>{bn ? "লক্ষ্য ৭০" : "Target 70"}</small>
                 </div>
               </div>
             </div>
@@ -609,7 +655,7 @@ function MobileHome({
               >
                 <span className="fh-btn-play">
                   <ArenaIcon id="play" size={16} />
-                  <span>Play Online</span>
+                  <span>{bn ? "খেলা শুরু করুন" : "Play Online"}</span>
                   <span className="fh-btn-arrow">
                     <ArenaIcon id="arrow" size={13} />
                   </span>
@@ -623,23 +669,12 @@ function MobileHome({
                 onClick={scrollToMenu}
               >
                 <span className="fh-btn-primary">
-                  <span>Orbit Menu</span>
+                  <span>{bn ? "অরবিট মেনু" : "Orbit Menu"}</span>
                   <ArenaIcon id="down" size={14} />
                 </span>
               </button>
 
-              <Link
-                href="/bn"
-                prefetch={false}
-                className="fh-btn-lang-shell"
-                data-accent="#06b6d4"
-                lang="bn"
-              >
-                <span className="fh-btn-language">
-                  <ArenaIcon id="globe" size={14} />
-                  <span>বাংলা ভার্সন</span>
-                </span>
-              </Link>
+              <span className="fh-btn-lang-shell" data-accent="#06b6d4"><span className="fh-btn-language"><ArenaIcon id="globe" size={14} /><LangToggle lang={lang} onChange={onLangChange} /></span></span>
 
               <Link
                 href="/guide"
@@ -666,10 +701,10 @@ function MobileHome({
                       FCL
                     </button>
                     <span>/</span>
-                    <strong>{activeGroup?.title ?? "Main Menu"}</strong>
+                    <strong>{activeGroup?.title ?? (bn ? "মূল মেনু" : "Main Menu")}</strong>
                   </div>
 
-                  <span className="fu-mode-label">ORBIT HUD</span>
+                  <span className="fu-mode-label">{bn ? "অরবিট মেনু" : "ORBIT HUD"}</span>
                 </div>
 
                 <div className="fu-menu-content">
@@ -716,7 +751,7 @@ function MobileHome({
                             draggable={false}
                           />
                         )}
-                        <span>{activeGroup ? "RETURN" : "ARENA"}</span>
+                        <span>{activeGroup ? (bn ? "ফিরুন" : "RETURN") : (bn ? "এরিনা" : "ARENA")}</span>
                       </span>
                     </button>
 
@@ -751,12 +786,12 @@ function MobileHome({
                                     <ArenaIcon id={item.icon} size={20} />
                                   </span>
                                   <strong>{item.title}</strong>
-                                  <small>OPEN ↗</small>
+                                  <small>{bn ? "প্রবেশ করুন ↗" : "OPEN ↗"}</small>
                                 </span>
                               </Link>
                             </div>
                           ))
-                        : MENU_GROUPS.map((group, index) => (
+                        : groups.map((group, index) => (
                             <div
                               key={group.id}
                               className={`fu-petal-position fu-position-${index}`}
@@ -781,7 +816,7 @@ function MobileHome({
                                     <ArenaIcon id={group.icon} size={21} />
                                   </span>
                                   <strong>{group.title}</strong>
-                                  <small>{group.items.length} SECTIONS</small>
+                                  <small>{group.items.length} {bn ? "অপশন" : "SECTIONS"}</small>
                                 </span>
                               </button>
                             </div>
@@ -807,8 +842,8 @@ function MobileHome({
                               <span className="fu-petal-ico-box">
                                 <ArenaIcon id="back" size={18} />
                               </span>
-                              <strong>Go Back</strong>
-                              <small>MAIN MENU</small>
+                              <strong>{bn ? "ফিরে যান" : "Go Back"}</strong>
+                              <small>{bn ? "মূল মেনু" : "MAIN MENU"}</small>
                             </span>
                           </button>
                         </div>
@@ -821,8 +856,8 @@ function MobileHome({
                   <span className="fu-instruction">
                     <span className="fu-inst-dot" aria-hidden="true" />
                     {activeGroup
-                      ? "Select a section · Tap center crest to return"
-                      : "Tap a tactical pod to open its sections"}
+                      ? (bn ? "অপশন বেছে নিন · মাঝখানে ট্যাপ করলে মূল মেনুতে ফিরুন" : "Select a section · Tap center crest to return")
+                      : (bn ? "পাপড়িতে ট্যাপ করুন · খুলবে নতুন অপশন" : "Tap a tactical pod to open its sections")}
                   </span>
                   <span className="fu-step">{activeGroup ? "02 / 02" : "01 / 02"}</span>
                 </div>
@@ -831,7 +866,7 @@ function MobileHome({
 
             {/* Chamfered 4-Tab Quick Category Dock */}
             <nav className="fu-dock" aria-label="Quick category navigation">
-              {MENU_GROUPS.map((group) => {
+              {groups.map((group) => {
                 const isActive = activeGroupId === group.id;
 
                 return (
@@ -1081,6 +1116,24 @@ const PORTALS: DeskPortal[] = [
   },
 ];
 
+const PORTALS_BN_TEXT: Record<string, { badgeText: string; title: string; description: string; footerText: string }> = {
+  "/play": { badgeText: "এফসিএল অনলাইন", title: "খেলা শুরু করুন", description: "এফসিএল অনলাইনে লগইন করুন, ম্যাচে যোগ দিন এবং ফেসবুক ক্রিকেট লিগের আসল গেমের অভিজ্ঞতা নিন।", footerText: "এফসিএল অনলাইনে প্রবেশ করুন" },
+  "/rankings": { badgeText: "লিডারবোর্ড", title: "র‍্যাঙ্কিং ও এমভিপি", description: "সর্বকালের খেলোয়াড় র‍্যাঙ্কিং, এমভিপি রেটিং এবং শীর্ষ চ্যাম্পিয়নশিপ লিডারবোর্ড ঘুরে দেখুন।", footerText: "প্রবেশ করুন" },
+  "/records": { badgeText: "রেকর্ড সংগ্রহশালা", title: "হল অব ফেম ও রেকর্ডসমূহ", description: "ঐতিহাসিক অর্জন, সর্বাধিক রান, সর্বোচ্চ উইকেট, হ্যাটট্রিক এবং স্মরণীয় মাইলফলক আবিষ্কার করুন।", footerText: "প্রবেশ করুন" },
+  "/news": { badgeText: "সংবাদপত্র", title: "এফসিএল সংবাদ পোর্টাল", description: "সংবাদপত্রের আদলে সাজানো প্রতিবেদন, টুর্নামেন্টের হালনাগাদ খবর, খেলোয়াড় পরিচিতি এবং কমিউনিটির বিজ্ঞপ্তি পড়ুন।", footerText: "সংবাদপত্র খুলুন" },
+  "/thrillers": { badgeText: "রোমাঞ্চ", title: "টানটান উত্তেজনার ম্যাচ", description: "শ্বাসরুদ্ধকর ম্যাচ, রোমাঞ্চকর শেষ মুহূর্ত এবং টুর্নামেন্টের স্মরণীয় জয়গুলো আবার উপভোগ করুন।", footerText: "ম্যাচগুলো দেখুন" },
+  "/extraordinary": { badgeText: "বীরত্বগাথা", title: "অসাধারণ পারফরম্যান্স", description: "দুর্দান্ত ব্যক্তিগত নৈপুণ্য, ম্যাচজয়ী হ্যাটট্রিক এবং ঝোড়ো পঞ্চাশোর্ধ্ব ইনিংসের সাক্ষী হোন।", footerText: "সেরা নৈপুণ্য দেখুন" },
+  "/matches": { badgeText: "ম্যাচ আর্কাইভ", title: "ম্যাচ ডিরেক্টরি ও ইতিহাস", description: "বিভিন্ন বছরের টুর্নামেন্ট, সিরিজ, প্রীতি ম্যাচ এবং টেস্ট ম্যাচের আর্কাইভ ঘুরে দেখুন।", footerText: "প্রবেশ করুন" },
+  "/players": { badgeText: "খেলোয়াড় ডিরেক্টরি", title: "খেলোয়াড় ও পরিসংখ্যান কার্ড", description: "নিবন্ধিত সব খেলোয়াড়ের তথ্য দেখুন, অফিসিয়াল পরিসংখ্যান কার্ড পর্যালোচনা করুন এবং PNG কার্ড ডাউনলোড করুন।", footerText: "প্রবেশ করুন" },
+  "/memories": { badgeText: "স্মৃতির পাতা", title: "এফসিএল স্মৃতি ও আড্ডা", description: "সোনালি দিনগুলোর গল্প, মজার মুহূর্ত, কমিউনিটির স্মৃতি এবং পুরোনো ছবির অ্যালবাম আবার উপভোগ করুন।", footerText: "প্রবেশ করুন" },
+  "/birthday": { badgeText: "জন্মদিনের আয়োজন", title: "জন্মদিন উদযাপন", description: "এফসিএল তারকাদের জন্মদিন উদযাপন করুন, জন্মতারিখ দেখুন এবং স্বয়ংক্রিয়ভাবে তৈরি শুভেচ্ছা কার্ড ডাউনলোড করুন।", footerText: "আয়োজনটি দেখুন" },
+  "/gallery": { badgeText: "মিডিয়া হাব", title: "খেলোয়াড়দের ছবির গ্যালারি", description: "খেলোয়াড়দের অফিসিয়াল ছবি দেখুন, নাম দিয়ে খুঁজুন এবং উচ্চ রেজল্যুশনের ছবি ডাউনলোড করুন।", footerText: "গ্যালারি দেখুন" },
+  "/rules": { badgeText: "নিয়মাবলি", title: "নিয়মাবলি ও ম্যাচের ধরন", description: "অফিসিয়াল টুর্নামেন্ট নির্দেশিকা, টি-টোয়েন্টি, ওয়ানডে ও টেস্টের নিয়ম এবং পাওয়ার-প্লে বিধিমালা পড়ুন।", footerText: "প্রবেশ করুন" },
+  "/guide": { badgeText: "সূচিপত্র", title: "সূচিপত্র — কোথায় কী আছে", description: "সাইটের সব পেজ এক জায়গায়—কোথায় কী আছে বিস্তারিত জেনে সহজে খুঁজে নিন।", footerText: "সূচিপত্র খুলুন" },
+};
+const FILTER_LABELS_BN: Record<string, string> = { all: "সব", stats: "পরিসংখ্যান", stories: "গল্প ও সংবাদ", fun: "বিনোদন ও মিডিয়া" };
+const ROT_WORDS_BN = ["র‍্যাঙ্কিং","রেকর্ড","স্মৃতিচারণ","রোমাঞ্চকর ম্যাচ","কিংবদন্তি","খেলা"];
+
 const FILTERS: { id: "all" | Cat; label: string; icon: ArenaIconId }[] = [
   { id: "all", label: "All", icon: "all" },
   { id: "stats", label: "Stats", icon: "stats" },
@@ -1321,7 +1374,7 @@ function Words({ text, base = 0, className = "" }: { text: string; base?: number
   );
 }
 
-function Rotator() {
+function Rotator({ lang = "en" }: { lang?: Lang }) {
   const [i, setI] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setI((v) => (v + 1) % ROT_WORDS.length), 2400);
@@ -1330,10 +1383,10 @@ function Rotator() {
   const w = ROT_WORDS[i];
   return (
     <div className="mt-4 flex items-center gap-2.5">
-      <span className="fcl-body text-xs font-bold uppercase tracking-[0.14em]">Dive into</span>
+      <span className="fcl-body text-xs font-bold uppercase tracking-[0.14em]">{lang === "bn" ? "ঘুরে দেখুন" : "Dive into"}</span>
       <span className="fcl-rot-pill" style={{ "--rc": w.c } as CSSVars}>
         <span key={i} className="fcl-rot-w">
-          {w.t}
+          {lang === "bn" ? ROT_WORDS_BN[i] : w.t}
         </span>
       </span>
     </div>
@@ -1344,10 +1397,12 @@ function FilterChips({
   value,
   onChange,
   counts,
+  lang = "en",
 }: {
   value: "all" | Cat;
   onChange: (v: "all" | Cat) => void;
   counts: Record<string, number>;
+  lang?: Lang;
 }) {
   return (
     <div className="no-sb flex gap-2 overflow-x-auto pb-0.5">
@@ -1360,7 +1415,7 @@ function FilterChips({
         >
           <span className="fchip">
             <ArenaIcon id={f.icon} size={14} />
-            <span>{f.label}</span>
+            <span>{lang === "bn" ? FILTER_LABELS_BN[f.id] : f.label}</span>
             <b>{counts[f.id]}</b>
           </span>
         </button>
@@ -1369,7 +1424,8 @@ function FilterChips({
   );
 }
 
-function HeroArt() {
+function HeroArt({ lang = "en" }: { lang?: Lang }) {
+  const bn = lang === "bn";
   const [imgSrc, setImgSrc] = useState("/fcl-room.png");
   const [hasError, setHasError] = useState(false);
 
@@ -1379,7 +1435,7 @@ function HeroArt() {
         <div className="fcl-frame relative flex h-full w-full items-center justify-center overflow-hidden">
           {hasError ? (
             <div className="p-6 text-center">
-              <p className="text-sm font-bold uppercase tracking-widest">FCL Online Arena</p>
+              <p className="text-sm font-bold uppercase tracking-widest">{bn ? "এফসিএল অনলাইন এরিনা" : "FCL Online Arena"}</p>
             </div>
           ) : (
             <>
@@ -1406,8 +1462,8 @@ function HeroArt() {
         <div className="fcl-pill flex items-center gap-2.5 px-3.5 py-2">
           <span className="fcl-live h-2 w-2 rounded-full bg-[#22c55e]" />
           <div>
-            <span className="fcl-head block text-[11px] font-bold uppercase tracking-[0.08em]">FCL LIVE</span>
-            <span className="fcl-blue1 font-mono text-[10px] font-semibold">Team Phoenix · 14/2</span>
+            <span className="fcl-head block text-[11px] font-bold uppercase tracking-[0.08em]">{bn ? "এফসিএল লাইভ" : "FCL LIVE"}</span>
+            <span className="fcl-blue1 font-mono text-[10px] font-semibold">{bn ? "টিম ফিনিক্স · ১৪/২" : "Team Phoenix · 14/2"}</span>
           </div>
         </div>
       </div>
@@ -1416,8 +1472,8 @@ function HeroArt() {
         <div className="fcl-pill flex items-center gap-2.5 px-3.5 py-2">
           <div className="fcl-hud-num bg-rose-600 text-white">6</div>
           <div>
-            <span className="fcl-rose block text-[11px] font-bold tracking-[0.1em]">OUT</span>
-            <span className="fcl-pill-sub font-mono text-[10px]">Ball 1</span>
+            <span className="fcl-rose block text-[11px] font-bold tracking-[0.1em]">{bn ? "আউট" : "OUT"}</span>
+            <span className="fcl-pill-sub font-mono text-[10px]">{bn ? "বল ১" : "Ball 1"}</span>
           </div>
         </div>
       </div>
@@ -1427,7 +1483,7 @@ function HeroArt() {
           <div className="fcl-hud-num bg-[#1d5bd6] text-white">4</div>
           <div>
             <span className="fcl-blue2 block text-[11px] font-bold tracking-[0.06em]">+4 RUN</span>
-            <span className="fcl-pill-sub font-mono text-[10px]">Ball 2</span>
+            <span className="fcl-pill-sub font-mono text-[10px]">{bn ? "বল ২" : "Ball 2"}</span>
           </div>
         </div>
       </div>
@@ -1436,9 +1492,9 @@ function HeroArt() {
         <div className="fcl-pill flex flex-col gap-0.5 px-3.5 py-2">
           <div className="flex items-center gap-1.5">
             <ArenaIcon id="target" size={13} className="fcl-amber" />
-            <span className="fcl-amber font-mono text-[11px] font-bold">Need 56 off 24</span>
+            <span className="fcl-amber font-mono text-[11px] font-bold">{bn ? "২৪ বলে ৫৬ রান প্রয়োজন" : "Need 56 off 24"}</span>
           </div>
-          <span className="fcl-pill-sub font-mono text-[10px] font-semibold">Target 70</span>
+          <span className="fcl-pill-sub font-mono text-[10px] font-semibold">{bn ? "লক্ষ্য ৭০" : "Target 70"}</span>
         </div>
       </div>
     </div>
@@ -1537,12 +1593,14 @@ function PortalCard({ p, index, forceStd }: { p: DeskPortal; index: number; forc
   );
 }
 
-function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
+function DesktopHome({ isDark, ready, lang, onLangChange }: { isDark: boolean; ready: boolean; lang: Lang; onLangChange: (l: Lang) => void }) {
+  const bn = lang === "bn";
+  const portals: DeskPortal[] = bn ? PORTALS.map((p) => ({ ...p, ...PORTALS_BN_TEXT[p.href] })) : PORTALS;
   const level = useFclGraphicsLevel();
   const [filter, setFilter] = useState<"all" | Cat>("all");
   const sectionHead = useReveal<HTMLDivElement>(0.15);
 
-  const list = filter === "all" ? PORTALS : PORTALS.filter((p) => p.cat === filter);
+  const list = filter === "all" ? portals : portals.filter((p) => p.cat === filter);
   const counts: Record<string, number> = {
     all: PORTALS.length,
     stats: PORTALS.filter((p) => p.cat === "stats").length,
@@ -1578,30 +1636,29 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
                   <span className="fcl-kicker-shell">
                     <span className="fcl-kicker-inner">
                       <span className="fcl-live h-2 w-2 rounded-full bg-[#22c55e]" />
-                      <span>FCL ARENA · OFFICIAL DIGITAL HUB</span>
+                      <span>{bn ? "এফসিএল এরিনা · অফিসিয়াল ডিজিটাল হাব" : "FCL ARENA · OFFICIAL DIGITAL HUB"}</span>
                     </span>
                   </span>
                 </div>
 
                 <h1 className="fcl-head fcl-arena-display text-5xl font-bold uppercase leading-[0.96] tracking-[-0.02em] md:text-6xl lg:text-[68px]">
                   <span className="block">
-                    <Words text="THE GAME LIVES" base={1} />
+                    <Words text={bn ? "মাঠের সীমানা পেরিয়ে" : "THE GAME LIVES"} base={1} />
                   </span>
                   <span className="block">
-                    <Words text="BEYOND THE FIELD." base={4} className="fcl-grad" />
+                    <Words text={bn ? "খেলার উন্মাদনা সর্বত্র।" : "BEYOND THE FIELD."} base={4} className="fcl-grad" />
                   </span>
                   <span className="fcl-subline mt-3 block text-[0.36em] font-bold tracking-[0.04em]">
-                    ONE GAME · ONE COMMUNITY · <span className="fcl-gold-mark">FCL</span>
+                    {bn ? "এক খেলা · এক কমিউনিটি · " : "ONE GAME · ONE COMMUNITY · "} <span className="fcl-gold-mark">FCL</span>
                   </span>
                 </h1>
 
                 <div className="flex justify-center lg:justify-start">
-                  <Rotator />
+                  <Rotator lang={lang} />
                 </div>
 
                 <p className="fcl-body mx-auto mt-4 max-w-[520px] text-sm leading-7 lg:mx-0">
-                  The official portal of Facebook Cricket League — rankings, record cabinets,
-                  memories and high-voltage match stories, all built in one place.
+                  {bn ? "ফেসবুক ক্রিকেট লিগের অফিসিয়াল পোর্টাল—র‍্যাঙ্কিং, রেকর্ড, স্মৃতি আর টানটান ম্যাচের গল্প, সব এক জায়গায়।" : "The official portal of Facebook Cricket League — rankings, record cabinets, memories and high-voltage match stories, all built in one place."}
                 </p>
 
                 <div className="mt-7 flex flex-wrap justify-center gap-3 lg:justify-start">
@@ -1609,7 +1666,7 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
                   <SparkLink href="/play" data-spark="#f59e0b" className="btn-gold-shell">
                     <span className="btn-gold">
                       <ArenaIcon id="play" size={17} />
-                      <span>Play Online</span>
+                      <span>{bn ? "খেলা শুরু করুন" : "Play Online"}</span>
                       <span className="btn-gold-arrow">
                         <ArenaIcon id="arrow" size={14} />
                       </span>
@@ -1625,21 +1682,17 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
                     className="btn-primary-shell"
                   >
                     <span className="btn-primary">
-                      <span>Explore Portals</span>
+                      <span>{bn ? "পোর্টালগুলো ঘুরে দেখুন" : "Explore Portals"}</span>
                       <ArenaIcon id="down" size={15} />
                     </span>
                   </a>
 
-                  <SparkLink href="/bn" data-spark="#06b6d4" className="btn-ghost-shell">
-                    <span className="btn-ghost">
-                      <ArenaIcon id="globe" size={15} />
-                      <span>বাংলা ভার্সন</span>
-                    </span>
-                  </SparkLink>
+                  <span className="btn-ghost-shell"><span className="btn-ghost"><ArenaIcon id="globe" size={15} /><LangToggle lang={lang} onChange={onLangChange} /></span></span>
+                  <SparkLink href="/guide" data-spark="#f59e0b" className="btn-ghost-shell"><span className="btn-ghost"><span aria-hidden="true">🗺️</span><span>{bn ? "সূচিপত্র" : "Guide — সূচিপত্র"}</span></span></SparkLink>
                 </div>
               </div>
 
-              <HeroArt />
+              <HeroArt lang={lang} />
             </div>
           </div>
 
@@ -1648,7 +1701,7 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
             <div className="mq">
               <div className="mq-track">
                 {[0, 1].map((copy) =>
-                  PORTALS.map((p) => (
+                  portals.map((p) => (
                     <SparkLink
                       key={`${copy}-${p.href}`}
                       href={p.href}
@@ -1683,13 +1736,13 @@ function DesktopHome({ isDark, ready }: { isDark: boolean; ready: boolean }) {
             >
               <div>
                 <span className="fcl-eyebrow text-[11px] font-bold uppercase tracking-[0.26em]">
-                  FCL Navigation Portals
+                  {bn ? "এফসিএল নেভিগেশন পোর্টাল" : "FCL Navigation Portals"}
                 </span>
                 <h2 className="fcl-head fcl-arena-display mt-1.5 text-3xl font-bold uppercase tracking-[0.01em] sm:text-4xl">
-                  Choose Your Destination
+                  {bn ? "আপনার গন্তব্য বেছে নিন" : "Choose Your Destination"}
                 </h2>
               </div>
-              <FilterChips value={filter} onChange={setFilter} counts={counts} />
+              <FilterChips value={filter} onChange={setFilter} counts={counts} lang={lang} />
             </div>
 
             <div
@@ -1724,6 +1777,23 @@ export default function Home() {
   const [phase, setPhase] = useState<"loading" | "done">(() =>
     hasEnteredArenaThisLoad ? "done" : "loading"
   );
+  const [lang, setLang] = useState<Lang>("en");
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get("lang");
+      const saved = q === "bn" || q === "en" ? q : localStorage.getItem("fcl-lang");
+      if (saved === "bn" || saved === "en") setLang(saved);
+    } catch {}
+    const onLang = (e: Event) => { const l = (e as CustomEvent).detail; if (l === "bn" || l === "en") setLang(l); };
+    window.addEventListener("fcl-lang-change", onLang);
+    return () => window.removeEventListener("fcl-lang-change", onLang);
+  }, []);
+  const changeLang = useCallback((l: Lang) => {
+    setLang(l);
+    try { localStorage.setItem("fcl-lang", l); } catch {}
+    document.documentElement.lang = l === "bn" ? "bn" : "en";
+    window.dispatchEvent(new CustomEvent("fcl-lang-change", { detail: l }));
+  }, []);
   const ready = phase === "done";
 
   const handlePreloadFinish = useCallback(() => {
@@ -1738,9 +1808,9 @@ export default function Home() {
       {phase === "loading" && <Preloader onFinish={handlePreloadFinish} isDark={isDark} />}
 
       {isMobile === null ? null : isMobile ? (
-        <MobileHome isDark={isDark} reducedMotion={reducedMotion} ready={ready} />
+        <MobileHome isDark={isDark} reducedMotion={reducedMotion} ready={ready} lang={lang} onLangChange={changeLang} />
       ) : (
-        <DesktopHome isDark={isDark} ready={ready} />
+        <DesktopHome isDark={isDark} ready={ready} lang={lang} onLangChange={changeLang} />
       )}
     </>
   );

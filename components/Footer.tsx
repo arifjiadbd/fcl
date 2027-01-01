@@ -154,16 +154,23 @@ const quickLinks = [
   { href: "/news", en: "News", bn: "সংবাদ" },
   { href: "/guide", en: "🗺️ Guide", bn: "🗺️ সূচিপত্র" },
   { href: "/rules", en: "Rules", bn: "নিয়ম" },
-  { href: "/bn", en: "বাংলা", bn: "English" },
+  { href: "/?lang=bn", en: "বাংলা", bn: "English" },
 ];
 
 export default function Footer() {
   const pathname = usePathname();
-  const isBangla = pathname === "/bn" || pathname.startsWith("/bn/");
+  const [langPref, setLangPref] = useState<string | null>(null);
+  useEffect(() => {
+    try { setLangPref(localStorage.getItem("fcl-lang")); } catch {}
+    const onLang = (e: Event) => setLangPref((e as CustomEvent).detail);
+    window.addEventListener("fcl-lang-change", onLang);
+    return () => window.removeEventListener("fcl-lang-change", onLang);
+  }, []);
+  const isBangla = pathname === "/bn" || pathname.startsWith("/bn/") || (pathname === "/" && langPref === "bn");
   const isDark = useIsDark();
   const { theme: evTheme, themeId, isActive: hasEventTheme, calendarGiftEnabled } = useSiteTheme();
   const show2027Year = themeId === "new_year_2027" || new Date().getFullYear() >= 2027;
-  const home = isBangla ? "/bn" : "/";
+  const home = isBangla ? "/?lang=bn" : "/";
 
   const tabCut =
     "polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px)";
@@ -239,11 +246,12 @@ export default function Footer() {
             style={{ fontFamily: "var(--font-arena), var(--font-bengali), sans-serif" }}
           >
             {quickLinks.map((lnk) => {
-              const target = lnk.href === "/bn" && isBangla ? "/" : lnk.href;
+              const target = lnk.href === "/?lang=bn" && isBangla ? "/?lang=en" : lnk.href;
               return (
                 <Link
                   key={lnk.href}
                   href={target}
+                  onClick={() => { if (lnk.href === "/?lang=bn") { const l = isBangla ? "en" : "bn"; try { localStorage.setItem("fcl-lang", l); } catch {} window.dispatchEvent(new CustomEvent("fcl-lang-change", { detail: l })); } }}
                   className={`transition-colors ${
                     isDark ? "hover:text-[#fbbf24]" : "hover:text-[#1d5bd6]"
                   }`}
