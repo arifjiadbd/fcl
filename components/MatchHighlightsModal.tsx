@@ -2368,6 +2368,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       const sLast = canon(ws[ws.length - 1]);
       const fLast = canon(wf[wf.length - 1]);
       if (!sLast || !fLast || !strictTokEq(sLast, fLast)) return false;
+      // Prefix + Surname match (e.g. "Md Ahmed" <-> "Md Tofayel Ahmed")
+      if (PREFIXES.has(ws[0]) && PREFIXES.has(wf[0]) && wf.length >= 3) return true;
+      // Initial + Surname match (e.g. "S. Hossain" <-> "Shishir Hossain", "S. K. Shovon" <-> "Shahriar Khan Shovon")
       const sInit = ws[0][0];
       if (!sInit || ws[0].length > 2) return false;
       return wf.slice(0, -1).some(w => !PREFIXES.has(w) && w[0] === sInit);
@@ -2408,8 +2411,13 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       const key = (team || '') + '|' + rawName;
       if (cache.has(key)) return cache.get(key) ?? null;
 
-      const squads = Object.entries(match.squads ?? {}).filter(([k]) => !team || clean(k) === clean(team));
-      const squadCands = squads.flatMap(([, v]) => v).map(n => ({ n, s: nameScore(rawName, n) })).sort((a, b) => b.s - a.s);
+      const allSquadEntries = Object.entries(match.squads ?? {});
+      const teamSquads = allSquadEntries.filter(([k]) => !team || clean(k) === clean(team));
+      const searchSquads = teamSquads.length ? teamSquads : allSquadEntries;
+      let squadCands = searchSquads.flatMap(([, v]) => v).map(n => ({ n, s: nameScore(rawName, n) })).sort((a, b) => b.s - a.s);
+      if ((!squadCands[0] || squadCands[0].s < 0.90) && teamSquads.length && teamSquads.length < allSquadEntries.length) {
+        squadCands = allSquadEntries.flatMap(([, v]) => v).map(n => ({ n, s: nameScore(rawName, n) })).sort((a, b) => b.s - a.s);
+      }
       const full = squadCands[0] && squadCands[0].s >= 0.90 ? squadCands[0].n : rawName;
       const qToks = [...new Set([...meaningfulTokens(rawName), ...meaningfulTokens(full)])];
       const qDist = qToks.filter(t => !GENERIC_SURNAMES.has(t));
@@ -4022,6 +4030,14 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           }
         }
       }}
+      onClick={(e) => {
+        const target = e.target as HTMLElement | null;
+        if (!target) return;
+        // Ignore clicks on buttons, inputs, selects, floating panels, or 3D canvas
+        if (target.closest('button, input, select, textarea, a, canvas, [data-float-panel], .' + styles.floatPanel)) return;
+        if (preToss || ended || !balls.length) return;
+        togglePlay();
+      }}
       data-rec-clean={cleanHideStage ? 'true' : 'false'}
       data-performance={performanceLevel} data-presentation={presentationSequenceActive} data-score-layout={scoreLayout} style={scoreLayout === 'layout2' ? ({ '--l2-bg0': batShape.bg0, '--l2-bg1': batShape.bg1, '--l2-dark': batShape.dark, '--l2-accent': batShape.accent, '--l2-border': batShape.border, '--l2-bowl0': bowlShape.bg0, '--l2-bowl1': bowlShape.bg1 } as React.CSSProperties) : undefined} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>
             {cleanHideStage && (
@@ -4406,7 +4422,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               </div>
             )}
             <button type="button" className={styles.view3dToggle} aria-pressed={view3d} onClick={toggleView3d} title="Switch between Classic Highlights and living 3D Stadium">{view3d?'📺 Classic':'🏟 3D Stadium'}</button>
-            {view3d ? <LivingStadium3D lite={lightweight||tvMode} playing={playing} batColor={batShape.bg0} bowlColor={bowlShape.bg0} teams={[teamA, teamB]} captains={[captainOf(teamA, 0), captainOf(teamB, 1)]} onFail={(reason)=>{setView3d(false);try{localStorage.setItem('fcl-view3d','0');}catch{} if(reason)setView3dError(reason);}} ball={cur?(()=>{const td=deliveryDetail(cur,match);const dText=(cm?.detail||'').toLowerCase();const drama:('dropSix'|'dropCatch'|'misfield'|null)=cur.runs===6&&/(rope|সীমানা|বাউন্ডারি লাইন|পেরিয়ে|parried|leap|জাম্প|শূন্যে)/i.test(dText)?'dropSix':cur.runs===4&&/(misfield|মিসফিল্ড|পায়ের ফাঁক|ফসকে|fumbles|through the legs|slip)/i.test(dText)?'misfield':!cur.wicket&&/(dropped|ক্যাচ মিস|ক্যাচ ড্রপ|হাতছাড়া|spilled)/i.test(dText)?'dropCatch':null;return{key:position,zone:ballZone(cur,match,balls,limit),runs:cur.runs,wicket:!!cur.wicket,legal:cur.legal,bowler:nickFor(cur.bowler,oppositionTeamOf(match,cur.inningsIndex)),batter:nickFor(cur.batter,innings.team),dismissal:td.dismissal,fielder:td.fielder?nickFor(td.fielder,oppositionTeamOf(match,cur.inningsIndex)):undefined,drama};})():null} /> : <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />}
+            {view3d ? <LivingStadium3D lite={lightweight||tvMode} playing={playing} batColor={batShape.bg0} bowlColor={bowlShape.bg0} teams={[teamA, teamB]} captains={[captainOf(teamA, 0), captainOf(teamB, 1)]} squads={[squadOf(teamA, 0).map(n => nickFor(n, teamA)), squadOf(teamB, 1).map(n => nickFor(n, teamB))]} batTeamIndex={norm(innings.team) === norm(teamB) ? 1 : 0} atBreak={atBreak} overIndex={cur?.overIndex ?? 0} ballInOver={cur?.ballInOver ?? 0} onFail={(reason)=>{setView3d(false);try{localStorage.setItem('fcl-view3d','0');}catch{} if(reason)setView3dError(reason);}} ball={cur?(()=>{const td=deliveryDetail(cur,match);const dText=(cm?.detail||'').toLowerCase();const drama:('dropSix'|'dropCatch'|'misfield'|null)=cur.runs===6&&/(rope|সীমানা|বাউন্ডারি লাইন|পেরিয়ে|parried|leap|জাম্প|শূন্যে)/i.test(dText)?'dropSix':cur.runs===4&&/(misfield|মিসফিল্ড|পায়ের ফাঁক|ফসকে|fumbles|through the legs|slip)/i.test(dText)?'misfield':!cur.wicket&&/(dropped|ক্যাচ মিস|ক্যাচ ড্রপ|হাতছাড়া|spilled)/i.test(dText)?'dropCatch':null;return{key:position,zone:ballZone(cur,match,balls,limit),runs:cur.runs,wicket:!!cur.wicket,legal:cur.legal,bowler:nickFor(cur.bowler,oppositionTeamOf(match,cur.inningsIndex)),batter:nickFor(cur.batter,innings.team),dismissal:td.dismissal,fielder:td.fielder?nickFor(td.fielder,oppositionTeamOf(match,cur.inningsIndex)):undefined,drama};})():null} /> : <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />}
             {view3dError && <div className={styles.view3dErrorToast} role="alert" onClick={()=>setView3dError('')}><span>⚠ {view3dError}</span><b>✕</b></div>}
             {view3d && cur && cm && !ended && <div className={styles.stadium3dLower} role="status"><div className={styles.stadium3dScore}><b>{shortOfTeam(innings.team)} {live.score}/{live.wickets}</b><span>{live.oversText} OV</span></div><div className={styles.stadium3dComm}><b>{cm.lead} {cm.headline}</b><span>{cm.detail}</span></div></div>}
             <div className={styles.stadiumShade} />
@@ -5116,7 +5132,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               <div className={`fcl-tv-team fcl-tv-team-${1 - idx}`} title={oppTeam}><small className="fcl-role">BOWLING</small><strong className="fcl-short">{shortOfTeam(oppTeam)}</strong><small className="fcl-full-name">{oppTeam}</small></div>
               <div className="fcl-tv-bowl">
                 <small className="fcl-pro-label">CURRENT BOWLER</small>
-                <div className="fcl-tv-line"><span title={live.bowlerName}>{/unverified/i.test(live.bowlerName)?"Bowler not recorded":live.bowlerName}</span><strong>{/unverified/i.test(live.bowlerName)?"—":activeBowler ? `${activeBowler.wickets}-${activeBowler.runs} (${activeBowler.overs})` : '0-0 (0.0)'}</strong></div>
+                <div className="fcl-tv-line"><span title={live.bowlerName}>{/unverified/i.test(live.bowlerName)?"Bowler not recorded":nickFor(live.bowlerName, oppositionTeamOf(match, idx))}</span><strong>{/unverified/i.test(live.bowlerName)?"—":activeBowler ? `${activeBowler.wickets}-${activeBowler.runs} (${activeBowler.overs})` : '0-0 (0.0)'}</strong></div>
                 <div className="fcl-strip-economy">ECON <b>{activeBowler&&activeBowler.legalBalls?two(activeBowler.economy):'—'}</b></div>
                 <div className="fcl-tv-over"><small>OVER {thisOver ? thisOver.index + 1 : 1}{thisOver?.complete ? " · COMPLETE" : ""}{cur&&powerplayAt(match,cur.overIndex,cur.inningsIndex)?` · ${powerplayAt(match,cur.overIndex,cur.inningsIndex)?.toUpperCase()}`:""}</small><div className="fcl-tv-balls">{(thisOver?.balls ?? []).map(b => <i key={b.ballInInnings} className={`fcl-tv-ball-${ballTag(b)}`}>{chipLabel(b)}</i>)}{Array.from({length: Math.max(0, 6 - (thisOver?.balls.filter(b => b.legal).length ?? 0))}, (_, i) => <i key={`empty-${i}`} className="fcl-tv-empty">–</i>)}</div></div>
               </div>

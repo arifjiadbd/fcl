@@ -28,6 +28,11 @@ type Props = {
   bowlColor: string;
   teams?: [string, string];
   captains?: [string, string];
+  squads?: [string[], string[]];
+  batTeamIndex?: number;
+  atBreak?: boolean;
+  overIndex?: number;
+  ballInOver?: number;
   onFail: (reason?: string) => void;
 };
 
@@ -44,16 +49,32 @@ const CAM_PRESETS: Record<Exclude<CamPreset, 'custom' | 'auto'>, { label: string
   side: { label: 'Side', yaw: Math.PI / 2, pitch: 0.34, dist: 48, look: [0, 1.2, 0] },
 };
 
-export default function LivingStadium3D({ ball, playing, lite, batColor, bowlColor, teams, captains, onFail }: Props) {
+export default function LivingStadium3D({
+  ball,
+  playing,
+  lite,
+  batColor,
+  bowlColor,
+  teams,
+  captains,
+  squads,
+  batTeamIndex = 0,
+  atBreak = false,
+  overIndex = 0,
+  ballInOver = 0,
+  onFail,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({ ball, playing });
-  stateRef.current = { ball, playing };
+  const stateRef = useRef({ ball, playing, atBreak, overIndex, ballInOver, squads, batTeamIndex });
+  stateRef.current = { ball, playing, atBreak, overIndex, ballInOver, squads, batTeamIndex };
   const failRef = useRef(onFail);
   failRef.current = onFail;
   const [preset, setPreset] = useState<CamPreset>('auto');
-  const [night, setNight] = useState(false);
+  const [night, setNight] = useState(true);
+  const [placardZooming, setPlacardZooming] = useState(false);
   const teamKey = (teams ?? []).join('|');
   const captainKey = (captains ?? []).join('|');
+  const squadKey = (squads ?? [[], []]).map(s => s.join(',')).join('|');
   const controlRef = useRef({ preset, night });
   controlRef.current = { preset, night };
 
@@ -135,6 +156,26 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       fill.position.set(60, 40, 70);
       scene.add(fill);
 
+      const fitText = (
+        g: CanvasRenderingContext2D,
+        text: string,
+        x: number,
+        y: number,
+        maxW: number,
+        maxSize: number,
+        minSize: number,
+        weight = '900',
+        family = 'Arial, "Noto Sans Bengali", sans-serif',
+      ) => {
+        let size = maxSize;
+        g.font = `${weight} ${size}px ${family}`;
+        while (g.measureText(text).width > maxW && size > minSize) {
+          size -= 2;
+          g.font = `${weight} ${size}px ${family}`;
+        }
+        g.fillText(text, x, y, maxW);
+      };
+
       /* outfield with crisp checkerboard mowing pattern (TV stadium style) */
       const outTex = canvasTex(1024, 1024, (g, w, h) => {
         const cells = 8;
@@ -150,6 +191,15 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
           g.fillStyle = Math.random() < 0.5 ? 'rgba(14,58,14,0.14)' : 'rgba(165,230,130,0.10)';
           g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
         }
+        // Subtle painted FCL grass branding (non-intrusive broadcast turf marks)
+        g.save();
+        g.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        g.font = '900 54px Arial, sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('FCL SPORTS', w * 0.5, h * 0.22);
+        g.fillText('FCL LIVE', w * 0.5, h * 0.78);
+        g.restore();
       });
       outTex.wrapS = outTex.wrapT = THREE.RepeatWrapping;
       outTex.repeat.set(3, 3);
@@ -223,6 +273,8 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       }
       scene.add(grass);
 
+      const glowMats: { mat: import('three').MeshStandardMaterial; day: number }[] = [];
+
       /* 3-tier stadium bowl: white concrete architecture, blue/red seating blocks,
          iconic pavilion & sightscreen, and scalloped green-and-white canopy roof */
       const standMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.82 });
@@ -283,7 +335,9 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         sightscreen.position.set(0, 2.9, -53.8);
         pavGrp.add(sightscreen);
 
-        // 3 levels of dark media/VIP glass balconies with white floor slabs
+        // 3 levels of dark media/VIP glass balconies with white floor slabs + blue under-glow
+        const blueGlowMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x3b82f6, emissiveIntensity: 0.7, roughness: 0.3 });
+        glowMats.push({ mat: blueGlowMat, day: 0.15 });
         for (let lv = 0; lv < 3; lv++) {
           const glassBand = new THREE.Mesh(new THREE.BoxGeometry(32, 2.1, 0.6), darkGlass);
           glassBand.position.set(0, 7.2 + lv * 3.1, -53.8);
@@ -292,8 +346,95 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
           slab.position.set(0, 5.9 + lv * 3.1, -53.6);
           pavGrp.add(slab);
         }
+        const glowStrip = new THREE.Mesh(new THREE.BoxGeometry(34, 0.35, 0.4), blueGlowMat);
+        glowStrip.position.set(0, 15.8, -53.2);
+        pavGrp.add(glowStrip);
+
+        // Pavilion roof spires (matching reference-5 skyline)
+        for (let sp = -3; sp <= 3; sp++) {
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.2, 6), whiteConcrete);
+          spire.position.set(sp * 4.4, 18.6, -55);
+          pavGrp.add(spire);
+        }
         scene.add(pavGrp);
       }
+
+      /* Cricket 07-style 3D Commentary Box (upper pavilion interior: desk, laptops, 2 headphone commentators) */
+      const commBoxGrp = new THREE.Group();
+      commBoxGrp.position.set(0, 13.4, -52.2);
+      const commHeadA = new THREE.Group();
+      const commHeadB = new THREE.Group();
+      const commArmA = new THREE.Group();
+      const commArmB = new THREE.Group();
+      {
+        const deskMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.25 });
+        const screenMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.85, roughness: 0.2 });
+        const suitA = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
+        const suitB = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.7 });
+        const skinC = new THREE.MeshStandardMaterial({ color: 0x9b6b43, roughness: 0.65 });
+        const hpMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.5 });
+
+        // Broadcast desk + FCL ON AIR front plate
+        const desk = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.9, 2.2), deskMat);
+        desk.position.set(0, 0.45, 0.4);
+        commBoxGrp.add(desk);
+
+        const onAirTex = canvasTex(512, 128, (g, w, h) => {
+          g.fillStyle = '#0b1220'; g.fillRect(0, 0, w, h);
+          g.fillStyle = '#dc2626'; g.fillRect(18, 28, 134, 72);
+          g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          fitText(g, 'ON AIR', 85, 65, 118, 34, 18, '900');
+          g.fillStyle = '#f8fafc'; g.textAlign = 'left';
+          fitText(g, 'FCL COMMENTARY', 168, 65, w - 186, 34, 18, '800');
+        });
+        const onAirPlate = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.4, 0.75),
+          new THREE.MeshBasicMaterial({ map: onAirTex }),
+        );
+        onAirPlate.position.set(0, 0.48, 1.52);
+        commBoxGrp.add(onAirPlate);
+
+        // 2 glowing laptops on desk
+        [-1.8, 1.8].forEach((lx) => {
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.65), hpMat);
+          base.position.set(lx, 0.93, 0.4);
+          const lid = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.62, 0.05), screenMat);
+          lid.position.set(lx, 1.22, 0.7);
+          lid.rotation.x = -0.25;
+          commBoxGrp.add(base, lid);
+        });
+
+        // 2 3D commentators wearing headphones & gesturing
+        const buildComm = (xPos: number, suitMat: import('three').Material, headRef: import('three').Group, armRef: import('three').Group) => {
+          const cGrp = new THREE.Group();
+          cGrp.position.set(xPos, 0.2, -0.45);
+          const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.65, 4, 10), suitMat);
+          torso.position.y = 1.05;
+          cGrp.add(torso);
+          headRef.position.set(0, 1.72, 0);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), skinC);
+          headRef.add(head);
+          // Headphones band + earcups + mic boom
+          const band = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.03, 6, 16, Math.PI), hpMat);
+          band.position.y = 0.02;
+          const cupL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10), hpMat);
+          cupL.rotation.z = Math.PI / 2; cupL.position.set(-0.23, 0, 0);
+          const cupR = cupL.clone(); cupR.position.x = 0.23;
+          const mic = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 0.025), hpMat);
+          mic.position.set(0.14, -0.08, 0.16);
+          headRef.add(band, cupL, cupR, mic);
+          cGrp.add(headRef);
+          armRef.position.set(0.36, 1.32, 0.15);
+          const armM = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.45, 3, 8), suitMat);
+          armM.position.y = -0.2;
+          armRef.add(armM);
+          cGrp.add(armRef);
+          commBoxGrp.add(cGrp);
+        };
+        buildComm(-1.8, suitA, commHeadA, commArmA);
+        buildComm(1.8, suitB, commHeadB, commArmB);
+      }
+      scene.add(commBoxGrp);
 
       // Real instanced stadium seats arranged in stepped rows with white concrete aisles
       {
@@ -306,9 +447,9 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         const sd = new THREE.Object3D();
         const sc = new THREE.Color();
         const tierPalettes = [
-          [0x2563eb, 0x3b82f6, 0x1d4ed8], // Lower tier: crisp stadium blue
-          [0xdc2626, 0xe05246, 0xb91c1c], // Middle tier: vibrant red / coral
-          [0xdc2626, 0x2563eb, 0xe05246], // Upper tier: red & blue blocks
+          [0x15803d, 0x22c55e, 0x1d4ed8, 0x2563eb], // Lower tier: emerald green & royal blue blocks (reference-5)
+          [0x16a34a, 0xdc2626, 0x2563eb, 0xea580c], // Middle tier: green, red, blue & amber sections
+          [0x2563eb, 0xdc2626, 0x15803d, 0xf59e0b], // Upper tier: colourful floodlit bowl
         ];
         let si = 0;
         for (let tier = 0; tier < 3; tier++) {
@@ -365,7 +506,6 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         }
       }
       scene.add(crowd);
-      const glowMats: { mat: import('three').MeshStandardMaterial; day: number }[] = [];
 
       /* fan placards in the stands: both teams, both captains and the
          gallery's own hand-painted boards. Canvas boards, slight tilt,
@@ -440,8 +580,8 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       /* ad boards + big screen + floodlights */
       const boardTex = (text: string, bg: string, fg: string) => canvasTex(512, 64, (g, w, h) => {
         g.fillStyle = bg; g.fillRect(0, 0, w, h);
-        g.fillStyle = fg; g.font = '900 38px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(text, w / 2, h / 2 + 2);
+        g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+        fitText(g, text, w / 2, h / 2 + 1, w - 44, 34, 16, '900');
       });
       const boards: [string, string, string][] = [
         ['FCL SPORTS HD', '#0b1e33', '#ffd75e'], ['FACEBOOK CRICKET LEAGUE', '#c8102e', '#ffffff'],
@@ -463,13 +603,13 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       }
       const screenTex = canvasTex(512, 288, (g, w, h) => {
         g.fillStyle = '#07182e'; g.fillRect(0, 0, w, h);
-        g.fillStyle = '#c8102e'; g.fillRect(0, 0, w, 54);
-        g.fillStyle = '#fff'; g.font = '900 34px Arial'; g.textAlign = 'center';
-        g.fillText('FCL SPORTS HD', w / 2, 40);
-        g.fillStyle = '#ffd75e'; g.font = '900 64px Arial';
-        g.fillText('LIVE', w / 2, 150);
-        g.fillStyle = '#9fc3e8'; g.font = '700 26px Arial';
-        g.fillText('MATCH HIGHLIGHTS · 3D STADIUM', w / 2, 205);
+        g.fillStyle = '#c8102e'; g.fillRect(0, 0, w, 56);
+        g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        fitText(g, 'FCL SPORTS HD', w / 2, 29, w - 48, 32, 18, '900');
+        g.fillStyle = '#ffd75e';
+        fitText(g, 'LIVE', w / 2, 145, w - 64, 62, 28, '900');
+        g.fillStyle = '#9fc3e8';
+        fitText(g, 'MATCH HIGHLIGHTS · 3D STADIUM', w / 2, 212, w - 48, 24, 14, '700');
       });
       const screen = new THREE.Mesh(
         new THREE.BoxGeometry(22, 12.4, 0.6),
@@ -533,7 +673,7 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       makeStumps(-10.06);
 
       /* players */
-      type Player = { grp: import('three').Group; armR: import('three').Group; armL: import('three').Group; legR: import('three').Group; legL: import('three').Group; bat?: import('three').Group; namePlane: import('three').Mesh };
+      type Player = { grp: import('three').Group; armR: import('three').Group; armL: import('three').Group; legR: import('three').Group; legL: import('three').Group; bat?: import('three').Group; namePlane: import('three').Mesh; headTag: import('three').Sprite; currentName: string };
       const skinTones = [0x8a5a3b, 0x6e452a, 0xa06a42, 0x7c4f30];
       const makePlayer = (jersey: string, trouser: number, withBat: boolean): Player => {
         const grp = new THREE.Group();
@@ -546,9 +686,22 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), sm);
         head.position.y = 1.68; head.castShadow = true;
         grp.add(head);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), jm);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10, 0, Math.PI * 2, 0, withBat ? Math.PI / 1.85 : Math.PI / 2.3), jm);
         cap.position.y = 1.71;
         grp.add(cap);
+        if (withBat) {
+          // Cricket helmet visor & grille for batters
+          const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.14), jm);
+          visor.position.set(0, 1.71, 0.14);
+          const grille = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.04), new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.7, roughness: 0.3 }));
+          grille.position.set(0, 1.62, 0.16);
+          grp.add(visor, grille);
+        } else {
+          // Cap peak for bowlers & fielders
+          const peak = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.12), jm);
+          peak.position.set(0, 1.73, 0.13);
+          grp.add(peak);
+        }
         const limb = (mat: import('three').Material, len: number, r: number) => {
           const pivot = new THREE.Group();
           const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, 8), mat);
@@ -557,29 +710,49 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
           pivot.add(m);
           return pivot;
         };
-        const armL = limb(jm, 0.52, 0.065); armL.position.set(-0.27, 1.38, 0);
-        const armR = limb(jm, 0.52, 0.065); armR.position.set(0.27, 1.38, 0);
-        const legL = limb(tm, 0.78, 0.085); legL.position.set(-0.12, 0.86, 0);
-        const legR = limb(tm, 0.78, 0.085); legR.position.set(0.12, 0.86, 0);
+        const padMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
+        const armL = limb(jm, 0.52, 0.068); armL.position.set(-0.28, 1.38, 0);
+        const armR = limb(jm, 0.52, 0.068); armR.position.set(0.28, 1.38, 0);
+        const legL = limb(tm, 0.78, 0.088); legL.position.set(-0.12, 0.86, 0);
+        const legR = limb(tm, 0.78, 0.088); legR.position.set(0.12, 0.86, 0);
+        if (withBat) {
+          // Batting pads on front of shins + batting gloves
+          const padL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.44, 0.11), padMat);
+          padL.position.set(0, -0.54, 0.06);
+          const padR = padL.clone();
+          legL.add(padL); legR.add(padR);
+          const gloveL = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), padMat);
+          gloveL.position.set(0, -0.52, 0);
+          const gloveR = gloveL.clone();
+          armL.add(gloveL); armR.add(gloveR);
+        }
         grp.add(armL, armR, legL, legR);
         const namePlane = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.4, 0.16),
+          new THREE.PlaneGeometry(0.42, 0.16),
           new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide }),
         );
         namePlane.position.set(0, 1.24, -0.225);
         namePlane.rotation.y = Math.PI;
         grp.add(namePlane);
+
+        // Floating crisp name label above player's head (follows player movement)
+        const headTag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false }));
+        headTag.position.set(0, 2.32, 0);
+        headTag.scale.set(2.3, 0.58, 1);
+        headTag.visible = false;
+        grp.add(headTag);
+
         let bat: import('three').Group | undefined;
         if (withBat) {
           bat = new THREE.Group();
           const blade = new THREE.Mesh(
-            new THREE.BoxGeometry(0.11, 0.62, 0.045),
-            new THREE.MeshStandardMaterial({ color: 0xd9b878, roughness: 0.6 }),
+            new THREE.BoxGeometry(0.115, 0.64, 0.048),
+            new THREE.MeshStandardMaterial({ color: 0xe2c385, roughness: 0.55 }),
           );
           blade.position.y = -0.42; blade.castShadow = true;
           const handle = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.02, 0.02, 0.3, 8),
-            new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 }),
+            new THREE.CylinderGeometry(0.022, 0.022, 0.3, 8),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }),
           );
           handle.position.y = -0.02;
           bat.add(blade, handle);
@@ -587,18 +760,43 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
           armR.add(bat);
         }
         scene.add(grp);
-        return { grp, armR, armL, legR, legL, bat, namePlane };
+        return { grp, armR, armL, legR, legL, bat, namePlane, headTag, currentName: '' };
       };
-      const setName = (p: Player, name: string) => {
+      const setName = (p: Player, name: string, showHeadTag = true) => {
+        const cleanLabel = (name || '').replace(/\*$/, '').trim();
+        if (p.currentName === cleanLabel && p.headTag.visible === (showHeadTag && !!cleanLabel)) return;
+        p.currentName = cleanLabel;
+        if (!cleanLabel) {
+          p.headTag.visible = false;
+          return;
+        }
+        const shortJersey = cleanLabel.split(' ').slice(-1)[0].toUpperCase().slice(0, 12);
         const tex = canvasTex(256, 96, (g, w, h) => {
           g.clearRect(0, 0, w, h);
           g.fillStyle = 'rgba(255,255,255,0.95)';
-          g.font = '900 44px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-          const label = (name || '').replace(/\*$/, '').split(' ').slice(-1)[0].toUpperCase().slice(0, 12);
-          g.fillText(label, w / 2, h / 2);
+          g.textAlign = 'center'; g.textBaseline = 'middle';
+          fitText(g, shortJersey, w / 2, h / 2, w - 24, 42, 18, '900');
         });
         (p.namePlane.material as import('three').MeshBasicMaterial).map = tex;
         (p.namePlane.material as import('three').MeshBasicMaterial).needsUpdate = true;
+
+        const tagTex = canvasTex(320, 80, (g, w, h) => {
+          g.clearRect(0, 0, w, h);
+          g.fillStyle = 'rgba(10, 15, 26, 0.84)';
+          g.beginPath();
+          g.roundRect(10, 10, w - 20, h - 20, 28);
+          g.fill();
+          g.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+          g.lineWidth = 3;
+          g.stroke();
+          g.fillStyle = '#f8fafc';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          fitText(g, cleanLabel.slice(0, 18), w / 2, h / 2 + 1, w - 44, 30, 16, '800');
+        });
+        (p.headTag.material as import('three').SpriteMaterial).map = tagTex;
+        (p.headTag.material as import('three').SpriteMaterial).needsUpdate = true;
+        p.headTag.visible = showHeadTag;
       };
 
       const bowler = makePlayer(bowlColor, 0x1c2733, false);
@@ -620,6 +818,23 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       keeper.grp.position.set(0, 0, 12.6);
       keeper.grp.rotation.y = Math.PI;
       keeper.grp.scale.y = 0.82;
+      // Assign real squad nicknames to fielders & non-striker (never invent names)
+      const applySquadLabels = (curBowler?: string, curBatter?: string) => {
+        const sq = stateRef.current.squads;
+        if (!sq) return;
+        const bi = stateRef.current.batTeamIndex === 1 ? 1 : 0;
+        const batSq = sq[bi] || [];
+        const bowlSq = sq[1 - bi] || [];
+        const otherBat = batSq.find(n => n && n !== curBatter);
+        if (otherBat) setName(nonStriker, otherBat, !lite);
+        const availFielders = bowlSq.filter(n => n && n !== curBowler);
+        if (availFielders[0]) setName(keeper, availFielders[0], !lite);
+        fielders.forEach((f, idx) => {
+          const fn = availFielders[idx + 1];
+          if (fn) setName(f, fn, !lite);
+        });
+      };
+      applySquadLabels(stateRef.current.ball?.bowler, stateRef.current.ball?.batter);
 
       const ballMesh = new THREE.Mesh(
         new THREE.SphereGeometry(0.11, 16, 12),
@@ -631,17 +846,61 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       /* camera: broadcast + drag orbit */
       let yaw = CAM_PRESETS.broadcast.yaw, pitchA = CAM_PRESETS.broadcast.pitch, dist = CAM_PRESETS.broadcast.dist;
       const lookAt = { x: 0, y: 1.2, z: 1 };
-      let dragging = false, lastX = 0, lastY = 0;
+      let dragging = false, downX = 0, downY = 0, lastX = 0, lastY = 0;
+      const raycaster = new THREE.Raycaster();
+      const pointerNdc = new THREE.Vector2();
+      const tmpVec = new THREE.Vector3();
+      const tmpNormal = new THREE.Vector3();
+      let placardZoomUntil = 0;
+      const placardCamPos = new THREE.Vector3();
+      const placardLookPos = new THREE.Vector3();
+      const placardMeshes = placardGroups.map(pg => pg.grp.children[0]).filter(Boolean);
+
       const el = renderer.domElement;
       el.style.touchAction = 'none';
-      const onDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; lastY = e.clientY; setPreset('custom'); };
+      const onDown = (e: PointerEvent) => {
+        dragging = true;
+        downX = lastX = e.clientX;
+        downY = lastY = e.clientY;
+      };
       const onMove = (e: PointerEvent) => {
         if (!dragging) return;
-        yaw -= (e.clientX - lastX) * 0.005;
-        pitchA = clamp(pitchA + (e.clientY - lastY) * 0.004, 0.16, 1.05);
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) {
+          if (placardZoomUntil > 0) { placardZoomUntil = 0; setPlacardZooming(false); }
+          setPreset('custom');
+        }
+        yaw -= dx * 0.005;
+        pitchA = clamp(pitchA + dy * 0.004, 0.16, 1.05);
         lastX = e.clientX; lastY = e.clientY;
       };
-      const onUp = () => { dragging = false; };
+      const onUp = (e: PointerEvent) => {
+        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+        dragging = false;
+        if (moved < 6) {
+          // Click/tap: if already zoomed on a placard, cancel early; else raycast placards
+          if (placardZoomUntil > clock.getElapsedTime()) {
+            placardZoomUntil = 0;
+            setPlacardZooming(false);
+            return;
+          }
+          const rect = el.getBoundingClientRect();
+          pointerNdc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+          raycaster.setFromCamera(pointerNdc, camera);
+          const hits = raycaster.intersectObjects(placardMeshes, false);
+          if (hits.length > 0) {
+            const hitObj = hits[0].object;
+            hitObj.getWorldPosition(placardLookPos);
+            // Position camera cleanly in front of the placard facing inward
+            tmpNormal.copy(placardLookPos).setY(0).normalize().negate();
+            placardCamPos.copy(placardLookPos).addScaledVector(tmpNormal, 10.5);
+            placardCamPos.y = placardLookPos.y + 0.4;
+            placardZoomUntil = clock.getElapsedTime() + 3.6;
+            setPlacardZooming(true);
+          }
+        }
+      };
       el.addEventListener('pointerdown', onDown);
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
@@ -675,8 +934,9 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         if (b && b.key !== lastKey) {
           lastKey = b.key;
           animStart = t;
-          setName(bowler, b.bowler);
-          setName(batter, b.batter);
+          setName(bowler, b.bowler, true);
+          setName(batter, b.batter, true);
+          applySquadLabels(b.bowler, b.batter);
           if (b.runs >= 4 || b.wicket) celebrateUntil = t + 3.4;
         }
         const at = b ? t - animStart : 99;
@@ -759,9 +1019,13 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
               f.armL.rotation.x = -0.6;
             }
           } else {
-            f.grp.position.y = Math.abs(Math.sin(t * 2.2 + i * 1.7)) * 0.03;
-            f.armL.rotation.x = Math.sin(t * 1.8 + i) * 0.12;
-            f.armR.rotation.x = -Math.sin(t * 1.8 + i) * 0.12;
+            // Subtle living fielder idle movement (small ready-stance steps & sway)
+            const [bx, bz] = fieldSpots[i];
+            f.grp.position.x = bx + Math.sin(t * 0.9 + i * 1.3) * 0.28;
+            f.grp.position.z = bz + Math.cos(t * 0.8 + i * 1.7) * 0.22;
+            f.grp.position.y = Math.abs(Math.sin(t * 2.2 + i * 1.7)) * 0.04;
+            f.armL.rotation.x = -0.25 + Math.sin(t * 1.8 + i) * 0.14;
+            f.armR.rotation.x = -0.25 - Math.sin(t * 1.8 + i) * 0.14;
           }
         });
 
@@ -884,20 +1148,78 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         (skyMat.uniforms.mid.value as import('three').Color).lerpColors(daySky.mid, nightSky.mid, nm);
         (skyMat.uniforms.bot.value as import('three').Color).lerpColors(daySky.bot, nightSky.bot, nm);
         (scene.fog as import('three').Fog).color.lerpColors(daySky.fog, nightSky.fog, nm);
-        hemi.intensity = 0.85 - nm * 0.5;
-        sun.intensity = 2.9 - nm * 2.45;
-        fill.intensity = 0.35 + nm * 0.25;
-        renderer.toneMappingExposure = 1.07 + nm * 0.1;
-        floodBeams.forEach((beam) => { beam.intensity = nm * 9000; });
+        hemi.intensity = 0.85 - nm * 0.42;
+        sun.intensity = 2.8 - nm * 2.45;
+        fill.intensity = 0.35 + nm * 0.15;
+        renderer.toneMappingExposure = 1.06 - nm * 0.08;
+        // Calibrated for SpotLight decay=0.6 so night floodlights illuminate the green turf cleanly without whiteout
+        floodBeams.forEach((beam) => { beam.intensity = nm * 24; });
         glowMats.forEach(({ mat, day }) => { mat.emissiveIntensity = day + nm * 0.75; });
         floodHeads.forEach((h, i) => {
           (h.material as import('three').MeshStandardMaterial).emissiveIntensity =
             0.32 + nm * 2.1 + Math.sin(t * 2 + i * 1.4) * 0.06;
         });
 
-        /* camera: Auto TV Director (switches Bowler -> Batter -> Ball/Fielder/Aerial like live TV),
-           plus auto zoom-in on catch / boundary drama, and manual presets */
-        if (focusTarget && !dragging) {
+        // Animate Cricket 07 commentators (nodding & gesturing while talking)
+        commHeadA.rotation.y = Math.sin(t * 2.4) * 0.28;
+        commHeadA.rotation.x = Math.sin(t * 4.2) * 0.08;
+        commArmA.rotation.x = -0.75 + Math.sin(t * 3.8) * 0.35;
+        commHeadB.rotation.y = Math.sin(t * 2.1 + 1.4) * 0.25;
+        commArmB.rotation.x = -0.7 + Math.cos(t * 3.2) * 0.3;
+
+        // Clear placard zoom hint once 3.6s hold expires
+        if (placardZoomUntil > 0 && t > placardZoomUntil) {
+          placardZoomUntil = 0;
+          setPlacardZooming(false);
+        }
+
+        const isPlacardZoom = placardZoomUntil > t;
+        const wantCommBox =
+          !lite &&
+          activePreset === 'auto' &&
+          !dragging &&
+          !focusTarget &&
+          (stateRef.current.atBreak ||
+            (stateRef.current.ballInOver === 6 &&
+              (stateRef.current.overIndex + 1) % 3 === 0 &&
+              at > 3.1 &&
+              at < 5.8));
+        const wantCrowdCutaway =
+          !lite &&
+          activePreset === 'auto' &&
+          !dragging &&
+          !focusTarget &&
+          !wantCommBox &&
+          celebrating &&
+          at > 2.95 &&
+          at < 4.35;
+
+        /* camera: Placard Zoom -> Catch/Drama Zoom -> Commentary Box -> Crowd Cutaway -> Auto TV Director / Presets */
+        if (isPlacardZoom && !dragging) {
+          const pk = 1 - Math.exp(-dt * 5.2);
+          camera.position.lerp(placardCamPos, pk);
+          lookAt.x += (placardLookPos.x - lookAt.x) * pk;
+          lookAt.y += (placardLookPos.y - lookAt.y) * pk;
+          lookAt.z += (placardLookPos.z - lookAt.z) * pk;
+          camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
+        } else if (wantCommBox) {
+          const ck = 1 - Math.exp(-dt * 4.2);
+          tmpVec.set(Math.sin(t * 0.35) * 1.4, 15.2, -46.8);
+          camera.position.lerp(tmpVec, ck);
+          lookAt.x += (0 - lookAt.x) * ck;
+          lookAt.y += (14.7 - lookAt.y) * ck;
+          lookAt.z += (-52.4 - lookAt.z) * ck;
+          camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
+        } else if (wantCrowdCutaway) {
+          const wk = 1 - Math.exp(-dt * 3.8);
+          const ca = zone + 0.35;
+          tmpVec.set(Math.sin(ca) * 44, 12.5, Math.cos(ca) * 38);
+          camera.position.lerp(tmpVec, wk);
+          lookAt.x += (Math.sin(ca) * 64 - lookAt.x) * wk;
+          lookAt.y += (8.5 - lookAt.y) * wk;
+          lookAt.z += (Math.cos(ca) * 55 - lookAt.z) * wk;
+          camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
+        } else if (focusTarget && !dragging) {
           const zk = 1 - Math.exp(-dt * 4.5);
           const [fx, fy, fz] = focusTarget;
           lookAt.x += (fx - lookAt.x) * zk;
@@ -984,7 +1306,7 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
     })();
     return () => { disposed = true; cleanup(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lite, batColor, bowlColor, teamKey, captainKey]);
+  }, [lite, batColor, bowlColor, teamKey, captainKey, squadKey]);
 
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 1, overflow: 'hidden' }}>
@@ -1020,6 +1342,11 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
           💡 Lights {night ? 'ON' : 'OFF'}
         </button>
       </div>
+      {placardZooming && (
+        <div className={styles.placardHint} role="status">
+          📸 Placard Zoom · Tap anywhere to return
+        </div>
+      )}
     </div>
   );
 }

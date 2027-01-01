@@ -4911,3 +4911,24 @@
     width: clamp(114px, 9.2vw, 144px) !important;
   }
 }
+
+/* =====================================================================
+   V142: GENUINE FROSTED GLASS EFFECT FOR FLOATING COMMENTARY (LAYOUT 1 & 2)
+   ===================================================================== */
+.modal .stadium .stageCommentary.floatPanel[data-glass='true'],
+.modal .stadium[data-score-layout='layout2'] .stageCommentary.floatPanel[data-glass='true'] {
+  background: rgba(8, 18, 36, 0.28) !important;
+  backdrop-filter: blur(14px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(145%) !important;
+  border-color: rgba(255, 255, 255, 0.34) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38) !important;
+}
+.modal .stadium .stageCommentary.floatPanel[data-glass='true'] .floatHeader,
+.modal .stadium[data-score-layout='layout2'] .stageCommentary.floatPanel[data-glass='true'] .floatHeader {
+  background: rgba(15, 32, 58, 0.36) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.22) !important;
+}
+.modal .stadium .stageCommentary.floatPanel[data-glass='true'] .stageCommentaryRow,
+.modal .stadium[data-score-layout='layout2'] .stageCommentary.floatPanel[data-glass='true'] .stageCommentaryRow {
+  background: rgba(6, 16, 32, 0.24) !important;
+}
