@@ -284,24 +284,50 @@ function FCLBalloon({ color, dark, x, y, w, gold = false }: { color: string; dar
   );
 }
 
-type BirthdayTournamentRow = { playerName?: string; tournament?: string; team?: string };
+type BirthdayTournamentRow = { name?: string; playerName?: string; tournament?: string; team?: string };
 function countBirthdayTeammates(player: Player, tournamentsData: BirthdayTournamentRow[]): number | null {
   if (!tournamentsData.length) return null;
-  const pNameLower = (player.name || "").trim().toLowerCase();
-  const playerTourTeams = new Map<string, string>();
+  // Tournaments sheet-এ প্লেয়ারের নাম থাকে Name কলামে (nickname, যেমন "Oli"),
+  // PLAYERS কলাম ফাঁকা — তাই API-র playerName প্রায় সবসময় ""। শুধু full name
+  // দিয়ে playerName মেলালে সবার Teammates 0 আসত। PlayerCardModal-এর মতো
+  // full name + nickname দুটোই name/playerName দুই ফিল্ডের সাথে মেলাও।
+  const norm = (v?: string) =>
+    String(v || "")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  const pName = norm(player.name);
+  const pNick = norm(player.nickName);
+  const isSelf = (r: BirthdayTournamentRow) => {
+    const rowPlayer = norm(r.playerName);
+    const rowName = norm(r.name);
+    if (pName && (rowPlayer === pName || rowName === pName)) return true;
+    if (pNick && (rowName === pNick || rowPlayer === pNick)) return true;
+    return false;
+  };
+  // একই tournament-এ দুই দলে খেললে দুটোই ধরো (Map দিয়ে overwrite নয়)
+  const playerSquads = new Set<string>();
   tournamentsData.forEach((r) => {
-    if ((r.playerName || "").trim().toLowerCase() === pNameLower) {
-      if (r.tournament && r.team) playerTourTeams.set(r.tournament.trim(), r.team.trim());
+    if (isSelf(r)) {
+      const tour = norm(r.tournament);
+      const team = norm(r.team);
+      if (tour && team) playerSquads.add(`${tour}|${team}`);
     }
   });
+  // Tournament data-তে প্লেয়ারই নেই (ম্যাচ খেলেনি) — 0 না দেখিয়ে "—" দেখাও
+  if (!playerSquads.size) return null;
   const teammateNames = new Set<string>();
   tournamentsData.forEach((r) => {
-    const tour = (r.tournament || "").trim();
-    const team = (r.team || "").trim();
-    const rName = (r.playerName || "").trim();
-    if (tour && team && rName && playerTourTeams.get(tour) === team && rName.toLowerCase() !== pNameLower) {
-      teammateNames.add(rName);
-    }
+    const tour = norm(r.tournament);
+    const team = norm(r.team);
+    const rName = norm(r.name || r.playerName);
+    if (!tour || !team || !rName) return;
+    if (!playerSquads.has(`${tour}|${team}`) || isSelf(r)) return;
+    // Team-header row ("#THE ViPERZ" বা নাম = দলের নাম) প্লেয়ার নয়
+    if (rName.startsWith("#") || rName === team) return;
+    teammateNames.add(rName);
   });
   return teammateNames.size;
 }
