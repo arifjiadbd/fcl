@@ -1324,7 +1324,7 @@ export default function LivingStadium3D({
             lookAt.x += (target.look[0] - lookAt.x) * k;
             lookAt.y += (target.look[1] - lookAt.y) * k;
             lookAt.z += (target.look[2] - lookAt.z) * k;
-          } else if (activePreset !== 'custom' && !dragging) {
+          } else if (activePreset !== 'custom' && activePreset !== 'auto' && !dragging) {
             const target = CAM_PRESETS[activePreset];
             const k = 1 - Math.exp(-dt * 2.8);
             let dyaw = target.yaw - yaw;

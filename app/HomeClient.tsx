@@ -640,6 +640,19 @@ function MobileHome({
                   <span>বাংলা ভার্সন</span>
                 </span>
               </Link>
+
+              <Link
+                href="/guide"
+                prefetch={false}
+                className="fh-btn-lang-shell"
+                data-accent="#f59e0b"
+                lang="bn"
+              >
+                <span className="fh-btn-language">
+                  <span aria-hidden="true">🗺️</span>
+                  <span>সূচিপত্র — কোথায় কী আছে</span>
+                </span>
+              </Link>
             </div>
           </section>
 

@@ -152,6 +152,7 @@ const quickLinks = [
   { href: "/matches", en: "Matches", bn: "ম্যাচ" },
   { href: "/records", en: "Records", bn: "রেকর্ড" },
   { href: "/news", en: "News", bn: "সংবাদ" },
+  { href: "/guide", en: "🗺️ Guide", bn: "🗺️ সূচিপত্র" },
   { href: "/rules", en: "Rules", bn: "নিয়ম" },
   { href: "/bn", en: "বাংলা", bn: "English" },
 ];

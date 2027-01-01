@@ -4018,6 +4018,8 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             }
           }
         }
+        const target = e.target as HTMLElement | null;
+        if (target && !target.closest('button, input, select, textarea, a, canvas, [data-float-panel], .' + styles.floatPanel) && !preToss && !ended && balls.length) togglePlay();
       }}
       onDoubleClick={e => {
         if ((stageMode !== 'normal' || fullScreen) && !presentationSequenceActive && recCleanMode && (recCleanHide || stageRecording)) {
@@ -4030,14 +4032,6 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             }
           }
         }
-      }}
-      onClick={(e) => {
-        const target = e.target as HTMLElement | null;
-        if (!target) return;
-        // Ignore clicks on buttons, inputs, selects, floating panels, or 3D canvas
-        if (target.closest('button, input, select, textarea, a, canvas, [data-float-panel], .' + styles.floatPanel)) return;
-        if (preToss || ended || !balls.length) return;
-        togglePlay();
       }}
       data-rec-clean={cleanHideStage ? 'true' : 'false'}
       data-performance={performanceLevel} data-presentation={presentationSequenceActive} data-score-layout={scoreLayout} style={scoreLayout === 'layout2' ? ({ '--l2-bg0': batShape.bg0, '--l2-bg1': batShape.bg1, '--l2-dark': batShape.dark, '--l2-accent': batShape.accent, '--l2-border': batShape.border, '--l2-bowl0': bowlShape.bg0, '--l2-bowl1': bowlShape.bg1 } as React.CSSProperties) : undefined} className={`${styles.stadium} ${tag === 'six' ? styles.stadiumSix : ''} ${stageMode==='focus'?styles.stageFocus:stageMode==='full'?styles.stageFull:''}`}>

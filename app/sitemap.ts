@@ -11,6 +11,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "daily" as const,
     },
     {
+      url: "/guide",
+      priority: 0.9,
+      changeFrequency: "weekly" as const,
+    },
+    {
       url: "/play",
       priority: 0.9,
       changeFrequency: "daily" as const,

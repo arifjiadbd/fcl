@@ -257,7 +257,10 @@ export default function Navbar() {
       shortName: "More",
       icon: "more",
       accent: "#8b5cf6",
-      items: [{ label: "Rules & Match Formats", href: "/rules" }],
+      items: [
+        { label: "🗺️ সূচিপত্র — কোথায় কী আছে", href: "/guide" },
+        { label: "Rules & Match Formats", href: "/rules" },
+      ],
     },
   ];
 
