@@ -6940,6 +6940,37 @@ export default function MatchesPage() {
         }
 
         .match-modal-overlay > button { backdrop-filter: none !important; background: rgba(2, 6, 23, .9) !important; }
+
+        /* ===== Light mode: whole directory turns light, readable text ===== */
+        .match-root.match-light .mx-stage { background: linear-gradient(180deg, #dbeafe 0%, #f4f7fb 55%, #ffffff 100%) !important; }
+        .match-root.match-light .mx-stage-img { opacity: 0.22 !important; }
+        .match-root.match-light .mx-stage-shade { background: radial-gradient(ellipse at 50% 0%, rgba(24,119,242,0.12), transparent 55%), linear-gradient(180deg, rgba(255,255,255,0.35) 0%, rgba(244,247,251,0.82) 40%, #f4f7fb 100%) !important; }
+        .match-root.match-light .mx-glass { background: linear-gradient(160deg, rgba(255,255,255,0.96), rgba(241,245,249,0.97)) !important; border-color: #cbd5e1 !important; box-shadow: 0 14px 38px rgba(15,23,42,0.10) !important; color: #0f172a; }
+        .match-root.match-light .mx-tile { background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 10%, #ffffff), #f8fafc) !important; border-color: color-mix(in srgb, var(--accent) 45%, #cbd5e1) !important; color: #0f172a; }
+        .match-root.match-light .mx-card { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, #ffffff), #f8fafc) !important; border-color: color-mix(in srgb, var(--accent) 45%, #cbd5e1) !important; color: #0f172a; }
+        .match-root.match-light .mx-card .match-date-box { color: #0f172a !important; }
+        .match-root.match-light .mx-card .match-meta-chip { background: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #334155 !important; }
+        .match-root.match-light .mx-cat { color: #334155 !important; }
+        .match-root.match-light .mx-cat:hover { background: #e2e8f0 !important; color: #0f172a !important; }
+        .match-root.match-light .mx-cat-count { background: #e2e8f0 !important; color: #334155 !important; }
+        .match-root.match-light .mx-cat-active, .match-root.match-light .mx-cat-active span { color: #ffffff !important; }
+        .match-root.match-light .mx-cat-active .mx-cat-count { background: rgba(2,6,23,0.55) !important; color: #ffffff !important; }
+        .match-root.match-light .mx-input, .match-root.match-light .mx-select { background: #ffffff !important; color: #0f172a !important; border-color: #94a3b8 !important; }
+        .match-root.match-light .mx-input::placeholder { color: #64748b !important; }
+        .match-root.match-light .mx-select option { background: #ffffff !important; color: #0f172a !important; }
+        .match-root.match-light .mx-seg { background: #e2e8f0 !important; border-color: #cbd5e1 !important; }
+        .match-root.match-light .mx-seg button { color: #334155 !important; }
+        .match-root.match-light .mx-seg button[aria-pressed="true"] { color: #ffffff !important; }
+        .match-root.match-light .mx-pg { color: #334155 !important; background: #ffffff !important; border-color: #cbd5e1 !important; }
+        .match-root.match-light .mx-pg-active { color: #ffffff !important; background: #1877f2 !important; }
+        .match-root.match-light .mx-go { color: #1d4ed8 !important; background: #dbeafe !important; border-color: #93c5fd !important; }
+        .match-root.match-light .mx-card:hover .mx-go { color: #ffffff !important; background: #1877f2 !important; }
+        .match-root.match-light .mx-emblem { background: radial-gradient(circle at 30% 25%, rgba(34,197,94,0.25), #ecfdf5) !important; }
+        .match-root.match-light [class*="text-white"] { color: #0f172a !important; }
+        .match-root.match-light [class*="text-slate-300"], .match-root.match-light [class*="text-slate-200"], .match-root.match-light [class*="text-slate-400"] { color: #475569 !important; }
+        .match-root.match-light [class*="text-sky-300"] { color: #0369a1 !important; }
+        .match-root.match-light [class*="text-purple-200"] { color: #7e22ce !important; }
+        .match-root.match-light .mx-cat-active [class*="text-"], .match-root.match-light .mx-seg button[aria-pressed="true"] [class*="text-"] { color: #ffffff !important; }
       `}</style>
 
       {/* ============================================================
