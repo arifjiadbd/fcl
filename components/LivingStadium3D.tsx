@@ -78,6 +78,7 @@ export default function LivingStadium3D({
   const [night, setNight] = useState(true);
   const [turf, setTurf] = useState<TurfMode>('checker');
   const [placardZooming, setPlacardZooming] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
   const teamKey = (teams ?? []).join('|');
   const captainKey = (captains ?? []).join('|');
   const squadKey = (squads ?? [[], []]).map(s => s.join(',')).join('|');
@@ -1373,50 +1374,28 @@ export default function LivingStadium3D({
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 1, overflow: 'hidden' }}>
       <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} aria-label="3D Stadium view" role="img" />
+      <button type="button" className={styles.controlsToggle} aria-expanded={controlsOpen} aria-label="3D camera, turf and lights settings" title="Camera · Turf · Lights" onClick={() => setControlsOpen(v => !v)}>🎥</button>
+      {controlsOpen && (
       <div className={styles.controls} role="group" aria-label="3D Stadium camera and lights">
-        <button
-          type="button"
-          aria-pressed={preset === 'auto'}
-          title="Auto TV Director — switches Bowler, Batter, Aerial & Catch Zoom automatically"
-          onClick={() => setPreset('auto')}
-        >
-          🎬 Auto
-        </button>
+        <div className={styles.controlsHead}><b>🎥 3D Settings</b><button type="button" aria-label="Close 3D settings" onClick={() => setControlsOpen(false)}>✕</button></div>
+        <small>Camera</small>
+        <div className={styles.controlsRow}>
+        <button type="button" aria-pressed={preset === 'auto'} title="Auto TV Director" onClick={() => setPreset('auto')}>🎬 Auto</button>
         {(Object.keys(CAM_PRESETS) as Exclude<CamPreset, 'custom' | 'auto'>[]).map((key) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={preset === key}
-            title={`${CAM_PRESETS[key].label} camera`}
-            onClick={() => setPreset(key)}
-          >
-            {CAM_PRESETS[key].label}
-          </button>
+          <button key={key} type="button" aria-pressed={preset === key} title={`${CAM_PRESETS[key].label} camera`} onClick={() => setPreset(key)}>{CAM_PRESETS[key].label}</button>
         ))}
-        <span className={styles.divider} aria-hidden="true" />
-        <span className={styles.divider} aria-hidden="true" />
+        </div>
+        <small>Turf</small>
+        <div className={styles.controlsRow}>
         {(['checker', 'stripes', 'emerald', 'nightPro'] as const).map((tm) => (
-          <button
-            key={tm}
-            type="button"
-            aria-pressed={turf === tm}
-            title={`Turf: ${tm}`}
-            onClick={() => setTurf(tm)}
-          >
-            {tm === 'checker' ? 'Checker' : tm === 'stripes' ? 'Stripes' : tm === 'emerald' ? 'Emerald' : 'Night Pro'}
-          </button>
+          <button key={tm} type="button" aria-pressed={turf === tm} title={`Turf: ${tm}`} onClick={() => setTurf(tm)}>{tm === 'checker' ? 'Checker' : tm === 'stripes' ? 'Stripes' : tm === 'emerald' ? 'Emerald' : 'Night Pro'}</button>
         ))}
-        <span className={styles.divider} aria-hidden="true" />
-        <button
-          type="button"
-          className={styles.lights}
-          aria-pressed={night}
-          title={night ? 'Floodlights off — back to day' : 'Floodlights on — night match'}
-          onClick={() => setNight((v) => !v)}
-        >
-          💡 Lights {night ? 'ON' : 'OFF'}
-        </button>
+        </div>
+        <div className={styles.controlsRow}>
+        <button type="button" className={styles.lights} aria-pressed={night} title={night ? 'Floodlights off — back to day' : 'Floodlights on — night match'} onClick={() => setNight((v) => !v)}>💡 Lights {night ? 'ON' : 'OFF'}</button>
+        </div>
       </div>
+      )}
       {placardZooming && (
         <div className={styles.placardHint} role="status">
           📸 Placard Zoom · Tap anywhere to return

@@ -7011,6 +7011,23 @@ export default function MatchesPage() {
         .match-root.match-light [class*="bg-amber-"] { background-color: #fef3c7 !important; }
         .match-root.match-light .mx-score-box [class*="text-"] { color: #e2e8f0 !important; }
         .match-root.match-light .mx-score-box .mx-result-line, .match-root.match-light .mx-score-box .mx-result-line span { color: #6ee7b7 !important; }
+        /* Match popup light mode: white popup, dark readable text/chips */
+        .match-root.match-light .match-modal { background: linear-gradient(170deg,#ffffff,#f1f5f9) !important; border-color:#cbd5e1 !important; color:#0f172a !important; }
+        .match-root.match-light .match-modal-header, .match-root.match-light .match-modal-footer { background:#ffffff !important; }
+        .match-root.match-light .mx-modal-title, .match-root.match-light .mx-modal-title span { color:#0f172a !important; -webkit-text-fill-color:#0f172a !important; }
+        .match-root.match-light .mx-modal-title .mx-vs-sep { color:#b45309 !important; -webkit-text-fill-color:#b45309 !important; }
+        .match-root.match-light .match-modal .match-heading { color:#0f172a !important; }
+        .match-root.match-light .match-modal .match-text, .match-root.match-light .match-modal p, .match-root.match-light .match-modal li { color:#334155 !important; }
+        .match-root.match-light .match-modal .match-muted { color:#64748b !important; }
+        .match-root.match-light .match-close { background:#f1f5f9 !important; border-color:#cbd5e1 !important; color:#0f172a !important; }
+        .match-root.match-light .match-modal-handle { background:#cbd5e1 !important; }
+        .match-root.match-light .mx-focus-fmt { color:#0f172a !important; }
+        .match-root.match-light .mx-focus-fmt.mx-fmt-odi { background:#d1fae5 !important; color:#065f46 !important; }
+        .match-root.match-light .mx-focus-fmt.mx-fmt-t20 { background:#fef3c7 !important; color:#92400e !important; }
+        .match-root.match-light .mx-focus-fmt.mx-fmt-test { background:#ede9fe !important; color:#5b21b6 !important; }
+        .match-root.match-light .mx-focus-fmt.mx-fmt-other { background:#e0f2fe !important; color:#075985 !important; }
+        .match-root.match-light .match-modal [class*="text-white"], .match-root.match-light .match-modal [class*="text-slate-100"], .match-root.match-light .match-modal [class*="text-slate-200"] { color:#1e293b !important; }
+
       `}</style>
 
       {/* ============================================================

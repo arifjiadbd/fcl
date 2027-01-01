@@ -5035,3 +5035,19 @@
     padding: 2px 6px;
   }
 }
+
+/* Clean TV screen (phone zoom-out): only the screen + scorebug.
+   Classic/3D switch lives in ⚙ Settings; same-stage panel only in theater/fullscreen;
+   3D commentary strip sits ABOVE the scorebug, never behind it. */
+.stadium3dLower{bottom:96px;left:10px;right:10px}
+.stadium3dComm{border-radius:8px;padding:6px 12px}
+@media(max-width:700px){
+  .stadium:not(.stageFocus):not(.stageFull) .view3dToggle{display:none}
+  .stadium:not(.stageFocus):not(.stageFull) .sameStageBox{display:none}
+  .stadium .sameStageBox .commentOptions{display:none}
+  .stadium:not(.stageFocus):not(.stageFull) .stageWindowActions{display:none}
+  .stadium3dLower{bottom:66px;left:6px;right:6px}
+  .stadium3dComm{padding:5px 10px}
+  .stadium3dComm b{font-size:11px}
+  .stadium3dComm span{display:none}
+}
