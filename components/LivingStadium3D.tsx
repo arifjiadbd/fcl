@@ -4,7 +4,8 @@
    Pure visual layer: reads the current ball, never touches replay logic.
    Lazy: three.js is imported only when this view is opened. */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import styles from './LivingStadium3D.module.css';
 
 export type StadiumBall = {
   key: number;          // position — changes every ball
@@ -22,17 +23,36 @@ type Props = {
   lite: boolean;
   batColor: string;
   bowlColor: string;
+  teams?: [string, string];
+  captains?: [string, string];
   onFail: (reason?: string) => void;
 };
 
 const ZONE_ANGLE = [2.55, 1.85, 1.05, 0.35, -0.75, -2.35]; // radians around pitch, leg side positive x
 
-export default function LivingStadium3D({ ball, playing, lite, batColor, bowlColor, onFail }: Props) {
+/* Camera presets: yaw/pitch/dist around the pitch + look-at point.
+   Pitch runs along z: bowler's end z<0, striker's end z>0. */
+type CamPreset = 'broadcast' | 'bowler' | 'batter' | 'aerial' | 'side' | 'custom';
+const CAM_PRESETS: Record<Exclude<CamPreset, 'custom'>, { label: string; yaw: number; pitch: number; dist: number; look: [number, number, number] }> = {
+  broadcast: { label: 'Broadcast', yaw: 0.32, pitch: 0.42, dist: 46, look: [0, 1.2, 1] },
+  bowler: { label: 'Bowler', yaw: Math.PI - 0.1, pitch: 0.27, dist: 34, look: [0, 1.1, 5] },
+  batter: { label: 'Batter', yaw: 0.1, pitch: 0.2, dist: 25, look: [0, 1.2, -3] },
+  aerial: { label: 'Aerial', yaw: 0.72, pitch: 1.02, dist: 74, look: [0, 0, 0] },
+  side: { label: 'Side', yaw: Math.PI / 2, pitch: 0.34, dist: 48, look: [0, 1.2, 0] },
+};
+
+export default function LivingStadium3D({ ball, playing, lite, batColor, bowlColor, teams, captains, onFail }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef({ ball, playing });
   stateRef.current = { ball, playing };
   const failRef = useRef(onFail);
   failRef.current = onFail;
+  const [preset, setPreset] = useState<CamPreset>('broadcast');
+  const [night, setNight] = useState(false);
+  const teamKey = (teams ?? []).join('|');
+  const captainKey = (captains ?? []).join('|');
+  const controlRef = useRef({ preset, night });
+  controlRef.current = { preset, night };
 
   useEffect(() => {
     let disposed = false;
@@ -89,18 +109,17 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       };
 
       /* sky + sun */
-      const sky = new THREE.Mesh(
-        new THREE.SphereGeometry(430, 24, 16),
-        new THREE.ShaderMaterial({
+      const skyMat = new THREE.ShaderMaterial({
           side: THREE.BackSide, depthWrite: false, fog: false,
           uniforms: { top: { value: new THREE.Color(0x4f93d4) }, mid: { value: new THREE.Color(0xa9cdea) }, bot: { value: new THREE.Color(0xf2d9ae) } },
           vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
           fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bot; varying vec3 vP;' +
             'void main(){ float h = normalize(vP).y; vec3 c = h > 0.16 ? mix(mid, top, smoothstep(0.16,0.62,h)) : mix(bot, mid, smoothstep(-0.06,0.16,h)); gl_FragColor = vec4(c,1.0); }',
-        }),
-      );
+        });
+      const sky = new THREE.Mesh(new THREE.SphereGeometry(430, 24, 16), skyMat);
       scene.add(sky);
-      scene.add(new THREE.HemisphereLight(0xcfe4f7, 0x47663a, 0.85));
+      const hemi = new THREE.HemisphereLight(0xcfe4f7, 0x47663a, 0.85);
+      scene.add(hemi);
       const sun = new THREE.DirectionalLight(0xffe2ae, 2.9);
       sun.position.set(-68, 56, -30);
       sun.castShadow = true;
@@ -231,6 +250,77 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         }
       }
       scene.add(crowd);
+      const glowMats: { mat: import('three').MeshStandardMaterial; day: number }[] = [];
+
+      /* fan placards in the stands: both teams, both captains and the
+         gallery's own hand-painted boards. Canvas boards, slight tilt,
+         gentle bobbing like fans holding them up. */
+      const placardGroups: { grp: import('three').Group; baseY: number; ph: number }[] = [];
+      {
+        const [teamAName, teamBName] = (teamKey ? teamKey.split('|') : []) as string[];
+        const [captainA, captainB] = (captainKey ? captainKey.split('|') : []) as string[];
+        const boards: { main: string; sub?: string; bg: string; fg: string; accent: string }[] = [
+          ...(teamAName ? [{ main: teamAName.toUpperCase(), sub: '★ OUR TEAM ★', bg: '#fdf6e3', fg: '#8f0d24', accent: '#c8102e' }] : []),
+          ...(teamBName ? [{ main: teamBName.toUpperCase(), sub: '★ OUR TEAM ★', bg: '#eef6ff', fg: '#0b3a6e', accent: '#1d6fb8' }] : []),
+          ...(captainA ? [{ main: captainA.toUpperCase(), sub: 'আমাদের ক্যাপ্টেন (C)', bg: '#fff8e6', fg: '#7a4a00', accent: '#f2b705' }] : []),
+          ...(captainB ? [{ main: captainB.toUpperCase(), sub: 'আমাদের ক্যাপ্টেন (C)', bg: '#fff8e6', fg: '#7a4a00', accent: '#f2b705' }] : []),
+          { main: 'মারোওওও!', sub: 'ছক্কা চাইইই', bg: '#ffffff', fg: '#c8102e', accent: '#c8102e' },
+          { main: '২০ টাকার পেপসি,', sub: 'আরিফ ভাই সেক্সি', bg: '#eaf6ff', fg: '#073578', accent: '#37bbeb' },
+          { main: 'ডন জাহিন', sub: '★ DON ★', bg: '#16181d', fg: '#ffd75e', accent: '#ffd75e' },
+          { main: 'মারোওওও!', sub: 'FCL POWER', bg: '#fdf6e3', fg: '#0c4a2a', accent: '#2e9e5b' },
+          ...(teamAName ? [{ main: teamAName.toUpperCase(), sub: 'জিতবোই ইনশাআল্লাহ', bg: '#ffffff', fg: '#8f0d24', accent: '#c8102e' }] : []),
+          ...(teamBName ? [{ main: teamBName.toUpperCase(), sub: 'জিতবোই ইনশাআল্লাহ', bg: '#ffffff', fg: '#0b3a6e', accent: '#1d6fb8' }] : []),
+        ];
+        const placardTex = (b: typeof boards[number]) => canvasTex(1024, 320, (g, w, h) => {
+          g.fillStyle = b.bg; g.fillRect(0, 0, w, h);
+          g.strokeStyle = b.accent; g.lineWidth = 22; g.strokeRect(14, 14, w - 28, h - 28);
+          /* tape corners, hand-made feel */
+          g.fillStyle = 'rgba(240,220,160,0.85)';
+          [[8, 8], [w - 108, 8], [8, h - 44], [w - 108, h - 44]].forEach(([x, y]) => g.fillRect(x, y, 100, 36));
+          g.fillStyle = b.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+          let size = 118;
+          g.font = `900 ${size}px Arial, "Noto Sans Bengali", sans-serif`;
+          while (g.measureText(b.main).width > w - 120 && size > 44) {
+            size -= 6;
+            g.font = `900 ${size}px Arial, "Noto Sans Bengali", sans-serif`;
+          }
+          g.fillText(b.main, w / 2, b.sub ? h / 2 - 42 : h / 2);
+          if (b.sub) {
+            g.fillStyle = b.accent;
+            g.font = '800 58px Arial, "Noto Sans Bengali", sans-serif';
+            g.fillText(b.sub, w / 2, h / 2 + 78);
+          }
+        });
+        boards.forEach((b, i) => {
+          const tex = placardTex(b);
+          const grp = new THREE.Group();
+          const board = new THREE.Mesh(
+            new THREE.BoxGeometry(8.6, 2.7, 0.12),
+            new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18 }),
+          );
+          glowMats.push({ mat: board.material as import('three').MeshStandardMaterial, day: 0.18 });
+          grp.add(board);
+          [-3.4, 3.4].forEach((x) => {
+            const stick = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.045, 0.045, 1.6, 6),
+              new THREE.MeshStandardMaterial({ color: 0x8a6b45, roughness: 0.9 }),
+            );
+            stick.position.set(x, -2.05, -0.08);
+            grp.add(stick);
+          });
+          /* spread around the front tiers, clear of the big screen (z<0 centre) */
+          const a = (i / boards.length) * Math.PI * 2 + 0.35;
+          const rr = 63.5;
+          const x = Math.cos(a) * rr;
+          const z = Math.sin(a) * rr * 0.86;
+          const y = 7.6 + (i % 2) * 2.4;
+          grp.position.set(x, y, z);
+          grp.lookAt(0, y - 0.6, 0);
+          grp.rotateZ(rand(-0.035, 0.035));
+          scene.add(grp);
+          placardGroups.push({ grp, baseY: y, ph: Math.random() * Math.PI * 2 });
+        });
+      }
 
       /* ad boards + big screen + floodlights */
       const boardTex = (text: string, bg: string, fg: string) => canvasTex(512, 64, (g, w, h) => {
@@ -250,6 +340,7 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
           new THREE.BoxGeometry(9.5, 1.1, 0.18),
           new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22 }),
         );
+        glowMats.push({ mat: m.material as import('three').MeshStandardMaterial, day: 0.22 });
         m.position.set(Math.cos(a) * 55.5, 0.62, Math.sin(a) * 47.5);
         m.rotation.y = -a - Math.PI / 2 + (Math.cos(a) < 0 ? Math.PI : 0);
         m.lookAt(0, 0.62, 0);
@@ -270,6 +361,7 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         new THREE.MeshStandardMaterial({ map: screenTex, emissive: 0xffffff, emissiveMap: screenTex, emissiveIntensity: 0.55, roughness: 0.4 }),
       );
       screen.position.set(0, 15, -66);
+      glowMats.push({ mat: screen.material as import('three').MeshStandardMaterial, day: 0.55 });
       scene.add(screen);
       const floodHeads: import('three').Mesh[] = [];
       [[-58, -44], [58, -44], [-58, 44], [58, 44]].forEach(([x, z]) => {
@@ -287,6 +379,15 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         head.lookAt(0, 2, 0);
         scene.add(head);
         floodHeads.push(head);
+      });
+      /* real floodlight beams for night mode (intensity driven by toggle) */
+      const floodBeams: import('three').SpotLight[] = [];
+      [[-58, -44], [58, 44]].forEach(([x, z]) => {
+        const beam = new THREE.SpotLight(0xfff1cf, 0, 260, 0.62, 0.55, 0.6);
+        beam.position.set(x, 31, z);
+        beam.target.position.set(0, 0, 0);
+        scene.add(beam, beam.target);
+        floodBeams.push(beam);
       });
 
       /* stumps */
@@ -413,11 +514,12 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       scene.add(ballMesh);
 
       /* camera: broadcast + drag orbit */
-      let yaw = 0.32, pitchA = 0.42, dist = 46;
+      let yaw = CAM_PRESETS.broadcast.yaw, pitchA = CAM_PRESETS.broadcast.pitch, dist = CAM_PRESETS.broadcast.dist;
+      const lookAt = { x: 0, y: 1.2, z: 1 };
       let dragging = false, lastX = 0, lastY = 0;
       const el = renderer.domElement;
       el.style.touchAction = 'none';
-      const onDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; lastY = e.clientY; };
+      const onDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; lastY = e.clientY; setPreset('custom'); };
       const onMove = (e: PointerEvent) => {
         if (!dragging) return;
         yaw -= (e.clientX - lastX) * 0.005;
@@ -443,11 +545,17 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       let celebrateUntil = -10;
       const clock = new THREE.Clock();
       let raf = 0;
+      let prevT = 0;
+      let nightMix = 0;
+      const daySky = { top: new THREE.Color(0x4f93d4), mid: new THREE.Color(0xa9cdea), bot: new THREE.Color(0xf2d9ae), fog: new THREE.Color(0xcfe0ee) };
+      const nightSky = { top: new THREE.Color(0x04122e), mid: new THREE.Color(0x0a2547), bot: new THREE.Color(0x274b63), fog: new THREE.Color(0x0a1e33) };
       const dummy = new THREE.Object3D();
 
       const animate = () => {
         raf = requestAnimationFrame(animate);
         const t = clock.getElapsedTime();
+        const dt = Math.min(0.05, Math.max(0.001, t - prevT));
+        prevT = t;
         const { ball: b, playing: isPlaying } = stateRef.current;
         if (b && b.key !== lastKey) {
           lastKey = b.key;
@@ -522,16 +630,47 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
           crowd.setMatrixAt(i, dummy.matrix);
         }
         crowd.instanceMatrix.needsUpdate = true;
-
-        /* floodlight shimmer */
-        floodHeads.forEach((h, i) => {
-          (h.material as import('three').MeshStandardMaterial).emissiveIntensity = 0.32 + Math.sin(t * 2 + i * 1.4) * 0.06;
+        placardGroups.forEach(({ grp, baseY, ph }) => {
+          grp.position.y = baseY + Math.sin(t * 1.7 + ph) * 0.14 + (celebrating ? Math.abs(Math.sin(t * 6 + ph)) * 0.35 : 0);
         });
 
-        const sway = dragging ? 0 : Math.sin(t * 0.12) * 0.05;
+        /* day <-> night floodlights, eased so the toggle feels like a
+           broadcast lighting change rather than a hard cut */
+        const { preset: activePreset, night: wantNight } = controlRef.current;
+        nightMix += ((wantNight ? 1 : 0) - nightMix) * (1 - Math.exp(-dt * 2.4));
+        const nm = nightMix;
+        (skyMat.uniforms.top.value as import('three').Color).lerpColors(daySky.top, nightSky.top, nm);
+        (skyMat.uniforms.mid.value as import('three').Color).lerpColors(daySky.mid, nightSky.mid, nm);
+        (skyMat.uniforms.bot.value as import('three').Color).lerpColors(daySky.bot, nightSky.bot, nm);
+        (scene.fog as import('three').Fog).color.lerpColors(daySky.fog, nightSky.fog, nm);
+        hemi.intensity = 0.85 - nm * 0.5;
+        sun.intensity = 2.9 - nm * 2.45;
+        fill.intensity = 0.35 + nm * 0.25;
+        renderer.toneMappingExposure = 1.07 + nm * 0.1;
+        floodBeams.forEach((beam) => { beam.intensity = nm * 9000; });
+        glowMats.forEach(({ mat, day }) => { mat.emissiveIntensity = day + nm * 0.75; });
+        floodHeads.forEach((h, i) => {
+          (h.material as import('three').MeshStandardMaterial).emissiveIntensity =
+            0.32 + nm * 2.1 + Math.sin(t * 2 + i * 1.4) * 0.06;
+        });
+
+        /* camera: ease toward the chosen preset; drag orbit stays manual */
+        if (activePreset !== 'custom' && !dragging) {
+          const target = CAM_PRESETS[activePreset];
+          const k = 1 - Math.exp(-dt * 2.8);
+          let dyaw = target.yaw - yaw;
+          dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+          yaw += dyaw * k;
+          pitchA += (target.pitch - pitchA) * k;
+          dist += (target.dist - dist) * k;
+          lookAt.x += (target.look[0] - lookAt.x) * k;
+          lookAt.y += (target.look[1] - lookAt.y) * k;
+          lookAt.z += (target.look[2] - lookAt.z) * k;
+        }
+        const sway = dragging || activePreset !== 'broadcast' ? 0 : Math.sin(t * 0.12) * 0.05;
         const cy = yaw + sway;
         camera.position.set(Math.sin(cy) * Math.cos(pitchA) * dist, Math.sin(pitchA) * dist + 4, Math.cos(cy) * Math.cos(pitchA) * dist);
-        camera.lookAt(0, 1.2, 1);
+        camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
         renderer.render(scene, camera);
         void isPlaying;
       };
@@ -557,7 +696,34 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
     })();
     return () => { disposed = true; cleanup(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lite, batColor, bowlColor]);
+  }, [lite, batColor, bowlColor, teamKey, captainKey]);
 
-  return <div ref={hostRef} style={{ position: 'absolute', inset: 0, zIndex: 1, overflow: 'hidden' }} aria-label="3D Stadium view" role="img" />;
+  return (
+    <div style={{ position: 'absolute', inset: 0, zIndex: 1, overflow: 'hidden' }}>
+      <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} aria-label="3D Stadium view" role="img" />
+      <div className={styles.controls} role="group" aria-label="3D Stadium camera and lights">
+        {(Object.keys(CAM_PRESETS) as Exclude<CamPreset, 'custom'>[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={preset === key}
+            title={`${CAM_PRESETS[key].label} camera`}
+            onClick={() => setPreset(key)}
+          >
+            {CAM_PRESETS[key].label}
+          </button>
+        ))}
+        <span className={styles.divider} aria-hidden="true" />
+        <button
+          type="button"
+          className={styles.lights}
+          aria-pressed={night}
+          title={night ? 'Floodlights off — back to day' : 'Floodlights on — night match'}
+          onClick={() => setNight((v) => !v)}
+        >
+          💡 Lights {night ? 'ON' : 'OFF'}
+        </button>
+      </div>
+    </div>
+  );
 }

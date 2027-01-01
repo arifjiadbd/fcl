@@ -2645,6 +2645,10 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
     void i;
     return list;
   };
+  const captainOf = (team: string, i: number) => {
+    const cap = squadOf(team, i).find(n => /\(\s*c\s*\)|\bcaptain\b/i.test(n));
+    return cap ? cap.replace(/\s*\([^)]*\)\s*/g, '').replace(/\*$/, '').trim() : '';
+  };
   const posOf = (b: ReplayBall) => (innStarts[b.inningsIndex] ?? 0) + b.ballInInnings;
   const badgeClass = (b: string) => (b === '4' ? styles.badge4 : b === '6' ? styles.badge6 : styles.badgeW);
 
@@ -4402,7 +4406,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               </div>
             )}
             <button type="button" className={styles.view3dToggle} aria-pressed={view3d} onClick={toggleView3d} title="Switch between Classic Highlights and living 3D Stadium">{view3d?'📺 Classic':'🏟 3D Stadium'}</button>
-            {view3d ? <LivingStadium3D lite={lightweight||tvMode} playing={playing} batColor={batShape.bg0} bowlColor={bowlShape.bg0} onFail={(reason)=>{setView3d(false);try{localStorage.setItem('fcl-view3d','0');}catch{} if(reason)setView3dError(reason);}} ball={cur?{key:position,zone:ballZone(cur,match,balls,limit),runs:cur.runs,wicket:!!cur.wicket,legal:cur.legal,bowler:cur.bowler,batter:cur.batter}:null} /> : <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />}
+            {view3d ? <LivingStadium3D lite={lightweight||tvMode} playing={playing} batColor={batShape.bg0} bowlColor={bowlShape.bg0} teams={[teamA, teamB]} captains={[captainOf(teamA, 0), captainOf(teamB, 1)]} onFail={(reason)=>{setView3d(false);try{localStorage.setItem('fcl-view3d','0');}catch{} if(reason)setView3dError(reason);}} ball={cur?{key:position,zone:ballZone(cur,match,balls,limit),runs:cur.runs,wicket:!!cur.wicket,legal:cur.legal,bowler:cur.bowler,batter:cur.batter}:null} /> : <div className={styles.stadiumPhoto} role="img" aria-label="Photographic night cricket stadium background" />}
             {view3dError && <div className={styles.view3dErrorToast} role="alert" onClick={()=>setView3dError('')}><span>⚠ {view3dError}</span><b>✕</b></div>}
             {view3d && cur && cm && !ended && <div className={styles.stadium3dLower} role="status"><div className={styles.stadium3dScore}><b>{shortOfTeam(innings.team)} {live.score}/{live.wickets}</b><span>{live.oversText} OV</span></div><div className={styles.stadium3dComm}><b>{cm.lead} {cm.headline}</b><span>{cm.detail}</span></div></div>}
             <div className={styles.stadiumShade} />
