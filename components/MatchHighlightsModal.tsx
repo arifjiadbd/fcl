@@ -5144,8 +5144,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <button type="button" onClick={prevWicket} disabled={!wicketIdx.length} aria-label="Previous wicket">◀ Wkt</button>
         <button type="button" onClick={nextWicket} disabled={!wicketIdx.length} aria-label="Next wicket">Wkt ▶</button>
         <button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button>
-        <button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full Match</button>
-        <button type="button" onClick={() => jumpToPanel(scorecardRef.current)}>▤ Scorecard</button>
+        <button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full</button>
         <button type="button" aria-pressed={stageRecPanelOpen} onClick={()=>setStageRecPanelOpen(v=>!v)}>🔴 Rec</button>
         {ended&&<button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}
       </div>

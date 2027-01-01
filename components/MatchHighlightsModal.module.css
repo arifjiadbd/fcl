@@ -4628,3 +4628,75 @@
     color: #ffffff !important;
   }
 }
+
+/* =====================================================================
+   V131: MOBILE MINIMAL DEDUPLICATION & CLEAN POLISH (<=700px ONLY)
+   - Removes duplicate ScoreHero (live score is already on TV screen above)
+   - Compacts 3-row InfoBar into a single sleek scrollable meta line
+   - Refines Action Chips & 3-Tab Nav for a minimal, crisp look
+   ===================================================================== */
+@media (max-width: 700px) {
+  .modal .scoreHero {
+    display: none !important;
+  }
+
+  .modal .infoBar,
+  .modal :global(.fcl-match-info) {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    gap: 6px !important;
+    padding: 5px 8px !important;
+    border-bottom: 1px solid var(--line);
+  }
+  .modal .infoBar::-webkit-scrollbar {
+    display: none;
+  }
+  .modal .infoBar span {
+    flex: 0 0 auto;
+    padding: 3px 8px !important;
+    font-size: 9.5px !important;
+    border-radius: 999px !important;
+    white-space: nowrap;
+  }
+
+  .modal .ytChips {
+    padding: 5px 8px 4px !important;
+    gap: 5px !important;
+  }
+  .modal .ytChips button {
+    border-radius: 999px !important;
+    clip-path: none !important;
+    padding: 5px 10px !important;
+    font-size: 10.5px !important;
+    font-weight: 800 !important;
+    min-height: 28px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: #e2e8f0;
+  }
+  .modal.light .ytChips button {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+  .modal .ytChips button[aria-pressed='true'],
+  .modal.light .ytChips button[aria-pressed='true'] {
+    background: #e62117 !important;
+    border-color: #e62117 !important;
+    color: #ffffff !important;
+  }
+
+  .modal .mobileNav {
+    padding: 3px 8px 6px !important;
+    gap: 5px !important;
+  }
+  .modal .mobileNav button {
+    border-radius: 8px !important;
+    clip-path: none !important;
+    min-height: 30px !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+  }
+}
