@@ -15,6 +15,9 @@ export type StadiumBall = {
   legal: boolean;
   bowler: string;
   batter: string;
+  dismissal?: 'bowled' | 'caught' | 'lbw' | 'caught & bowled' | 'stumped' | 'runout';
+  fielder?: string;
+  drama?: 'dropSix' | 'dropCatch' | 'misfield' | null;
 };
 
 type Props = {
@@ -212,18 +215,70 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       }
       scene.add(grass);
 
-      /* stands + crowd */
-      const standMat = new THREE.MeshStandardMaterial({ color: 0x27435f, roughness: 0.85 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x16293f, roughness: 0.6, metalness: 0.35 });
+      /* 3-tier stadium bowl with real instanced seats + illuminated tier fascias */
+      const standMat = new THREE.MeshStandardMaterial({ color: 0x1e3248, roughness: 0.88 });
+      const fasciaMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.45, metalness: 0.25, emissive: 0x1d4ed8, emissiveIntensity: 0.25 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x132236, roughness: 0.55, metalness: 0.4 });
       for (let tier = 0; tier < 3; tier++) {
-        const ring = new THREE.Mesh(new THREE.CylinderGeometry(66 + tier * 7, 64 + tier * 7, 5.5, 64, 1, true), standMat);
-        ring.position.y = 3 + tier * 5.2;
-        ring.scale.z = 0.86;
-        scene.add(ring);
+        const rBot = 62.5 + tier * 7.5;
+        const rTop = 67.5 + tier * 7.5;
+        const yBase = 1.6 + tier * 6.0;
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 5.4, 72, 1, true), standMat);
+        bowl.position.y = yBase + 2.7;
+        bowl.scale.z = 0.86;
+        scene.add(bowl);
+
+        // Tier front fascia / balcony rail
+        const fascia = new THREE.Mesh(new THREE.CylinderGeometry(rBot + 0.15, rBot - 0.15, 0.72, 72, 1, true), fasciaMat);
+        fascia.position.y = yBase + 0.36;
+        fascia.scale.z = 0.86;
+        scene.add(fascia);
       }
-      const roof = new THREE.Mesh(new THREE.CylinderGeometry(88, 84, 1.2, 64, 1, true), roofMat);
-      roof.position.y = 21.5; roof.scale.z = 0.86;
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(91, 82, 1.4, 72, 1, true), roofMat);
+      roof.position.y = 23.2; roof.scale.z = 0.86;
       scene.add(roof);
+
+      // Real instanced stadium seats arranged in stepped rows across all 3 tiers
+      {
+        const rowsPerTier = lite ? 3 : 5;
+        const seatsPerRow = lite ? 72 : 120;
+        const totalSeats = 3 * rowsPerTier * seatsPerRow;
+        const seatGeo = new THREE.BoxGeometry(0.68, 0.58, 0.56);
+        const seatMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.1 });
+        const seatMesh = new THREE.InstancedMesh(seatGeo, seatMat, totalSeats);
+        const sd = new THREE.Object3D();
+        const sc = new THREE.Color();
+        const tierPalettes = [
+          [0x1d4ed8, 0x2563eb, 0x1e40af], // Lower tier: royal blue seats
+          [0xb91c1c, 0xdc2626, 0x991b1b], // Middle tier: crimson seats
+          [0x0f766e, 0x0d9488, 0xca8a04], // Upper tier: teal & gold VIP seats
+        ];
+        let si = 0;
+        for (let tier = 0; tier < 3; tier++) {
+          const rBot = 63.0 + tier * 7.5;
+          const yBase = 2.2 + tier * 6.0;
+          const pal = tierPalettes[tier];
+          for (let row = 0; row < rowsPerTier; row++) {
+            const frac = row / Math.max(1, rowsPerTier - 1);
+            const rr = rBot + frac * 4.3;
+            const yy = yBase + frac * 4.2;
+            for (let k = 0; k < seatsPerRow; k++) {
+              const a = (k / seatsPerRow) * Math.PI * 2;
+              const x = Math.cos(a) * rr;
+              const z = Math.sin(a) * rr * 0.86;
+              sd.position.set(x, yy, z);
+              sd.rotation.set(0, Math.atan2(-x, -z), 0);
+              sd.updateMatrix();
+              seatMesh.setMatrixAt(si, sd.matrix);
+              seatMesh.setColorAt(si, sc.set(pal[(row + Math.floor(k / 12)) % pal.length]));
+              si++;
+            }
+          }
+        }
+        seatMesh.instanceMatrix.needsUpdate = true;
+        if (seatMesh.instanceColor) seatMesh.instanceColor.needsUpdate = true;
+        scene.add(seatMesh);
+      }
 
       const crowdCount = lite ? 3200 : 9500;
       const crowd = new THREE.InstancedMesh(
@@ -238,9 +293,10 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         for (let i = 0; i < crowdCount; i++) {
           const a = Math.random() * Math.PI * 2;
           const tier = Math.floor(Math.random() * 3);
-          const rr = 65 + tier * 7 + rand(-1.6, 1.6);
+          const frac = Math.random();
+          const rr = 63.1 + tier * 7.5 + frac * 4.2;
           const x = Math.cos(a) * rr; const z = Math.sin(a) * rr * 0.86;
-          const y = 4.6 + tier * 5.2 + rand(0, 2.6);
+          const y = 2.85 + tier * 6.0 + frac * 4.1;
           const s = rand(0.85, 1.15);
           crowdBase.push({ x, y, z, s, ph: Math.random() * Math.PI * 2 });
           d.position.set(x, y, z); d.scale.set(s, s, s); d.rotation.y = -a;
@@ -589,23 +645,150 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         nonStriker.armR.rotation.x = -0.5;
         keeper.armL.rotation.x = -0.9; keeper.armR.rotation.x = -0.9;
 
-        /* fielders idle sway + chase nearest */
+        const dismissal = b?.dismissal || 'bowled';
+        const drama = b?.drama || null;
+        const isCaught = wicket && dismissal === 'caught';
+        const isCB = wicket && dismissal === 'caught & bowled';
+        const isRunout = wicket && dismissal === 'runout';
+        const isDropSix = !wicket && drama === 'dropSix';
+        const isDropCatch = !wicket && drama === 'dropCatch';
+        const isMisfield = !wicket && drama === 'misfield';
+
+        // Pick the fielder closest to the shot's zone angle for catch / runout / boundary drama
+        const targetDist = isDropSix ? 52 : isMisfield ? 45 : isCaught ? 30 : isRunout ? 24 : isDropCatch ? 26 : 30;
+        const actX = Math.sin(zone) * targetDist;
+        const actZ = 8.7 - Math.cos(zone) * targetDist * 0.88;
+        let actIdx = 0;
+        let bestD = Infinity;
         fielders.forEach((f, i) => {
-          f.grp.position.y = Math.abs(Math.sin(t * 2.2 + i * 1.7)) * 0.03;
-          f.armL.rotation.x = Math.sin(t * 1.8 + i) * 0.12;
-          f.armR.rotation.x = -Math.sin(t * 1.8 + i) * 0.12;
+          const dx = f.grp.position.x - actX;
+          const dz = f.grp.position.z - actZ;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < bestD) { bestD = d2; actIdx = i; }
         });
 
-        /* ball path */
+        /* fielders idle sway + active fielder positioning for catch / runout / boundary drama */
+        fielders.forEach((f, i) => {
+          if (i === actIdx && (isCaught || isRunout || isDropSix || isDropCatch || isMisfield)) {
+            if (b?.fielder) setName(f, b.fielder);
+            // Smoothly position active fielder right at the action spot
+            const moveK = 1 - Math.exp(-dt * 7);
+            f.grp.position.x += (actX - f.grp.position.x) * moveK;
+            f.grp.position.z += (actZ - f.grp.position.z) * moveK;
+            f.grp.lookAt(0, f.grp.position.y, 8.7);
+            if (isCaught) {
+              const catchPhase = seg(at, 2.35, 2.85);
+              const celeb = seg(at, 2.85, 3.6);
+              f.grp.position.y = Math.sin(catchPhase * Math.PI) * 0.55 + Math.abs(Math.sin(celeb * Math.PI * 3)) * 0.35;
+              f.armL.rotation.x = -2.4 * smooth(seg(at, 2.1, 2.65)) - celeb * 0.4;
+              f.armR.rotation.x = -2.4 * smooth(seg(at, 2.1, 2.65)) - celeb * 0.4;
+            } else if (isDropSix) {
+              // Dramatic leap at the boundary rope, arms stretched overhead, just misses!
+              const leap = seg(at, 2.35, 2.95);
+              f.grp.position.y = Math.sin(leap * Math.PI) * 1.45;
+              f.armL.rotation.x = -2.85 * Math.sin(leap * Math.PI);
+              f.armR.rotation.x = -2.85 * Math.sin(leap * Math.PI);
+            } else if (isDropCatch || isMisfield) {
+              const fumble = seg(at, 2.3, 2.8);
+              f.grp.position.y = Math.sin(fumble * Math.PI) * 0.25;
+              f.armL.rotation.x = -1.7 * smooth(fumble);
+              f.armR.rotation.x = -1.7 * smooth(fumble);
+            } else if (isRunout) {
+              const thr = seg(at, 2.35, 2.75);
+              f.grp.position.y = 0;
+              f.armR.rotation.x = -2.2 * Math.sin(thr * Math.PI);
+              f.armL.rotation.x = -0.6;
+            }
+          } else {
+            f.grp.position.y = Math.abs(Math.sin(t * 2.2 + i * 1.7)) * 0.03;
+            f.armL.rotation.x = Math.sin(t * 1.8 + i) * 0.12;
+            f.armR.rotation.x = -Math.sin(t * 1.8 + i) * 0.12;
+          }
+        });
+
+        /* ball path — synced with dismissal type & commentary drama */
+        let focusTarget: [number, number, number] | null = null;
         if (!b || at < 1.15) {
           ballMesh.position.copy(bowler.grp.position).add(new THREE.Vector3(0.3, 1.5, 0.2));
+          stumpGroups[0].rotation.x = 0;
         } else if (at < 1.85) {
           const k = seg(at, 1.15, 1.85);
           ballMesh.position.set(0.5 - k * 0.1, 2.1 - k * 1.5 + Math.sin(k * Math.PI) * 0.25, -9.4 + k * 18.1);
+          stumpGroups[0].rotation.x = 0;
+        } else if (isCaught) {
+          // High catch arc right into the fielder's cupped hands!
+          stumpGroups[0].rotation.x = 0;
+          const k = smooth(seg(at, 1.85, 2.75));
+          const fx = fielders[actIdx].grp.position.x;
+          const fz = fielders[actIdx].grp.position.z;
+          const fy = fielders[actIdx].grp.position.y + 1.55;
+          if (at < 2.75) {
+            ballMesh.position.set(0.4 + (fx - 0.4) * k, 0.9 + Math.sin(k * Math.PI) * 8.5 + (fy - 0.9) * k, 8.7 + (fz - 8.7) * k);
+          } else {
+            // Held safely in fielder's hands during zoom-in celebration
+            ballMesh.position.set(fx, fy + 0.15, fz);
+          }
+          if (at >= 1.95 && at <= 4.1) {
+            focusTarget = [fx, fy, fz];
+          }
+        } else if (isCB) {
+          // Caught & Bowled: popped straight back to the bowler
+          stumpGroups[0].rotation.x = 0;
+          const k = smooth(seg(at, 1.85, 2.5));
+          const bx = bowler.grp.position.x;
+          const bz = bowler.grp.position.z;
+          ballMesh.position.set(0.4 + (bx - 0.4) * k, 0.9 + Math.sin(k * Math.PI) * 3.8 + 0.7 * k, 8.7 + (bz - 8.7) * k);
+          if (at >= 2.0 && at <= 3.7) focusTarget = [bx, 1.5, bz];
+        } else if (isRunout) {
+          // Ball goes to fielder -> fielder throws bullet back to stumps -> stumps fly!
+          const fx = fielders[actIdx].grp.position.x;
+          const fz = fielders[actIdx].grp.position.z;
+          if (at < 2.45) {
+            const k = smooth(seg(at, 1.85, 2.45));
+            ballMesh.position.set(0.4 + (fx - 0.4) * k, 0.6 + Math.sin(k * Math.PI) * 0.9, 8.7 + (fz - 8.7) * k);
+            stumpGroups[0].rotation.x = 0;
+          } else {
+            const k = smooth(seg(at, 2.45, 2.9));
+            ballMesh.position.set(fx + (0 - fx) * k, 1.4 - k * 0.75 + Math.sin(k * Math.PI) * 1.1, fz + (9.9 - fz) * k);
+            stumpGroups[0].rotation.x = smooth(seg(at, 2.82, 3.15)) * 0.65;
+          }
         } else if (wicket) {
+          // Bowled / LBW / Stumped
           const k = seg(at, 1.85, 2.15);
           ballMesh.position.set(0.4 - k * 0.4, 0.85 - k * 0.35, 8.7 + k * 1.35);
-          stumpGroups[0].rotation.x = smooth(seg(at, 2.05, 2.4)) * 0.5;
+          stumpGroups[0].rotation.x = smooth(seg(at, 2.05, 2.4)) * 0.55;
+        } else if (isDropSix) {
+          // Boundary rope drama: ball flies to boundary fielder, fielder leaps & misses, ball sails over for SIX!
+          stumpGroups[0].rotation.x = 0;
+          const fx = fielders[actIdx].grp.position.x;
+          const fz = fielders[actIdx].grp.position.z;
+          const overX = Math.sin(zone) * 65;
+          const overZ = 8.7 - Math.cos(zone) * 65 * 0.88;
+          if (at < 2.65) {
+            const k = smooth(seg(at, 1.85, 2.65));
+            ballMesh.position.set(0.4 + (fx - 0.4) * k, 0.9 + Math.sin(k * Math.PI) * 11.5 + k * 2.1, 8.7 + (fz - 8.7) * k);
+          } else {
+            const k = smooth(seg(at, 2.65, 3.25));
+            ballMesh.position.set(fx + (overX - fx) * k, 3.0 + Math.sin(k * Math.PI) * 2.2 - k * 1.6, fz + (overZ - fz) * k);
+          }
+          if (at >= 2.05 && at <= 3.7) {
+            focusTarget = [fx, 2.0, fz];
+          }
+        } else if (isMisfield) {
+          // Misfield at boundary: slips past fielder for FOUR
+          stumpGroups[0].rotation.x = 0;
+          const fx = fielders[actIdx].grp.position.x;
+          const fz = fielders[actIdx].grp.position.z;
+          const overX = Math.sin(zone) * 55;
+          const overZ = 8.7 - Math.cos(zone) * 55 * 0.88;
+          if (at < 2.55) {
+            const k = smooth(seg(at, 1.85, 2.55));
+            ballMesh.position.set(0.4 + (fx - 0.4) * k, 0.45 + Math.sin(k * Math.PI) * 1.1, 8.7 + (fz - 8.7) * k);
+          } else {
+            const k = smooth(seg(at, 2.55, 3.05));
+            ballMesh.position.set(fx + (overX - fx) * k, 0.35, fz + (overZ - fz) * k);
+          }
+          if (at >= 2.1 && at <= 3.4) focusTarget = [fx, 1.2, fz];
         } else {
           stumpGroups[0].rotation.x = 0;
           const k = smooth(seg(at, 1.85, runs >= 6 ? 3.1 : 2.9));
@@ -615,7 +798,6 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
           const arc = runs >= 6 ? Math.sin(k * Math.PI) * 13 : runs === 4 ? Math.sin(k * Math.PI) * 1.6 : Math.sin(k * Math.PI) * (runs > 0 ? 2.4 : 0.7);
           ballMesh.position.set(0.4 + (tx - 0.4) * k, 0.85 + arc - k * 0.6, 8.7 + (tz - 8.7) * k);
         }
-        if (!wicket) stumpGroups[0].rotation.x = 0;
 
         /* crowd: gentle wave, jump on celebration */
         const celebrating = t < celebrateUntil;
@@ -654,23 +836,38 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
             0.32 + nm * 2.1 + Math.sin(t * 2 + i * 1.4) * 0.06;
         });
 
-        /* camera: ease toward the chosen preset; drag orbit stays manual */
-        if (activePreset !== 'custom' && !dragging) {
-          const target = CAM_PRESETS[activePreset];
-          const k = 1 - Math.exp(-dt * 2.8);
-          let dyaw = target.yaw - yaw;
-          dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
-          yaw += dyaw * k;
-          pitchA += (target.pitch - pitchA) * k;
-          dist += (target.dist - dist) * k;
-          lookAt.x += (target.look[0] - lookAt.x) * k;
-          lookAt.y += (target.look[1] - lookAt.y) * k;
-          lookAt.z += (target.look[2] - lookAt.z) * k;
+        /* camera: auto zoom-in on catch / boundary drama, otherwise ease toward preset */
+        if (focusTarget && !dragging) {
+          const zk = 1 - Math.exp(-dt * 4.5);
+          const [fx, fy, fz] = focusTarget;
+          lookAt.x += (fx - lookAt.x) * zk;
+          lookAt.y += (fy - lookAt.y) * zk;
+          lookAt.z += (fz - lookAt.z) * zk;
+          const desiredCamX = fx * 0.68;
+          const desiredCamY = fy + 4.8;
+          const desiredCamZ = fz * 0.68 + 6.5;
+          camera.position.x += (desiredCamX - camera.position.x) * zk;
+          camera.position.y += (desiredCamY - camera.position.y) * zk;
+          camera.position.z += (desiredCamZ - camera.position.z) * zk;
+          camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
+        } else {
+          if (activePreset !== 'custom' && !dragging) {
+            const target = CAM_PRESETS[activePreset];
+            const k = 1 - Math.exp(-dt * 2.8);
+            let dyaw = target.yaw - yaw;
+            dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+            yaw += dyaw * k;
+            pitchA += (target.pitch - pitchA) * k;
+            dist += (target.dist - dist) * k;
+            lookAt.x += (target.look[0] - lookAt.x) * k;
+            lookAt.y += (target.look[1] - lookAt.y) * k;
+            lookAt.z += (target.look[2] - lookAt.z) * k;
+          }
+          const sway = dragging || activePreset !== 'broadcast' ? 0 : Math.sin(t * 0.12) * 0.05;
+          const cy = yaw + sway;
+          camera.position.set(Math.sin(cy) * Math.cos(pitchA) * dist, Math.sin(pitchA) * dist + 4, Math.cos(cy) * Math.cos(pitchA) * dist);
+          camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
         }
-        const sway = dragging || activePreset !== 'broadcast' ? 0 : Math.sin(t * 0.12) * 0.05;
-        const cy = yaw + sway;
-        camera.position.set(Math.sin(cy) * Math.cos(pitchA) * dist, Math.sin(pitchA) * dist + 4, Math.cos(cy) * Math.cos(pitchA) * dist);
-        camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
         renderer.render(scene, camera);
         void isPlaying;
       };
