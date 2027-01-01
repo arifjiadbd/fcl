@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import {
   Chakra_Petch,
   Plus_Jakarta_Sans,
-  Hind_Siliguri,
+  Noto_Sans_Bengali,
   JetBrains_Mono,
 } from "next/font/google";
 import "./globals.css";
@@ -26,10 +26,10 @@ const plusJakarta = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700", "800"],
 });
 
-const hindSiliguri = Hind_Siliguri({
+const notoSansBengali = Noto_Sans_Bengali({
   variable: "--font-bengali",
   subsets: ["bengali", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -90,7 +90,7 @@ export default function RootLayout({
     <html
       lang="bn"
       suppressHydrationWarning
-      className={`${chakraPetch.variable} ${plusJakarta.variable} ${hindSiliguri.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${chakraPetch.variable} ${plusJakarta.variable} ${notoSansBengali.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body
         suppressHydrationWarning

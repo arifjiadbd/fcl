@@ -2196,7 +2196,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   useEffect(()=>{if(!open)return;const controller=new AbortController();fetch('/api/fcl-data',{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Player API');return r.json();}).then(d=>{const list=Array.isArray(d)?d:d.players;if(Array.isArray(list))setDirectory(list.filter(p=>p&&typeof p.name==='string'));}).catch(()=>{});return()=>controller.abort();},[open]);
   const findPlayer = useMemo(() => {
     const cache = new Map<string, { name: string; nickName?: string; photo?: string; photoUrl?: string } | null>();
-    const PREFIXES = new Set(['md', 'mohammad', 'mohammed', 'muhammad', 'mr', 'sk', 'sheikh', 'dr']);
+    const PREFIXES = new Set(['md', 'mohd', 'mohammad', 'mohammed', 'muhammad', 'muhammed', 'mohamad', 'mahammad', 'mr', 'sk', 'sheikh', 'dr']);
     const GENERIC_SURNAMES = new Set([
       'khan', 'ahmed', 'islam', 'hossain', 'rahman', 'hasan', 'alam',
       'mia', 'miah', 'uddin', 'ali', 'sheikh', 'chowdhury', 'sarkar', 'sarker',
@@ -2236,6 +2236,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       shahriar: 'shahriar', sahriar: 'shahriar',
       saifullah: 'saifullah', saifulla: 'saifullah',
       sayed: 'sayed', syed: 'sayed',
+      akash: 'akash', aakash: 'akash', akashh: 'akash',
     };
     const clean = (v: string) =>
       norm(v.normalize('NFC'))
@@ -2247,7 +2248,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       'আশিকুর': 'ashikur', 'আশিক': 'ashik', 'রহমান': 'rahman', 'তন্ময়': 'tonmoy', 'তন্ময়': 'tonmoy',
       'আরিফ': 'arif', 'জিয়াদ': 'jiad', 'জিয়াদ': 'jiad', 'রাশেদ': 'rashed', 'শাকিল': 'shakil',
       'শোভন': 'shovon', 'সিয়াম': 'siyam', 'সিয়াম': 'siyam', 'রাকিবুল': 'rakibul', 'রাকিব': 'rakib',
-      'ইসলাম': 'islam', 'মো': 'md', 'মোহাম্মদ': 'mohammad', 'মুহাম্মদ': 'mohammad',
+      'ইসলাম': 'islam', 'মো': 'md', 'মোঃ': 'md', 'মোহাম্মদ': 'mohammad', 'মোহাম্মাদ': 'mohammad', 'মোহাম্মেদ': 'mohammad', 'মুহাম্মদ': 'mohammad', 'মহাম্মদ': 'mohammad', 'মাহাম্মদ': 'mohammad',
       'নাহিদ': 'nahid', 'সাইফুল্লাহ': 'saifullah', 'সুস্ময়': 'susmoy', 'সুস্ময়': 'susmoy', 'পল': 'paul',
       'জাহিদ': 'zaheed', 'হাসান': 'hasan', 'রাইয়ান': 'raian', 'রাইয়ান': 'raian', 'জাবির': 'jabir',
       'শাহরিয়ার': 'shahriar', 'শাহরিয়ার': 'shahriar', 'খান': 'khan', 'আসিফ': 'asif', 'ইকবাল': 'iqbal',
@@ -2364,7 +2365,11 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       const qToks = [...new Set([...meaningfulTokens(rawName), ...meaningfulTokens(full)])];
       const qDist = qToks.filter(t => !GENERIC_SURNAMES.has(t));
 
-      const ranked: { entry: (typeof prepared)[number]; score: number; distHitAll: number; distConflict: number; qInP: number }[] = [];
+      const hasRealPhoto = (p: { photo?: string; photoUrl?: string }) => {
+        const raw = (p.photo || p.photoUrl || '').trim();
+        return !!raw && raw !== '—';
+      };
+      const ranked: { entry: (typeof prepared)[number]; score: number; distHitAll: number; distConflict: number; qInP: number; hasPhoto: number }[] = [];
       if (qToks.length > 0) {
         for (const entry of prepared) {
           const { pToks, pDist, pNickToks, pNickDist } = entry;
@@ -2397,16 +2402,27 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             s = qToks.length >= 2 ? 0.96 : 0.94;
           } else if (distHitAll >= 2 && distConflict === 0) {
             s = 0.93;
+          } else if (nickInQ && distHitAll >= 1) {
+            s = 0.91;
+          } else if (qDist.length === 1 && distHitAll === 1) {
+            s = 0.90;
           }
 
-          if (s > 0) ranked.push({ entry, score: s, distHitAll, distConflict, qInP });
+          if (s > 0) ranked.push({ entry, score: s, distHitAll, distConflict, qInP, hasPhoto: hasRealPhoto(entry.p) ? 1 : 0 });
         }
       }
 
-      ranked.sort((a, b) => b.score - a.score || b.distHitAll - a.distHitAll || a.distConflict - b.distConflict || b.qInP - a.qInP);
+      ranked.sort((a, b) => b.score - a.score || b.hasPhoto - a.hasPhoto || b.distHitAll - a.distHitAll || a.distConflict - b.distConflict || b.qInP - a.qInP);
       const best = ranked[0] || null;
       const second = ranked[1] || null;
-      const isAmbiguous = !!best && !!second && best.score - second.score < 0.025 && best.entry.canonKey !== second.entry.canonKey;
+      const photoBreaksTie = !!best && !!second && best.hasPhoto > second.hasPhoto;
+      const isAmbiguous =
+        !!best &&
+        !!second &&
+        !photoBreaksTie &&
+        best.score < 0.98 &&
+        best.score - second.score < 0.025 &&
+        best.entry.canonKey !== second.entry.canonKey;
       const matched = best && best.score >= 0.88 && !isAmbiguous ? best.entry.p : null;
 
       cache.set(key, matched);
@@ -2862,6 +2878,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
   const [recAutoPlay, setRecAutoPlay] = useState(false);
   const [recAutoSave, setRecAutoSave] = useState(false);
   const [recCleanMode, setRecCleanMode] = useState(true);
+  const [recCaptureArea, setRecCaptureArea] = useState<'tv' | 'full'>('tv');
   const [recCleanHide, setRecCleanHide] = useState(false);
   const [recHudTempWake, setRecHudTempWake] = useState(false);
 
@@ -2911,6 +2928,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         recAutoPlay: boolean;
         recAutoSave: boolean;
         recCleanMode: boolean;
+        recCaptureArea: 'tv' | 'full';
       }>;
       if (p.recFormat === 'auto' || p.recFormat === 'mp4' || p.recFormat === 'webm') setRecFormat(p.recFormat);
       if (p.recQuality === 3000000 || p.recQuality === 5000000 || p.recQuality === 8000000) setRecQuality(p.recQuality);
@@ -2920,6 +2938,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       if (typeof p.recAutoPlay === 'boolean') setRecAutoPlay(p.recAutoPlay);
       if (typeof p.recAutoSave === 'boolean') setRecAutoSave(p.recAutoSave);
       if (typeof p.recCleanMode === 'boolean') setRecCleanMode(p.recCleanMode);
+      if (p.recCaptureArea === 'tv' || p.recCaptureArea === 'full') setRecCaptureArea(p.recCaptureArea);
     } catch {
       /* ignore storage errors */
     }
@@ -2938,12 +2957,13 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
           recAutoPlay,
           recAutoSave,
           recCleanMode,
+          recCaptureArea,
         })
       );
     } catch {
       /* ignore storage errors */
     }
-  }, [recFormat, recQuality, recFps, recIncludeAudio, recCountdownEnabled, recAutoPlay, recAutoSave, recCleanMode]);
+  }, [recFormat, recQuality, recFps, recIncludeAudio, recCountdownEnabled, recAutoPlay, recAutoSave, recCleanMode, recCaptureArea]);
 
   const formatRecTime = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 
@@ -3233,7 +3253,9 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       setStageRecResult(null);
     }
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder === 'undefined') {
-      setStageRecError('Live Stage Recording requires Chrome/Edge on Desktop (Tab Capture API).');
+      setStageRecError(
+        'ফোনের ব্রাউজার/PWA-তে লাইভ ট্যাব রেকর্ডিং (getDisplayMedia) সাপোর্ট করে না। নিচের "🎬 Export Video (Phone)" বাটনে ক্লিক করে সরাসরি ভিডিও ডাউনলোড করুন, অথবা ফোনের বিল্ট-ইন Screen Recorder ব্যবহার করুন।'
+      );
       return;
     }
     try {
@@ -3255,6 +3277,35 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
       }
 
       stageStreamRef.current = stream;
+
+      // V125: Region Capture API — crop live stream strictly to TV screen even when zoomed out!
+      if (recCaptureArea === 'tv') {
+        try {
+          const CropTargetCtor = (
+            window as unknown as {
+              CropTarget?: { fromElement: (el: Element) => Promise<unknown> };
+            }
+          ).CropTarget;
+          const vTrack = stream.getVideoTracks()[0] as
+            | (MediaStreamTrack & { cropTo?: (target: unknown) => Promise<void> })
+            | undefined;
+          if (CropTargetCtor?.fromElement && vTrack && typeof vTrack.cropTo === 'function') {
+            const stages = Array.from(
+              boxRef.current?.querySelectorAll<HTMLElement>(`.${styles.stadium}`) || []
+            );
+            const visibleStage = stages.find((el) => {
+              const r = el.getBoundingClientRect();
+              return r.width > 40 && r.height > 40;
+            });
+            if (visibleStage) {
+              const cropTarget = await CropTargetCtor.fromElement(visibleStage);
+              await vTrack.cropTo(cropTarget);
+            }
+          }
+        } catch {
+          /* Graceful fallback to full tab capture if Region Capture is unsupported */
+        }
+      }
 
       const mp4Candidates = [
         { mime: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', ext: 'mp4' },
@@ -3606,6 +3657,19 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
             <button
               type="button"
+              className={`${styles.recBtn} ${styles.recBtnUtility}`}
+              onClick={() => {
+                setSummaryClosed(false);
+                void startVideoRender();
+              }}
+              disabled={videoRendering}
+              title="Works on Mobile & PC — renders highlights video directly via Canvas"
+            >
+              {videoRendering ? `🎬 ${videoProgress}%` : '📱 Export Video'}
+            </button>
+
+            <button
+              type="button"
               className={`${styles.recBtn} ${styles.recBtnCustomize}`}
               aria-pressed={stageRecCustomizeOpen}
               onClick={() => setStageRecCustomizeOpen(v => !v)}
@@ -3743,6 +3807,15 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
             </div>
 
             <div className={styles.recCustomToggles}>
+              <button
+                type="button"
+                aria-pressed={recCaptureArea === 'tv'}
+                disabled={stageRecActive}
+                onClick={() => setRecCaptureArea(v => (v === 'tv' ? 'full' : 'tv'))}
+                title="TV Screen Only crops recording to the TV stage even when zoomed out; Full View records the whole screen/tab"
+              >
+                {recCaptureArea === 'tv' ? '📺 Area: TV Screen Only' : '🖥 Area: Full View'}
+              </button>
               <button
                 type="button"
                 aria-pressed={recCleanMode}
