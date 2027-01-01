@@ -35,8 +35,8 @@ const ZONE_ANGLE = [2.55, 1.85, 1.05, 0.35, -0.75, -2.35]; // radians around pit
 
 /* Camera presets: yaw/pitch/dist around the pitch + look-at point.
    Pitch runs along z: bowler's end z<0, striker's end z>0. */
-type CamPreset = 'broadcast' | 'bowler' | 'batter' | 'aerial' | 'side' | 'custom';
-const CAM_PRESETS: Record<Exclude<CamPreset, 'custom'>, { label: string; yaw: number; pitch: number; dist: number; look: [number, number, number] }> = {
+type CamPreset = 'auto' | 'broadcast' | 'bowler' | 'batter' | 'aerial' | 'side' | 'custom';
+const CAM_PRESETS: Record<Exclude<CamPreset, 'custom' | 'auto'>, { label: string; yaw: number; pitch: number; dist: number; look: [number, number, number] }> = {
   broadcast: { label: 'Broadcast', yaw: 0.32, pitch: 0.42, dist: 46, look: [0, 1.2, 1] },
   bowler: { label: 'Bowler', yaw: Math.PI - 0.1, pitch: 0.27, dist: 34, look: [0, 1.1, 5] },
   batter: { label: 'Batter', yaw: 0.1, pitch: 0.2, dist: 25, look: [0, 1.2, -3] },
@@ -50,7 +50,7 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
   stateRef.current = { ball, playing };
   const failRef = useRef(onFail);
   failRef.current = onFail;
-  const [preset, setPreset] = useState<CamPreset>('broadcast');
+  const [preset, setPreset] = useState<CamPreset>('auto');
   const [night, setNight] = useState(false);
   const teamKey = (teams ?? []).join('|');
   const captainKey = (captains ?? []).join('|');
@@ -135,11 +135,19 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       fill.position.set(60, 40, 70);
       scene.add(fill);
 
-      /* outfield with mowing stripes */
+      /* outfield with crisp checkerboard mowing pattern (TV stadium style) */
       const outTex = canvasTex(1024, 1024, (g, w, h) => {
-        for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#3e8f39' : '#357f32'; g.fillRect((i * w) / 10, 0, w / 10, h); }
-        for (let n = 0; n < 22000; n++) {
-          g.fillStyle = Math.random() < 0.5 ? 'rgba(18,66,16,0.16)' : 'rgba(155,222,122,0.11)';
+        const cells = 8;
+        const cw = w / cells;
+        const ch = h / cells;
+        for (let r = 0; r < cells; r++) {
+          for (let c = 0; c < cells; c++) {
+            g.fillStyle = (r + c) % 2 === 0 ? '#3f9138' : '#2f762b';
+            g.fillRect(c * cw, r * ch, cw, ch);
+          }
+        }
+        for (let n = 0; n < 20000; n++) {
+          g.fillStyle = Math.random() < 0.5 ? 'rgba(14,58,14,0.14)' : 'rgba(165,230,130,0.10)';
           g.fillRect(Math.random() * w, Math.random() * h, 2, 2);
         }
       });
@@ -215,10 +223,28 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
       }
       scene.add(grass);
 
-      /* 3-tier stadium bowl with real instanced seats + illuminated tier fascias */
-      const standMat = new THREE.MeshStandardMaterial({ color: 0x1e3248, roughness: 0.88 });
-      const fasciaMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.45, metalness: 0.25, emissive: 0x1d4ed8, emissiveIntensity: 0.25 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x132236, roughness: 0.55, metalness: 0.4 });
+      /* 3-tier stadium bowl: white concrete architecture, blue/red seating blocks,
+         iconic pavilion & sightscreen, and scalloped green-and-white canopy roof */
+      const standMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.82 });
+      const fasciaMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45, metalness: 0.12 });
+      const roofTex = canvasTex(1024, 256, (g, w, h) => {
+        g.fillStyle = '#f1f5f9';
+        g.fillRect(0, 0, w, h);
+        const scallops = 16;
+        const sw = w / scallops;
+        for (let i = 0; i < scallops; i++) {
+          g.fillStyle = '#0f5c3a';
+          g.beginPath();
+          g.moveTo(i * sw + sw * 0.14, 0);
+          g.quadraticCurveTo(i * sw + sw * 0.5, h * 0.92, (i + 1) * sw - sw * 0.14, 0);
+          g.closePath();
+          g.fill();
+        }
+      });
+      roofTex.wrapS = THREE.RepeatWrapping;
+      roofTex.repeat.set(2, 1);
+      const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
+
       for (let tier = 0; tier < 3; tier++) {
         const rBot = 62.5 + tier * 7.5;
         const rTop = 67.5 + tier * 7.5;
@@ -228,30 +254,61 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
         bowl.scale.z = 0.86;
         scene.add(bowl);
 
-        // Tier front fascia / balcony rail
-        const fascia = new THREE.Mesh(new THREE.CylinderGeometry(rBot + 0.15, rBot - 0.15, 0.72, 72, 1, true), fasciaMat);
-        fascia.position.y = yBase + 0.36;
+        // Crisp white concrete tier balcony / fascia
+        const fascia = new THREE.Mesh(new THREE.CylinderGeometry(rBot + 0.18, rBot - 0.15, 0.82, 72, 1, true), fasciaMat);
+        fascia.position.y = yBase + 0.4;
         fascia.scale.z = 0.86;
         scene.add(fascia);
       }
-      const roof = new THREE.Mesh(new THREE.CylinderGeometry(91, 82, 1.4, 72, 1, true), roofMat);
-      roof.position.y = 23.2; roof.scale.z = 0.86;
+
+      // Scalloped green-and-white canopy roof
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(91, 80, 3.6, 72, 1, true), roofMat);
+      roof.position.y = 22.8;
+      roof.scale.z = 0.86;
       scene.add(roof);
 
-      // Real instanced stadium seats arranged in stepped rows across all 3 tiers
+      // Iconic White Multi-Level Pavilion & Dark Sightscreen at bowler's end (z < 0)
+      {
+        const pavGrp = new THREE.Group();
+        const whiteConcrete = new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.7 });
+        const darkGlass = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.65 });
+        const sightMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.92 });
+
+        const mainBlock = new THREE.Mesh(new THREE.BoxGeometry(36, 17, 10), whiteConcrete);
+        mainBlock.position.set(0, 8.5, -59);
+        pavGrp.add(mainBlock);
+
+        // Ground-level dark sightscreen
+        const sightscreen = new THREE.Mesh(new THREE.BoxGeometry(15, 5.2, 0.6), sightMat);
+        sightscreen.position.set(0, 2.9, -53.8);
+        pavGrp.add(sightscreen);
+
+        // 3 levels of dark media/VIP glass balconies with white floor slabs
+        for (let lv = 0; lv < 3; lv++) {
+          const glassBand = new THREE.Mesh(new THREE.BoxGeometry(32, 2.1, 0.6), darkGlass);
+          glassBand.position.set(0, 7.2 + lv * 3.1, -53.8);
+          pavGrp.add(glassBand);
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(34, 0.55, 1.4), whiteConcrete);
+          slab.position.set(0, 5.9 + lv * 3.1, -53.6);
+          pavGrp.add(slab);
+        }
+        scene.add(pavGrp);
+      }
+
+      // Real instanced stadium seats arranged in stepped rows with white concrete aisles
       {
         const rowsPerTier = lite ? 3 : 5;
         const seatsPerRow = lite ? 72 : 120;
         const totalSeats = 3 * rowsPerTier * seatsPerRow;
         const seatGeo = new THREE.BoxGeometry(0.68, 0.58, 0.56);
-        const seatMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0.1 });
+        const seatMat = new THREE.MeshStandardMaterial({ roughness: 0.58, metalness: 0.08 });
         const seatMesh = new THREE.InstancedMesh(seatGeo, seatMat, totalSeats);
         const sd = new THREE.Object3D();
         const sc = new THREE.Color();
         const tierPalettes = [
-          [0x1d4ed8, 0x2563eb, 0x1e40af], // Lower tier: royal blue seats
-          [0xb91c1c, 0xdc2626, 0x991b1b], // Middle tier: crimson seats
-          [0x0f766e, 0x0d9488, 0xca8a04], // Upper tier: teal & gold VIP seats
+          [0x2563eb, 0x3b82f6, 0x1d4ed8], // Lower tier: crisp stadium blue
+          [0xdc2626, 0xe05246, 0xb91c1c], // Middle tier: vibrant red / coral
+          [0xdc2626, 0x2563eb, 0xe05246], // Upper tier: red & blue blocks
         ];
         let si = 0;
         for (let tier = 0; tier < 3; tier++) {
@@ -263,14 +320,16 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
             const rr = rBot + frac * 4.3;
             const yy = yBase + frac * 4.2;
             for (let k = 0; k < seatsPerRow; k++) {
+              // Leave crisp white concrete stairways every 15 seats
+              const isAisle = k % 15 === 0;
               const a = (k / seatsPerRow) * Math.PI * 2;
               const x = Math.cos(a) * rr;
               const z = Math.sin(a) * rr * 0.86;
-              sd.position.set(x, yy, z);
+              sd.position.set(x, isAisle ? -100 : yy, z);
               sd.rotation.set(0, Math.atan2(-x, -z), 0);
               sd.updateMatrix();
               seatMesh.setMatrixAt(si, sd.matrix);
-              seatMesh.setColorAt(si, sc.set(pal[(row + Math.floor(k / 12)) % pal.length]));
+              seatMesh.setColorAt(si, sc.set(pal[Math.floor(k / 15) % pal.length]));
               si++;
             }
           }
@@ -836,7 +895,8 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
             0.32 + nm * 2.1 + Math.sin(t * 2 + i * 1.4) * 0.06;
         });
 
-        /* camera: auto zoom-in on catch / boundary drama, otherwise ease toward preset */
+        /* camera: Auto TV Director (switches Bowler -> Batter -> Ball/Fielder/Aerial like live TV),
+           plus auto zoom-in on catch / boundary drama, and manual presets */
         if (focusTarget && !dragging) {
           const zk = 1 - Math.exp(-dt * 4.5);
           const [fx, fy, fz] = focusTarget;
@@ -851,7 +911,38 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
           camera.position.z += (desiredCamZ - camera.position.z) * zk;
           camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
         } else {
-          if (activePreset !== 'custom' && !dragging) {
+          if (activePreset === 'auto' && !dragging) {
+            let target = CAM_PRESETS.broadcast;
+            if (b && at < 1.15) {
+              // Bowler run-up: behind bowler's arm
+              target = CAM_PRESETS.bowler;
+            } else if (b && at < 1.95) {
+              // Delivery & Batter shot: dynamic 3D batter angle
+              target = CAM_PRESETS.batter;
+            } else if (b && at < 3.6) {
+              if (runs >= 6) {
+                // Big SIX: sweep up to dramatic Aerial view tracking the ball
+                target = { label: 'Auto', yaw: zone * 0.55, pitch: 0.72, dist: 62, look: [ballMesh.position.x * 0.45, Math.max(1.2, ballMesh.position.y * 0.4), ballMesh.position.z * 0.45] };
+              } else if (runs === 4) {
+                // Crisp FOUR: side/outfield sweep following ball to the rope
+                target = { label: 'Auto', yaw: zone * 0.65, pitch: 0.34, dist: 44, look: [ballMesh.position.x * 0.5, 1.0, ballMesh.position.z * 0.5] };
+              } else if (wicket) {
+                // Bowled / LBW / Runout: tight zoom on stumps
+                target = { label: 'Auto', yaw: 0.25, pitch: 0.22, dist: 22, look: [0, 1.0, 8.8] };
+              } else {
+                target = CAM_PRESETS.broadcast;
+              }
+            }
+            const k = 1 - Math.exp(-dt * 3.4);
+            let dyaw = target.yaw - yaw;
+            dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+            yaw += dyaw * k;
+            pitchA += (target.pitch - pitchA) * k;
+            dist += (target.dist - dist) * k;
+            lookAt.x += (target.look[0] - lookAt.x) * k;
+            lookAt.y += (target.look[1] - lookAt.y) * k;
+            lookAt.z += (target.look[2] - lookAt.z) * k;
+          } else if (activePreset !== 'custom' && !dragging) {
             const target = CAM_PRESETS[activePreset];
             const k = 1 - Math.exp(-dt * 2.8);
             let dyaw = target.yaw - yaw;
@@ -863,7 +954,7 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
             lookAt.y += (target.look[1] - lookAt.y) * k;
             lookAt.z += (target.look[2] - lookAt.z) * k;
           }
-          const sway = dragging || activePreset !== 'broadcast' ? 0 : Math.sin(t * 0.12) * 0.05;
+          const sway = dragging || (activePreset !== 'broadcast' && activePreset !== 'auto') ? 0 : Math.sin(t * 0.12) * 0.04;
           const cy = yaw + sway;
           camera.position.set(Math.sin(cy) * Math.cos(pitchA) * dist, Math.sin(pitchA) * dist + 4, Math.cos(cy) * Math.cos(pitchA) * dist);
           camera.lookAt(lookAt.x, lookAt.y, lookAt.z);
@@ -899,7 +990,15 @@ export default function LivingStadium3D({ ball, playing, lite, batColor, bowlCol
     <div style={{ position: 'absolute', inset: 0, zIndex: 1, overflow: 'hidden' }}>
       <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} aria-label="3D Stadium view" role="img" />
       <div className={styles.controls} role="group" aria-label="3D Stadium camera and lights">
-        {(Object.keys(CAM_PRESETS) as Exclude<CamPreset, 'custom'>[]).map((key) => (
+        <button
+          type="button"
+          aria-pressed={preset === 'auto'}
+          title="Auto TV Director — switches Bowler, Batter, Aerial & Catch Zoom automatically"
+          onClick={() => setPreset('auto')}
+        >
+          🎬 Auto
+        </button>
+        {(Object.keys(CAM_PRESETS) as Exclude<CamPreset, 'custom' | 'auto'>[]).map((key) => (
           <button
             key={key}
             type="button"

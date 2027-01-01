@@ -5185,6 +5185,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
         <button type="button" aria-pressed={mode==='highlights'} onClick={()=>setMode('highlights')}>⭐ Highlights</button>
         <button type="button" aria-pressed={mode==='full'} onClick={()=>setMode('full')}>Full</button>
         <button type="button" aria-pressed={stageRecPanelOpen} onClick={()=>setStageRecPanelOpen(v=>!v)}>🔴 Rec</button>
+        {ended&&<button type="button" onClick={restartMatch} disabled={!balls.length} aria-label="Restart match">↺ Restart</button>}
         {ended&&<button type="button" onClick={()=>void copyShortSummary()}>{copyStatus||'▣ Copy'}</button>}
       </div>
       <nav className={styles.mobileNav} aria-label="Replay details" style={preToss?{display:"none"}:undefined}>
