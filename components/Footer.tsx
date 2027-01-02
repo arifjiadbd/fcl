@@ -135,6 +135,48 @@ function ArenaBottomIcon({ id }: { id: string }) {
           <path d="M12 6.2v12.3" />
         </svg>
       );
+    case "guide":
+      return (
+        <svg {...p}>
+          <path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4z" />
+          <path d="M9 4v14M15 6v14" />
+        </svg>
+      );
+    case "paper":
+      return (
+        <svg {...p}>
+          <path d="M5 4h13v16H5z" />
+          <path d="M18 8h1.5A1.5 1.5 0 0 1 21 9.5V18a2 2 0 0 1-2 2" />
+          <path d="M8 8h7M8 12h7M8 16h4" />
+        </svg>
+      );
+    case "birthday":
+      return (
+        <svg {...p}>
+          <path d="M4 21h16M5 21v-6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6" />
+          <path d="M5 17c1.5 1.2 3 1.2 4.5 0s3-1.2 4.5 0 3 1.2 5 0" />
+          <path d="M12 13V9.5M9 13V10M15 13V10" />
+          <circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none" />
+          <circle cx="9" cy="8" r="0.9" fill="currentColor" stroke="none" />
+          <circle cx="15" cy="8" r="0.9" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "gallery":
+      return (
+        <svg {...p}>
+          <rect x="3.5" y="5" width="17" height="14" rx="2" />
+          <circle cx="9" cy="10" r="1.6" />
+          <path d="m5 17 4.5-4 3 2.5L16 12l3.5 3.5" />
+        </svg>
+      );
+    case "rules":
+      return (
+        <svg {...p}>
+          <path d="M7 3.5h11v17H7z" />
+          <path d="M7 3.5A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5" />
+          <path d="M10 8h5M10 12h5" />
+        </svg>
+      );
     default:
       return null;
   }
@@ -143,9 +185,20 @@ function ArenaBottomIcon({ id }: { id: string }) {
 const items = [
   { id: "home", href: "/", en: "Home", bn: "হোম" },
   { id: "matches", href: "/matches", en: "Matches", bn: "ম্যাচ" },
-  { id: "players", href: "/players", en: "Players", bn: "খেলোয়াড়" },
+  { id: "menu", href: "", en: "Menu", bn: "মেনু" },
   { id: "records", href: "/records", en: "Records", bn: "রেকর্ড" },
   { id: "memories", href: "/memories", en: "Memories", bn: "স্মৃতি" },
+];
+
+const shortcutItems = [
+  { id: "guide", href: "/guide", bn: "সূচিপত্র" },
+  { id: "ranking", href: "/rankings", bn: "র‍্যাংকিং" },
+  { id: "paper", href: "/news", bn: "পেপার" },
+  { id: "birthday", href: "/birthday", bn: "জন্মদিন" },
+  { id: "gallery", href: "/gallery", bn: "গ্যালারি" },
+  { id: "rules", href: "/rules", bn: "নিয়ম" },
+  { id: "play", href: "/play", bn: "খেলুন" },
+  { id: "players", href: "/players", bn: "প্লেয়ার" },
 ];
 
 const quickLinks = [
@@ -168,6 +221,14 @@ export default function Footer() {
   }, []);
   const isBangla = pathname === "/bn" || pathname.startsWith("/bn/") || (pathname === "/" && langPref === "bn");
   const isDark = useIsDark();
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
   const { theme: evTheme, themeId, isActive: hasEventTheme, calendarGiftEnabled } = useSiteTheme();
   const show2027Year = themeId === "new_year_2027" || new Date().getFullYear() >= 2027;
   const home = isBangla ? "/?lang=bn" : "/";
@@ -264,11 +325,78 @@ export default function Footer() {
         </div>
       </footer>
 
+      {/* Shortcut arc menu (mobile) */}
+      <div
+        aria-hidden="true"
+        onClick={() => setMenuOpen(false)}
+        className={`fixed inset-0 z-[58] bg-black/55 backdrop-blur-[2px] transition-opacity duration-200 sm:hidden ${
+          menuOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+      />
+      <div
+        aria-hidden={!menuOpen}
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(80px+env(safe-area-inset-bottom))] z-[61] flex justify-center sm:hidden"
+      >
+        <div className="relative h-[205px] w-[min(96vw,390px)]">
+          <span
+            className={`absolute bottom-[58px] left-1/2 -translate-x-1/2 whitespace-nowrap text-[13px] font-extrabold tracking-wide text-amber-400 transition-opacity duration-200 ${
+              menuOpen ? "opacity-100" : "opacity-0"
+            }`}
+            style={{ fontFamily: "var(--font-bengali), sans-serif", textShadow: "0 2px 10px rgba(0,0,0,0.8)" }}
+          >
+            শর্টকাট মেনু
+          </span>
+          {shortcutItems.map((item, i) => {
+            const angle = Math.PI - (i * Math.PI) / (shortcutItems.length - 1);
+            const x = 50 + 40 * Math.cos(angle);
+            const y = 90 - 74 * Math.sin(angle);
+            const active = pathname === item.href || pathname.startsWith(item.href + "/");
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                tabIndex={menuOpen ? 0 : -1}
+                aria-label={item.bn}
+                onClick={() => setMenuOpen(false)}
+                className={`absolute flex h-[62px] w-[62px] flex-col items-center justify-center gap-0.5 rounded-full border text-center shadow-[0_10px_24px_rgba(0,0,0,0.5)] transition-all duration-300 motion-safe:active:scale-95 ${
+                  menuOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+                } ${
+                  active
+                    ? "border-amber-300 text-[#0a101f]"
+                    : isDark
+                    ? "border-sky-400/70 text-[#e5eefc]"
+                    : "border-[#1d5bd6]/60 text-[#162847]"
+                }`}
+                style={{
+                  left: `${x}%`,
+                  top: `${y}%`,
+                  transform: `translate(-50%, -50%) scale(${menuOpen ? 1 : 0.4})`,
+                  transitionDelay: menuOpen ? `${i * 35}ms` : "0ms",
+                  background: active
+                    ? "linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%)"
+                    : isDark
+                    ? "linear-gradient(180deg, #1d3666 0%, #0d1c38 100%)"
+                    : "linear-gradient(180deg, #ffffff 0%, #dbeafe 100%)",
+                }}
+              >
+                <ArenaBottomIcon id={item.id} />
+                <span
+                  className="max-w-[56px] truncate text-[10px] font-bold leading-tight"
+                  style={{ fontFamily: "var(--font-bengali), sans-serif" }}
+                >
+                  {item.bn}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Mobile Chamfered Arena Bottom Dock (matching play.fcl.online) */}
       <nav
         aria-label={isBangla ? "প্রধান নেভিগেশন" : "Main navigation"}
         lang={isBangla ? "bn" : "en"}
-        className={`fixed inset-x-0 bottom-0 z-[60] border-t px-2 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))] backdrop-blur-xl transition-colors duration-200 sm:hidden ${
+        className={`fixed inset-x-0 bottom-0 z-[62] border-t px-2 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))] backdrop-blur-xl transition-colors duration-200 sm:hidden ${
           isDark
             ? "border-[#1d2e52] bg-[#060c1a]/96 shadow-[0_-10px_30px_rgba(0,0,0,0.55)]"
             : "border-[#c4d3e6] bg-[#eef3fa]/96 shadow-[0_-8px_24px_rgba(15,23,42,0.12)]"
@@ -276,6 +404,41 @@ export default function Footer() {
       >
         <div className="mx-auto grid max-w-md grid-cols-5 gap-1.5">
           {items.map((item) => {
+            if (item.id === "menu") {
+              return (
+                <button
+                  key="menu"
+                  type="button"
+                  aria-expanded={menuOpen}
+                  aria-label={isBangla ? "শর্টকাট মেনু" : "Shortcut menu"}
+                  onClick={() => setMenuOpen((v) => !v)}
+                  className="relative flex min-h-[52px] flex-col items-center justify-end pb-1 transition-transform duration-150 motion-safe:active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+                >
+                  <span
+                    className={`absolute bottom-[19px] flex h-[54px] w-[54px] items-center justify-center rounded-full border-2 text-[#0a101f] shadow-[0_10px_24px_rgba(245,158,11,0.45)] transition-transform duration-300 ${
+                      menuOpen ? "rotate-90 border-amber-200" : "border-amber-200/80"
+                    }`}
+                    style={{ background: "linear-gradient(180deg, #fde68a 0%, #f59e0b 100%)" }}
+                  >
+                    {menuOpen ? (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-6 w-6" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-6 w-6" aria-hidden="true">
+                        <path d="M4.5 7h15M4.5 12h15M4.5 17h15" />
+                      </svg>
+                    )}
+                  </span>
+                  <span
+                    className="text-[10px] font-extrabold leading-tight text-amber-500"
+                    style={{ fontFamily: isBangla ? "var(--font-bengali), sans-serif" : "var(--font-arena), sans-serif" }}
+                  >
+                    {isBangla ? item.bn : item.en}
+                  </span>
+                </button>
+              );
+            }
             const href = item.href === "/" ? home : item.href;
             const active =
               item.href === "/"
