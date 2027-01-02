@@ -2115,15 +2115,18 @@
   z-index: 15;
   display: grid;
   place-items: center;
-  padding: clamp(10px, 3cqh, 28px) clamp(14px, 4cqw, 44px);
+  padding: clamp(6px, 2cqh, 28px) clamp(14px, 4cqw, 44px);
   background: rgba(2, 10, 22, .42);
   cursor: pointer;
   animation: ocFadeIn .4s cubic-bezier(.22, 1, .36, 1) both;
 }
 .overCardFrame {
   position: relative;
-  width: min(92%, 780px);
-  max-height: 86%;
+  width: min(94%, 780px);
+  /* Height grows with the row count (--oc-rows) so every player fits on one
+     page; rows below shrink their font/padding instead of being cut off. */
+  height: min(96%, calc(var(--oc-rows, 7) * 7.4cqh + 19cqh));
+  max-height: 96%;
   display: flex;
   flex-direction: column;
   border-radius: 14px;
@@ -2165,7 +2168,7 @@
   border-bottom: 2px solid rgba(255, 255, 255, .28);
 }
 .overCardTop strong {
-  font-size: clamp(14px, 2.7cqh, 28px);
+  font-size: clamp(12px, min(2.7cqh, calc(34cqh / var(--oc-rows, 7))), 28px);
   font-weight: 950;
   letter-spacing: .04em;
   color: #fff;
@@ -2198,8 +2201,8 @@
 }
 .overCardBody {
   flex: 1 1 auto;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -2208,9 +2211,12 @@
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.45fr) 3.8em 3.8em;
   gap: 8px;
   align-items: center;
-  padding: clamp(3px, .65cqh, 6px) clamp(12px, 1.8cqw, 20px);
+  flex: 1 1 0;
+  min-height: 0;
+  padding: clamp(1px, calc(6cqh / var(--oc-rows, 7)), 6px) clamp(12px, 1.8cqw, 20px);
   border-bottom: 1px solid rgba(255, 255, 255, .1);
-  font-size: clamp(9.5px, 1.65cqh, 16px);
+  font-size: clamp(7.5px, calc(38cqh / var(--oc-rows, 7)), 16px);
+  line-height: 1.15;
   text-align: right;
 }
 .overCardRowBat:nth-child(even) {
@@ -2237,9 +2243,12 @@
   grid-template-columns: minmax(0, 1fr) 3.4em 3.4em 3.2em 3.8em;
   gap: 8px;
   align-items: center;
-  padding: clamp(4px, .75cqh, 7px) clamp(12px, 1.8cqw, 20px);
+  flex: 1 1 0;
+  min-height: 0;
+  padding: clamp(1px, calc(6cqh / var(--oc-rows, 7)), 7px) clamp(12px, 1.8cqw, 20px);
   border-bottom: 1px solid rgba(255, 255, 255, .1);
-  font-size: clamp(9.5px, 1.65cqh, 16px);
+  font-size: clamp(7.5px, calc(38cqh / var(--oc-rows, 7)), 16px);
+  line-height: 1.15;
   text-align: right;
 }
 .overCardPlayer {
@@ -2250,8 +2259,8 @@
   text-align: left;
 }
 .overCardPlayer img {
-  width: clamp(18px, 2.8cqh, 28px);
-  height: clamp(18px, 2.8cqh, 28px);
+  width: clamp(14px, calc(36cqh / var(--oc-rows, 7)), 28px);
+  height: clamp(14px, calc(36cqh / var(--oc-rows, 7)), 28px);
   border-radius: 50%;
   object-fit: cover;
   border: 1.5px solid var(--oc-accent, #f7d046);
@@ -2281,7 +2290,7 @@
   background: linear-gradient(180deg, #e7eef4, #c5d1dc);
   color: #0e1d2c;
   border-radius: 0 0 10px 10px;
-  font-size: clamp(9.5px, 1.6cqh, 16px);
+  font-size: clamp(8.5px, min(1.6cqh, calc(30cqh / var(--oc-rows, 7))), 16px);
   font-weight: 850;
 }
 .overCardTotal strong {

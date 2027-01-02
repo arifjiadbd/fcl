@@ -1922,7 +1922,15 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
 
   const overCardEligible = !!(scoringAreaBall && !skipResult && scoringAreaBall.legal && scoringAreaBall.legalBalls > 0 && scoringAreaBall.legalBalls % 6 === 0 && position < balls.length && !atInnBoundary);
   const overCardActive = overCardEligible && !eventPending && !milestoneActive && !scoringAreaActive && !batterPopActive && !bowlCardActive && !winPredActive && overCardDoneAt !== position;
-  useEffect(() => { if (!open || !playing || !overCardActive) return; const t = window.setTimeout(() => setOverCardDoneAt(position), 3600); return () => window.clearTimeout(t); }, [open, playing, overCardActive, position]);
+  // Reading time scales with how many rows the card shows: a short card is
+  // gone in ~3s, a full XI card stays ~3s longer so it can actually be read.
+  const overCardRows = scoringAreaBall
+    ? (Math.floor(scoringAreaBall.legalBalls / 6) % 2 === 0
+        ? new Set(balls.slice(0, position).filter(b => b.inningsIndex === scoringAreaBall.inningsIndex).map(b => b.bowler)).size
+        : (match.innings[scoringAreaBall.inningsIndex]?.batters.length ?? 0))
+    : 0;
+  const overCardMs = overCardRows <= 4 ? 3000 : overCardRows <= 6 ? 4200 : overCardRows <= 8 ? 5200 : overCardRows <= 10 ? 6000 : 6800;
+  useEffect(() => { if (!open || !playing || !overCardActive) return; const t = window.setTimeout(() => setOverCardDoneAt(position), overCardMs); return () => window.clearTimeout(t); }, [open, playing, overCardActive, position, overCardMs]);
   const completedTestBreakKind = testMode && scoringAreaBall && scoringAreaBall.legal && scoringAreaBall.ballInOver === 6 && position < balls.length ? testBreakAt(match, scoringAreaBall.overIndex) : null;
   const testBreakKey = completedTestBreakKind && scoringAreaBall ? `${scoringAreaBall.inningsIndex}:${scoringAreaBall.overIndex}` : '';
   const testBreakActive = !!(completedTestBreakKind && testBreakKey && testBreakSeen !== testBreakKey && playing && !skipResult && !eventPending && !milestoneActive && !winPredActive);
@@ -4571,6 +4579,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
               const cardShape = showBowling ? bowlShape : batShape;
               const cardShort = showBowling ? shortOfTeam(oppTeam) : shortOfTeam(innings.team);
               const cardTeam = showBowling ? oppTeam : innings.team;
+              const cardRows = Math.max(1, showBowling ? live.bowlers.length : live.batters.length);
               return (
                 <div
                   key={`oc-${position}`}
@@ -4583,6 +4592,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     '--oc-bg1': cardShape.bg1,
                     '--oc-dark': cardShape.dark,
                     '--oc-accent': cardShape.accent,
+                    '--oc-rows': cardRows,
                   } as React.CSSProperties}
                 >
                   <div className={styles.overCardFrame}>
@@ -4607,7 +4617,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                     </div>
                     <div className={styles.overCardBody}>
                       {showBowling ? (
-                        live.bowlers.slice(0, 7).map((bw, bi) => (
+                        live.bowlers.map((bw, bi) => (
                           <div key={`${bw.name}-${bi}`} className={`${styles.overCardRowBowl} ${bw.active ? styles.overCardHighlight : ''}`}>
                             <span className={styles.overCardPlayer}>
                               <img
@@ -4624,7 +4634,7 @@ export default function MatchHighlightsModal({ match, open, onClose }: Props) {
                           </div>
                         ))
                       ) : (
-                        live.batters.slice(0, 9).map((bt) => {
+                        live.batters.map((bt) => {
                           const isNotOut = bt.status === 'batting';
                           const isOut = bt.status === 'out';
                           const dism = isOut ? (dismissalByInnings[idx].get(bt.index) || 'OUT') : isNotOut ? 'NOT OUT' : '';
