@@ -10,7 +10,7 @@ import {
 } from "react";
 
 import dynamic from "next/dynamic";
-const MatchHighlightsModal = dynamic(() => import("@/components/MatchHighlightsModal"), { ssr: false });
+import MatchHighlightsModal from "@/components/MatchHighlightsModal";
 const SearchMatchListHost = dynamic(() => import("@/components/GlobalSearch").then((m) => m.SearchMatchListHost), { ssr: false });
 import type { ReplayMatch } from "@/lib/matchReplay";
 import { summaryToReplay } from "@/lib/summaryToReplay";
