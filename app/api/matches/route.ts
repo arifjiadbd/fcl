@@ -6,7 +6,8 @@ export async function GET() {
   try {
     const response = await fetch(GOOGLE_SCRIPT_URL, {
       redirect: "follow",
-      cache: "no-store",
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(15000),
     });
 
     const text = await response.text();
@@ -38,7 +39,7 @@ export async function GET() {
       day5: String(item["Day 5"] ?? item["Day-5"] ?? item.day5 ?? item["day 5"] ?? "").trim(),
     })).filter((m: any) => m.matchTitle !== "");
 
-    return NextResponse.json({ matches }, { status: 200 });
+    return NextResponse.json({ matches }, { status: 200, headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400" } });
   } catch (error: any) {
     console.error("Error fetching from Google Sheet:", error);
     return NextResponse.json({ matches: [] }, { status: 200 });

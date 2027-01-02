@@ -12,7 +12,7 @@ function sign(value:string,secret:string,pin:string){return createHmac('sha256',
 function valid(req:NextRequest,secret:string,pin:string){const token=req.cookies.get(COOKIE)?.value||'';const [expiry,nonce,mac,...extra]=token.split('.');return !!mac&&!!nonce&&!extra.length&&Number(expiry)>Date.now()&&equal(mac,sign(expiry+'.'+nonce,secret,pin));}
 function cookie(res:NextResponse,value:string,maxAge:number){res.cookies.set(COOKIE,value,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge});return res;}
 async function call(body?:object){
- const res=await fetch(GOOGLE_SCRIPT_URL,{cache:'no-store',redirect:'follow',signal:AbortSignal.timeout(45000),...(body?{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{})});
+ const res=await fetch(GOOGLE_SCRIPT_URL,{redirect:'follow',signal:AbortSignal.timeout(45000),...(body?{cache:'no-store',method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}:{next:{revalidate:300}})});
  const raw=await res.text();
  if(!res.ok){console.error('[Newspaper] Google HTTP status:',res.status);throw Error(`Google Apps Script HTTP ${res.status}. Check deployment and access permissions.`);}
  let data;
@@ -35,7 +35,7 @@ export async function GET(req:NextRequest){
    return new NextResponse(buf,{headers:{'Content-Type':ct,'Cache-Control':'public, max-age=86400'}});
   }catch{return fail('Unable to proxy image',502);}
  }
- try{return NextResponse.json(await call(),{headers:{'Cache-Control':'no-store'}});}catch(e){return fail(e instanceof Error?e.message:'Unable to load news');}
+ try{return NextResponse.json(await call(),{headers:{'Cache-Control':'public, s-maxage=300, stale-while-revalidate=86400'}});}catch(e){return fail(e instanceof Error?e.message:'Unable to load news');}
 }
 export async function POST(req:NextRequest){
  const origin=req.headers.get('origin');

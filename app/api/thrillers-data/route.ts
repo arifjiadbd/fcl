@@ -6,7 +6,7 @@ const GOOGLE_SHEET_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzdogX
 export async function GET() {
   try {
     const response = await fetch(GOOGLE_SHEET_WEB_APP_URL, {
-      cache: "no-store", // লাইভ ডেটা পাওয়ার জন্য ক্যাশ বন্ধ রাখা হলো
+      next: { revalidate: 300 }, signal: AbortSignal.timeout(15000),
     });
 
     if (!response.ok) {
@@ -51,7 +51,7 @@ export async function GET() {
 
     return NextResponse.json(
       { extraordinary: extraordinaryData, highVoltage: highVoltageData },
-      { status: 200 }
+      { status: 200, headers: { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=86400" } }
     );
   } catch (error: any) {
     console.error("Error fetching from Google Sheets Web App:", error);

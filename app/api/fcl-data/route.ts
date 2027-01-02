@@ -4,8 +4,7 @@ import fs from "fs";
 import * as XLSX from "xlsx";
 
 // নতুন প্লেয়ার বা ছবি যোগ করলে যাতে পুরনো ক্যাশ আটকে না থাকে
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 3600;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -360,7 +359,7 @@ export async function GET() {
       {
         status: 200,
         headers: {
-          "Cache-Control": "no-store, max-age=0",
+          "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
         },
       }
     );

@@ -73,7 +73,7 @@ export async function GET() {
   if (scriptUrl) {
     try {
       const res = await fetch(scriptUrl, {
-        cache: 'no-store',
+        next: { revalidate: 60 },
         redirect: 'follow',
         signal: AbortSignal.timeout(10000),
       });
@@ -95,7 +95,7 @@ export async function GET() {
           memoryConfig = cfg;
           return NextResponse.json(
             { ...cfg, storage: 'apps-script' },
-            { headers: { 'Cache-Control': 'no-store' } }
+            { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600' } }
           );
         }
       }
