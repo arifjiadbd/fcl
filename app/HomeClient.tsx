@@ -1801,6 +1801,14 @@ export default function Home() {
     setPhase("done");
   }, []);
 
+  // Safety net: the splash gate must never block the home page on slow
+  // mobile data — force-open after 6s even if the preloader stalls.
+  useEffect(() => {
+    if (phase !== "loading") return;
+    const t = setTimeout(handlePreloadFinish, 6000);
+    return () => clearTimeout(t);
+  }, [phase, handlePreloadFinish]);
+
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: PRELOADER_STYLES }} />

@@ -100,6 +100,17 @@ export default function Preloader({ onFinish, isDark: isDarkProp, theme = "dark"
     exitTimerRef.current = setTimeout(completeExit, 380);
   }, [fadeOut, completeExit]);
 
+  // Hard cap: never trap the visitor on the splash (slow mobile data,
+  // stalled rAF, or an un-tapped greeting must not block the site).
+  useEffect(() => {
+    const cap = setTimeout(() => {
+      if (doneRef.current) return;
+      setFadeOut(true);
+      exitTimerRef.current = setTimeout(completeExit, 380);
+    }, 5000);
+    return () => clearTimeout(cap);
+  }, [completeExit]);
+
   // Lock background scroll while preloader/welcome overlay is visible
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -136,11 +147,26 @@ export default function Preloader({ onFinish, isDark: isDarkProp, theme = "dark"
     };
 
     raf = requestAnimationFrame(tick);
+    // Fallback if rAF stalls (background tab / slow device): advance anyway.
+    const fallback = setTimeout(() => {
+      setPct(100);
+      if (NEW_YEAR_GREETING_ENABLED) setStage("welcome");
+      else handleEnterArena();
+    }, DURATION + 700);
 
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(fallback);
       if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
     };
+  }, [stage, handleEnterArena]);
+
+  // Welcome greeting auto-enters if un-tapped, so slow-data visitors
+  // are never stuck waiting on this screen.
+  useEffect(() => {
+    if (stage !== "welcome") return;
+    const auto = setTimeout(handleEnterArena, 3500);
+    return () => clearTimeout(auto);
   }, [stage, handleEnterArena]);
 
   // Allow pressing Enter or Space once the Enter button is ready
