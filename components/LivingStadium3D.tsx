@@ -84,12 +84,27 @@ export default function LivingStadium3D({
   // Portal target must live INSIDE the fullscreen element: anything portalled
   // to document.body is not rendered while another element is fullscreen.
   const [portalTarget, setPortalTarget] = useState<Element | null>(null);
+  // stadiumView is rendered twice (mobile + desktop stage, one display:none).
+  // Only the VISIBLE instance may render the controls portal — otherwise the
+  // hidden instance's panel sits on top and its buttons change state on an
+  // instance with no scene, so taps appear to do nothing.
+  const [stageVisible, setStageVisible] = useState(false);
   useEffect(() => {
-    const sync = () => setPortalTarget(document.fullscreenElement ?? document.body);
+    const checkVisible = () => {
+      const host = hostRef.current;
+      setStageVisible(!!host && host.offsetParent !== null && host.clientWidth > 0 && host.clientHeight > 0);
+    };
+    const sync = () => { setPortalTarget(document.fullscreenElement ?? document.body); checkVisible(); };
     sync();
+    const t1 = window.setTimeout(checkVisible, 60);
+    const t2 = window.setTimeout(checkVisible, 350);
     document.addEventListener('fullscreenchange', sync);
     document.addEventListener('webkitfullscreenchange', sync);
-    return () => { document.removeEventListener('fullscreenchange', sync); document.removeEventListener('webkitfullscreenchange', sync); };
+    window.addEventListener('resize', checkVisible);
+    window.addEventListener('orientationchange', checkVisible);
+    const ro = typeof ResizeObserver !== 'undefined' && hostRef.current ? new ResizeObserver(checkVisible) : null;
+    if (ro && hostRef.current) ro.observe(hostRef.current);
+    return () => { window.clearTimeout(t1); window.clearTimeout(t2); document.removeEventListener('fullscreenchange', sync); document.removeEventListener('webkitfullscreenchange', sync); window.removeEventListener('resize', checkVisible); window.removeEventListener('orientationchange', checkVisible); ro?.disconnect(); };
   }, []);
   const teamKey = (teams ?? []).join('|');
   const captainKey = (captains ?? []).join('|');
@@ -935,6 +950,7 @@ export default function LivingStadium3D({
         lastX = e.clientX; lastY = e.clientY;
       };
       const onUp = (e: PointerEvent) => {
+        if (!dragging) return;
         const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
         dragging = false;
         if (moved < 6) {
@@ -1386,26 +1402,26 @@ export default function LivingStadium3D({
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 1, overflow: 'hidden' }}>
       <div ref={hostRef} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }} aria-label="3D Stadium view" role="img" />
-      {portalTarget&&createPortal(<>
+      {portalTarget&&stageVisible&&createPortal(<>
       <button type="button" className={styles.controlsToggle} aria-expanded={controlsOpen} aria-label="3D camera, field design and lights settings" title="🎥 Camera · Field Design · Lights" onPointerDown={(e)=>e.stopPropagation()} onClick={(e) => {e.stopPropagation();setControlsOpen(v => !v);}}>🎥</button>
       {controlsOpen && (
       <div className={styles.controls} onPointerDown={(e)=>e.stopPropagation()} onClick={(e)=>e.stopPropagation()} role="group" aria-label="3D Stadium camera and lights">
         <div className={styles.controlsHead}><b>🎥 Camera · Field Design · Lights</b><button type="button" aria-label="Close 3D settings" onClick={() => setControlsOpen(false)}>✕</button></div>
         <small>📷 Camera View</small>
         <div className={styles.controlsRow}>
-        <button type="button" aria-pressed={preset === 'auto'} title="Auto TV Director" onClick={() => setPreset('auto')}>🎬 Auto</button>
+        <button type="button" aria-pressed={preset === 'auto'} title="Auto TV Director" onClick={() => {controlRef.current.preset='auto';setPreset('auto');}}>🎬 Auto</button>
         {(Object.keys(CAM_PRESETS) as Exclude<CamPreset, 'custom' | 'auto'>[]).map((key) => (
-          <button key={key} type="button" aria-pressed={preset === key} title={`${CAM_PRESETS[key].label} camera`} onClick={() => setPreset(key)}>{CAM_PRESETS[key].label}</button>
+          <button key={key} type="button" aria-pressed={preset === key} title={`${CAM_PRESETS[key].label} camera`} onClick={() => {controlRef.current.preset=key;setPreset(key);}}>{CAM_PRESETS[key].label}</button>
         ))}
         </div>
         <small>🏟 Field Design · মাঠের ডিজাইন</small>
         <div className={styles.controlsRow}>
         {(['checker', 'stripes', 'emerald', 'nightPro'] as const).map((tm) => (
-          <button key={tm} type="button" aria-pressed={turf === tm} title={`Field design: ${tm}`} onClick={() => setTurf(tm)}>{tm === 'checker' ? '🏁 Checker' : tm === 'stripes' ? '〰 Stripes' : tm === 'emerald' ? '💚 Emerald' : '🌙 Night Pro'}</button>
+          <button key={tm} type="button" aria-pressed={turf === tm} title={`Field design: ${tm}`} onClick={() => {controlRef.current.turf=tm;setTurf(tm);}}>{tm === 'checker' ? '🏁 Checker' : tm === 'stripes' ? '〰 Stripes' : tm === 'emerald' ? '💚 Emerald' : '🌙 Night Pro'}</button>
         ))}
         </div>
         <div className={styles.controlsRow}>
-        <button type="button" className={styles.lights} aria-pressed={night} title={night ? 'Floodlights off — back to day' : 'Floodlights on — night match'} onClick={() => setNight((v) => !v)}>💡 Lights {night ? 'ON' : 'OFF'}</button>
+        <button type="button" className={styles.lights} aria-pressed={night} title={night ? 'Floodlights off — back to day' : 'Floodlights on — night match'} onClick={() => {const v=!controlRef.current.night;controlRef.current.night=v;setNight(v);}}>💡 Lights {night ? 'ON' : 'OFF'}</button>
         </div>
       </div>
       )}

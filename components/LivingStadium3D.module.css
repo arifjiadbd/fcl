@@ -3,10 +3,10 @@
 .controlsToggle:hover,.controlsToggle:focus-visible{opacity:1;outline:2px solid #fff}
 .controls{pointer-events:auto;position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:2147483001;width:min(340px,calc(100% - 16px));padding:10px 12px;border-radius:14px;background:rgba(10,14,22,.94);border:1px solid rgba(255,255,255,.16);box-shadow:0 14px 40px rgba(0,0,0,.55);backdrop-filter:blur(10px);color:#e2e8f0}
 .controlsHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:13px}
-.controlsHead button{border:0;background:transparent;color:#fff;font-size:15px;cursor:pointer;padding:2px 6px}
+.controlsHead button{touch-action:manipulation;pointer-events:auto;border:0;background:transparent;color:#fff;font-size:15px;cursor:pointer;padding:2px 6px}
 .controls small{display:block;margin:7px 0 4px;font-size:10px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#94a3b8}
 .controlsRow{display:flex;flex-wrap:wrap;gap:4px}
-.controlsRow button{appearance:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#cbd5e1;font:inherit;font-size:11.5px;font-weight:700;line-height:1;padding:7px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.controlsRow button{touch-action:manipulation;pointer-events:auto;appearance:none;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#cbd5e1;font:inherit;font-size:11.5px;font-weight:700;line-height:1;padding:7px 10px;border-radius:999px;cursor:pointer;white-space:nowrap}
 .controlsRow button:hover,.controlsRow button:focus-visible{color:#fff;background:rgba(255,255,255,.14);outline:none}
 .controlsRow button[aria-pressed='true']{color:#0b111e;background:#f8fafc;border-color:rgba(255,255,255,.7)}
 .lights[aria-pressed='true']{color:#fef3c7;background:rgba(217,119,6,.32);border-color:rgba(251,191,36,.65)}
