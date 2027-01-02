@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import type { ReplayMatch } from '../lib/matchReplay';
-import MatchHighlightsModal from './MatchHighlightsModal';
+import dynamic from 'next/dynamic';
+const MatchHighlightsModal = dynamic(() => import('./MatchHighlightsModal'), { ssr: false });
 import styles from './MatchHighlightsButton.module.css';
 
 export default function MatchHighlightsButton({ match, className }: { match: ReplayMatch; className?: string }) {

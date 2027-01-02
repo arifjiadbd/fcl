@@ -18,6 +18,8 @@ const chakraPetch = Chakra_Petch({
   variable: "--font-arena",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
+  display: "swap",
+  preload: false,
 });
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -36,6 +38,8 @@ const jetbrainsMono = JetBrains_Mono({
   variable: "--font-mono",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {

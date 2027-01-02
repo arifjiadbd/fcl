@@ -872,7 +872,7 @@ export default function BirthdayPage() {
         @media(prefers-reduced-motion:reduce){ .bd-root .bd-gtext,.bd-root .bd-gtext3,.bd-root .bd-balloon{animation:none;} }
       `}</style>
 
-      <audio ref={audioRef} src="/audio/birthday.mp3" loop preload="auto" onPlay={() => setIsPlayingMusic(true)} onPause={() => setIsPlayingMusic(false)} />
+      <audio ref={audioRef} src="/audio/birthday.mp3" loop preload="none" onPlay={() => setIsPlayingMusic(true)} onPause={() => setIsPlayingMusic(false)} />
       <BirthdayCelebrationCanvas active={todayStars.length > 0} />
 
       <header className="bd-header sticky top-[52px] z-30 border-b backdrop-blur-xl">

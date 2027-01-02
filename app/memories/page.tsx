@@ -13,7 +13,8 @@ import {
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { SearchMemoryListHost } from "@/components/GlobalSearch";
+import dynamic from "next/dynamic";
+const SearchMemoryListHost = dynamic(() => import("@/components/GlobalSearch").then((m) => m.SearchMemoryListHost), { ssr: false });
 
 import {
   LibraryDesktop,
