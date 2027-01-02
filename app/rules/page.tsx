@@ -2597,7 +2597,7 @@ function FclOfficialCoin({ flipping, face }: { flipping: boolean; face: "HEADS" 
         <text fontSize="12.8"><textPath href={`#${id}top${index}`} startOffset="50%" textAnchor="middle" textLength="220" lengthAdjust="spacingAndGlyphs">FACEBOOK CRICKET LEAGUE</textPath></text>
         <text fontSize="10.5"><textPath href={`#${id}bottom${index}`} startOffset="50%" textAnchor="middle" textLength="180" lengthAdjust="spacingAndGlyphs">OFFICIAL FCL COIN</textPath></text>
       </g>
-      <image href="/fcl-rules-coin-logo.webp" x="78" y="40" width="44" height="44" style={{filter:'grayscale(1) sepia(.9) contrast(1.25) brightness(1.04) drop-shadow(.8px .8px 1px #1f150d)'}}/>
+      <image href="/fcl-coin-logo.webp" x="78" y="40" width="44" height="44" style={{filter:'grayscale(1) sepia(.9) contrast(1.25) brightness(1.04) drop-shadow(.8px .8px 1px #1f150d)'}}/>
       <g transform="translate(14 20) scale(.86)" fill="#d5ba90" stroke="#ecd6ac" strokeWidth=".75" filter={`url(#${id}relief${index})`}>
       {side==='HEADS' ? <>
         <circle cx="92" cy="79" r="6.4"/>
