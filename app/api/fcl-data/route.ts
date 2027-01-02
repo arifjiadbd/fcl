@@ -301,11 +301,33 @@ export async function GET() {
       expandSheetRange(tourSheet);
       const rawTour: any[] = XLSX.utils.sheet_to_json(tourSheet, { defval: "" });
 
+      // Tournaments শিটে প্লেয়ারের নাম থাকে Name কলামে (nickname);
+      // PLAYERS কলাম পুরোপুরি ফাঁকা। আগে playerName শুধু PLAYERS থেকে
+      // নেওয়ায় সবসময় "" আসত — Records পেজে 0 Players, ফাঁকা squad,
+      // Top Scorer/Wicket/MOT/CPOT "—" দেখাত। এখন Name-এ fallback।
+      // Team-header row (নাম = দলের নাম / "#..." / "TEAM ..." এবং
+      // ম্যাচ সংখ্যা নেই) প্লেয়ার নয় — সেগুলোর playerName ফাঁকা থাকবে,
+      // যাতে দলের নাম প্লেয়ার হিসেবে গোনা না হয়।
+      const normName = (v: string) =>
+        v.replace(/[#=]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+
       tournamentsData = rawTour
         .filter((row) => getRowValue(row, "PLAYERS", "Name", "Player Name"))
-        .map((row) => ({
-          name: getRowValue(row, "Name"),
-          playerName: getRowValue(row, "PLAYERS", "Player Name"),
+        .map((row) => {
+          const rowName = getRowValue(row, "Name");
+          const teamName = getRowValue(row, "Team Name Of The Player", "Team");
+          const hasMatches =
+            row["M"] !== undefined && row["M"] !== null && String(row["M"]).trim() !== "";
+          const isTeamHeader =
+            !hasMatches &&
+            (normName(rowName) === normName(teamName) ||
+              rowName.trim().startsWith("#") ||
+              /^team\b/i.test(rowName.trim()));
+          return {
+          name: rowName,
+          playerName:
+            getRowValue(row, "PLAYERS", "Player Name") ||
+            (isTeamHeader ? "" : rowName),
           tournament: getRowValue(row, "TOURNAMENT", "Tournament"),
           team: getRowValue(row, "Team Name Of The Player", "Team"),
           matches: toNum(row["M"]),
@@ -323,7 +345,8 @@ export async function GET() {
           time: formatExcelDate(row["TOURNAMENT TIME (Month-Year)"]),
           topScorer: toNum(row["TOP SCORER"]),
           topWicket: toNum(row["TOP WICKET"]),
-        }));
+          };
+        });
     }
 
     return NextResponse.json(
