@@ -316,13 +316,19 @@ export async function GET() {
         .map((row) => {
           const rowName = getRowValue(row, "Name");
           const teamName = getRowValue(row, "Team Name Of The Player", "Team");
+          // M কলামে header row-তে "-" বা "Team : ..." লেখা থাকে —
+          // শুধু সংখ্যা থাকলেই আসল প্লেয়ার row (0 ম্যাচের squad সদস্যও ধরা হবে)
           const hasMatches =
-            row["M"] !== undefined && row["M"] !== null && String(row["M"]).trim() !== "";
+            row["M"] !== undefined &&
+            row["M"] !== null &&
+            String(row["M"]).trim() !== "" &&
+            Number.isFinite(Number(row["M"]));
           const isTeamHeader =
             !hasMatches &&
             (normName(rowName) === normName(teamName) ||
               rowName.trim().startsWith("#") ||
-              /^team\b/i.test(rowName.trim()));
+              /^team\b/i.test(rowName.trim()) ||
+              /^replacement hire$/i.test(rowName.trim()));
           return {
           name: rowName,
           playerName:
