@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useId,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -2573,6 +2574,61 @@ type FlashcardDef = {
   example?: { bat: string; bowl: string; verdict: L };
 };
 
+function FclOfficialCoin({ flipping, face }: { flipping: boolean; face: "HEADS" | "TAILS" }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const CoinFace = ({ side, index,  }: { side: "HEADS" | "TAILS"; index: number }) => <div className={`fcl-rules-coin-face fcl-rules-face-${index}`}><svg viewBox="0 0 200 200" aria-label={side}>
+      <defs>
+        <linearGradient id={`${id}metal${index}`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#efd8af"/><stop offset=".22" stopColor="#8b6a43"/><stop offset=".48" stopColor="#c2a276"/><stop offset=".75" stopColor="#5b432c"/><stop offset="1" stopColor="#d2b187"/></linearGradient>
+        <radialGradient id={`${id}field${index}`} cx="34%" cy="24%" r="84%"><stop stopColor="#bfa177"/><stop offset=".58" stopColor="#836646"/><stop offset="1" stopColor="#4a3727"/></radialGradient>
+        <filter id={`${id}grain${index}`}><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="2" seed="8"/><feColorMatrix type="saturate" values="0"/></filter>
+        <filter id={`${id}relief${index}`} x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="-.7" dy="-.85" stdDeviation=".35" floodColor="#f8e6be" floodOpacity=".85"/><feDropShadow dx="1.25" dy="1.5" stdDeviation=".7" floodColor="#1f150d" floodOpacity=".96"/></filter>
+        <clipPath id={`${id}clip${index}`}><circle cx="100" cy="100" r="91"/></clipPath>
+        <path id={`${id}top${index}`} d="M 25,100 A 75,75 0 0,1 175,100"/>
+        <path id={`${id}bottom${index}`} d="M 18,101 A 82,82 0 0,0 182,101"/>
+      </defs>
+      <circle cx="100" cy="100" r="97" fill={`url(#${id}metal${index})`} stroke="#3c2c1d" strokeWidth="2.2"/>
+      <circle cx="100" cy="100" r="94.5" fill="none" stroke="#f0d9ae" strokeWidth="2"/>
+      <circle cx="100" cy="100" r="91" fill={`url(#${id}field${index})`} stroke="#342518" strokeWidth="2"/>
+      <rect width="200" height="200" clipPath={`url(#${id}clip${index})`} filter={`url(#${id}grain${index})`} opacity=".14" style={{mixBlendMode:'soft-light'}}/>
+      <circle cx="100" cy="100" r="88.7" fill="none" stroke="#dcb98a" strokeWidth="1.9" strokeDasharray="1.1 2.2"/>
+      <circle cx="100" cy="100" r="67" fill="none" stroke="#432f21" strokeWidth="2.1"/>
+      <circle cx="100" cy="100" r="65.2" fill="none" stroke="#cbab80" strokeWidth=".9"/>
+      <g fill="#e6cca2" fontFamily="Georgia,serif" fontWeight="700" letterSpacing=".28" filter={`url(#${id}relief${index})`}>
+        <text fontSize="12.8"><textPath href={`#${id}top${index}`} startOffset="50%" textAnchor="middle" textLength="220" lengthAdjust="spacingAndGlyphs">FACEBOOK CRICKET LEAGUE</textPath></text>
+        <text fontSize="10.5"><textPath href={`#${id}bottom${index}`} startOffset="50%" textAnchor="middle" textLength="180" lengthAdjust="spacingAndGlyphs">OFFICIAL FCL COIN</textPath></text>
+      </g>
+      <image href="/fcl-rules-coin-logo.webp" x="78" y="40" width="44" height="44" style={{filter:'grayscale(1) sepia(.9) contrast(1.25) brightness(1.04) drop-shadow(.8px .8px 1px #1f150d)'}}/>
+      <g transform="translate(14 20) scale(.86)" fill="#d5ba90" stroke="#ecd6ac" strokeWidth=".75" filter={`url(#${id}relief${index})`}>
+      {side==='HEADS' ? <>
+        <circle cx="92" cy="79" r="6.4"/>
+        <path d="M89 88 Q98 84 102 91 L107 106 L100 111 L95 99 L90 113 L78 129 L71 126 L82 108 L83 95 Z"/>
+        <path d="M95 93 L110 87 L119 74 L124 77 L114 92 L101 99 Z"/>
+        <path d="M115 80 L127 66 Q131 63 134 66 L137 69 L121 84 Z"/>
+        <path d="M96 106 L105 120 L118 126 L115 132 L101 127 L92 114 Z"/>
+      </> : <>
+        <rect x="82" y="79" width="5.5" height="51" rx="2"/>
+        <rect x="96" y="79" width="5.5" height="51" rx="2"/>
+        <rect x="110" y="79" width="5.5" height="51" rx="2"/>
+        <rect x="80" y="75" width="21" height="3.8" rx="1.9"/>
+        <rect x="101" y="75" width="18" height="3.8" rx="1.9"/>
+        <path d="M78 126 L108 93 L113 88 L117 91 L112 97 L86 132 Z"/>
+        <circle cx="122" cy="113" r="11.8"/>
+        <path d="M116 103 Q128 111 126 122 M119 102 Q131 110 129 120" fill="none" stroke="#664d32" strokeWidth="1.6"/>
+      </>}
+      </g>
+      <text x="100" y="151" textAnchor="middle" fill="#efd8ac" fontFamily="Georgia,serif" fontSize="17" fontWeight="700" letterSpacing="1.35" filter={`url(#${id}relief${index})`}>{side}</text>
+    </svg></div>;
+
+  if (!flipping) {
+    return <div className="fcl-rules-coin-flight"><div className={`fcl-rules-coin ${face==='TAILS'?'is-tails':''}`}><CoinFace side={face} index={0} /></div></div>;
+  }
+
+  return <div className="fcl-rules-coin-flight is-flipping"><div className={`fcl-rules-coin ${face==='TAILS'?'is-tails':''}`}>
+    <CoinFace side="HEADS" index={0} />
+    <CoinFace side="TAILS" index={1} />
+  </div></div>;
+}
+
 const CORE_FLASHCARDS: FlashcardDef[] = [
   {
     id: "digits",
@@ -2583,8 +2639,8 @@ const CORE_FLASHCARDS: FlashcardDef[] = [
     backTone: "blue",
     backHeadline: text("0, 1, 2, 3, 4, 6 — (5 নেই!)", "0, 1, 2, 3, 4, 6 — (No 5!)"),
     backDetail: text(
-      "ব্যাটিং ও বোলিং—দুই ক্ষেত্রেই প্রতি বলে এই ৬টি ডিজিট থেকে যেকোনো ১টি বেছে নিতে হয়। ৫ ডিজিট নেই!",
-      "For both batting and bowling, pick any 1 of these 6 digits per ball. Digit 5 does not exist!"
+      "প্রতিটি ডিজিটই একটা বল/ব্যাট হিসেবে গণ্য হয়। ব্যাটিং ও বোলিং—দুই ক্ষেত্রেই প্রতি বলে এই ৬টি ডিজিট থেকে যেকোনো ১টি বেছে নিতে হয়, আর যেকোনো ডিজিট একাধিকবারও ব্যবহার করা যায়। ৫ ডিজিট নেই!",
+      "Each digit counts as one ball (one delivery). For both batting and bowling, pick any 1 of these 6 digits per ball — and any digit can be reused again and again. Digit 5 does not exist!"
     ),
   },
   {
@@ -3080,17 +3136,10 @@ function FresherOnboardingWizard({
                 </div>
 
                 <div className="fcl-toss-arena">
-                  <div className={`fcl-coin ${tossSpinning ? "is-spinning" : tossResult ? "is-landed" : ""}`}>
-                    <span>
-                      {tossSpinning
-                        ? "✦"
-                        : tossResult === "heads"
-                        ? "HEADS"
-                        : tossResult === "tails"
-                        ? "TAILS"
-                        : "FCL"}
-                    </span>
-                  </div>
+                  <FclOfficialCoin
+                    flipping={tossSpinning}
+                    face={tossResult === "tails" ? "TAILS" : "HEADS"}
+                  />
 
                   {!tossResult ? (
                     <div className="fcl-toss-btns">
@@ -6476,30 +6525,20 @@ const RULEBOOK_STYLES = `
   text-align: center;
 }
 
-@keyframes fclCoinFlip {
-  0% { transform: rotateY(0deg) scale(1); }
-  50% { transform: rotateY(540deg) scale(1.14); }
-  100% { transform: rotateY(1080deg) scale(1); }
+/* Official FCL coin — identical to Match Highlights SilverCoin */
+.fcl-rules-coin-flight { perspective: 650px; filter: drop-shadow(0 12px 28px rgba(0,0,0,.45)); }
+.fcl-rules-coin { position: relative; width: 168px; max-width: 52vw; aspect-ratio: 1; transform-style: preserve-3d; }
+.fcl-rules-coin-face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 50%; box-shadow: 0 3px 0 #69737e, 0 5px 0 #45515d; }
+.fcl-rules-coin-face + .fcl-rules-coin-face { transform: rotateY(180deg); }
+.fcl-rules-coin-face svg { width: 100%; height: 100%; display: block; }
+.fcl-rules-coin.is-tails { transform: rotateY(180deg); }
+.fcl-rules-coin-flight.is-flipping .fcl-rules-coin { animation: fclRulesCoinFlip 0.75s ease-in-out; }
+@keyframes fclRulesCoinFlip {
+  0% { transform: rotateY(0deg) translateY(0); }
+  50% { transform: rotateY(540deg) translateY(-16px); }
+  100% { transform: rotateY(1080deg) translateY(0); }
 }
-
-.fcl-coin {
-  width: 108px;
-  height: 108px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(circle at 30% 25%, #fef08a 0%, #f59e0b 60%, #b45309 100%);
-  border: 4px solid #fde68a;
-  box-shadow: 0 12px 32px rgba(245,158,11,.42), inset 0 0 14px rgba(255,255,255,.55);
-  font-family: var(--font-arena), sans-serif;
-  font-size: 22px;
-  font-weight: 900;
-  color: #1e1102;
-  letter-spacing: .06em;
-}
-
-.fcl-coin.is-spinning { animation: fclCoinFlip 0.75s ease-in-out; }
+@media (prefers-reduced-motion: reduce) { .fcl-rules-coin-flight.is-flipping .fcl-rules-coin { animation: none; } }
 
 .fcl-toss-btns {
   display: flex;
