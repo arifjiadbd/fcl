@@ -1250,6 +1250,25 @@ function buildTours(
       tour.time = record.time;
     }
 
+    // Team-header row ("→ → #দলের নাম ← ←") প্লেয়ার নয় —
+    // squad chip / player count-এ আসবে না।
+    const cleanName = (v?: string) =>
+      (v || "")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
+        .trim()
+        .toLowerCase();
+
+    if (
+      record.playerName &&
+      cleanName(record.playerName) ===
+        cleanName(record.team)
+    ) {
+      record = {
+        ...record,
+        playerName: "",
+      };
+    }
+
     if (record.playerName) {
       tour.allPlayers.add(
         record.playerName.trim()
@@ -2789,6 +2808,24 @@ function TournamentHistoryView({
           nameKey(player.name),
           player
         );
+      }
+    );
+
+    // Squad chip-এ nickname থাকে (Zaheed, Manik) — nickname দিয়েও
+    // player খুঁজে পেতে হবে, নাহলে chip disabled থাকে, card খোলে না।
+    // Full-name key আগে বসানো, nickname শুধু ফাঁকা জায়গায়।
+    players.forEach(
+      (player) => {
+        const nickKey = nameKey(
+          player.nickName
+        );
+
+        if (
+          nickKey &&
+          !map.has(nickKey)
+        ) {
+          map.set(nickKey, player);
+        }
       }
     );
 

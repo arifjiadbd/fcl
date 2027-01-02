@@ -307,8 +307,14 @@ export async function GET() {
       // Team-header row (নাম = দলের নাম / "#..." / "TEAM ..." এবং
       // ম্যাচ সংখ্যা নেই) প্লেয়ার নয় — সেগুলোর playerName ফাঁকা থাকবে,
       // যাতে দলের নাম প্লেয়ার হিসেবে গোনা না হয়।
+      // "→ → #চিটাগং ভিক্টোরিয়ান্স ← ←" ধরনের header-ও ধরতে হবে —
+      // তীর/# সব বাদ দিয়ে শুধু অক্ষর/সংখ্যা রাখলে দলের নামের সাথে মেলে।
       const normName = (v: string) =>
-        v.replace(/[#=]/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+        v
+          .replace(/[^\p{L}\p{N}]+/gu, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .toLowerCase();
 
       tournamentsData = rawTour
         .filter((row) => getRowValue(row, "PLAYERS", "Name", "Player Name"))
@@ -325,7 +331,7 @@ export async function GET() {
           const isTeamHeader =
             !hasMatches &&
             (normName(rowName) === normName(teamName) ||
-              rowName.trim().startsWith("#") ||
+              /^[^\p{L}\p{N}]*#/u.test(rowName.trim()) ||
               /^team\b/i.test(rowName.trim()) ||
               /^replacement hire$/i.test(rowName.trim()));
           return {
